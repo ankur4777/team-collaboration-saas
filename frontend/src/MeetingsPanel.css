@@ -1,11 +1,19 @@
 .meetings-shell {
   flex: 1;
   min-height: 0;
+  position: relative;
   display: flex;
   flex-direction: column;
   background: #f9f7f7;
   color: #3c2123;
   overflow: hidden;
+}
+
+/* Keep an opened call inside the Meetings/Calendar workspace. */
+.meetings-shell > .call-room {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
 }
 .meetings-heading {
   padding: 26px 30px 22px;
