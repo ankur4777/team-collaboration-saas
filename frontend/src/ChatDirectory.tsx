@@ -4,18 +4,18 @@ import {api,type ChatDirectoryData,type DirectoryMember} from './api';
 import WorkspaceDialog from './WorkspaceDialog';
 import './OrganizationWork.css';
 
-function EmployeePosition({member,busy,onSave}:{member:DirectoryMember;busy:boolean;onSave:(values:{job_title:string;position_rank:number;is_senior:boolean})=>void}) {
-  const [title,setTitle]=useState(member.job_title),[rank,setRank]=useState(member.position_rank),[senior,setSenior]=useState(member.is_senior);
-  return <form className="org-work-form" onSubmit={e=>{e.preventDefault();onSave({job_title:title,position_rank:rank,is_senior:senior});}}>
+function EmployeePosition({member,busy,onSave}:{member:DirectoryMember;busy:boolean;onSave:(values:{job_title:string;position_rank:number;role:'admin'|'member';is_senior:boolean})=>void}) {
+  const [title,setTitle]=useState(member.job_title),[rank,setRank]=useState(member.position_rank),[role,setRole]=useState<'admin'|'senior'|'employee'>(member.role==='admin'?'admin':member.is_senior?'senior':'employee');
+  return <form className="org-work-form" onSubmit={e=>{e.preventDefault();onSave({job_title:title,position_rank:rank,role:role==='admin'?'admin':'member',is_senior:role==='senior'});}}>
     <label>Position title<input value={title} maxLength={100} placeholder="e.g. Project Manager" onChange={e=>setTitle(e.target.value)}/></label>
     <label>Position order (1 is highest)<input type="number" min={1} max={10000} required value={rank} onChange={e=>setRank(Number(e.target.value))}/></label>
-    <label>Employee role<select value={senior?'senior':'employee'} onChange={e=>setSenior(e.target.value==='senior')}><option value="employee">Employee</option><option value="senior">Senior</option></select></label>
-    <p className="org-work-hint">Seniors can create project groups and assign tasks. This does not grant workspace admin access.</p>
+    <label>Employee role<select value={role} onChange={e=>setRole(e.target.value as 'admin'|'senior'|'employee')}><option value="employee">Employee</option><option value="senior">Senior</option><option value="admin">Admin</option></select></label>
+    <p className="org-work-hint">{role==='admin'?'Admins can manage workspace settings, members, teams, and departments.':role==='senior'?'Seniors can create project groups and assign tasks.':'Employees have standard workspace access.'}</p>
     <button className="primary-button" disabled={busy}>Save employee position</button>
   </form>;
 }
 
-export default function ChatDirectory({data,loading,onReload,onStartChat,busy=false,currentUserId}:{data:ChatDirectoryData|null;loading:boolean;onReload:()=>void;onStartChat:(email:string)=>void;busy?:boolean;currentUserId:string}) {
+export default function ChatDirectory({data,loading,onReload,onStartChat,busy=false,currentUserId,workspaceId}:{data:ChatDirectoryData|null;loading:boolean;onReload:()=>void;onStartChat:(email:string)=>void;busy?:boolean;currentUserId:string;workspaceId?:string|null}) {
   const [department,setDepartment]=useState<string|null>(null),[team,setTeam]=useState<string|null>(null),[editing,setEditing]=useState(false);
   const [name,setName]=useState(''),[teamId,setTeamId]=useState(''),[departmentId,setDepartmentId]=useState(''),[departmentDeleteId,setDepartmentDeleteId]=useState(''),[memberId,setMemberId]=useState('');
   const [teamName,setTeamName]=useState(''),[personId,setPersonId]=useState(''),[saving,setSaving]=useState(false),[error,setError]=useState('');
@@ -37,7 +37,7 @@ export default function ChatDirectory({data,loading,onReload,onStartChat,busy=fa
           {open&&<div className="org-directory-teams">{teams.length===0&&<p className="org-work-hint">No teams in this department yet.</p>}{teams.map(item=><div key={item.id}>
             <button className="org-directory-team" type="button" aria-expanded={team===item.id} onClick={()=>setTeam(team===item.id?null:item.id)}><Users size={15}/><span>{item.name}</span><small>{item.members.length}</small></button>
             {team===item.id&&<div className="org-directory-members">{item.members.map(member=><button className="org-directory-member" key={member.id} type="button" disabled={busy||member.user.id===currentUserId} aria-label={`Chat with ${member.user.full_name}`} onClick={()=>onStartChat(member.user.email)}>
-              <span className="org-directory-avatar">{member.user.full_name.slice(0,1).toUpperCase()}</span><span><strong>{member.user.full_name}{member.user.id===currentUserId?' (You)':''}</strong><small>{member.job_title||'Position not set'}{member.is_senior?' · Senior':''}</small></span><MessageCircle size={14}/></button>)}{item.members.length===0&&<p className="org-work-hint">No employees in this team yet.</p>}</div>}
+              <span className="org-directory-avatar">{member.user.full_name.slice(0,1).toUpperCase()}</span><span><strong>{member.user.full_name}{member.user.id===currentUserId?' (You)':''}</strong><small>{member.job_title||'Position not set'}{member.role==='admin'?' · Admin':member.is_senior?' · Senior':''}</small></span><MessageCircle size={14}/></button>)}{item.members.length===0&&<p className="org-work-hint">No employees in this team yet.</p>}</div>}
           </div>)}</div>}
         </div>;
       })}
@@ -57,8 +57,8 @@ export default function ChatDirectory({data,loading,onReload,onStartChat,busy=fa
       </form>
       <form className="org-work-form" onSubmit={e=>{e.preventDefault();const selected=data.teams.find(row=>row.id===teamId);if(!selected)return;const typed=window.prompt('Permanently delete team '+selected.name+' and its channels, messages, and files? Type its name to confirm.');if(typed!==selected.name)return;void save(async()=>{await api.deleteTeam(selected.id,selected.name);setTeamId('');setDepartmentId('');});}}><button className="primary-button" disabled={saving||!teamId}>Delete selected team</button><p className="org-work-hint">Deleting a team permanently removes its channels, messages, and uploaded files.</p></form>
       <form className="org-work-form" onSubmit={e=>{e.preventDefault();void save(()=>api.addDirectoryTeamMember(teamId,personId));}}><label>Add employee to selected team<select required value={personId} onChange={e=>setPersonId(e.target.value)}><option value="">Select employee</option>{data.members.map(row=><option value={row.user.id} key={row.id}>{row.user.full_name}</option>)}</select></label><button className="outline-button" disabled={saving||!teamId||!personId}>Add team employee</button></form></section>
-      <section><h3>Employee positions and Senior role</h3><label className="org-work-label">Employee<select value={memberId} onChange={e=>setMemberId(e.target.value)}><option value="">Select employee</option>{data.members.map(row=><option key={row.id} value={row.id}>{row.user.full_name}</option>)}</select></label>
-        {employee&&<EmployeePosition key={employee.id+employee.job_title+employee.position_rank+employee.is_senior} member={employee} busy={saving} onSave={values=>void save(()=>api.updateDirectoryMember(employee.id,values))}/>}</section>
+      <section><h3>Employee positions and workspace role</h3><label className="org-work-label">Employee<select value={memberId} onChange={e=>setMemberId(e.target.value)}><option value="">Select employee</option>{data.members.map(row=><option key={row.id} value={row.id}>{row.user.full_name}</option>)}</select></label>
+        {employee&&<EmployeePosition key={employee.id+employee.job_title+employee.position_rank+employee.is_senior+employee.role} member={employee} busy={saving} onSave={values=>void save(async()=>{await api.updateDirectoryMember(employee.id,{job_title:values.job_title,position_rank:values.position_rank,is_senior:values.is_senior});if(values.role!==employee.role){if(!workspaceId)throw new Error('Workspace information is unavailable.');await api.updateMemberRole(workspaceId,employee.id,values.role);}})}/>}</section>
     </WorkspaceDialog>}
   </div>;
 }
