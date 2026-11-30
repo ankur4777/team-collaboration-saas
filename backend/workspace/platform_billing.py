@@ -2,7 +2,6 @@
 from decimal import Decimal
 from io import BytesIO
 from xml.sax.saxutils import escape
-from django.conf import settings
 from django.db import transaction
 from django.db.models import Sum, Q, Count, CharField, Value
 from django.db.models.functions import Cast, Concat, Replace, Upper
@@ -18,6 +17,7 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
 from .models import Organization, BillingInvoice, BillingPayment
 from .platform_admin import PlatformView, audit, PAGE_SIZE
+from .platform_configuration import billing_issuer
 
 CURRENCIES = ('INR','CAD','AUD','USD','GBP','EUR')
 METHODS = ('bank_transfer','card','upi','cash','other')
@@ -119,7 +119,7 @@ class InvoiceListView(PlatformView):
             raise ValidationError({'due_on':'Due date cannot precede the issue date'})
         license_row = getattr(org,'license',None)
         row = BillingInvoice.objects.create(organization=org, actor=request.user,
-            company_name=org.name, issuer_name=settings.BILLING_ISSUER_NAME,
+            company_name=org.name, issuer_name=billing_issuer(),
             contact_email=(license_row.contact_email if license_row else '') or '',
             issued_on=today, **data)
         audit(org,request.user,'invoice_issued',{'invoice':row.number,'amount':str(row.amount),'currency':row.currency})

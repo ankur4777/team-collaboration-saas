@@ -166,6 +166,8 @@ async function downloadWorkspaceFile(row:WorkspaceFile): Promise<void> {
 }
 
 export type LicenseStatus='unassigned'|'trial'|'active'|'suspended'|'cancelled';
+export interface PlatformConfigurationInput {platform_name:string;issuer_name:string;support_email:string;business_website:string;default_currency:string}
+export interface PlatformConfiguration extends PlatformConfigurationInput {effective_issuer_name:string;server_timezone:string;updated_at:string|null}
 export interface SubscriptionPlanInput {name:string;description:string;currency:string;monthly_price:string;yearly_price:string;seat_limit:number|null;storage_limit_mib:number|null;modules:string[];enforce_modules:boolean;is_active:boolean}
 export interface SubscriptionPlan extends SubscriptionPlanInput {id:string;created_at:string;updated_at:string}
 export interface CompanyLicense {contact_email:string;country?:string;country_code?:string;phone?:string;website?:string;tax_number?:string;address?:string;plan:string;status:LicenseStatus;seat_limit:number|null;starts_on:string|null;ends_on:string|null;modules:string[];enforce_modules?:boolean}
@@ -228,6 +230,8 @@ export const api = {
   revokePlatformUserInvitation:(id:string)=>request<void>(`platform/user-invitations/${id}/`,'DELETE'),
   platformUserRole:(id:string,role:'admin'|'member',contact_phone:string)=>request<ProviderMember>(`platform/users/${id}/`,'PATCH',{role,contact_phone}),
   invitePlatformUser:(id:string,email:string,role:'admin'|'member')=>post<{id:string;invitation_sent:boolean}>(`platform/companies/${id}/invite-user/`,{email,role}),
+  platformSettings:()=>request<PlatformConfiguration>('platform/settings/'),
+  updatePlatformSettings:(data:PlatformConfigurationInput)=>request<PlatformConfiguration>('platform/settings/','PATCH',data),
   subscriptionPlans:()=>request<{items:SubscriptionPlan[]}>('platform/plans/'),
   createSubscriptionPlan:(data:SubscriptionPlanInput)=>post<SubscriptionPlan>('platform/plans/',data),
   updateSubscriptionPlan:(id:string,data:Partial<SubscriptionPlanInput>)=>request<SubscriptionPlan>(`platform/plans/${id}/`,'PATCH',data),

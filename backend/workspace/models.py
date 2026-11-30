@@ -74,6 +74,16 @@ class Organization(models.Model):
         return self.name
 
 
+class PlatformConfiguration(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    platform_name = models.CharField(max_length=80, default='TeamWorkspace')
+    issuer_name = models.CharField(max_length=140, blank=True)
+    support_email = models.EmailField(blank=True)
+    business_website = models.URLField(max_length=250, blank=True)
+    default_currency = models.CharField(max_length=3, default='CAD')
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class SubscriptionPlan(models.Model):
     id = models.UUIDField(primary_key=True, default=make_id, editable=False)
     name = models.CharField(max_length=80, unique=True)

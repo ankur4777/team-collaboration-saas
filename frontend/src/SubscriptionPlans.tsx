@@ -4,12 +4,12 @@ import ModuleAccessEditor,{moduleOptions,effectiveModuleKeys} from './ModuleAcce
 import {CompanyUserFilter} from './ProviderDirectory';
 
 const currencies=['INR','CAD','AUD','USD','GBP','EUR'];
-const fresh=():SubscriptionPlanInput=>({name:'',description:'',currency:'CAD',monthly_price:'0',yearly_price:'0',seat_limit:null,storage_limit_mib:null,modules:moduleOptions.map(([key])=>key),enforce_modules:true,is_active:true});
+const fresh=(currency='CAD'):SubscriptionPlanInput=>({name:'',description:'',currency,monthly_price:'0',yearly_price:'0',seat_limit:null,storage_limit_mib:null,modules:moduleOptions.map(([key])=>key),enforce_modules:true,is_active:true});
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Request failed';
 
-export default function SubscriptionPlans(){
+export default function SubscriptionPlans({defaultCurrency='CAD'}:{defaultCurrency?:string}){
   const [plans,setPlans]=useState<SubscriptionPlan[]>([]),[version,setVersion]=useState(0),[loading,setLoading]=useState(true);
-  const [edit,setEdit]=useState<string|null>(null),[values,setValues]=useState<SubscriptionPlanInput>(fresh);
+  const [edit,setEdit]=useState<string|null>(null),[values,setValues]=useState<SubscriptionPlanInput>(()=>fresh(defaultCurrency));
   const [assign,setAssign]=useState<SubscriptionPlan|null>(null),[companyId,setCompanyId]=useState(''),[company,setCompany]=useState<PlatformCompany|null>(null),[cycle,setCycle]=useState<'monthly'|'yearly'>('monthly');
   const [query,setQuery]=useState(''),[filter,setFilter]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[companyError,setCompanyError]=useState('');
   const lock=useRef(false);
@@ -17,7 +17,7 @@ export default function SubscriptionPlans(){
   useEffect(()=>{let active=true;setCompany(null);setCompanyError('');if(companyId)api.platformCompany(companyId).then(r=>{if(active)setCompany(r.company);}).catch(e=>{if(active)setCompanyError(errorText(e));});return()=>{active=false;};},[companyId]);
   const update=<K extends keyof SubscriptionPlanInput>(key:K,value:SubscriptionPlanInput[K])=>setValues(old=>({...old,[key]:value}));
   async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await fn();setVersion(v=>v+1);}catch(e){setError(errorText(e));}finally{lock.current=false;setBusy(false);}}
-  function openEditor(plan?:SubscriptionPlan){setAssign(null);setError('');setNotice('');setEdit(plan?.id||'new');if(plan){const {id,created_at,updated_at,...input}=plan;void id;void created_at;void updated_at;setValues(input);}else setValues(fresh());}
+  function openEditor(plan?:SubscriptionPlan){setAssign(null);setError('');setNotice('');setEdit(plan?.id||'new');if(plan){const {id,created_at,updated_at,...input}=plan;void id;void created_at;void updated_at;setValues(input);}else setValues(fresh(defaultCurrency));}
   function save(e:FormEvent){e.preventDefault();if(!edit)return;void run(async()=>{const input={...values,name:values.name.trim(),description:values.description.trim()};if(edit==='new')await api.createSubscriptionPlan(input);else await api.updateSubscriptionPlan(edit,input);setEdit(null);setNotice('Subscription plan saved. Existing company subscriptions are unchanged.');});}
   function toggle(plan:SubscriptionPlan){if(!window.confirm((plan.is_active?'Deactivate':'Activate')+' '+plan.name+'? Existing company subscriptions are unchanged.'))return;void run(async()=>{await api.updateSubscriptionPlan(plan.id,{is_active:!plan.is_active});setNotice('Plan status updated.');});}
   function apply(e:FormEvent){e.preventDefault();if(!assign||!company||company.id!==companyId)return;if(!window.confirm('Apply '+assign.name+' to '+company.name+'? This replaces its seat limit and module permissions. Dates and subscription status stay unchanged. No invoice or payment is created.'))return;void run(async()=>{const result=await api.applySubscriptionPlan(company.id,assign.id,cycle);setNotice('Applied '+assign.name+' to '+result.name+'. Review subscription dates and status in Companies.');setAssign(null);setCompanyId('');});}

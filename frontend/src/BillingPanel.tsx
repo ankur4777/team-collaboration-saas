@@ -6,10 +6,10 @@ const today=()=>new Date().toISOString().slice(0,10);
 const blankPayment=(date=today()):PaymentInput=>({paid_on:date,method:'bank_transfer',reference:'',note:''});
 const currencyOptions=['INR','CAD','AUD','USD','GBP','EUR'];
 
-export default function BillingPanel({companyId,onChanged}:{companyId:string;onChanged:()=>void}){
+export default function BillingPanel({companyId,onChanged,defaultCurrency='CAD'}:{companyId:string;onChanged:()=>void;defaultCurrency?:string}){
   const [page,setPage]=useState(1),[version,setVersion]=useState(0),[rows,setRows]=useState<InvoicePage|null>(null),[loading,setLoading]=useState(true);
   const [query,setQuery]=useState(''),[search,setSearch]=useState(''),[status,setStatus]=useState(''),[filterCurrency,setFilterCurrency]=useState('');
-  const [description,setDescription]=useState(''),[amount,setAmount]=useState(''),[currency,setCurrency]=useState('CAD'),[due,setDue]=useState('');
+  const [description,setDescription]=useState(''),[amount,setAmount]=useState(''),[currency,setCurrency]=useState(defaultCurrency),[due,setDue]=useState('');
   const [selected,setSelected]=useState<BillingInvoice|null>(null),[payment,setPayment]=useState<PaymentInput>(blankPayment);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const lock=useRef(false),pending=useRef<InvoiceInput|null>(null);
