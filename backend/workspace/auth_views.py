@@ -17,6 +17,7 @@ from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
 from .models import Invitation, Organization, OrganizationMember, User
 from .ratelimit import login_throttled, record_login_failure
+from .platform_login_events import record_platform_login
 from .seat_limits import seat_available, seat_usage, SEAT_LIMIT_MESSAGE
 
 logger = logging.getLogger(__name__)
@@ -113,8 +114,10 @@ def sign_in(request):
     user = authenticate(request, username=email, password=password)
     if user is None:
         record_login_failure(request, email)
+        record_platform_login(request,email)
         return bad('Invalid email or password', 401)
     login(request, user)
+    record_platform_login(request,email,user)
     set_active_org(request, user)
     return JsonResponse(auth_payload(request))
 

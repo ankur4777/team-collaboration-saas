@@ -10,7 +10,7 @@ from . import message_forwarding
 from . import message_pins
 from . import presence
 from . import conversation_tools
-from . import platform_admin, platform_billing, platform_reports, support, platform_users, platform_plans, platform_configuration, platform_notifications
+from . import platform_admin, platform_billing, platform_reports, support, platform_users, platform_plans, platform_configuration, platform_notifications, platform_security
 from . import auth_views, views, member_views, chat_views, channel_notifications, account_recovery, settings_views, session_views, message_search, mentions
 
 urlpatterns = [
@@ -30,6 +30,7 @@ urlpatterns = [
     path('platform/user-invitations/<uuid:invitation_id>/', platform_users.PendingUserInvitationDetailView.as_view()),
     path('platform/users/<uuid:member_id>/', platform_users.UserMembershipView.as_view()),
     path('platform/companies/<uuid:company_id>/invite-user/', platform_users.InviteUserView.as_view()),
+    path('platform/security/', platform_security.PlatformSecurityView.as_view()),
     path('platform/alerts/', platform_notifications.AlertsView.as_view()),
     path('platform/announcements/', platform_notifications.AnnouncementsView.as_view()),
     path('platform/announcements/<uuid:announcement_id>/', platform_notifications.AnnouncementDetailView.as_view()),

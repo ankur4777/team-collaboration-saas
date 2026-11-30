@@ -12,6 +12,7 @@ import ProviderOverview from './ProviderOverview';
 import SubscriptionPlans from './SubscriptionPlans';
 import PlatformSettings from './PlatformSettings';
 import PlatformNotifications from './PlatformNotifications';
+import PlatformSecurity from './PlatformSecurity';
 import CompanyAccessPanel from './CompanyAccessPanel';
 import ModuleAccessEditor,{moduleOptions,modulePolicyChanged,moduleChangeMessage} from './ModuleAccessEditor';
 
@@ -30,8 +31,8 @@ export default function PlatformAdmin({session,onSession}:{session:Session|null;
   {session?<><p role="alert">This is a company workspace account, not a Super Admin account. Sign out and use the account created with createsuperuser.</p><button className="primary-button" disabled={busy} onClick={()=>void logout()}>Sign out</button><a href="/">Return to workspace</a></>:<form onSubmit={login}><label>Administrator email<input type="email" value={email} autoComplete="username" onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" value={password} autoComplete="current-password" onChange={e=>setPassword(e.target.value)} required/></label><button className="primary-button" disabled={busy}>{busy?'Signing in…':'Sign in'}</button><a href="/forgot-password">Forgot password?</a><a href="/">Company workspace sign in</a></form>}</div></main>;
 }
 type EditorTab='profile'|'modules'|'renewal'|'billing'|'usage'|'access'|'audit';
-type Section='overview'|DirectoryMode|'users'|'support'|'revenue'|'plans'|'settings'|'notifications';
-const navigation=[{id:'overview',label:'Overview',icon:Home},{id:'companies',label:'Companies',icon:Building2},{id:'users',label:'Users',icon:Users},{id:'modules',label:'Module settings',icon:SlidersHorizontal},{id:'plans',label:'Subscription plans',icon:Package},{id:'subscriptions',label:'Subscriptions',icon:CalendarClock},{id:'billing',label:'Billing & invoices',icon:Receipt},{id:'usage',label:'Usage analytics',icon:ChartNoAxesCombined},{id:'support',label:'Support tickets',icon:Headset},{id:'revenue',label:'Revenue reports',icon:Wallet},{id:'notifications',label:'Notifications',icon:Bell},{id:'settings',label:'Platform settings',icon:Settings}] as const;
+type Section='overview'|DirectoryMode|'users'|'support'|'revenue'|'plans'|'settings'|'notifications'|'security';
+const navigation=[{id:'overview',label:'Overview',icon:Home},{id:'companies',label:'Companies',icon:Building2},{id:'users',label:'Users',icon:Users},{id:'modules',label:'Module settings',icon:SlidersHorizontal},{id:'plans',label:'Subscription plans',icon:Package},{id:'subscriptions',label:'Subscriptions',icon:CalendarClock},{id:'billing',label:'Billing & invoices',icon:Receipt},{id:'usage',label:'Usage analytics',icon:ChartNoAxesCombined},{id:'support',label:'Support tickets',icon:Headset},{id:'revenue',label:'Revenue reports',icon:Wallet},{id:'notifications',label:'Notifications',icon:Bell},{id:'security',label:'Security management',icon:ShieldCheck},{id:'settings',label:'Platform settings',icon:Settings}] as const;
 const sectionTabs:Record<DirectoryMode,EditorTab>={companies:'profile',modules:'modules',subscriptions:'renewal',billing:'billing',usage:'usage'};
 
 function Dashboard({session,onLogout}:{session:Session;onLogout:()=>void}){
@@ -54,6 +55,7 @@ function Dashboard({session,onLogout}:{session:Session;onLogout:()=>void}){
     :section==='plans'?<SubscriptionPlans defaultCurrency={defaultCurrency}/>
     :section==='settings'?<PlatformSettings onSaved={setConfiguration}/>
     :section==='notifications'?<PlatformNotifications onNavigate={setSection}/>
+    :section==='security'?<PlatformSecurity/>
     :<CompanyDirectory key={section+':'+version} mode={section} onNew={()=>setEditor({company:null,tab:'profile'})} onManage={row=>open(row,sectionTabs[section])}/>}
     </section></main>
     {editor&&<CompanyEditor key={(editor.company?.id||'new')+editor.tab} company={editor.company} initialTab={editor.tab} defaultCurrency={defaultCurrency} onClose={()=>{setEditor(null);refresh();}} onSaved={msg=>{setNotice(msg);setEditor(null);refresh();}}/>}

@@ -166,6 +166,7 @@ async function downloadWorkspaceFile(row:WorkspaceFile): Promise<void> {
 }
 
 export type LicenseStatus='unassigned'|'trial'|'active'|'suspended'|'cancelled';
+export interface PlatformSecurityPage {items:{id:string;outcome:'success'|'failed';ip_address:string|null;user_agent:string;created_at:string}[];counts:{success:number;failed:number};failed_24h:number;total:number;page:number;page_size:number;days:number}
 export interface PlatformAlerts {as_of:string;counts:{expiring:number;expired:number;overdue:number;pending_support:number;high_priority_support:number};expiring:{company_id:string;company:string;ends_on:string}[];expired:{company_id:string;company:string;ends_on:string}[];overdue:{company_id:string;company:string;number:string;currency:string;amount:string;due_on:string}[];support:{id:string;company:string;subject:string;priority:string;status:string}[]}
 export interface AnnouncementInput {organization_id:string|null;title:string;body:string;severity:'info'|'important'}
 export interface WorkspaceAnnouncement {id:string;title:string;body:string;severity:'info'|'important';created_at:string}
@@ -235,6 +236,7 @@ export const api = {
   revokePlatformUserInvitation:(id:string)=>request<void>(`platform/user-invitations/${id}/`,'DELETE'),
   platformUserRole:(id:string,role:'admin'|'member',contact_phone:string)=>request<ProviderMember>(`platform/users/${id}/`,'PATCH',{role,contact_phone}),
   invitePlatformUser:(id:string,email:string,role:'admin'|'member')=>post<{id:string;invitation_sent:boolean}>(`platform/companies/${id}/invite-user/`,{email,role}),
+  platformSecurity:(days=30,outcome='',page=1)=>request<PlatformSecurityPage>(`platform/security/?${new URLSearchParams({days:String(days),outcome,page:String(page)})}`),
   platformAlerts:()=>request<PlatformAlerts>('platform/alerts/'),
   platformAnnouncements:(page=1)=>request<AnnouncementPage>(`platform/announcements/?page=${page}`),
   publishAnnouncement:(data:AnnouncementInput)=>post<PlatformAnnouncement>('platform/announcements/',data),

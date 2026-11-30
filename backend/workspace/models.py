@@ -74,6 +74,19 @@ class Organization(models.Model):
         return self.name
 
 
+class PlatformLoginEvent(models.Model):
+    id = models.UUIDField(primary_key=True, default=make_id, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='platform_login_events')
+    outcome = models.CharField(max_length=12, choices=[('success','Success'),('failed','Failed')])
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+        indexes = [models.Index(fields=['user','created_at'], name='platform_login_user_date')]
+
+
 class PlatformAnnouncement(models.Model):
     id = models.UUIDField(primary_key=True, default=make_id, editable=False)
     organization = models.ForeignKey(Organization, null=True, blank=True, on_delete=models.CASCADE, related_name='platform_announcements')
