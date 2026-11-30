@@ -65,8 +65,7 @@ class AnnouncementsView(PlatformView):
         org_id=data.pop('organization_id')
         org=get_object_or_404(Organization,pk=org_id) if org_id else None
         row=PlatformAnnouncement.objects.create(actor=request.user,organization=org,**data)
-        if org:
-            audit(org,request.user,'announcement_published',{'announcement_id':str(row.pk),'title':row.title})
+        audit(org,request.user,'announcement_published',{'announcement_id':str(row.pk),'title':row.title})
         return Response(announcement_data(row,True),status=201)
 
 
@@ -75,9 +74,9 @@ class AnnouncementDetailView(PlatformView):
     def patch(self, request, announcement_id):
         row=get_object_or_404(PlatformAnnouncement.objects.select_for_update(),pk=announcement_id)
         active=serializers.BooleanField().run_validation(request.data.get('is_active'))
-        row.is_active=active
-        row.save(update_fields=['is_active'])
-        if row.organization_id:
+        if row.is_active!=active:
+            row.is_active=active
+            row.save(update_fields=['is_active'])
             audit(row.organization,request.user,'announcement_status_changed',{'announcement_id':str(row.pk),'is_active':active})
         return Response(announcement_data(row,True))
 

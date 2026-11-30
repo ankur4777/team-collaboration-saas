@@ -53,11 +53,14 @@ class PlanListView(PlatformView):
         rows = SubscriptionPlan.objects.all()
         return Response({'items':PlanSerializer(rows,many=True).data})
 
+    @transaction.atomic
     def post(self, request):
         form = PlanSerializer(data=request.data)
         form.is_valid(raise_exception=True)
         row = save_plan(form)
-        return Response(PlanSerializer(row).data,status=201)
+        result = PlanSerializer(row).data
+        audit(None,request.user,'plan_created',{'plan_id':str(row.pk),'name':row.name,'values':dict(result)})
+        return Response(result,status=201)
 
 
 class PlanDetailView(PlatformView):
@@ -66,7 +69,12 @@ class PlanDetailView(PlatformView):
         row = get_object_or_404(SubscriptionPlan.objects.select_for_update(),pk=plan_id)
         form = PlanSerializer(row,data=request.data,partial=True)
         form.is_valid(raise_exception=True)
-        return Response(PlanSerializer(save_plan(form)).data)
+        before = PlanSerializer(row).data
+        result = PlanSerializer(save_plan(form)).data
+        changes = {key:{'from':before[key],'to':result[key]} for key in result if key!='updated_at' and before[key]!=result[key]}
+        if changes:
+            audit(None,request.user,'plan_updated',{'plan_id':str(row.pk),'name':row.name,'changes':changes})
+        return Response(result)
 
 
 class ApplyPlanInput(serializers.Serializer):

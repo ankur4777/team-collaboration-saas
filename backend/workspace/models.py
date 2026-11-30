@@ -242,7 +242,7 @@ class SupportReply(models.Model):
 
 
 class PlatformAuditEntry(models.Model):
-    organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name='platform_audit_entries')
+    organization = models.ForeignKey(Organization, null=True, blank=True, on_delete=models.PROTECT, related_name='platform_audit_entries')
     actor = models.ForeignKey(User, on_delete=models.PROTECT, related_name='platform_audit_entries')
     action = models.CharField(max_length=40)
     changes = models.JSONField(default=dict)

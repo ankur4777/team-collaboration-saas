@@ -4,7 +4,7 @@ from django.db import transaction
 from rest_framework import serializers
 from rest_framework.response import Response
 from .models import PlatformConfiguration
-from .platform_admin import PlatformView
+from .platform_admin import PlatformView, audit
 
 CURRENCIES = ('INR','CAD','AUD','USD','GBP','EUR')
 
@@ -44,4 +44,9 @@ class PlatformConfigurationView(PlatformView):
         row, _ = PlatformConfiguration.objects.select_for_update().get_or_create(pk=1)
         form = ConfigurationSerializer(row,data=request.data,partial=True)
         form.is_valid(raise_exception=True)
-        return Response(ConfigurationSerializer(form.save()).data)
+        before = ConfigurationSerializer(row).data
+        result = ConfigurationSerializer(form.save()).data
+        changes = {key:{'from':before[key],'to':result[key]} for key in form.validated_data if before[key]!=result[key]}
+        if changes:
+            audit(None,request.user,'platform_settings_updated',changes)
+        return Response(result)
