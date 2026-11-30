@@ -1,0 +1,10 @@
+.workspace-announcements{margin:8px 10px;border:1px solid #e6aeb5;border-radius:8px;padding:8px;color:inherit;font-size:13px;min-width:0}
+.workspace-announcements summary{display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:600;list-style:none}
+.workspace-announcements summary::-webkit-details-marker{display:none}
+.workspace-announcements summary span{flex:1}
+.workspace-announcements summary strong{font-size:11px;border-radius:12px;padding:2px 6px;background:#b42338;color:white}
+.workspace-announcement-body{max-height:300px;overflow:auto;padding-top:6px}
+.workspace-announcement-body article{margin:6px 0;padding:8px;border:1px solid #b7b7b755;border-radius:6px;overflow-wrap:anywhere}
+.workspace-announcement-body article.important{border-left:3px solid #e5484d}
+.workspace-announcement-body small{display:block;opacity:.8}
+.workspace-announcement-body p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}

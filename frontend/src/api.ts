@@ -166,6 +166,11 @@ async function downloadWorkspaceFile(row:WorkspaceFile): Promise<void> {
 }
 
 export type LicenseStatus='unassigned'|'trial'|'active'|'suspended'|'cancelled';
+export interface PlatformAlerts {as_of:string;counts:{expiring:number;expired:number;overdue:number;pending_support:number;high_priority_support:number};expiring:{company_id:string;company:string;ends_on:string}[];expired:{company_id:string;company:string;ends_on:string}[];overdue:{company_id:string;company:string;number:string;currency:string;amount:string;due_on:string}[];support:{id:string;company:string;subject:string;priority:string;status:string}[]}
+export interface AnnouncementInput {organization_id:string|null;title:string;body:string;severity:'info'|'important'}
+export interface WorkspaceAnnouncement {id:string;title:string;body:string;severity:'info'|'important';created_at:string}
+export interface PlatformAnnouncement extends WorkspaceAnnouncement {organization_id:string|null;company:string;is_active:boolean}
+export interface AnnouncementPage {items:PlatformAnnouncement[];total:number;page:number;page_size:number}
 export interface PlatformConfigurationInput {platform_name:string;issuer_name:string;support_email:string;business_website:string;default_currency:string}
 export interface PlatformConfiguration extends PlatformConfigurationInput {effective_issuer_name:string;server_timezone:string;updated_at:string|null}
 export interface SubscriptionPlanInput {name:string;description:string;currency:string;monthly_price:string;yearly_price:string;seat_limit:number|null;storage_limit_mib:number|null;modules:string[];enforce_modules:boolean;is_active:boolean}
@@ -230,6 +235,11 @@ export const api = {
   revokePlatformUserInvitation:(id:string)=>request<void>(`platform/user-invitations/${id}/`,'DELETE'),
   platformUserRole:(id:string,role:'admin'|'member',contact_phone:string)=>request<ProviderMember>(`platform/users/${id}/`,'PATCH',{role,contact_phone}),
   invitePlatformUser:(id:string,email:string,role:'admin'|'member')=>post<{id:string;invitation_sent:boolean}>(`platform/companies/${id}/invite-user/`,{email,role}),
+  platformAlerts:()=>request<PlatformAlerts>('platform/alerts/'),
+  platformAnnouncements:(page=1)=>request<AnnouncementPage>(`platform/announcements/?page=${page}`),
+  publishAnnouncement:(data:AnnouncementInput)=>post<PlatformAnnouncement>('platform/announcements/',data),
+  setAnnouncementActive:(id:string,is_active:boolean)=>request<PlatformAnnouncement>(`platform/announcements/${id}/`,'PATCH',{is_active}),
+  workspaceAnnouncements:(companyId:string)=>request<{items:WorkspaceAnnouncement[];total:number}>(`workspace-announcements/${companyId}/`),
   platformSettings:()=>request<PlatformConfiguration>('platform/settings/'),
   updatePlatformSettings:(data:PlatformConfigurationInput)=>request<PlatformConfiguration>('platform/settings/','PATCH',data),
   subscriptionPlans:()=>request<{items:SubscriptionPlan[]}>('platform/plans/'),

@@ -74,6 +74,20 @@ class Organization(models.Model):
         return self.name
 
 
+class PlatformAnnouncement(models.Model):
+    id = models.UUIDField(primary_key=True, default=make_id, editable=False)
+    organization = models.ForeignKey(Organization, null=True, blank=True, on_delete=models.CASCADE, related_name='platform_announcements')
+    actor = models.ForeignKey(User, on_delete=models.PROTECT, related_name='published_announcements')
+    title = models.CharField(max_length=160)
+    body = models.TextField(max_length=2000)
+    severity = models.CharField(max_length=12, choices=[('info','Information'),('important','Important')], default='info')
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+
+
 class PlatformConfiguration(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     platform_name = models.CharField(max_length=80, default='TeamWorkspace')
