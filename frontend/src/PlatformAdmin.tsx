@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
-import {Building2,Users,ShieldCheck,LogOut,Home,SlidersHorizontal,CalendarClock,Receipt,ChartNoAxesCombined,Headset,Wallet,Menu,X} from 'lucide-react';
+import {Building2,Users,ShieldCheck,LogOut,Home,SlidersHorizontal,CalendarClock,Receipt,ChartNoAxesCombined,Headset,Wallet,Menu,X,Package} from 'lucide-react';
 import {api,type Session,type CompanyLicense,type PlatformCompany,type PlatformAudit,type LicenseStatus} from './api';
 import './PlatformAdmin.css';
 import Brand from './Brand';
@@ -9,6 +9,7 @@ import BillingPanel from './BillingPanel';
 import {CompanyUsagePanel,RevenuePanel} from './ProviderReports';
 import SupportPanel from './SupportPanel';
 import ProviderOverview from './ProviderOverview';
+import SubscriptionPlans from './SubscriptionPlans';
 import CompanyAccessPanel from './CompanyAccessPanel';
 import ModuleAccessEditor,{moduleOptions,modulePolicyChanged,moduleChangeMessage} from './ModuleAccessEditor';
 
@@ -27,8 +28,8 @@ export default function PlatformAdmin({session,onSession}:{session:Session|null;
   {session?<><p role="alert">This is a company workspace account, not a Super Admin account. Sign out and use the account created with createsuperuser.</p><button className="primary-button" disabled={busy} onClick={()=>void logout()}>Sign out</button><a href="/">Return to workspace</a></>:<form onSubmit={login}><label>Administrator email<input type="email" value={email} autoComplete="username" onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" value={password} autoComplete="current-password" onChange={e=>setPassword(e.target.value)} required/></label><button className="primary-button" disabled={busy}>{busy?'Signing in…':'Sign in'}</button><a href="/forgot-password">Forgot password?</a><a href="/">Company workspace sign in</a></form>}</div></main>;
 }
 type EditorTab='profile'|'modules'|'renewal'|'billing'|'usage'|'access'|'audit';
-type Section='overview'|DirectoryMode|'users'|'support'|'revenue';
-const navigation=[{id:'overview',label:'Overview',icon:Home},{id:'companies',label:'Companies',icon:Building2},{id:'users',label:'Users',icon:Users},{id:'modules',label:'Module settings',icon:SlidersHorizontal},{id:'subscriptions',label:'Subscriptions',icon:CalendarClock},{id:'billing',label:'Billing & invoices',icon:Receipt},{id:'usage',label:'Usage analytics',icon:ChartNoAxesCombined},{id:'support',label:'Support tickets',icon:Headset},{id:'revenue',label:'Revenue reports',icon:Wallet}] as const;
+type Section='overview'|DirectoryMode|'users'|'support'|'revenue'|'plans';
+const navigation=[{id:'overview',label:'Overview',icon:Home},{id:'companies',label:'Companies',icon:Building2},{id:'users',label:'Users',icon:Users},{id:'modules',label:'Module settings',icon:SlidersHorizontal},{id:'plans',label:'Subscription plans',icon:Package},{id:'subscriptions',label:'Subscriptions',icon:CalendarClock},{id:'billing',label:'Billing & invoices',icon:Receipt},{id:'usage',label:'Usage analytics',icon:ChartNoAxesCombined},{id:'support',label:'Support tickets',icon:Headset},{id:'revenue',label:'Revenue reports',icon:Wallet}] as const;
 const sectionTabs:Record<DirectoryMode,EditorTab>={companies:'profile',modules:'modules',subscriptions:'renewal',billing:'billing',usage:'usage'};
 
 function Dashboard({session,onLogout}:{session:Session;onLogout:()=>void}){
@@ -45,6 +46,7 @@ function Dashboard({session,onLogout}:{session:Session;onLogout:()=>void}){
     :section==='users'?<UserDirectory key={version}/>
     :section==='support'?<SupportPanel provider/>
     :section==='revenue'?<RevenuePanel/>
+    :section==='plans'?<SubscriptionPlans/>
     :<CompanyDirectory key={section+':'+version} mode={section} onNew={()=>setEditor({company:null,tab:'profile'})} onManage={row=>open(row,sectionTabs[section])}/>}
     </section></main>
     {editor&&<CompanyEditor key={(editor.company?.id||'new')+editor.tab} company={editor.company} initialTab={editor.tab} onClose={()=>{setEditor(null);refresh();}} onSaved={msg=>{setNotice(msg);setEditor(null);refresh();}}/>}

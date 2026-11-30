@@ -166,6 +166,8 @@ async function downloadWorkspaceFile(row:WorkspaceFile): Promise<void> {
 }
 
 export type LicenseStatus='unassigned'|'trial'|'active'|'suspended'|'cancelled';
+export interface SubscriptionPlanInput {name:string;description:string;currency:string;monthly_price:string;yearly_price:string;seat_limit:number|null;storage_limit_mib:number|null;modules:string[];enforce_modules:boolean;is_active:boolean}
+export interface SubscriptionPlan extends SubscriptionPlanInput {id:string;created_at:string;updated_at:string}
 export interface CompanyLicense {contact_email:string;country?:string;country_code?:string;phone?:string;website?:string;tax_number?:string;address?:string;plan:string;status:LicenseStatus;seat_limit:number|null;starts_on:string|null;ends_on:string|null;modules:string[];enforce_modules?:boolean}
 export interface PlatformCompany extends CompanyLicense, SubscriptionTiming {id:string;name:string;slug:string;created_at:string;employee_count:number;seats_remaining?:number|null;team_count:number;owner_emails:string[];owner_names?:string[];pending_owner_email:string|null;effective_status:string;active_admin_count?:number;onboarding_status?:'ready'|'invited'|'needs_admin'}
 export interface PlatformOverview {as_of:string;today:string;renewal_window_days:number;stats:{companies:number;active:number;trial:number;expired:number;scheduled:number;suspended:number;cancelled:number;unassigned:number;expiring:number;memberships:number;online_memberships:number;pending_tickets:number};recent_companies:PlatformCompany[];upcoming_renewals:{id:string;name:string;ends_on:string;days_remaining:number}[]}
@@ -226,6 +228,10 @@ export const api = {
   revokePlatformUserInvitation:(id:string)=>request<void>(`platform/user-invitations/${id}/`,'DELETE'),
   platformUserRole:(id:string,role:'admin'|'member',contact_phone:string)=>request<ProviderMember>(`platform/users/${id}/`,'PATCH',{role,contact_phone}),
   invitePlatformUser:(id:string,email:string,role:'admin'|'member')=>post<{id:string;invitation_sent:boolean}>(`platform/companies/${id}/invite-user/`,{email,role}),
+  subscriptionPlans:()=>request<{items:SubscriptionPlan[]}>('platform/plans/'),
+  createSubscriptionPlan:(data:SubscriptionPlanInput)=>post<SubscriptionPlan>('platform/plans/',data),
+  updateSubscriptionPlan:(id:string,data:Partial<SubscriptionPlanInput>)=>request<SubscriptionPlan>(`platform/plans/${id}/`,'PATCH',data),
+  applySubscriptionPlan:(companyId:string,planId:string,billingCycle:'monthly'|'yearly')=>post<PlatformCompany>(`platform/companies/${companyId}/apply-plan/`,{plan_id:planId,billing_cycle:billingCycle}),
   platformCompany: (id:string) => request<{company:PlatformCompany;audit:PlatformAudit[]}>(`platform/companies/${id}/`),
   createPlatformCompany: (data:CompanyLicense&{name:string;owner_email:string}) => post<{company:PlatformCompany;invitation_sent:boolean}>('platform/companies/',data),
   updatePlatformCompany: (id:string,data:Partial<CompanyLicense>&{name?:string}) => request<PlatformCompany>(`platform/companies/${id}/`,'PATCH',data),

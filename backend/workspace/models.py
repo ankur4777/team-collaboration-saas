@@ -74,6 +74,25 @@ class Organization(models.Model):
         return self.name
 
 
+class SubscriptionPlan(models.Model):
+    id = models.UUIDField(primary_key=True, default=make_id, editable=False)
+    name = models.CharField(max_length=80, unique=True)
+    description = models.CharField(max_length=500, blank=True)
+    currency = models.CharField(max_length=3)
+    monthly_price = models.DecimalField(max_digits=12, decimal_places=2)
+    yearly_price = models.DecimalField(max_digits=12, decimal_places=2)
+    seat_limit = models.PositiveIntegerField(null=True, blank=True)
+    storage_limit_mib = models.PositiveIntegerField(null=True, blank=True)
+    modules = models.JSONField(default=list, blank=True)
+    enforce_modules = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name', 'pk']
+
+
 class CompanyLicense(models.Model):
     class Status(models.TextChoices):
         UNASSIGNED = 'unassigned', 'Unassigned'
