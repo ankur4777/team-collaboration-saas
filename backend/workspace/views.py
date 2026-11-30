@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from .auth_views import auth_payload
 from .seat_limits import seat_available, SEAT_LIMIT_MESSAGE
-from .models import Channel, ChannelReadCursor, PrivateChannelMember, Invitation, MentionNotification, Message, Organization, OrganizationMember, Team, TeamMember, User
+from .models import Channel, ChannelReadCursor, PrivateChannelMember, Invitation, MentionNotification, Message, Organization, OrganizationMember, PrivateAttachment, Team, TeamMember, User
 from .permissions import get_active_membership, require_channel_access, require_team_access, channel_access_filter, channel_joined_at, channel_team_members
 from .notification_events import publish_notification_refresh
 from .mentions import create_mentions
@@ -167,6 +167,21 @@ class TeamDetailView(APIView):
     @transaction.atomic
     def patch(self, request, team_id):
         return update_name(request, locked_team(request, team_id), TeamSerializer, 120)
+
+    @transaction.atomic
+    def delete(self, request, team_id):
+        team = locked_team(request, team_id)
+        if request.data.get('confirm_name') != team.name:
+            raise ValidationError({'confirm_name': 'Confirm the exact team name before deleting it.'})
+        organization_id = team.organization_id
+        recipients = list(team.members.values_list('user_id', flat=True))
+        files = [(row.file.storage, row.file.name)
+                 for row in PrivateAttachment.objects.filter(channel__team=team).only('file')]
+        team.delete()
+        for storage, name in files:
+            transaction.on_commit(lambda storage=storage, name=name: storage.delete(name), robust=True)
+        transaction.on_commit(lambda: publish_notification_refresh(organization_id, recipients))
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class ChannelDetailView(APIView):

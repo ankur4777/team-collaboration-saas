@@ -69,6 +69,24 @@ class DepartmentsView(APIView):
         return Response({'id': str(row.pk), 'name': row.name}, status=201)
 
 
+class DepartmentDetailView(APIView):
+    @transaction.atomic
+    def delete(self, request, department_id):
+        actor = get_active_membership(request)
+        if not is_manager(actor):
+            raise PermissionDenied('Only company admins can delete departments.')
+        department = get_object_or_404(
+            Department.objects.select_for_update(),
+            pk=department_id,
+            organization_id=actor.organization_id,
+        )
+        teams_unassigned = department.teams.count()
+        # Teams survive department removal and appear under Teams (Unassigned).
+        department.teams.update(department=None)
+        department.delete()
+        return Response({'status': 'deleted', 'teams_unassigned': teams_unassigned})
+
+
 class DirectoryTeamView(APIView):
     def patch(self, request, team_id):
         actor = get_active_membership(request)

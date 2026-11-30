@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Hash, Inbox, MessageCircle,
   LayoutGrid, LockKeyhole, LogOut, Mail, Menu, Plus, Send,
-  Settings2, Sparkles, Users, Video, X, CalendarDays, FolderOpen, Search, Ellipsis, Pencil, Archive, ArchiveRestore, Pin, PinOff, Bell, BellOff } from 'lucide-react';
+  Settings2, Sparkles, Users, Video, X, CalendarDays, FolderOpen, Search, Ellipsis, Pencil, Archive, ArchiveRestore, Pin, PinOff, Bell, BellOff, Trash2 } from 'lucide-react';
 import { api, csrf, type Channel, type ChannelMessageCursor, type ChannelNotice, type Member, type Message, type Person, type Session, type Team } from './api';
 import Brand from './Brand';
 import WorkspacePicker from './WorkspacePicker';
@@ -377,6 +377,19 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
       void loadChannelNotices();
     },false);
   }
+  function deleteActiveTeam(){
+    if(!activeTeam||pending)return;
+    const name=activeTeam.name;
+    const typed=window.prompt('Permanently delete team '+name+' and its channels, messages, and files? Type its name to confirm.');
+    if(typed!==name)return;
+    void action(async()=>{
+      await api.deleteTeam(activeTeam.id,name);
+      setTeams(old=>old.filter(row=>row.id!==activeTeam.id));
+      setSelectedTeam(null);setSelectedChannel(null);setChannels([]);setMessages([]);setLoadedChannelId(null);setTeamRoster([]);setTeamMentionPeople([]);
+      setReplyTo(null);setForwardId(null);writeDraft(selectedChannelRef.current,'');
+      await loadTeams();void loadChannelNotices();
+    },false);
+  }
   function renameTeamOrChannel(channel=false){
     if(!activeTeam||pending||(channel&&!activeChannel))return;
     const current=channel?activeChannel!.name:activeTeam.name;
@@ -460,7 +473,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
       <button className="outline-button" onClick={()=>setModal('members')}><Users size={16}/> Manage members</button>
       <button className="primary-button" disabled={Boolean(activeTeam.archived_at)} onClick={()=>setModal('channel')}><Plus size={17}/> New channel</button>
       {(myTeamRole==='owner'||activeOrg?.role==='admin'||myTeamRole==='member')&&<ConversationActions key={'team-menu:'+activeTeam.id} label="Team options">
-        {(myTeamRole==='owner'||activeOrg?.role==='admin')&&<><button type="button" disabled={pending} onClick={()=>renameTeamOrChannel()}><Pencil size={16}/> Rename team</button><button type="button" disabled={pending} onClick={()=>archiveTeamOrChannel()}>{activeTeam.archived_at?<ArchiveRestore size={16}/>:<Archive size={16}/>} {activeTeam.archived_at?'Restore team':'Archive team'}</button></>}
+        {(myTeamRole==='owner'||activeOrg?.role==='admin')&&<><button type="button" disabled={pending} onClick={()=>renameTeamOrChannel()}><Pencil size={16}/> Rename team</button><button type="button" disabled={pending} onClick={()=>archiveTeamOrChannel()}>{activeTeam.archived_at?<ArchiveRestore size={16}/>:<Archive size={16}/>} {activeTeam.archived_at?'Restore team':'Archive team'}</button><button type="button" disabled={pending} onClick={deleteActiveTeam}><Trash2 size={16}/> Delete team</button></>}
         {myTeamRole==='member'&&<button type="button" disabled={pending} onClick={leaveActiveTeam}><LogOut size={16}/> Leave team</button>}
       </ConversationActions>}
     </div></div>
