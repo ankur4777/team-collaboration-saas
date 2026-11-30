@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Phone,Video} from 'lucide-react';
+import {Video} from 'lucide-react';
 import {meetingsApi,type ChatThread,type MeetingRecord} from './api';
 import CallRoom from './CallRoom';
 
@@ -16,5 +16,5 @@ export default function ChatCallControls({chat,userId,onActivity}:{chat:ChatThre
     }catch(reason){if(alive.current)setError(reason instanceof Error?reason.message:'Could not start the call.');}
     finally{lock.current=false;if(alive.current)setBusy(false);}
   }
-  return <div className="chat-call-controls"><button type="button" className="conversation-icon-button" aria-label="Start voice call" title="Voice call" disabled={busy} onClick={()=>void start(false)}><Phone size={18}/></button><button type="button" className="conversation-icon-button" aria-label="Start video call" title="Video call" disabled={busy} onClick={()=>void start(true)}><Video size={18}/></button>{error&&<p className="chat-call-error" role="alert">{error}<button type="button" aria-label="Dismiss call error" onClick={()=>setError('')}>×</button></p>}{room&&<CallRoom meeting={room.meeting} userId={userId} initialVideo={room.video} onLeave={()=>{setRoom(null);onActivity?.();}}/>}</div>;
+  return <div className="chat-call-controls"><button type="button" className="conversation-icon-button" aria-label="Start video call" title="Video call" disabled={busy} onClick={()=>void start(true)}><Video size={18}/></button>{error&&<p className="chat-call-error" role="alert">{error}<button type="button" aria-label="Dismiss call error" onClick={()=>setError('')}>×</button></p>}{room&&<CallRoom meeting={room.meeting} userId={userId} initialVideo={room.video} onLeave={()=>{setRoom(null);onActivity?.();}}/>}</div>;
 }
