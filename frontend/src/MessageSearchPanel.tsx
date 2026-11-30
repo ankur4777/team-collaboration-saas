@@ -68,6 +68,7 @@ export default function MessageSearchPanel({onOpenChat,onOpenChannel}:Props) {
           onChange={e=>{setPhrase(e.target.value);resetResults();}}/>
       </label>
       <label className="message-search-filter">
+        <span className="message-search-visible-label">Search location</span>
         <span className="sr-only">Search location</span>
         <select value={scope} aria-label="Search location" onChange={e=>{setScope(e.target.value as SearchScope);resetResults();}}>
           <option value="all">All messages</option>
