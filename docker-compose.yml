@@ -26,6 +26,7 @@ services:
     build: ./backend
     volumes:
       - attachment_data:/app/private_uploads
+      - backup_data:/app/platform_backups:ro
     restart: unless-stopped
     env_file: .env
     ports:
@@ -34,6 +35,16 @@ services:
       mysql: {condition: service_healthy}
       redis: {condition: service_healthy}
     command: sh -c "python manage.py migrate --noinput && daphne -b 0.0.0.0 -p 8000 config.asgi:application"
+  backup:
+    profiles: ["backup"]
+    build: ./backend
+    env_file: .env
+    volumes:
+      - attachment_data:/app/private_uploads:ro
+      - backup_data:/app/platform_backups
+    depends_on:
+      mysql: {condition: service_healthy}
+    command: ["python", "manage.py", "platform_backup", "--help"]
   frontend:
     build: ./frontend
     restart: unless-stopped
@@ -43,3 +54,4 @@ services:
 volumes:
   attachment_data:
   mysql_data:
+  backup_data:

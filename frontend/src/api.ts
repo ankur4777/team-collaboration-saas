@@ -166,6 +166,8 @@ async function downloadWorkspaceFile(row:WorkspaceFile): Promise<void> {
 }
 
 export type LicenseStatus='unassigned'|'trial'|'active'|'suspended'|'cancelled';
+export interface BackupRecord {id:string;created_at:string;engine:string;status:'complete'|'failed';size_bytes:number;verified_at:string|null}
+export interface BackupDirectory {items:BackupRecord[];total:number;page:number;page_size:number}
 export interface PlatformAuditRow extends PlatformAudit {id:string;company_id:string|null;company:string}
 export interface PlatformAuditPage {items:PlatformAuditRow[];total:number;page:number;page_size:number;actions:string[]}
 export interface PlatformAuditFilters {q:string;company:string;scope:'all'|'company'|'platform';action:string;days:number}
@@ -239,6 +241,7 @@ export const api = {
   revokePlatformUserInvitation:(id:string)=>request<void>(`platform/user-invitations/${id}/`,'DELETE'),
   platformUserRole:(id:string,role:'admin'|'member',contact_phone:string)=>request<ProviderMember>(`platform/users/${id}/`,'PATCH',{role,contact_phone}),
   invitePlatformUser:(id:string,email:string,role:'admin'|'member')=>post<{id:string;invitation_sent:boolean}>(`platform/companies/${id}/invite-user/`,{email,role}),
+  platformBackups:(page=1)=>request<BackupDirectory>(`platform/backups/?page=${page}`),
   platformAudit:(filters:PlatformAuditFilters,page=1)=>request<PlatformAuditPage>(`platform/audit/?${new URLSearchParams({q:filters.q,scope:filters.scope,action:filters.action,days:String(filters.days),page:String(page),...(filters.company?{company:filters.company}:{})})}`),
   exportPlatformAudit:(filters:PlatformAuditFilters)=>request<{items:PlatformAuditRow[];total:number;limit:number}>(`platform/audit/?${new URLSearchParams({q:filters.q,scope:filters.scope,action:filters.action,days:String(filters.days),export:'true',...(filters.company?{company:filters.company}:{})})}`),
   platformSecurity:(days=30,outcome='',page=1)=>request<PlatformSecurityPage>(`platform/security/?${new URLSearchParams({days:String(days),outcome,page:String(page)})}`),
