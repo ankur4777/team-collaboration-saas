@@ -511,7 +511,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
       <aside className="private-chat-list">
         <div className="chat-list-tabs" role="group" aria-label="Browse chats"><button type="button" aria-pressed={listView==='people'} onClick={()=>setListView('people')}><Users size={16}/>Departments</button><button type="button" aria-pressed={listView==='messages'} onClick={()=>setListView('messages')}><MessageCircle size={16}/>Messages</button></div>
         <div className="chat-people-pane" hidden={listView!=='people'}>
-          <ChatDirectory data={directory} loading={directoryLoading} currentUserId={currentUser.id} busy={working} onReload={()=>void loadDirectory()} onStartChat={email=>void openEmployeeChat(email)}/>
+          <ChatDirectory data={directory} loading={directoryLoading} currentUserId={currentUser.id} workspaceId={workspaceId} busy={working} onReload={()=>void loadDirectory()} onStartChat={email=>void openEmployeeChat(email)}/>
         </div>
         <div className="chat-messages-pane" hidden={listView!=='messages'}>
         <div className="chat-list-controls">
