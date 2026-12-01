@@ -5156,7 +5156,6 @@ h4,
 }
 
 /* Workspace accent is selected by a company administrator. */
-<<<<<<< HEAD
 :root {
   --workspace-accent: #f00018;
 }
@@ -5241,24 +5240,17 @@ h4,
   color: #64748b;
   font-variant-numeric: tabular-nums;
 }
-=======
-:root{--workspace-accent:#f00018}
-.primary-button,.send-button,.brand .brand-mark,.sidebar .brand-mark{background:var(--workspace-accent)!important}
-.brand .brand-accent,.sidebar .brand-accent,.eyebrow,.text-link,.settings-card-head>svg{color:var(--workspace-accent)!important}
-.sidebar .nav-item:hover,.sidebar .nav-item.active,.tree-team.selected,.tree-channel.selected,.channel-card.active,.channel-card:hover{background:color-mix(in srgb,var(--workspace-accent) 8%,white)!important;color:var(--workspace-accent)!important}
-.primary-button{box-shadow:0 8px 20px color-mix(in srgb,var(--workspace-accent) 18%,transparent)}
-:where(button,input,select,textarea):focus-visible{outline-color:color-mix(in srgb,var(--workspace-accent) 55%,white)}
-.settings-success{color:var(--workspace-accent);background:color-mix(in srgb,var(--workspace-accent) 8%,white)}
-.settings-option input[type=checkbox]{accent-color:var(--workspace-accent)}
-.theme-settings{max-width:1120px;margin-bottom:20px}
-.theme-palette{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0 16px}
-.theme-swatch{width:34px;height:34px;border:3px solid white;border-radius:50%;background:var(--swatch);box-shadow:0 0 0 1px #d9e0e8;cursor:pointer}
-.theme-swatch.selected{box-shadow:0 0 0 2px var(--swatch)}
-.theme-custom-color{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:12px;font-weight:600;color:#526575}
-.theme-custom-color input[type=color]{width:42px;height:34px;padding:3px;border:1px solid #e2e8f0;border-radius:7px;background:#fff;cursor:pointer}
-.theme-custom-color span{font-size:11px;color:#64748b;font-variant-numeric:tabular-nums}
-
 
 /* Availability label for the disabled email inbox navigation item. */
-.nav-item .coming-soon-label{flex:0 0 auto;margin-left:auto;padding:3px 6px;border-radius:999px;background:#f1f5f9;color:#64748b;font-size:8px;font-weight:700;line-height:1.2;white-space:nowrap}
->>>>>>> 802fba576af0fe4327c6722b8dde22b45d7f3751
+.nav-item .coming-soon-label {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #64748b;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
