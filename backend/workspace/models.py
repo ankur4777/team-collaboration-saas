@@ -74,6 +74,62 @@ class Organization(models.Model):
         return self.name
 
 
+class PlatformLoginEvent(models.Model):
+    id = models.UUIDField(primary_key=True, default=make_id, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='platform_login_events')
+    outcome = models.CharField(max_length=12, choices=[('success','Success'),('failed','Failed')])
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+        indexes = [models.Index(fields=['user','created_at'], name='platform_login_user_date')]
+
+
+class PlatformAnnouncement(models.Model):
+    id = models.UUIDField(primary_key=True, default=make_id, editable=False)
+    organization = models.ForeignKey(Organization, null=True, blank=True, on_delete=models.CASCADE, related_name='platform_announcements')
+    actor = models.ForeignKey(User, on_delete=models.PROTECT, related_name='published_announcements')
+    title = models.CharField(max_length=160)
+    body = models.TextField(max_length=2000)
+    severity = models.CharField(max_length=12, choices=[('info','Information'),('important','Important')], default='info')
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+
+
+class PlatformConfiguration(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    platform_name = models.CharField(max_length=80, default='TeamWorkspace')
+    issuer_name = models.CharField(max_length=140, blank=True)
+    support_email = models.EmailField(blank=True)
+    business_website = models.URLField(max_length=250, blank=True)
+    default_currency = models.CharField(max_length=3, default='CAD')
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class SubscriptionPlan(models.Model):
+    id = models.UUIDField(primary_key=True, default=make_id, editable=False)
+    name = models.CharField(max_length=80, unique=True)
+    description = models.CharField(max_length=500, blank=True)
+    currency = models.CharField(max_length=3)
+    monthly_price = models.DecimalField(max_digits=12, decimal_places=2)
+    yearly_price = models.DecimalField(max_digits=12, decimal_places=2)
+    seat_limit = models.PositiveIntegerField(null=True, blank=True)
+    storage_limit_mib = models.PositiveIntegerField(null=True, blank=True)
+    modules = models.JSONField(default=list, blank=True)
+    enforce_modules = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name', 'pk']
+
+
 class CompanyLicense(models.Model):
     class Status(models.TextChoices):
         UNASSIGNED = 'unassigned', 'Unassigned'
@@ -186,7 +242,7 @@ class SupportReply(models.Model):
 
 
 class PlatformAuditEntry(models.Model):
-    organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name='platform_audit_entries')
+    organization = models.ForeignKey(Organization, null=True, blank=True, on_delete=models.PROTECT, related_name='platform_audit_entries')
     actor = models.ForeignKey(User, on_delete=models.PROTECT, related_name='platform_audit_entries')
     action = models.CharField(max_length=40)
     changes = models.JSONField(default=dict)

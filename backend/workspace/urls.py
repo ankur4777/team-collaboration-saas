@@ -1,5 +1,5 @@
 from django.urls import path
-from . import profile_views
+from . import profile_views, platform_backups
 from . import directory, employee_tasks
 from .call_access import CallTranslateView
 from . import meeting_calls
@@ -10,7 +10,7 @@ from . import message_forwarding
 from . import message_pins
 from . import presence
 from . import conversation_tools
-from . import platform_admin, platform_billing, platform_reports, support, platform_users
+from . import platform_admin, platform_billing, platform_reports, support, platform_users, platform_plans, platform_configuration, platform_notifications, platform_security, platform_audit
 from . import auth_views, views, member_views, chat_views, channel_notifications, account_recovery, settings_views, session_views, message_search, mentions
 
 urlpatterns = [
@@ -30,6 +30,17 @@ urlpatterns = [
     path('platform/user-invitations/<uuid:invitation_id>/', platform_users.PendingUserInvitationDetailView.as_view()),
     path('platform/users/<uuid:member_id>/', platform_users.UserMembershipView.as_view()),
     path('platform/companies/<uuid:company_id>/invite-user/', platform_users.InviteUserView.as_view()),
+    path('platform/backups/', platform_backups.BackupDirectoryView.as_view()),
+    path('platform/audit/', platform_audit.PlatformAuditView.as_view()),
+    path('platform/security/', platform_security.PlatformSecurityView.as_view()),
+    path('platform/alerts/', platform_notifications.AlertsView.as_view()),
+    path('platform/announcements/', platform_notifications.AnnouncementsView.as_view()),
+    path('platform/announcements/<uuid:announcement_id>/', platform_notifications.AnnouncementDetailView.as_view()),
+    path('workspace-announcements/<uuid:company_id>/', platform_notifications.WorkspaceAnnouncementsView.as_view()),
+    path('platform/settings/', platform_configuration.PlatformConfigurationView.as_view()),
+    path('platform/plans/', platform_plans.PlanListView.as_view()),
+    path('platform/plans/<uuid:plan_id>/', platform_plans.PlanDetailView.as_view()),
+    path('platform/companies/<uuid:company_id>/apply-plan/', platform_plans.ApplyPlanView.as_view()),
     path('platform/overview/', platform_reports.PlatformOverviewView.as_view()),
     path('platform/revenue/', platform_reports.RevenueView.as_view()),
     path('platform/companies/<uuid:company_id>/usage/', platform_reports.CompanyUsageView.as_view()),

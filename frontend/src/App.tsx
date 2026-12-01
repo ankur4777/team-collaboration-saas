@@ -12,6 +12,7 @@ import ChatPanel from './ChatPanel';
 import PlatformAdmin from './PlatformAdmin';
 import {showPlatformAdmin} from './adminRouting';
 import SubscriptionBlocked from './SubscriptionBlocked';
+import WorkspaceAnnouncements from './WorkspaceAnnouncements';
 import {SubscriptionSummary} from './SubscriptionSummary';
 import {connectConversationSocket,mergeFreshHistory} from './conversationSocket';
 import {ApiError} from './api';
@@ -452,6 +453,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
 
   return <div className={`app-layout${view==='inbox'?' mail-view':''}`}><aside className={`sidebar ${sidebarOpen?'mobile-visible':''}`}><div className="sidebar-scroll"><div className="sidebar-header"><Brand/><button className="mobile-close icon-button" onClick={()=>setSidebarOpen(false)}><X size={20}/></button></div>
     <WorkspacePicker organizations={session.organizations} activeId={session.active_organization_id} disabled={pending} onSelect={switchOrg}/>
+    {activeOrg&&<WorkspaceAnnouncements key={activeOrg.id+':'+session.user.id} companyId={activeOrg.id}/>}
     {activeOrg?.subscription&&<SubscriptionSummary subscription={activeOrg.subscription} compact onDetails={()=>{setView('settings');setSidebarOpen(false);}}/>}
     <div className="sidebar-title">WORKSPACE</div><nav className="nav-list">{visibleNav.map(item=><button key={item.id} className={`nav-item ${view===item.id?'active':''}`} disabled={item.id==='inbox'} onClick={()=>{if(item.id==='chats'&&view!=='chats')setOpenChatRequest(null);if(item.id==='teams'&&view!=='teams'){setSelectedTeam(null);setSelectedChannel(null);setChannels([]);setChannelJump(null);}setView(item.id);setSidebarOpen(false);}}><item.icon size={18}/><span>{item.label}</span>{!item.ready&&<span className="soon-dot" title="Coming next"/>}</button>)}</nav>
     <button className="nav-item" onClick={()=>{setModal('members');setSidebarOpen(false);}}><Users size={18}/><span>Members</span><span className="count-chip">{members.length}</span></button>

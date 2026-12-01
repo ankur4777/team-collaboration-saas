@@ -21,3 +21,6 @@ qa/
 
 # Private uploaded files must never be committed.
 backend/private_uploads/
+
+# Private backup artifacts
+platform_backups/

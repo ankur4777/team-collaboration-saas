@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
-import {Building2,Users,ShieldCheck,LogOut,Home,SlidersHorizontal,CalendarClock,Receipt,ChartNoAxesCombined,Headset,Wallet,Menu,X} from 'lucide-react';
-import {api,type Session,type CompanyLicense,type PlatformCompany,type PlatformAudit,type LicenseStatus} from './api';
+import {Building2,Users,ShieldCheck,LogOut,Home,SlidersHorizontal,CalendarClock,Receipt,ChartNoAxesCombined,Headset,Wallet,Menu,X,Package,Settings,Bell,ClipboardList,DatabaseBackup} from 'lucide-react';
+import {api,type Session,type CompanyLicense,type PlatformCompany,type PlatformAudit,type LicenseStatus,type PlatformConfiguration} from './api';
 import './PlatformAdmin.css';
 import Brand from './Brand';
 import {CompanyDirectory,UserDirectory,type DirectoryMode} from './ProviderDirectory';
@@ -9,6 +9,12 @@ import BillingPanel from './BillingPanel';
 import {CompanyUsagePanel,RevenuePanel} from './ProviderReports';
 import SupportPanel from './SupportPanel';
 import ProviderOverview from './ProviderOverview';
+import SubscriptionPlans from './SubscriptionPlans';
+import PlatformSettings from './PlatformSettings';
+import PlatformNotifications from './PlatformNotifications';
+import PlatformSecurity from './PlatformSecurity';
+import PlatformAuditLogs from './PlatformAuditLogs';
+import PlatformBackups from './PlatformBackups';
 import CompanyAccessPanel from './CompanyAccessPanel';
 import ModuleAccessEditor,{moduleOptions,modulePolicyChanged,moduleChangeMessage} from './ModuleAccessEditor';
 
@@ -27,30 +33,39 @@ export default function PlatformAdmin({session,onSession}:{session:Session|null;
   {session?<><p role="alert">This is a company workspace account, not a Super Admin account. Sign out and use the account created with createsuperuser.</p><button className="primary-button" disabled={busy} onClick={()=>void logout()}>Sign out</button><a href="/">Return to workspace</a></>:<form onSubmit={login}><label>Administrator email<input type="email" value={email} autoComplete="username" onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" value={password} autoComplete="current-password" onChange={e=>setPassword(e.target.value)} required/></label><button className="primary-button" disabled={busy}>{busy?'Signing in…':'Sign in'}</button><a href="/forgot-password">Forgot password?</a><a href="/">Company workspace sign in</a></form>}</div></main>;
 }
 type EditorTab='profile'|'modules'|'renewal'|'billing'|'usage'|'access'|'audit';
-type Section='overview'|DirectoryMode|'users'|'support'|'revenue';
-const navigation=[{id:'overview',label:'Overview',icon:Home},{id:'companies',label:'Companies',icon:Building2},{id:'users',label:'Users',icon:Users},{id:'modules',label:'Module settings',icon:SlidersHorizontal},{id:'subscriptions',label:'Subscriptions',icon:CalendarClock},{id:'billing',label:'Billing & invoices',icon:Receipt},{id:'usage',label:'Usage analytics',icon:ChartNoAxesCombined},{id:'support',label:'Support tickets',icon:Headset},{id:'revenue',label:'Revenue reports',icon:Wallet}] as const;
+type Section='overview'|DirectoryMode|'users'|'support'|'revenue'|'plans'|'settings'|'notifications'|'security'|'audit'|'backups';
+const navigation=[{id:'overview',label:'Overview',icon:Home},{id:'companies',label:'Companies',icon:Building2},{id:'users',label:'Users',icon:Users},{id:'modules',label:'Module settings',icon:SlidersHorizontal},{id:'plans',label:'Subscription plans',icon:Package},{id:'subscriptions',label:'Subscriptions',icon:CalendarClock},{id:'billing',label:'Billing & invoices',icon:Receipt},{id:'usage',label:'Usage analytics',icon:ChartNoAxesCombined},{id:'support',label:'Support tickets',icon:Headset},{id:'revenue',label:'Revenue reports',icon:Wallet},{id:'notifications',label:'Notifications',icon:Bell},{id:'security',label:'Security management',icon:ShieldCheck},{id:'audit',label:'Audit logs',icon:ClipboardList},{id:'backups',label:'Backup & recovery',icon:DatabaseBackup},{id:'settings',label:'Platform settings',icon:Settings}] as const;
 const sectionTabs:Record<DirectoryMode,EditorTab>={companies:'profile',modules:'modules',subscriptions:'renewal',billing:'billing',usage:'usage'};
 
 function Dashboard({session,onLogout}:{session:Session;onLogout:()=>void}){
   const [section,setSection]=useState<Section>('overview'),[mobile,setMobile]=useState(false),[version,setVersion]=useState(0);
   const [editor,setEditor]=useState<{company:PlatformCompany|null;tab:EditorTab}|null>(null),[notice,setNotice]=useState('');
+  const [configuration,setConfiguration]=useState<PlatformConfiguration|null>(null);
+  useEffect(()=>{let active=true;api.platformSettings().then(r=>{if(active)setConfiguration(r);}).catch(()=>{});return()=>{active=false;};},[]);
+  const defaultCurrency=configuration?.default_currency||'CAD';
   const refresh=()=>setVersion(v=>v+1);
   const current=navigation.find(n=>n.id===section)!;
   const open=(company:PlatformCompany,tab:EditorTab)=>{setNotice('');setEditor({company,tab});};
   return <div className="pa-layout pa-admin-shell">
-    <header className="pa-global-header"><div className="pa-global-brand"><button className="pa-mobile-menu" aria-label="Toggle navigation" onClick={()=>setMobile(v=>!v)}>{mobile?<X size={20}/>:<Menu size={20}/>}</button><strong>Admin Workspace</strong><Brand/></div><div className="pa-global-user"><span>{session.user.full_name}</span><span className="pa-avatar" aria-label="Platform administrator">{session.user.full_name.split(/\s+/).slice(0,2).map(s=>s[0]?.toUpperCase()).join('')||'SA'}</span><button type="button" className="outline-button" onClick={onLogout}><LogOut size={15}/> Sign out</button></div></header>
-    <aside className={'pa-sidebar '+(mobile?'mobile-open':'')}><nav className="pa-section-nav" aria-label="Provider navigation">{navigation.map(item=><button key={item.id} type="button" className={'pa-nav '+(section===item.id?'selected':'')} aria-current={section===item.id?'page':undefined} onClick={()=>{setSection(item.id);setNotice('');setMobile(false);}}><item.icon size={18}/>{item.label}</button>)}</nav><div className="pa-sidebar-note"><span>Powered by</span><strong className="pa-powered-brand">SHABDD <b>TECHNOLOGY</b></strong><small>TeamWorkspace · Provider console</small><small>Private tenant content is not accessible here.</small></div></aside>
+    <header className="pa-global-header"><div className="pa-global-brand"><button className="pa-mobile-menu" aria-label="Toggle navigation" onClick={()=>setMobile(v=>!v)}>{mobile?<X size={20}/>:<Menu size={20}/>}</button><strong>Admin Workspace</strong><Brand name={configuration?.platform_name}/></div><div className="pa-global-user"><span>{session.user.full_name}</span><span className="pa-avatar" aria-label="Platform administrator">{session.user.full_name.split(/\s+/).slice(0,2).map(s=>s[0]?.toUpperCase()).join('')||'SA'}</span><button type="button" className="outline-button" onClick={onLogout}><LogOut size={15}/> Sign out</button></div></header>
+    <aside className={'pa-sidebar '+(mobile?'mobile-open':'')}><nav className="pa-section-nav" aria-label="Provider navigation">{navigation.map(item=><button key={item.id} type="button" className={'pa-nav '+(section===item.id?'selected':'')} aria-current={section===item.id?'page':undefined} onClick={()=>{setSection(item.id);setNotice('');setMobile(false);}}><item.icon size={18}/>{item.label}</button>)}</nav><div className="pa-sidebar-note"><span>Powered by</span><strong className="pa-powered-brand">SHABDD <b>TECHNOLOGY</b></strong><small>{configuration?.platform_name||'TeamWorkspace'} · Provider console</small><small>Private tenant content is not accessible here.</small></div></aside>
     <main className="pa-main"><section className="pa-content"><div className="pa-breadcrumb">Administration <span>›</span> {current.label}</div>{notice&&<p role="status" className="pa-info">{notice}</p>}
     {section==='overview'?<ProviderOverview key={version} onNavigate={setSection} onNew={()=>{setSection('companies');setEditor({company:null,tab:'profile'});}} onManage={row=>open(row,'profile')} onRenewals={()=>setSection('subscriptions')}/>
     :section==='users'?<UserDirectory key={version}/>
     :section==='support'?<SupportPanel provider/>
     :section==='revenue'?<RevenuePanel/>
+    :section==='plans'?<SubscriptionPlans defaultCurrency={defaultCurrency}/>
+    :section==='settings'?<PlatformSettings onSaved={setConfiguration}/>
+    :section==='notifications'?<PlatformNotifications onNavigate={setSection}/>
+    :section==='security'?<PlatformSecurity/>
+    :section==='audit'?<PlatformAuditLogs/>
+    :section==='backups'?<PlatformBackups/>
     :<CompanyDirectory key={section+':'+version} mode={section} onNew={()=>setEditor({company:null,tab:'profile'})} onManage={row=>open(row,sectionTabs[section])}/>}
     </section></main>
-    {editor&&<CompanyEditor key={(editor.company?.id||'new')+editor.tab} company={editor.company} initialTab={editor.tab} onClose={()=>{setEditor(null);refresh();}} onSaved={msg=>{setNotice(msg);setEditor(null);refresh();}}/>}
+    {editor&&<CompanyEditor key={(editor.company?.id||'new')+editor.tab} company={editor.company} initialTab={editor.tab} defaultCurrency={defaultCurrency} onClose={()=>{setEditor(null);refresh();}} onSaved={msg=>{setNotice(msg);setEditor(null);refresh();}}/>}
   </div>;
 }
-function CompanyEditor({company,initialTab,onClose,onSaved}:{company:PlatformCompany|null;initialTab:EditorTab;onClose:()=>void;onSaved:(msg:string)=>void}){
+function CompanyEditor({company,initialTab,defaultCurrency,onClose,onSaved}:{company:PlatformCompany|null;initialTab:EditorTab;defaultCurrency:string;onClose:()=>void;onSaved:(msg:string)=>void}){
   const [tab,setTab]=useState<EditorTab>(initialTab);
   const [values,setValues]=useState<CompanyLicense>(()=>company?{contact_email:company.contact_email,country:company.country||'',country_code:company.country_code||'',phone:company.phone||'',website:company.website||'',tax_number:company.tax_number||'',address:company.address||'',plan:company.plan,status:company.status,seat_limit:company.seat_limit,starts_on:company.starts_on,ends_on:company.ends_on,modules:company.modules,enforce_modules:company.enforce_modules??false}:fresh());
   const [name,setName]=useState(company?.name||''),[owner,setOwner]=useState(company?.pending_owner_email||company?.contact_email||''),[audit,setAudit]=useState<PlatformAudit[]>([]),[auditError,setAuditError]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -68,5 +83,5 @@ function CompanyEditor({company,initialTab,onClose,onSaved}:{company:PlatformCom
   <div className="pa-fields"><label>Plan name<input maxLength={80} placeholder="e.g. Business" value={values.plan} onChange={e=>update('plan',e.target.value)}/></label><label>License status<select value={values.status} onChange={e=>update('status',e.target.value as LicenseStatus)}>{statuses.map(s=><option key={s} value={s}>{title(s)}</option>)}</select></label><label>Allocated seats<input type="number" min={Math.max(1,company?.employee_count??0)} max={1000000} value={values.seat_limit??''} onChange={e=>update('seat_limit',e.target.value?Number(e.target.value):null)}/><small>Includes administrators and all employees. Leave blank for unlimited.</small></label><label>Start date<input type="date" value={values.starts_on||''} onChange={e=>update('starts_on',e.target.value||null)}/></label><label>End date<input type="date" min={values.starts_on||undefined} value={values.ends_on||''} onChange={e=>update('ends_on',e.target.value||null)}/></label></div></>}
   {(!company||tab==='modules')&&<ModuleAccessEditor value={values} disabled={busy} onChange={policy=>setValues(old=>({...old,...policy}))}/>}
   <button type="submit" className="primary-button" disabled={busy||Boolean(company&&tab==='modules'&&!modulePolicyChanged(company,values))}>{busy?'Saving…':company?(tab==='modules'?'Save module permissions':'Save changes'):'Create company & invite administrator'}</button></form>}
-  {company&&tab==='renewal'&&<RenewalPanel company={company} busy={busy} onRenewed={msg=>onSaved(msg)}/>}{company&&tab==='billing'&&<BillingPanel companyId={company.id} onChanged={loadAudit}/>} {company&&tab==='usage'&&<CompanyUsagePanel companyId={company.id}/>} {company&&tab==='access'&&<CompanyAccessPanel company={company} onChanged={()=>{loadAudit();}}/>}{company&&tab==='audit'&&<section><h3>Recent administrative activity</h3>{auditError&&<p role="alert">{auditError}</p>}{!audit.length&&!auditError&&<p>No recorded changes yet.</p>}{audit.map((row,i)=><div className="pa-audit" key={row.created_at+i}><strong>{row.action.replace(/_/g,' ')}</strong><small>{row.actor} · {new Date(row.created_at).toLocaleString()}</small><small>Fields: {Object.keys(row.changes).join(', ')||'—'}</small></div>)}</section>}</section></div>;
+  {company&&tab==='renewal'&&<RenewalPanel company={company} busy={busy} onRenewed={msg=>onSaved(msg)}/>}{company&&tab==='billing'&&<BillingPanel companyId={company.id} defaultCurrency={defaultCurrency} onChanged={loadAudit}/>} {company&&tab==='usage'&&<CompanyUsagePanel companyId={company.id}/>} {company&&tab==='access'&&<CompanyAccessPanel company={company} onChanged={()=>{loadAudit();}}/>}{company&&tab==='audit'&&<section><h3>Recent administrative activity</h3>{auditError&&<p role="alert">{auditError}</p>}{!audit.length&&!auditError&&<p>No recorded changes yet.</p>}{audit.map((row,i)=><div className="pa-audit" key={row.created_at+i}><strong>{row.action.replace(/_/g,' ')}</strong><small>{row.actor} · {new Date(row.created_at).toLocaleString()}</small><small>Fields: {Object.keys(row.changes).join(', ')||'—'}</small></div>)}</section>}</section></div>;
 }
