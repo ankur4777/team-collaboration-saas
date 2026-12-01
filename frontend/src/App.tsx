@@ -176,6 +176,12 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const selectedChannelRef = useRef(selectedChannel);
   selectedChannelRef.current = selectedChannel;
   const activeOrg = session.organizations.find(o=>o.id===session.active_organization_id);
+  useEffect(()=>{
+    let active=true;
+    if(!session.active_organization_id){document.documentElement.style.setProperty('--workspace-accent','#f00018');return;}
+    void api.organizationTheme().then(theme=>{if(active)document.documentElement.style.setProperty('--workspace-accent',theme.primary_color);}).catch(()=>{});
+    return()=>{active=false;document.documentElement.style.setProperty('--workspace-accent','#f00018');};
+  },[session.active_organization_id]);
   const activeTeam = teams.find(t=>t.id===selectedTeam);
   const activeChannel = channels.find(c=>c.id===selectedChannel);
   const channelReadOnly=Boolean(activeTeam?.archived_at||activeChannel?.archived_at);
@@ -514,7 +520,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
    :view==='inbox' ? <EmailPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} user={session.user}/>
    :view==='files' ? <SharedFilesPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id}/>
    :view==='meetings'||view==='calendar' ? <MeetingsPanel key={(session.active_organization_id||'none')+view} workspaceId={session.active_organization_id} userId={session.user.id} members={members} teams={teams} calendar={view==='calendar'} callsEnabled={meetingsEnabled} requestedMeeting={openMeetingRequest} onChanged={()=>setNotificationRefresh(v=>v+1)}/>
-   :view==='settings' ? <SettingsPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} workspaceName={activeOrg?.name||'your workspace'} subscription={activeOrg?.subscription} user={session.user} onPreferencesSaved={()=>setNotificationRefresh(v=>v+1)}/>
+   :view==='settings' ? <SettingsPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} workspaceName={activeOrg?.name||'your workspace'} subscription={activeOrg?.subscription} user={session.user} canManageTheme={activeOrg?.role==='admin'} onPreferencesSaved={()=>setNotificationRefresh(v=>v+1)}/>
    :view==='search' ? <MessageSearchPanel key={session.active_organization_id||'none'}
         onOpenChat={(id,messageId)=>{setOpenChatRequest({id,messageId,nonce:Date.now()});setView('chats');setSidebarOpen(false);}}
         onOpenChannel={(teamId,channelId,messageId)=>openChannel(teamId,channelId,messageId)}/>

@@ -2,6 +2,7 @@ export interface Presence { user_id:string; online:boolean; last_seen_at:string|
 export type PresenceMap = Record<string,Presence>;
 export interface Person { id: string; email: string; full_name: string; email_verified: boolean; is_platform_admin?: boolean; avatar_url?:string|null }
 export interface NotificationPreferences { direct_chats: boolean; group_chats: boolean; team_channels: boolean }
+export interface OrganizationTheme { primary_color:string }
 export interface AccountDeviceSession {
   id:string; user_agent:string; ip_address:string|null;
   created_at:string; last_seen_at:string; current:boolean;
@@ -297,6 +298,8 @@ export const api = {
   notificationPreferences: () => request<NotificationPreferences>('notification-preferences/'),
   saveNotificationPreferences: (values:Partial<NotificationPreferences>) =>
     request<NotificationPreferences>('notification-preferences/','PATCH',values),
+  organizationTheme: () => request<OrganizationTheme>('organization-theme/'),
+  saveOrganizationTheme: (primary_color:string) => request<OrganizationTheme>('organization-theme/','PATCH',{primary_color}),
   logout: async () => { await post('auth/logout/', {}); await csrf(); },
   activate: (id: string) => post<Session>(`organizations/${id}/activate/`, {}),
   members: (id:string) => request<Member[]>(`organizations/${id}/members/`),
