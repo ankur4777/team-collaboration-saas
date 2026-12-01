@@ -80,6 +80,7 @@ urlpatterns = [
     path('auth/sessions/sign-out-others/', session_views.SignOutOtherDevicesView.as_view()),
     path('auth/sessions/<uuid:session_id>/', session_views.AccountSessionDetailView.as_view()),
     path('notification-preferences/', settings_views.NotificationPreferencesView.as_view()),
+    path('organization-theme/', settings_views.OrganizationThemeView.as_view()),
     path('mentions/', mentions.MentionsView.as_view()),
     path('mentions/<uuid:mention_id>/read/', mentions.MentionReadView.as_view()),
     path('auth/verify-email/', account_recovery.verify_email),

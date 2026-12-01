@@ -272,6 +272,13 @@ class OrganizationMember(models.Model):
         constraints = [models.UniqueConstraint(fields=['organization', 'user'], name='uq_organization_user')]
 
 
+class OrganizationTheme(models.Model):
+    """Brand colors selected by an organization administrator."""
+    organization = models.OneToOneField(Organization, on_delete=models.CASCADE, related_name='theme')
+    primary_color = models.CharField(max_length=7, default='#f00018')
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class Invitation(models.Model):
     id = models.UUIDField(primary_key=True, default=make_id, editable=False)
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='invitations')

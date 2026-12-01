@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Bell, CheckCircle2, KeyRound, LockKeyhole, MailCheck, ShieldCheck, Laptop, RefreshCw } from 'lucide-react';
+import { useEffect, useState, type FormEvent, type CSSProperties } from 'react';
+import { Bell, CheckCircle2, KeyRound, LockKeyhole, MailCheck, ShieldCheck, Laptop, RefreshCw, Palette } from 'lucide-react';
 import { api, type AccountDeviceSession, type NotificationPreferences, type Person, type SubscriptionAccess } from './api';
 
 import {SubscriptionSummary} from './SubscriptionSummary';
@@ -18,6 +18,7 @@ interface Props{
   subscription?:SubscriptionAccess;
   user:Person;
   onPreferencesSaved:()=>void;
+  canManageTheme:boolean;
 }
 function errorText(err:unknown) {return err instanceof Error?err.message:'Something went wrong';}
 function deviceName(agent:string){
@@ -27,7 +28,7 @@ function deviceName(agent:string){
 }
 function dateTime(value:string){return new Date(value).toLocaleString();}
 
-export default function SettingsPanel({workspaceId,workspaceName,subscription,user,onPreferencesSaved}:Props){
+export default function SettingsPanel({workspaceId,workspaceName,subscription,user,onPreferencesSaved,canManageTheme}:Props){
   const [prefs,setPrefs]=useState<NotificationPreferences>(initialPrefs);
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
@@ -46,6 +47,25 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
   const [deviceBusy,setDeviceBusy]=useState<string|null>(null);
   const [deviceMessage,setDeviceMessage]=useState('');
   const [deviceError,setDeviceError]=useState('');
+  const [themeColor,setThemeColor]=useState('#f00018');
+  const [themeSaving,setThemeSaving]=useState(false);
+  const [themeMessage,setThemeMessage]=useState('');
+  const [themeError,setThemeError]=useState('');
+
+  useEffect(()=>{
+    let active=true;
+    if(!workspaceId)return()=>{active=false;};
+    void api.organizationTheme().then(theme=>{if(active){setThemeColor(theme.primary_color);document.documentElement.style.setProperty('--workspace-accent',theme.primary_color);}}).catch(()=>{});
+    return()=>{active=false;};
+  },[workspaceId]);
+
+  async function saveTheme(e:FormEvent){
+    e.preventDefault();if(themeSaving)return;
+    setThemeSaving(true);setThemeError('');setThemeMessage('');
+    try{const result=await api.saveOrganizationTheme(themeColor);setThemeColor(result.primary_color);document.documentElement.style.setProperty('--workspace-accent',result.primary_color);setThemeMessage('Company colors saved for this workspace.');}
+    catch(e){setThemeError(errorText(e));}
+    finally{setThemeSaving(false);}
+  }
 
   useEffect(()=>{
     let active=true;
@@ -127,6 +147,17 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
     <div className="settings-title"><div className="eyebrow">WORKSPACE / SETTINGS</div><h1>Account & notifications</h1>
       <p>Manage your personal security and notification choices for {workspaceName}.</p></div>
     {subscription&&<SubscriptionSummary subscription={subscription}/>}
+    {canManageTheme&&<section className="settings-card theme-settings">
+      <div className="settings-card-head"><Palette size={19}/><div><h2>Company color palette</h2><p>Choose the main accent color for {workspaceName}. It will appear across this workspace for all members.</p></div></div>
+      <form onSubmit={saveTheme}>
+        <div className="theme-palette" aria-label="Choose a company color">
+          {[['#f00018','Red'],['#2563eb','Blue'],['#7c3aed','Violet'],['#059669','Green'],['#ea580c','Orange'],['#0f766e','Teal']].map(([color,label])=><button key={color} type="button" className={`theme-swatch${themeColor===color?' selected':''}`} style={{'--swatch':color} as CSSProperties} aria-label={`${label} color`} aria-pressed={themeColor===color} onClick={()=>{setThemeColor(color);setThemeMessage('');}}/>)}
+        </div>
+        <label className="theme-custom-color">Custom color<input type="color" value={themeColor} onChange={e=>{setThemeColor(e.target.value);setThemeMessage('');}}/><span>{themeColor.toUpperCase()}</span></label>
+        {themeError&&<p className="settings-error" role="alert">{themeError}</p>}{themeMessage&&<p className="settings-success" role="status">{themeMessage}</p>}
+        <button type="submit" className="primary-button" disabled={themeSaving}>{themeSaving?'Saving…':'Save company colors'}</button>
+      </form>
+    </section>}
     {workspaceId&&<section className="settings-card support-settings"><SupportPanel key={workspaceId} provider={false}/></section>}
     <div className="settings-layout">
       <section className="settings-card">

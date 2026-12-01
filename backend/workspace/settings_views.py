@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .auth_views import bad, json_body
-from .models import NotificationPreference
+from .models import NotificationPreference, OrganizationMember, OrganizationTheme
 from .permissions import get_active_membership
 
 
@@ -53,6 +53,30 @@ class NotificationPreferencesView(APIView):
             record.save(update_fields=[*payload.keys(), 'updated_at'])
             values = {field: getattr(record, field) for field in PREFERENCE_FIELDS}
         return Response(values)
+
+
+class OrganizationThemeView(APIView):
+    """Read company branding; only company admins may change it."""
+
+    def get(self, request):
+        membership = get_active_membership(request)
+        theme = OrganizationTheme.objects.filter(organization_id=membership.organization_id).first()
+        return Response({'primary_color': theme.primary_color if theme else '#f00018'})
+
+    def patch(self, request):
+        membership = get_active_membership(request)
+        if membership.role != OrganizationMember.Role.ADMIN:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied('Only company admins can change workspace colors.')
+        color = request.data.get('primary_color') if isinstance(request.data, dict) else None
+        import re
+        if not isinstance(color, str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', color):
+            raise ValidationError({'primary_color': 'Enter a valid six-digit hex color.'})
+        theme, _ = OrganizationTheme.objects.update_or_create(
+            organization_id=membership.organization_id,
+            defaults={'primary_color': color.lower()},
+        )
+        return Response({'primary_color': theme.primary_color})
 
 
 @require_http_methods(['POST'])
