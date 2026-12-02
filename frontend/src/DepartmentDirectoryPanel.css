@@ -1,0 +1,23 @@
+.department-directory-page{box-sizing:border-box;flex:1;min-height:0;overflow:auto;padding:clamp(20px,3vw,36px);background:#f8fafc;color:#18283b}
+.department-page-heading{display:flex;align-items:center;gap:14px;max-width:1120px;margin:0 auto 22px}
+.department-page-mark{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:13px;background:#fff0f2;color:var(--workspace-accent,#e60019)}
+.department-page-heading>div:nth-child(2){min-width:0;flex:1}
+.department-page-heading .eyebrow{margin-bottom:5px;font-size:10px;letter-spacing:.12em}
+.department-page-heading h1{margin:0;color:#17283b;font-size:25px;letter-spacing:-.03em}
+.department-page-heading p{margin:5px 0 0;color:#74839a;font-size:12px;line-height:1.5}
+.department-refresh{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.department-directory-card{box-sizing:border-box;width:min(100%,1120px);margin:0 auto;padding:20px 22px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 8px 24px #16263808}
+.department-card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:14px;border-bottom:1px solid #edf1f5}
+.department-card-heading h2{display:flex;align-items:center;gap:8px;margin:0;color:#18283b;font-size:14px}
+.department-card-heading h2 svg{color:var(--workspace-accent,#e60019)}
+.department-card-heading p{margin:6px 0 0;color:#74839a;font-size:11px;line-height:1.5}
+.department-card-heading>span{padding:5px 8px;border-radius:999px;background:#f1f5f9;color:#64748b;font-size:10px;white-space:nowrap}
+.department-directory-card .org-directory{padding:14px 0 0;margin:0;border:0}
+.department-directory-card .org-directory-heading{justify-content:flex-start;gap:8px;color:#64748b}
+.department-directory-card .org-directory-heading p{margin-right:auto}
+.department-directory-card .org-directory-department{padding:12px 10px;border:1px solid transparent;font-size:13px}
+.department-directory-card .org-directory-department:hover,.department-directory-card .org-directory-team:hover,.department-directory-card .org-directory-member:hover{background:#fff5f6;color:var(--workspace-accent,#e60019)}
+.department-directory-card .org-directory-teams{margin-left:16px;padding-left:14px}
+.department-directory-card .org-directory-members{padding-left:14px}
+.department-page-error{width:min(100%,1120px);box-sizing:border-box;margin:0 auto 14px;padding:11px 13px;border:1px solid #fecaca;border-radius:9px;background:#fff1f2;color:#b42318;font-size:12px}
+@media(max-width:600px){.department-directory-page{padding:18px 14px}.department-page-heading{align-items:flex-start;flex-wrap:wrap}.department-page-mark{width:40px;height:40px;flex-basis:40px}.department-page-heading h1{font-size:22px}.department-refresh{margin-left:54px}.department-directory-card{padding:15px 13px}.department-card-heading{flex-direction:column;gap:8px}}
