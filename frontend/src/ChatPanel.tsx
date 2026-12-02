@@ -506,7 +506,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
       <button className="outline-button" type="button" aria-pressed={section==='tasks'} onClick={()=>setSection('tasks')}><CheckSquare size={16}/>Tasks</button>
     </div>
     {error && <div className="chat-alert" role="alert">{error}<button type="button" onClick={() => setError('')} aria-label="Dismiss error"><X size={16}/></button></div>}
-    {section==='tasks'?<div className="org-chat-tasks"><TasksPanel key={workspaceId||'none'} workspaceId={workspaceId}/></div>:<div className="private-chat-layout">
+    {section==='tasks'?<div className="org-chat-tasks"><TasksPanel key={workspaceId||'none'} workspaceId={workspaceId} currentUserId={currentUser.id}/></div>:<div className="private-chat-layout">
       <aside className="private-chat-list">
         <div className="chat-messages-pane">
         <div className="chat-list-controls">
