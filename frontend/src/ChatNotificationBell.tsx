@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AtSign, Bell, Hash, Mail, MessageCircle, Video, X } from 'lucide-react';
-import { api, meetingsApi, type MeetingNotice, type ChannelNotice, type ChatThread, type MentionNotification, type NotificationPreferences } from './api';
+import { api, meetingsApi, type MeetingNotice, type ChannelNotice, type ChatThread, type MentionNotification, type NotificationPreferences, type EmployeeTask } from './api';
 
 interface Props {
   workspaceId: string|null;
@@ -10,16 +10,19 @@ interface Props {
   onOpenMeeting?: (meetingId:string)=>void;
   onOpenChat: (chatId:string)=>void;
   onOpenChannel: (teamId:string, channelId:string)=>void;
+  onOpenTasks?: ()=>void;
   refreshVersion?: number;
   onRealtimeNotification?: ()=>void;
 }
+
+type TaskNotice={task:EmployeeTask;kind:'assigned'|'viewed'};
 
 function chatTitle(thread:ChatThread,userId:string) {
   if (thread.kind === 'group') return thread.title;
   return thread.participants.find(p=>p.user.id!==userId)?.user.full_name || 'Direct chat';
 }
 
-export default function ChatNotificationBell({workspaceId,enabledModules,userId,emailVerified,onOpenMeeting,onOpenChat,onOpenChannel,onRealtimeNotification,refreshVersion=0}:Props) {
+export default function ChatNotificationBell({workspaceId,enabledModules,userId,emailVerified,onOpenMeeting,onOpenChat,onOpenChannel,onOpenTasks,onRealtimeNotification,refreshVersion=0}:Props) {
   const chatsEnabled=!enabledModules||enabledModules.includes('chats');
   const teamsEnabled=!enabledModules||enabledModules.includes('teams');
   const schedulingEnabled=!enabledModules||enabledModules.includes('meetings')||enabledModules.includes('calendar');
@@ -27,6 +30,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
   const [threads,setThreads] = useState<ChatThread[]>([]);
   const [channels,setChannels] = useState<ChannelNotice[]>([]);
   const [mentions,setMentions] = useState<MentionNotification[]>([]);
+  const [tasks,setTasks] = useState<EmployeeTask[]>([]);
   const [preferences,setPreferences] = useState<NotificationPreferences>({direct_chats:true,group_chats:true,team_channels:true});
   const [open,setOpen] = useState(false);
   const [sendingVerification,setSendingVerification] = useState(false);
@@ -52,14 +56,15 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
   latestId.current = workspaceId;
 
   const refresh = useCallback(async()=>{
-    if(!workspaceId){setThreads([]);setChannels([]);setMentions([]);setMeetings([]);return;}
+    if(!workspaceId){setThreads([]);setChannels([]);setMentions([]);setMeetings([]);setTasks([]);return;}
     try{
-      const [chatRows,channelRows,settings,mentionRows,meetingRows] = await Promise.all([chatsEnabled?api.chats():Promise.resolve([]),teamsEnabled?api.channelNotifications():Promise.resolve([]),api.notificationPreferences(),api.mentionNotifications(),schedulingEnabled?meetingsApi.notifications():Promise.resolve({results:[]})]);
+      const [chatRows,channelRows,settings,mentionRows,meetingRows,taskRows] = await Promise.all([chatsEnabled?api.chats():Promise.resolve([]),teamsEnabled?api.channelNotifications():Promise.resolve([]),api.notificationPreferences(),api.mentionNotifications(),schedulingEnabled?meetingsApi.notifications():Promise.resolve({results:[]}),chatsEnabled?api.employeeTasks('','all').then(data=>data.results).catch(()=>[]):Promise.resolve([])]);
       if(latestId.current!==workspaceId)return;
       setThreads(chatRows);
       setChannels(channelRows);
       setMentions(mentionRows.results);
       setMeetings(meetingRows.results);
+      setTasks(taskRows);
       setPreferences(settings);
       setError('');
     }catch(e){
@@ -72,6 +77,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
     setThreads([]);
     setChannels([]);
     setMentions([]);
+    setTasks([]);
     setPreferences({direct_chats:true,group_chats:true,team_channels:true});
     setOpen(false);
     void refresh();
@@ -131,8 +137,20 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
     m.kind==='channel'?preferences.team_channels:
     m.chat_kind==='group'?preferences.group_chats:preferences.direct_chats
   ));
+  const taskNotifications:TaskNotice[]=[];
+  for(const task of tasks){
+    if(task.assignee.id===userId&&task.assigned_by.id!==userId&&!task.assignment_dismissed_at)taskNotifications.push({task,kind:'assigned'});
+    if(task.assigned_by.id===userId&&task.assignee.id!==userId&&task.seen_at&&!task.seen_notification_dismissed_at)taskNotifications.push({task,kind:'viewed'});
+  }
   const unreadCount=unreadChats.reduce((sum,t)=>sum+t.unread_count,0)
-    +unreadChannels.reduce((sum,c)=>sum+c.unread_count,0) + unreadMentions.length + meetings.length + (emailVerified?0:1);
+    +unreadChannels.reduce((sum,c)=>sum+c.unread_count,0) + unreadMentions.length + meetings.length + taskNotifications.length + (emailVerified?0:1);
+  async function openTaskNotification(notice:TaskNotice) {
+    setOpen(false);
+    try{await api.dismissEmployeeTaskNotification(notice.task.id,notice.kind);}catch{/* The task page and popup can still be opened if acknowledgement fails. */}
+    void refresh();
+    onOpenTasks?.();
+  }
+
   async function openMention(mention:MentionNotification) {
     setOpen(false);
     if(mention.kind==='channel' && mention.team_id)onOpenChannel(mention.team_id,mention.source_id);
@@ -150,9 +168,9 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
       <Bell size={19}/>{unreadCount>0&&<span className="bell-badge">{unreadCount>99?'99+':unreadCount}</span>}
     </button>
     {open&&<div className="notification-popover" role="dialog" aria-label="Workspace notifications">
-      <div className="notification-head"><div><strong>Notifications</strong><small>Meetings, account reminders and conversations</small></div><button className="icon-button" type="button" aria-label="Close notifications" onClick={()=>setOpen(false)}><X size={17}/></button></div>
+      <div className="notification-head"><div><strong>Notifications</strong><small>Tasks, meetings, account reminders and conversations</small></div><button className="icon-button" type="button" aria-label="Close notifications" onClick={()=>setOpen(false)}><X size={17}/></button></div>
       {error&&<div className="notification-error">{error}</div>}
-      {(!emailVerified||meetings.length>0||unreadMentions.length>0||unreadChats.length>0||unreadChannels.length>0) ? <div className="notification-items">
+      {(!emailVerified||meetings.length>0||taskNotifications.length>0||unreadMentions.length>0||unreadChats.length>0||unreadChannels.length>0) ? <div className="notification-items">
         {!emailVerified&&<section className="verification-notification" aria-label="Email verification reminder">
           <Mail size={18} aria-hidden="true"/>
           <div><strong>Please verify your email address</strong>
@@ -162,6 +180,9 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
             {verificationError&&<p className="verification-error" role="alert">{verificationError}</p>}
           </div>
         </section>}
+        {taskNotifications.map(notice=><button key={'task-'+notice.kind+'-'+notice.task.id} type="button" className="notification-item task-notification-item" onClick={()=>void openTaskNotification(notice)}>
+          <CheckSquare size={18}/><span><strong>{notice.kind==='assigned'?'New task: '+notice.task.title:'Task viewed: '+notice.task.title}</strong><small>{notice.kind==='assigned'?'Assigned by '+notice.task.assigned_by.full_name:notice.task.assignee.full_name+' viewed this task'}</small></span><b>New</b>
+        </button>)}
         {meetings.map(m=><button key={'meeting-'+m.id} type="button" className="notification-item" onClick={()=>{setOpen(false);onOpenMeeting?.(m.id);void meetingsApi.read(m.id).then(()=>void refresh()).catch(()=>{});}}><Video size={18}/><span><strong>{m.title}</strong><small>{m.kind==='reminder'?'Starts within 15 minutes':m.kind==='cancelled'?'Meeting cancelled':m.kind==='response'?'Participant response':m.kind==='updated'?'Meeting updated':'Meeting invitation'} · {new Date(m.starts_at).toLocaleString()}</small></span></button>)}
         {unreadMentions.map(m=><button key={m.id} type="button" className="notification-item mention-item" onClick={()=>void openMention(m)}>
           <AtSign size={18}/><span><strong>{m.sender_name} mentioned you</strong><small>{m.kind==='channel'?`#${m.source_name}`:m.source_name||'Direct chat'} · Mention</small></span><b>New</b>
@@ -172,7 +193,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
         {unreadChannels.map(c=><button key={c.channel_id} type="button" className="notification-item" onClick={()=>{onOpenChannel(c.team_id,c.channel_id);setOpen(false);}}>
           <Hash size={18}/><span><strong>#{c.channel_name}</strong><small>{c.team_name} · Team channel</small></span><b>{c.unread_count}</b>
         </button>)}
-      </div> : <div className="notification-empty">No unread mentions or conversations in this workspace.</div>}
+      </div> : <div className="notification-empty">No new task, mention, meeting, or conversation notifications.</div>}
       <div className="notification-foot">{live?'Live notifications connected':'Checking for updates every 20 seconds'} · Manage alerts in Settings.</div>
     </div>}
   </div>;
