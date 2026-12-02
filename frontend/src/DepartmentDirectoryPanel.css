@@ -1,23 +1,73 @@
-.department-directory-page{box-sizing:border-box;flex:1;min-height:0;overflow:auto;padding:clamp(20px,3vw,36px);background:#f8fafc;color:#18283b}
-.department-page-heading{display:flex;align-items:center;gap:14px;max-width:1120px;margin:0 auto 22px}
-.department-page-mark{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:13px;background:#fff0f2;color:var(--workspace-accent,#e60019)}
-.department-page-heading>div:nth-child(2){min-width:0;flex:1}
-.department-page-heading .eyebrow{margin-bottom:5px;font-size:10px;letter-spacing:.12em}
-.department-page-heading h1{margin:0;color:#17283b;font-size:25px;letter-spacing:-.03em}
-.department-page-heading p{margin:5px 0 0;color:#74839a;font-size:12px;line-height:1.5}
-.department-refresh{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
-.department-directory-card{box-sizing:border-box;width:min(100%,1120px);margin:0 auto;padding:20px 22px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 8px 24px #16263808}
-.department-card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:14px;border-bottom:1px solid #edf1f5}
-.department-card-heading h2{display:flex;align-items:center;gap:8px;margin:0;color:#18283b;font-size:14px}
-.department-card-heading h2 svg{color:var(--workspace-accent,#e60019)}
-.department-card-heading p{margin:6px 0 0;color:#74839a;font-size:11px;line-height:1.5}
-.department-card-heading>span{padding:5px 8px;border-radius:999px;background:#f1f5f9;color:#64748b;font-size:10px;white-space:nowrap}
-.department-directory-card .org-directory{padding:14px 0 0;margin:0;border:0}
-.department-directory-card .org-directory-heading{justify-content:flex-start;gap:8px;color:#64748b}
-.department-directory-card .org-directory-heading p{margin-right:auto}
-.department-directory-card .org-directory-department{padding:12px 10px;border:1px solid transparent;font-size:13px}
-.department-directory-card .org-directory-department:hover,.department-directory-card .org-directory-team:hover,.department-directory-card .org-directory-member:hover{background:#fff5f6;color:var(--workspace-accent,#e60019)}
-.department-directory-card .org-directory-teams{margin-left:16px;padding-left:14px}
-.department-directory-card .org-directory-members{padding-left:14px}
-.department-page-error{width:min(100%,1120px);box-sizing:border-box;margin:0 auto 14px;padding:11px 13px;border:1px solid #fecaca;border-radius:9px;background:#fff1f2;color:#b42318;font-size:12px}
-@media(max-width:600px){.department-directory-page{padding:18px 14px}.department-page-heading{align-items:flex-start;flex-wrap:wrap}.department-page-mark{width:40px;height:40px;flex-basis:40px}.department-page-heading h1{font-size:22px}.department-refresh{margin-left:54px}.department-directory-card{padding:15px 13px}.department-card-heading{flex-direction:column;gap:8px}}
+.department-directory-page{box-sizing:border-box;flex:1;min-height:0;overflow:auto;padding:clamp(22px,3vw,38px);background:#f7f9fc;color:#17283b;font-family:inherit}
+.department-page-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;width:min(100%,1180px);margin:0 auto 24px}
+.department-page-heading h1{margin:5px 0;color:#17283b;font-size:27px;letter-spacing:-.035em;font-weight:700}
+.department-page-heading .eyebrow{margin-bottom:7px;color:var(--workspace-accent,#e60019);font-size:10px;font-weight:700;letter-spacing:.13em}
+.department-page-heading p{margin:5px 0 0;color:#74839a;font-size:12px;line-height:1.55}
+.department-heading-actions{display:flex;align-items:center;gap:9px;flex-shrink:0}
+.department-heading-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+.department-heading-actions .primary-button{min-height:40px;padding:10px 15px}
+.department-refresh{min-height:40px}
+.department-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;width:min(100%,1180px);margin:0 auto 22px}
+.department-stat-card{display:flex;align-items:center;gap:14px;min-width:0;padding:19px 20px;border:1px solid #e6ebf1;border-radius:12px;background:#fff;box-shadow:0 5px 16px #1b2c3d08}
+.department-stat-icon{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:12px}
+.department-stat-icon.red{background:#fff0f2;color:var(--workspace-accent,#e60019)}
+.department-stat-icon.blue{background:#eff6ff;color:#5278b8}
+.department-stat-icon.green{background:#ecfdf5;color:#258263}
+.department-stat-card>div{display:flex;flex-direction:column;min-width:0;gap:3px}
+.department-stat-card small{color:#687b8e;font-size:11px}
+.department-stat-card strong{color:#17283b;font-size:23px;line-height:1.15;font-weight:700}
+.department-stat-card>div>span{color:#95a2b1;font-size:10px}
+.department-directory-card{box-sizing:border-box;width:min(100%,1180px);margin:0 auto;padding:0;border:1px solid #e3e9ef;border-radius:13px;background:#fff;box-shadow:0 8px 24px #16263808;overflow:hidden}
+.department-card-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 23px;border-bottom:1px solid #edf1f5}
+.department-card-heading h2{margin:0;color:#17283b;font-size:15px;font-weight:700;letter-spacing:-.015em}
+.department-card-heading p{margin:5px 0 0;color:#74839a;font-size:11px;line-height:1.5}
+.department-card-heading>span{padding:6px 9px;border-radius:7px;background:#f1f5f9;color:#64748b;font-size:10px;white-space:nowrap}
+.department-table-wrap{width:100%;overflow-x:auto}
+.department-table{width:100%;border-collapse:collapse;text-align:left}
+.department-table th{padding:12px 18px;background:#fafbfd;color:#718092;font-size:10px;font-weight:700;letter-spacing:.055em;text-transform:uppercase;white-space:nowrap}
+.department-table td{padding:13px 18px;border-top:1px solid #eef1f4;color:#334456;font-size:12px;vertical-align:middle}
+.department-name-cell{display:flex;align-items:center;gap:11px;min-width:190px}
+.department-row-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:9px;background:#fff0f2;color:var(--workspace-accent,#e60019)}
+.department-name-cell strong{display:block;max-width:260px;color:#1c2e40;font-size:12px;font-weight:650;overflow-wrap:anywhere}
+.department-name-cell small{display:block;margin-top:3px;color:#93a0ad;font-size:10px}
+.department-count-pill{display:inline-flex;align-items:center;padding:5px 8px;border-radius:6px;background:#fff1f3;color:#c82336;font-size:10px;font-weight:600;white-space:nowrap}
+.department-count-pill.muted{background:#f1f5f9;color:#64748b}
+.department-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px}
+.department-expand-button,.department-delete-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:31px;padding:5px 9px;border:1px solid #e5eaf0;border-radius:7px;background:#fff;color:#5e7184;font:inherit;font-size:10px;cursor:pointer}
+.department-expand-button:hover{border-color:#f0cbd1;background:#fff6f7;color:var(--workspace-accent,#e60019)}
+.department-expand-button[aria-expanded=true] svg{transform:rotate(180deg)}
+.department-delete-button{width:32px;padding:0;color:#bb3b46}
+.department-delete-button:hover{border-color:#fecdd3;background:#fff1f2;color:#b42318}
+.department-expanded-row>td{padding:0 18px 15px;background:#fcfdfe}
+.department-expanded-content{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:9px;padding:12px;border:1px solid #edf1f5;border-radius:9px;background:#fff}
+.department-team-card{min-width:0;padding:11px 12px;border:1px solid #edf1f5;border-radius:8px;background:#fff}
+.department-team-card>div{display:flex;align-items:center;gap:7px;min-width:0}
+.department-team-card>div svg{flex:0 0 auto;color:#71899a}
+.department-team-card>div strong{flex:1;min-width:0;color:#26394b;font-size:11px;overflow-wrap:anywhere}
+.department-team-card>div span{flex:0 0 auto;color:#8795a4;font-size:10px}
+.department-team-card p{margin:8px 0 0;padding-top:7px;border-top:1px solid #f0f2f5;color:#758595;font-size:10px;line-height:1.55;overflow-wrap:anywhere}
+.department-no-teams{grid-column:1/-1;margin:2px;color:#8b98a6;font-size:11px}
+.department-unassigned{padding:18px 22px 22px;border-top:1px solid #edf1f5;background:#fcfdfe}
+.department-unassigned-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.department-unassigned-heading h3{display:flex;align-items:center;gap:7px;margin:0;color:#273a4c;font-size:12px}
+.department-unassigned-heading h3 svg{color:#71899a}
+.department-unassigned-heading p{margin:4px 0 0;color:#8291a0;font-size:10px}
+.department-unassigned-heading>span{display:grid;place-items:center;min-width:23px;height:23px;padding:0 5px;border-radius:999px;background:#f1f5f9;color:#64748b;font-size:10px}
+.department-unassigned-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:9px}
+.department-empty-state{display:flex;align-items:center;flex-direction:column;gap:9px;padding:48px 20px;color:#758595;text-align:center;font-size:12px}
+.department-empty-state strong{color:#273a4c;font-size:14px}
+.department-empty-state p{margin:0 0 5px;font-size:11px}
+.department-empty-icon{display:grid;place-items:center;width:45px;height:45px;margin-bottom:3px;border-radius:12px;background:#fff0f2;color:var(--workspace-accent,#e60019)}
+.department-empty-state .primary-button{display:inline-flex;align-items:center;gap:7px}
+.department-page-error,.department-dialog-error{box-sizing:border-box;padding:10px 12px;border:1px solid #fecdd3;border-radius:8px;background:#fff1f2;color:#b42318;font-size:11px;line-height:1.5}
+.department-page-error{width:min(100%,1180px);margin:0 auto 14px}
+.department-dialog-form{display:grid;gap:15px}
+.department-dialog-form label{display:grid;gap:7px;color:#526476;font-size:11px;font-weight:600}
+.department-dialog-form input{box-sizing:border-box;width:100%;min-height:40px;padding:10px 12px;border:1px solid #dce3ea;border-radius:8px;background:#fff;color:#17283b;font:inherit;font-size:12px}
+.department-dialog-form input:focus{outline:2px solid #f5cbd0;border-color:var(--workspace-accent,#e60019)}
+.department-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:3px}
+.department-dialog-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.department-dialog-actions .danger{background:#cf3342}
+.department-delete-note{margin:0;padding:10px 12px;border-radius:8px;background:#f7f9fc;color:#64748b;font-size:11px;line-height:1.55}
+.department-delete-note strong{color:#273a4c}
+@media(max-width:760px){.department-directory-page{padding:20px 14px}.department-page-heading{align-items:flex-start;flex-wrap:wrap}.department-heading-actions{width:100%;justify-content:flex-end}.department-stat-grid{grid-template-columns:1fr;gap:9px}.department-stat-card{padding:14px 16px}.department-stat-icon{width:40px;height:40px;flex-basis:40px}.department-card-heading{padding:16px}.department-table{min-width:680px}.department-unassigned{padding:15px}.department-page-heading h1{font-size:23px}}
