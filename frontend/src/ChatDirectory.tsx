@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import {Building2,ChevronRight,MessageCircle,Plus,RefreshCw,Settings2,Users} from 'lucide-react';
+import {Building2,ChevronRight,MessageCircle,Plus,RefreshCw,UserPlus,Settings2,Users} from 'lucide-react';
 import {api,type ChatDirectoryData,type DirectoryMember} from './api';
 import WorkspaceDialog from './WorkspaceDialog';
 import './OrganizationWork.css';
@@ -16,7 +16,7 @@ function EmployeePosition({member,busy,onSave}:{member:DirectoryMember;busy:bool
 }
 
 export default function ChatDirectory({data,loading,onReload,onStartChat,busy=false,currentUserId,workspaceId}:{data:ChatDirectoryData|null;loading:boolean;onReload:()=>void;onStartChat:(email:string)=>void;busy?:boolean;currentUserId:string;workspaceId?:string|null}) {
-  const [department,setDepartment]=useState<string|null>(null),[team,setTeam]=useState<string|null>(null),[editing,setEditing]=useState(false),[createDialog,setCreateDialog]=useState<null|'department'|'team'>(null),[createMenuOpen,setCreateMenuOpen]=useState(false);
+  const [department,setDepartment]=useState<string|null>(null),[team,setTeam]=useState<string|null>(null),[editing,setEditing]=useState(false),[createDialog,setCreateDialog]=useState<null|'department'|'team'>(null),[createMenuOpen,setCreateMenuOpen]=useState(false),[addEmployeeTeamId,setAddEmployeeTeamId]=useState<string|null>(null),[addEmployeeId,setAddEmployeeId]=useState('');
   const createMenuRef=useRef<HTMLDivElement>(null);
   const [name,setName]=useState(''),[teamId,setTeamId]=useState(''),[departmentId,setDepartmentId]=useState(''),[departmentDeleteId,setDepartmentDeleteId]=useState(''),[memberId,setMemberId]=useState('');
   const [teamName,setTeamName]=useState(''),[personId,setPersonId]=useState(''),[saving,setSaving]=useState(false),[error,setError]=useState('');
@@ -51,7 +51,7 @@ export default function ChatDirectory({data,loading,onReload,onStartChat,busy=fa
         const teams=data.teams.filter(item=>(item.department_id||'unassigned')===row.id),open=department===row.id;
         return <div key={row.id}><button className="org-directory-department" type="button" aria-expanded={open} onClick={()=>{setDepartment(open?null:row.id);setTeam(null);}}><Building2 size={16}/><span>{row.name}</span><small>{teams.length}</small><ChevronRight size={15} className={open?'expanded':''}/></button>
           {open&&<div className="org-directory-teams">{teams.length===0&&<p className="org-work-hint">No teams in this department yet.</p>}{teams.map(item=><div key={item.id}>
-            <button className="org-directory-team" type="button" aria-expanded={team===item.id} onClick={()=>setTeam(team===item.id?null:item.id)}><Users size={15}/><span>{item.name}</span><small>{item.members.length}</small></button>
+            <div className="org-directory-team-row"><button className="org-directory-team" type="button" aria-expanded={team===item.id} onClick={()=>setTeam(team===item.id?null:item.id)}><Users size={15}/><span>{item.name}</span><small>{item.members.length}</small></button>{data.can_manage&&<button type="button" className="org-directory-add-employee" title={`Add employee to ${item.name}`} aria-label={`Add employee to ${item.name}`} onClick={()=>{setAddEmployeeTeamId(item.id);setAddEmployeeId('');setError('');}}><UserPlus size={15}/></button>}</div>
             {team===item.id&&<div className="org-directory-members">{item.members.map(member=><button className="org-directory-member" key={member.id} type="button" disabled={busy||member.user.id===currentUserId} aria-label={`Chat with ${member.user.full_name}`} onClick={()=>onStartChat(member.user.email)}>
               <span className="org-directory-avatar">{member.user.full_name.slice(0,1).toUpperCase()}</span><span><strong>{member.user.full_name}{member.user.id===currentUserId?' (You)':''}</strong><small>{member.job_title||'Position not set'}{member.role==='admin'?' · Admin':member.is_senior?' · Senior':''}</small></span><MessageCircle size={14}/></button>)}{item.members.length===0&&<p className="org-work-hint">No employees in this team yet.</p>}</div>}
           </div>)}</div>}
@@ -72,6 +72,12 @@ export default function ChatDirectory({data,loading,onReload,onStartChat,busy=fa
       <form className="org-work-form" onSubmit={e=>{e.preventDefault();void save(()=>api.addDirectoryTeamMember(teamId,personId));}}><label>Add employee to selected team<select required value={personId} onChange={e=>setPersonId(e.target.value)}><option value="">Select employee</option>{data.members.map(row=><option value={row.user.id} key={row.id}>{row.user.full_name}</option>)}</select></label><button className="outline-button" disabled={saving||!teamId||!personId}>Add team employee</button></form></section>
       <section><h3>Employee positions and workspace role</h3><label className="org-work-label">Employee<select value={memberId} onChange={e=>setMemberId(e.target.value)}><option value="">Select employee</option>{data.members.map(row=><option key={row.id} value={row.id}>{row.user.full_name}</option>)}</select></label>
         {employee&&<EmployeePosition key={employee.id+employee.job_title+employee.position_rank+employee.is_senior+employee.role} member={employee} busy={saving} onSave={values=>void save(async()=>{await api.updateDirectoryMember(employee.id,{job_title:values.job_title,position_rank:values.position_rank,is_senior:values.is_senior});if(values.role!==employee.role){if(!workspaceId)throw new Error('Workspace information is unavailable.');await api.updateMemberRole(workspaceId,employee.id,values.role);}})}/>}</section>
+    </WorkspaceDialog>}
+    {addEmployeeTeamId&&data&&<WorkspaceDialog title={`Add employee to ${data.teams.find(item=>item.id===addEmployeeTeamId)?.name||'team'}`} busy={saving} onClose={()=>setAddEmployeeTeamId(null)}>
+      {error&&<p className="org-work-error" role="alert">{error}</p>}
+      {(()=>{const selectedTeam=data.teams.find(item=>item.id===addEmployeeTeamId);const available=data.members.filter(member=>!selectedTeam?.members.some(existing=>existing.user.id===member.user.id));return <form className="org-work-form" onSubmit={e=>{e.preventDefault();if(!addEmployeeTeamId||!addEmployeeId)return;void save(async()=>{await api.addDirectoryTeamMember(addEmployeeTeamId,addEmployeeId);setAddEmployeeTeamId(null);setAddEmployeeId('');});}}>
+        {available.length?<><label>Employee<select autoFocus required value={addEmployeeId} onChange={e=>setAddEmployeeId(e.target.value)}><option value="">Select employee</option>{available.map(member=><option key={member.id} value={member.user.id}>{member.user.full_name}</option>)}</select></label><div className="org-work-actions"><button type="button" className="outline-button" onClick={()=>setAddEmployeeTeamId(null)}>Cancel</button><button className="primary-button" disabled={saving||!addEmployeeId}>Add employee</button></div></>:<><p className="org-work-hint">All workspace employees are already in this team.</p><div className="org-work-actions"><button type="button" className="outline-button" onClick={()=>setAddEmployeeTeamId(null)}>Close</button></div></>}
+      </form>;})()}
     </WorkspaceDialog>}
     {createDialog==='department'&&data&&<WorkspaceDialog title="Create department" busy={saving} onClose={()=>setCreateDialog(null)}>
       {error&&<p className="org-work-error" role="alert">{error}</p>}
