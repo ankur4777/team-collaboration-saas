@@ -17,8 +17,8 @@ export default function TaskAssignmentNotifier({workspaceId,currentUserId,isAdmi
       const data=await api.employeeTasks('','all');
       const events:TaskEvent[]=[];
       for(const task of data.results){
-        if(task.assignee.id===currentUserId&&task.assigned_by.id!==currentUserId&&!task.seen_at)events.push({task,kind:'assigned'});
-        if(isAdmin&&task.assigned_by.id===currentUserId&&task.assignee.id!==currentUserId&&task.seen_at)events.push({task,kind:'viewed'});
+        if(task.assignee.id===currentUserId&&task.assigned_by.id!==currentUserId&&!task.assignment_dismissed_at)events.push({task,kind:'assigned'});
+        if(isAdmin&&task.assigned_by.id===currentUserId&&task.assignee.id!==currentUserId&&task.seen_at&&!task.seen_notification_dismissed_at)events.push({task,kind:'viewed'});
       }
       if(events.length)setQueue(current=>[...current,...events.filter(event=>!dismissed.current.has(eventKey(event))&&!current.some(existing=>eventKey(existing)===eventKey(event)))]);
     }catch{/* Keep the workspace usable while notifications reconnect. */}
@@ -34,15 +34,15 @@ export default function TaskAssignmentNotifier({workspaceId,currentUserId,isAdmi
   },[refresh,storageKey]);
   const event=queue[0];
   if(!event)return null;
-  function acknowledge(){const key=eventKey(event);dismissed.current.add(key);try{localStorage.setItem(storageKey,JSON.stringify([...dismissed.current]));}catch{}setQueue(current=>current.slice(1));}
+  async function acknowledge(){const key=eventKey(event);dismissed.current.add(key);try{localStorage.setItem(storageKey,JSON.stringify([...dismissed.current].slice(-200)));}catch{}setQueue(current=>current.slice(1));try{await api.dismissEmployeeTaskNotification(event.task.id,event.kind);}catch{/* Local dismissal still keeps the popup from repeating in this browser. */}}
   const due=event.task.due_date?new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short',year:'numeric'}).format(new Date(event.task.due_date+'T12:00:00')):null;
   const assigned=event.kind==='assigned';
   return <div className="task-assignment-popup" role="alertdialog" aria-label={assigned?'New task assigned to you':'Task viewed by member'} aria-live="assertive">
-    <div className="task-assignment-popup-head"><span className="task-assignment-popup-icon"><BellRing size={17}/></span><strong>{assigned?'New task assigned to you':'Member viewed your task'}</strong><button type="button" className="task-assignment-popup-close" aria-label="Dismiss task notification" onClick={acknowledge}><X size={17}/></button></div>
+    <div className="task-assignment-popup-head"><span className="task-assignment-popup-icon"><BellRing size={17}/></span><strong>{assigned?'New task assigned to you':'Member viewed your task'}</strong><button type="button" className="task-assignment-popup-close" aria-label="Dismiss task notification" onClick={()=>void acknowledge()}><X size={17}/></button></div>
     <h2>{event.task.title}</h2>
     {assigned?<p>Assigned by {event.task.assigned_by.full_name}{due?' · Due '+due:''}</p>:<p>{event.task.assignee.full_name} has viewed this task.</p>}
     {event.task.description&&<p className="task-assignment-description">{event.task.description}</p>}
     {queue.length>1&&<p className="task-assignment-description">+ {queue.length-1} more task update{queue.length===2?'':'s'}</p>}
-    <div className="task-assignment-popup-actions"><button className="outline-button" type="button" onClick={acknowledge}>Dismiss</button><button className="primary-button" type="button" onClick={()=>{acknowledge();onOpenTasks();}}>View task</button></div>
+    <div className="task-assignment-popup-actions"><button className="outline-button" type="button" onClick={acknowledge}>Dismiss</button><button className="primary-button" type="button" onClick={()=>{void acknowledge();onOpenTasks();}}>View task</button></div>
   </div>;
 }
