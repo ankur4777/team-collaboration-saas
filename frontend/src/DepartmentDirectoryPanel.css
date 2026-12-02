@@ -91,3 +91,7 @@
 .department-member-role.senior{background:#eff6ff;color:#5278b8}
 .department-team-card>.department-no-team-members{margin:8px 0 0;padding:8px 0 0;border-top:1px solid #f0f2f5;color:#8b98a6;font-size:10px}
 .department-add-member-hint{margin:0;padding:9px 10px;border-radius:8px;background:#f7f9fc;color:#728294;font-size:10px;line-height:1.5}
+
+.department-team-member{box-sizing:border-box;width:100%;border:0;background:transparent;text-align:left;font:inherit;cursor:pointer}
+.department-team-member:hover:not(:disabled),.department-team-member:focus-visible{background:#f7f9fc;border-radius:7px;outline:none}
+.department-team-member:disabled{cursor:wait;opacity:.65}
