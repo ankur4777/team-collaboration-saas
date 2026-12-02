@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AtSign, Bell, Hash, Mail, MessageCircle, Video, X } from 'lucide-react';
+import { AtSign, Bell, CheckSquare, Hash, Mail, MessageCircle, Video, X } from 'lucide-react';
 import { api, meetingsApi, type MeetingNotice, type ChannelNotice, type ChatThread, type MentionNotification, type NotificationPreferences, type EmployeeTask } from './api';
 
 interface Props {
