@@ -1,8 +1,9 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
-import {CheckSquare,Plus,RefreshCw,Pencil,Trash2} from 'lucide-react';
+import {BellRing,CheckSquare,Plus,RefreshCw,Pencil,Trash2,X} from 'lucide-react';
 import {api,type DirectoryMember,type EmployeeTask,type TaskInput,type TaskStatus} from './api';
 import WorkspaceDialog from './WorkspaceDialog';
 import './OrganizationWork.css';
+import './TaskAssignmentPopup.css';
 
 const statuses=[['todo','To do'],['in_progress','In progress'],['done','Done']] as const;
 function TaskForm({task,people,busy,onSubmit,onCancel}:{task:EmployeeTask|null;people:DirectoryMember[];busy:boolean;onSubmit:(data:TaskInput)=>void;onCancel:()=>void}) {
@@ -17,11 +18,13 @@ function TaskForm({task,people,busy,onSubmit,onCancel}:{task:EmployeeTask|null;p
   </form>;
 }
 
-export default function TasksPanel({workspaceId}:{workspaceId:string|null}) {
+export default function TasksPanel({workspaceId,currentUserId}:{workspaceId:string|null;currentUserId:string}) {
   const [tasks,setTasks]=useState<EmployeeTask[]>([]),[people,setPeople]=useState<DirectoryMember[]>([]),[canAssign,setCanAssign]=useState(false);
   const [status,setStatus]=useState(''),[scope,setScope]=useState('all'),[loading,setLoading]=useState(true),[error,setError]=useState(''),[formError,setFormError]=useState('');
   const [editing,setEditing]=useState<EmployeeTask|null|undefined>(undefined),[busy,setBusy]=useState(false);
   const generation=useRef(0);
+  const knownAssignedTaskIds=useRef<Set<string>|null>(null),checkingAssignments=useRef(false);
+  const [incomingTasks,setIncomingTasks]=useState<EmployeeTask[]>([]);
   const load=useCallback(async()=>{
     const run=++generation.current;
     if(!workspaceId){setTasks([]);setLoading(false);return;}
@@ -31,11 +34,36 @@ export default function TasksPanel({workspaceId}:{workspaceId:string|null}) {
     finally{if(run===generation.current)setLoading(false);}
   },[workspaceId,status,scope]);
   useEffect(()=>{void load();const refresh=()=>{if(!document.hidden)void load();};const timer=window.setInterval(refresh,15000);window.addEventListener('focus',refresh);return()=>{generation.current++;window.clearInterval(timer);window.removeEventListener('focus',refresh);};},[load]);
+  const checkAssignedTasks=useCallback(async()=>{
+    if(!workspaceId||!currentUserId||checkingAssignments.current)return;
+    checkingAssignments.current=true;
+    try{
+      const data=await api.employeeTasks('','mine');
+      const assigned=data.results.filter(task=>task.assignee.id===currentUserId);
+      const known=knownAssignedTaskIds.current;
+      if(known){
+        const newlyAssigned=assigned.filter(task=>!known.has(task.id)&&task.assigned_by.id!==currentUserId);
+        if(newlyAssigned.length)setIncomingTasks(current=>[...current,...newlyAssigned.filter(task=>!current.some(existing=>existing.id===task.id))]);
+      }
+      knownAssignedTaskIds.current=new Set(assigned.map(task=>task.id));
+    }catch{/* Keep the task page usable if notification polling is temporarily unavailable. */}
+    finally{checkingAssignments.current=false;}
+  },[workspaceId,currentUserId]);
+  useEffect(()=>{
+    knownAssignedTaskIds.current=null;setIncomingTasks([]);void checkAssignedTasks();
+    const refresh=()=>{if(!document.hidden)void checkAssignedTasks();};
+    const timer=window.setInterval(refresh,10000);
+    window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);
+    return()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);};
+  },[checkAssignedTasks]);
   async function openForm(task:EmployeeTask|null){setFormError('');try{const directory=await api.chatDirectory();setPeople(directory.members);setEditing(task);}catch(e){setError(e instanceof Error?e.message:'Could not load employees');}}
   async function save(data:TaskInput){if(busy)return;setBusy(true);setFormError('');try{if(editing)await api.updateEmployeeTask(editing.id,data);else await api.createEmployeeTask(data);setEditing(undefined);void load();}catch(e){setFormError(e instanceof Error?e.message:'Could not save task');}finally{setBusy(false);}}
   async function changeStatus(task:EmployeeTask,value:TaskStatus){if(busy)return;setBusy(true);setError('');try{await api.updateEmployeeTask(task.id,{status:value});await load();}catch(e){setError(e instanceof Error?e.message:'Could not update task');}finally{setBusy(false);}}
   async function remove(task:EmployeeTask){if(busy||!window.confirm(`Delete task "${task.title}"? This cannot be undone.`))return;setBusy(true);setError('');try{await api.deleteEmployeeTask(task.id);await load();}catch(e){setError(e instanceof Error?e.message:'Could not delete task');}finally{setBusy(false);}}
+  const incomingTask=incomingTasks[0];
+  const dismissAssignment=()=>setIncomingTasks(current=>current.slice(1));
   return <section className="org-tasks-page" aria-label="Employee tasks">
+    {incomingTask&&<div className="task-assignment-popup" role="alertdialog" aria-label="New task assigned to you" aria-live="assertive"><div className="task-assignment-popup-head"><span className="task-assignment-popup-icon"><BellRing size={17}/></span><strong>New task assigned to you</strong><button type="button" className="task-assignment-popup-close" aria-label="Dismiss task notification" onClick={dismissAssignment}><X size={17}/></button></div><h2>{incomingTask.title}</h2><p>Assigned by {incomingTask.assigned_by.full_name}{incomingTask.due_date?` · Due ${new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short',year:'numeric'}).format(new Date(incomingTask.due_date+'T12:00:00'))}`:''}</p>{incomingTask.description&&<p className="task-assignment-description">{incomingTask.description}</p>}{incomingTasks.length>1&&<p className="task-assignment-description">+ {incomingTasks.length-1} more task{incomingTasks.length===2?'':'s'} assigned</p>}<div className="task-assignment-popup-actions"><button className="outline-button" type="button" onClick={dismissAssignment}>Dismiss</button><button className="primary-button" type="button" onClick={()=>{setStatus('');setScope('mine');setIncomingTasks([]);}}>View my tasks</button></div></div>}
     <div className="org-tasks-heading"><div><div className="eyebrow">PROJECT WORK / EMPLOYEE TASKS</div><h1>Tasks</h1><p>Keep assignments, owners, priorities, and progress in one place.</p></div>{canAssign&&<button className="primary-button" type="button" onClick={()=>void openForm(null)}><Plus size={16}/>Assign task</button>}</div>
     <div className="org-tasks-toolbar"><label>Status<select aria-label="Filter task status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">All statuses</option>{statuses.map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></label><label>Show<select aria-label="Filter task assignments" value={scope} onChange={e=>setScope(e.target.value)}><option value="all">All visible tasks</option><option value="mine">Assigned to me</option></select></label><button className="outline-button" type="button" onClick={()=>void load()}><RefreshCw size={15}/>Refresh</button></div>
     {error&&<p className="org-work-error" role="alert">{error}</p>}
