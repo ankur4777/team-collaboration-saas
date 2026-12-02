@@ -20,7 +20,12 @@ export default function TaskAssignmentNotifier({workspaceId,currentUserId,isAdmi
         if(task.assignee.id===currentUserId&&task.assigned_by.id!==currentUserId&&!task.assignment_dismissed_at)events.push({task,kind:'assigned'});
         if(isAdmin&&task.assigned_by.id===currentUserId&&task.assignee.id!==currentUserId&&task.seen_at&&!task.seen_notification_dismissed_at)events.push({task,kind:'viewed'});
       }
-      if(events.length)setQueue(current=>[...current,...events.filter(event=>!dismissed.current.has(eventKey(event))&&!current.some(existing=>eventKey(existing)===eventKey(event)))]);
+      setQueue(current=>{
+        const activeKeys=new Set(events.map(eventKey));
+        const remaining=current.filter(event=>activeKeys.has(eventKey(event))&&!dismissed.current.has(eventKey(event)));
+        const queuedKeys=new Set(remaining.map(eventKey));
+        return [...remaining,...events.filter(event=>!dismissed.current.has(eventKey(event))&&!queuedKeys.has(eventKey(event)))];
+      });
     }catch{/* Keep the workspace usable while notifications reconnect. */}
     finally{requesting.current=false;}
   },[workspaceId,currentUserId,isAdmin]);
