@@ -77,7 +77,7 @@ export interface DirectoryMember {id:string;role:string;job_title:string;positio
 export interface DirectoryTeam {id:string;name:string;department_id:string|null;members:DirectoryMember[]}
 export interface ChatDirectoryData {departments:{id:string;name:string}[];teams:DirectoryTeam[];members:DirectoryMember[];can_manage:boolean;can_create_groups:boolean;can_assign_tasks:boolean}
 export type TaskStatus='todo'|'in_progress'|'done';
-export interface EmployeeTask {id:string;title:string;description:string;assignee:Person;assigned_by:Person;status:TaskStatus;priority:'low'|'normal'|'high';due_date:string|null;created_at:string;updated_at:string;seen_at:string|null;can_manage:boolean;can_update_status:boolean}
+export interface EmployeeTask {id:string;title:string;description:string;assignee:Person;assigned_by:Person;status:TaskStatus;priority:'low'|'normal'|'high';due_date:string|null;created_at:string;updated_at:string;seen_at:string|null;assignment_dismissed_at:string|null;seen_notification_dismissed_at:string|null;can_manage:boolean;can_update_status:boolean}
 export interface TaskInput {title:string;description:string;assignee_id:string;priority:EmployeeTask['priority'];due_date:string|null}
 export interface InvitePreview { email: string; organization_name: string; role: string }
 
@@ -221,6 +221,7 @@ export const api = {
   employeeTasks:(status='',scope='all')=>request<{results:EmployeeTask[];can_assign:boolean;limit:number}>(`tasks/?${new URLSearchParams({status,scope})}`),
   createEmployeeTask:(data:TaskInput)=>post<EmployeeTask>('tasks/',data),
   markEmployeeTaskSeen:(id:string)=>post<{task_id:string;seen_at:string}>(`tasks/${id}/seen/`,{}),
+  dismissEmployeeTaskNotification:(id:string,kind:'assigned'|'viewed')=>post<{task_id:string;kind:string;dismissed_at:string}>(`tasks/${id}/notifications/dismiss/`,{kind}),
   updateEmployeeTask:(id:string,data:Partial<TaskInput>&{status?:TaskStatus})=>request<EmployeeTask>(`tasks/${id}/`,'PATCH',data),
   deleteEmployeeTask:(id:string)=>request<void>(`tasks/${id}/`,'DELETE'),
   deleteProjectGroup:(id:string)=>request<void>(`chats/${id}/`,'DELETE'),
