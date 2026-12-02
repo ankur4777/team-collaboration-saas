@@ -1,6 +1,7 @@
 """Tenant-scoped assignments; employees see only tasks assigned to them."""
 from django.db.models import Q
 from django.db import transaction
+from django.utils import timezone
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -35,7 +36,7 @@ def task_row(row, actor):
     return {'id': str(row.pk), 'title': row.title, 'description': row.description,
             'assignee': UserSerializer(row.assignee).data, 'assigned_by': UserSerializer(row.assigned_by).data,
             'status': row.status, 'priority': row.priority, 'due_date': row.due_date,
-            'created_at': row.created_at, 'updated_at': row.updated_at,
+            'created_at': row.created_at, 'updated_at': row.updated_at, 'seen_at': row.seen_at,
             'can_manage': can_manage, 'can_update_status': can_manage or row.assignee_id == actor.user_id}
 
 
@@ -97,3 +98,21 @@ class EmployeeTaskDetailView(APIView):
             raise PermissionDenied('Only the assigning Senior, a company admin can delete this task.')
         row.delete()
         return Response(status=204)
+
+
+
+class EmployeeTaskSeenView(APIView):
+    @transaction.atomic
+    def post(self, request, task_id):
+        actor = get_active_membership(request)
+        row = get_object_or_404(
+            EmployeeTask.objects.filter(
+                organization_id=actor.organization_id,
+                assignee_id=request.user.pk,
+            ).select_for_update(),
+            pk=task_id,
+        )
+        if row.seen_at is None:
+            row.seen_at = timezone.now()
+            row.save(update_fields=['seen_at'])
+        return Response({'task_id': str(row.pk), 'seen_at': row.seen_at})
