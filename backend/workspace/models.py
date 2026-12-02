@@ -699,6 +699,7 @@ class EmployeeTask(models.Model):
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.TODO)
     priority = models.CharField(max_length=10, choices=[('low','Low'),('normal','Normal'),('high','High')], default='normal')
     due_date = models.DateField(null=True, blank=True)
+    seen_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
