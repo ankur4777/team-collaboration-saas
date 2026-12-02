@@ -95,3 +95,7 @@
 .department-team-member{box-sizing:border-box;width:100%;border:0;background:transparent;text-align:left;font:inherit;cursor:pointer}
 .department-team-member:hover:not(:disabled),.department-team-member:focus-visible{background:#f7f9fc;border-radius:7px;outline:none}
 .department-team-member:disabled{cursor:wait;opacity:.65}
+
+.department-table tbody tr.department-clickable-row{cursor:pointer}
+.department-table tbody tr.department-clickable-row:hover>td{background:#fff9fa}
+.department-table tbody tr.department-clickable-row:focus-visible{outline:2px solid var(--workspace-accent,#e60019);outline-offset:-2px}
