@@ -303,6 +303,9 @@ class ChatMessagesView(APIView):
     def get(self, request, chat_id):
         chat = accessible_chat(request, chat_id)
         records = ChatMessage.objects.filter(conversation=chat).select_related('sender', 'file_attachment__uploaded_by').prefetch_related('reactions')
+        if chat.kind == ChatConversation.Kind.GROUP:
+            participant = ChatParticipant.objects.get(conversation=chat, user=request.user)
+            records = records.filter(created_at__gte=participant.joined_at)
         query = request.query_params.get('q', '').strip()
         if len(query) > 100:
             raise ValidationError({'q': 'Search text must contain at most 100 characters'})
@@ -379,8 +382,11 @@ class ChatMessagesView(APIView):
 
 
 def visible_chat_messages(request, chat):
-    # Active group participants can access the full conversation history.
-    return ChatMessage.objects.filter(conversation=chat)
+    records = ChatMessage.objects.filter(conversation=chat)
+    if chat.kind == ChatConversation.Kind.GROUP:
+        participant = get_object_or_404(ChatParticipant, conversation=chat, user=request.user)
+        records = records.filter(created_at__gte=participant.joined_at)
+    return records
 
 
 class ChatMessageDetailView(APIView):
@@ -447,6 +453,10 @@ class ChatReactionView(APIView):
             )
             if message.deleted_at is not None:
                 raise ValidationError({'detail': 'Cannot react to a deleted message'})
+            if chat.kind == ChatConversation.Kind.GROUP:
+                participant = ChatParticipant.objects.get(conversation=chat, user=request.user)
+                if message.created_at < participant.joined_at:
+                    raise PermissionDenied('This message predates your group membership')
             # Serialize changes under the message lock: one reaction per user.
             own = ChatReaction.objects.filter(message=message, user=request.user)
             same = own.filter(emoji=emoji).exists()
@@ -480,6 +490,8 @@ class ChatReadView(APIView):
             participant = ChatParticipant.objects.select_for_update().get(
                 conversation=chat, user=request.user,
             )
+            if message.created_at < participant.joined_at:
+                raise ValidationError({'message_id': 'Message predates your membership'})
             if participant.last_read_at is None or message.created_at > participant.last_read_at:
                 participant.last_read_at = message.created_at
                 participant.save(update_fields=['last_read_at'])
