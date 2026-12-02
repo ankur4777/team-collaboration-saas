@@ -84,13 +84,11 @@ class MessageSearchView(APIView):
         modules = enabled_modules(workspace_license(member.organization_id))
         results = []
         if scope in ('all', 'chats') and 'chats' in modules:
-            # Filtering the participant join and created_at in the same query
-            # enforces the calling user's join time, including group history.
+            # Current participation grants access to the full chat history.
             chats = (
                 ChatMessage.objects.filter(
                     conversation__organization_id=member.organization_id,
                     conversation__participants__user=request.user,
-                    created_at__gte=F('conversation__participants__joined_at'),
                     deleted_at__isnull=True,
                     body__icontains=query,
                 )
