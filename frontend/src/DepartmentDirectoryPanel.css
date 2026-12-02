@@ -71,3 +71,23 @@
 .department-delete-note{margin:0;padding:10px 12px;border-radius:8px;background:#f7f9fc;color:#64748b;font-size:11px;line-height:1.55}
 .department-delete-note strong{color:#273a4c}
 @media(max-width:760px){.department-directory-page{padding:20px 14px}.department-page-heading{align-items:flex-start;flex-wrap:wrap}.department-heading-actions{width:100%;justify-content:flex-end}.department-stat-grid{grid-template-columns:1fr;gap:9px}.department-stat-card{padding:14px 16px}.department-stat-icon{width:40px;height:40px;flex-basis:40px}.department-card-heading{padding:16px}.department-table{min-width:680px}.department-unassigned{padding:15px}.department-page-heading h1{font-size:23px}}
+
+.department-team-card>.department-team-card-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.department-team-title{display:flex;align-items:center;gap:7px;min-width:0;flex:1}
+.department-team-title svg{flex:0 0 auto;color:#71899a}
+.department-team-title strong{min-width:0;color:#26394b;font-size:11px;overflow-wrap:anywhere}
+.department-team-title>span{flex:0 0 auto;color:#8795a4;font-size:10px}
+.department-add-team-member{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;min-height:28px;padding:5px 8px;border:1px solid #eadfe2;border-radius:7px;background:#fff;color:#526779;font:inherit;font-size:10px;cursor:pointer;white-space:nowrap}
+.department-add-team-member:hover{border-color:#f0cbd1;background:#fff5f6;color:var(--workspace-accent,#e60019)}
+.department-team-card>.department-team-members{display:flex;flex-direction:column;align-items:stretch;gap:0;margin-top:9px;border-top:1px solid #f0f2f5;padding-top:3px}
+.department-team-member{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 1px}
+.department-team-member+.department-team-member{border-top:1px solid #f4f6f8}
+.department-member-avatar{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:#fff0f2;color:var(--workspace-accent,#e60019)}
+.department-team-member .department-member-name{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.department-team-member .department-member-name strong{color:#26394b;font-size:10px;font-weight:650;overflow-wrap:anywhere}
+.department-team-member .department-member-name small{color:#8492a0;font-size:9px;line-height:1.4;overflow-wrap:anywhere}
+.department-member-role{padding:4px 6px;border-radius:999px;font-size:9px;font-weight:600;white-space:nowrap}
+.department-member-role.admin{background:#fff0f2;color:#c82336}
+.department-member-role.senior{background:#eff6ff;color:#5278b8}
+.department-team-card>.department-no-team-members{margin:8px 0 0;padding:8px 0 0;border-top:1px solid #f0f2f5;color:#8b98a6;font-size:10px}
+.department-add-member-hint{margin:0;padding:9px 10px;border-radius:8px;background:#f7f9fc;color:#728294;font-size:10px;line-height:1.5}
