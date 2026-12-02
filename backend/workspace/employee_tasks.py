@@ -36,7 +36,8 @@ def task_row(row, actor):
     return {'id': str(row.pk), 'title': row.title, 'description': row.description,
             'assignee': UserSerializer(row.assignee).data, 'assigned_by': UserSerializer(row.assigned_by).data,
             'status': row.status, 'priority': row.priority, 'due_date': row.due_date,
-            'created_at': row.created_at, 'updated_at': row.updated_at, 'seen_at': row.seen_at,
+            'created_at': row.created_at, 'updated_at': row.updated_at, 'seen_at': row.seen_at, 'assignment_dismissed_at': row.assignment_dismissed_at,
+            'seen_notification_dismissed_at': row.seen_notification_dismissed_at,
             'can_manage': can_manage, 'can_update_status': can_manage or row.assignee_id == actor.user_id}
 
 
@@ -116,3 +117,28 @@ class EmployeeTaskSeenView(APIView):
             row.seen_at = timezone.now()
             row.save(update_fields=['seen_at'])
         return Response({'task_id': str(row.pk), 'seen_at': row.seen_at})
+
+
+class EmployeeTaskNotificationDismissView(APIView):
+    @transaction.atomic
+    def post(self, request, task_id):
+        actor = get_active_membership(request)
+        row = get_object_or_404(
+            EmployeeTask.objects.filter(organization_id=actor.organization_id).select_for_update(),
+            pk=task_id,
+        )
+        kind = request.data.get('kind')
+        if kind == 'assigned':
+            if row.assignee_id != request.user.pk:
+                raise PermissionDenied('Only the task assignee can dismiss this alert.')
+            field = 'assignment_dismissed_at'
+        elif kind == 'viewed':
+            if row.assigned_by_id != request.user.pk:
+                raise PermissionDenied('Only the task assigner can dismiss this alert.')
+            field = 'seen_notification_dismissed_at'
+        else:
+            raise ValidationError({'kind': 'Use assigned or viewed.'})
+        if getattr(row, field) is None:
+            setattr(row, field, timezone.now())
+            row.save(update_fields=[field])
+        return Response({'task_id': str(row.pk), 'kind': kind, 'dismissed_at': getattr(row, field)})
