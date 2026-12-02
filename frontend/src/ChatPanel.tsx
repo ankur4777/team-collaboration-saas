@@ -131,7 +131,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
   useEffect(()=>{if(notificationVersion>0&&workspaceId)void loadThreads();},[notificationVersion,workspaceId,loadThreads]);
 
   useEffect(() => {
-    if(requestedChat?.id) {setSelected(requestedChat.id);setSection('chats');setListView('messages');}
+    if(requestedChat?.id) {setSelected(requestedChat.id);setSection('chats');}
   },[requestedChat?.nonce, requestedChat?.id]);
 
   const markViewed = useCallback(async(chatId:string, messageId:string)=>{
@@ -317,7 +317,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
       setGroupTitle('');
       setGroupEmails([]);
       await loadThreads();
-      setShowArchived(false);setThreadKind('all');setFilter('');setListView('messages');setSelected(thread.id);
+      setShowArchived(false);setThreadKind('all');setFilter('');setSelected(thread.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not create conversation');
     } finally { setWorking(false); }
@@ -481,7 +481,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
   async function openEmployeeChat(email:string) {
     if(working)return;setWorking(true);setError('');
     const org=workspaceId;
-    try{const thread=await api.startDirectChat(email);if(scopeRef.current.workspaceId!==org)return;await loadThreads();setShowArchived(false);setThreadKind('all');setFilter('');setListView('messages');setSelected(thread.id);}
+    try{const thread=await api.startDirectChat(email);if(scopeRef.current.workspaceId!==org)return;await loadThreads();setShowArchived(false);setThreadKind('all');setFilter('');setSelected(thread.id);}
     catch(e){if(scopeRef.current.workspaceId===org)setError(e instanceof Error?e.message:'Could not open employee chat');}
     finally{setWorking(false);}
   }
