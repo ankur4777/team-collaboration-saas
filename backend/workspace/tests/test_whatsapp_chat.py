@@ -74,13 +74,11 @@ class WhatsAppChatTests(TransactionTestCase):
         with copied.file.open('rb') as stored:
             self.assertEqual(stored.read(),b'private bytes')
 
-    def test_group_search_and_media_include_history_before_join(self):
+    def test_group_search_and_media_hide_history_before_join(self):
         self.chat.kind='group'
         self.chat.save(update_fields=['kind'])
         self.upload('old.txt',b'old',caption='Earlier history')
         from django.utils import timezone
         ChatParticipant.objects.filter(conversation=self.chat,user=self.me).update(joined_at=timezone.now())
-        history=self.client.get(f'/api/chats/{self.chat.pk}/messages/',{'page':'1','q':'Earlier'}).json()['items']
-        self.assertEqual([row['body'] for row in history],['Earlier history'])
-        media=self.client.get(f'/api/chats/{self.chat.pk}/attachments/',{'page':'1'}).json()['items']
-        self.assertEqual([row['name'] for row in media],['old.txt'])
+        self.assertEqual(self.client.get(f'/api/chats/{self.chat.pk}/messages/',{'page':'1','q':'Earlier'}).json()['items'],[])
+        self.assertEqual(self.client.get(f'/api/chats/{self.chat.pk}/attachments/',{'page':'1'}).json()['items'],[])
