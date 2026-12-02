@@ -95,6 +95,9 @@ def visible_chat_attachments(request, chat):
     query = PrivateAttachment.objects.filter(
         organization_id=chat.organization_id, chat=chat, chat_message__deleted_at__isnull=True,
     ).select_related('uploaded_by')
+    if chat.kind == ChatConversation.Kind.GROUP:
+        participant = ChatParticipant.objects.get(conversation=chat, user=request.user)
+        query = query.filter(created_at__gte=participant.joined_at)
     return query
 
 
