@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import {Building2,ChevronRight,MessageCircle,Plus,RefreshCw,UserPlus,Settings2,Users} from 'lucide-react';
+import {Building2,ChevronRight,MessageCircle,Plus,RefreshCw,UserPlus,Settings2,Trash2,Users} from 'lucide-react';
 import {api,type ChatDirectoryData,type DirectoryMember} from './api';
 import WorkspaceDialog from './WorkspaceDialog';
 import './OrganizationWork.css';
@@ -16,9 +16,9 @@ function EmployeePosition({member,busy,onSave}:{member:DirectoryMember;busy:bool
 }
 
 export default function ChatDirectory({data,loading,onReload,onStartChat,busy=false,currentUserId,workspaceId}:{data:ChatDirectoryData|null;loading:boolean;onReload:()=>void;onStartChat:(email:string)=>void;busy?:boolean;currentUserId:string;workspaceId?:string|null}) {
-  const [department,setDepartment]=useState<string|null>(null),[team,setTeam]=useState<string|null>(null),[editing,setEditing]=useState(false),[createDialog,setCreateDialog]=useState<null|'department'|'team'>(null),[createMenuOpen,setCreateMenuOpen]=useState(false),[addEmployeeTeamId,setAddEmployeeTeamId]=useState<string|null>(null),[addEmployeeId,setAddEmployeeId]=useState(''),[addPositionTitle,setAddPositionTitle]=useState(''),[addPositionRank,setAddPositionRank]=useState(100),[addEmployeeRole,setAddEmployeeRole]=useState<'admin'|'senior'|'employee'>('employee');
+  const [department,setDepartment]=useState<string|null>(null),[team,setTeam]=useState<string|null>(null),[editing,setEditing]=useState(false),[createDialog,setCreateDialog]=useState<null|'department'|'team'|'delete-department'|'delete-team'>(null),[createMenuOpen,setCreateMenuOpen]=useState(false),[addEmployeeTeamId,setAddEmployeeTeamId]=useState<string|null>(null),[addEmployeeId,setAddEmployeeId]=useState(''),[addPositionTitle,setAddPositionTitle]=useState(''),[addPositionRank,setAddPositionRank]=useState(100),[addEmployeeRole,setAddEmployeeRole]=useState<'admin'|'senior'|'employee'>('employee');
   const createMenuRef=useRef<HTMLDivElement>(null);
-  const [name,setName]=useState(''),[teamId,setTeamId]=useState(''),[departmentId,setDepartmentId]=useState(''),[departmentDeleteId,setDepartmentDeleteId]=useState(''),[memberId,setMemberId]=useState('');
+  const [name,setName]=useState(''),[teamId,setTeamId]=useState(''),[departmentId,setDepartmentId]=useState(''),[departmentDeleteId,setDepartmentDeleteId]=useState(''),[deleteConfirmName,setDeleteConfirmName]=useState(''),[memberId,setMemberId]=useState('');
   const [teamName,setTeamName]=useState(''),[personId,setPersonId]=useState(''),[saving,setSaving]=useState(false),[error,setError]=useState('');
   async function save(action:()=>Promise<unknown>) {setSaving(true);setError('');try{await action();onReload();}catch(e){setError(e instanceof Error?e.message:'Could not save directory');}finally{setSaving(false);}}
   useEffect(()=>{
@@ -41,6 +41,9 @@ export default function ChatDirectory({data,loading,onReload,onStartChat,busy=fa
         {createMenuOpen&&<div className="org-directory-create-menu" role="menu">
           <button type="button" role="menuitem" onClick={()=>{setName('');setError('');setCreateMenuOpen(false);setCreateDialog('department');}}><Building2 size={15}/>Create department</button>
           <button type="button" role="menuitem" onClick={()=>{setTeamName('');setDepartmentId('');setError('');setCreateMenuOpen(false);setCreateDialog('team');}}><Users size={15}/>Create team</button>
+          <div className="org-directory-create-divider"/>
+          <button type="button" role="menuitem" onClick={()=>{setDepartmentDeleteId('');setDeleteConfirmName('');setError('');setCreateMenuOpen(false);setCreateDialog('delete-department');}}><Trash2 size={15}/>Delete department</button>
+          <button type="button" role="menuitem" onClick={()=>{setTeamId('');setDeleteConfirmName('');setError('');setCreateMenuOpen(false);setCreateDialog('delete-team');}}><Trash2 size={15}/>Delete team</button>
           <div className="org-directory-create-divider"/>
           <button type="button" role="menuitem" onClick={()=>{setCreateMenuOpen(false);setEditing(true);}}><Settings2 size={15}/>Manage directory</button>
         </div>}
@@ -78,6 +81,24 @@ export default function ChatDirectory({data,loading,onReload,onStartChat,busy=fa
       {(()=>{const selectedTeam=data.teams.find(item=>item.id===addEmployeeTeamId);const available=data.members.filter(member=>!selectedTeam?.members.some(existing=>existing.user.id===member.user.id));const picked=data.members.find(member=>member.user.id===addEmployeeId);return <form className="org-work-form" onSubmit={e=>{e.preventDefault();if(!addEmployeeTeamId||!picked)return;void save(async()=>{await api.addDirectoryTeamMember(addEmployeeTeamId,picked.user.id);await api.updateDirectoryMember(picked.id,{job_title:addPositionTitle,position_rank:addPositionRank,is_senior:addEmployeeRole==='senior'});const nextRole=addEmployeeRole==='admin'?'admin':'member';if(picked.role!==nextRole){if(!workspaceId)throw new Error('Workspace information is unavailable.');await api.updateMemberRole(workspaceId,picked.id,nextRole);}setAddEmployeeTeamId(null);setAddEmployeeId('');});}}>
         {available.length?<><label>Employee<select autoFocus required value={addEmployeeId} onChange={e=>{const value=e.target.value;const member=data.members.find(row=>row.user.id===value);setAddEmployeeId(value);setAddPositionTitle(member?.job_title||'');setAddPositionRank(member?.position_rank||100);setAddEmployeeRole(member?.role==='admin'?'admin':member?.is_senior?'senior':'employee');}}><option value="">Select employee</option>{available.map(member=><option key={member.id} value={member.user.id}>{member.user.full_name}</option>)}</select></label><label>Position title<input maxLength={100} placeholder="e.g. Product Designer" value={addPositionTitle} onChange={e=>setAddPositionTitle(e.target.value)}/></label><label>Position order (1 is highest)<input type="number" min={1} max={10000} required value={addPositionRank} onChange={e=>setAddPositionRank(Number(e.target.value))}/></label><label>Employee role<select value={addEmployeeRole} onChange={e=>setAddEmployeeRole(e.target.value as 'admin'|'senior'|'employee')}><option value="employee">Employee</option><option value="senior">Senior</option><option value="admin">Admin</option></select></label><div className="org-work-actions"><button type="button" className="outline-button" onClick={()=>setAddEmployeeTeamId(null)}>Cancel</button><button className="primary-button" disabled={saving||!addEmployeeId}>Add employee</button></div></>:<><p className="org-work-hint">All workspace employees are already in this team.</p><div className="org-work-actions"><button type="button" className="outline-button" onClick={()=>setAddEmployeeTeamId(null)}>Close</button></div></>}
       </form>;})()}
+    </WorkspaceDialog>}
+    {createDialog==='delete-department'&&data&&<WorkspaceDialog title="Delete department" busy={saving} onClose={()=>setCreateDialog(null)}>
+      {error&&<p className="org-work-error" role="alert">{error}</p>}
+      {data.departments.length?<form className="org-work-form" onSubmit={e=>{e.preventDefault();const selected=data.departments.find(row=>row.id===departmentDeleteId);if(!selected||deleteConfirmName!==selected.name)return;void save(async()=>{await api.deleteDepartment(selected.id);setDepartmentDeleteId('');setDeleteConfirmName('');setCreateDialog(null);});}}>
+        <p className="org-work-hint">Teams in this department will remain and move to Teams (Unassigned).</p>
+        <label>Department<select required value={departmentDeleteId} onChange={e=>{setDepartmentDeleteId(e.target.value);setDeleteConfirmName('');}}><option value="">Select department</option>{data.departments.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
+        {departmentDeleteId&&<label>Type <strong>{data.departments.find(row=>row.id===departmentDeleteId)?.name}</strong> to confirm<input autoFocus value={deleteConfirmName} onChange={e=>setDeleteConfirmName(e.target.value)}/></label>}
+        <div className="org-work-actions"><button type="button" className="outline-button" onClick={()=>setCreateDialog(null)}>Cancel</button><button className="primary-button" disabled={saving||!departmentDeleteId||deleteConfirmName!==data.departments.find(row=>row.id===departmentDeleteId)?.name}>Delete department</button></div>
+      </form>:<><p className="org-work-hint">There are no departments to delete.</p><div className="org-work-actions"><button type="button" className="outline-button" onClick={()=>setCreateDialog(null)}>Close</button></div></>}
+    </WorkspaceDialog>}
+    {createDialog==='delete-team'&&data&&<WorkspaceDialog title="Delete team" busy={saving} onClose={()=>setCreateDialog(null)}>
+      {error&&<p className="org-work-error" role="alert">{error}</p>}
+      {data.teams.length?<form className="org-work-form" onSubmit={e=>{e.preventDefault();const selected=data.teams.find(row=>row.id===teamId);if(!selected||deleteConfirmName!==selected.name)return;void save(async()=>{await api.deleteTeam(selected.id,selected.name);setTeamId('');setDeleteConfirmName('');setCreateDialog(null);});}}>
+        <p className="org-work-hint">Deleting a team permanently removes its channels, messages, and uploaded files.</p>
+        <label>Team<select required value={teamId} onChange={e=>{setTeamId(e.target.value);setDeleteConfirmName('');}}><option value="">Select team</option>{data.teams.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
+        {teamId&&<label>Type <strong>{data.teams.find(row=>row.id===teamId)?.name}</strong> to confirm<input autoFocus value={deleteConfirmName} onChange={e=>setDeleteConfirmName(e.target.value)}/></label>}
+        <div className="org-work-actions"><button type="button" className="outline-button" onClick={()=>setCreateDialog(null)}>Cancel</button><button className="primary-button" disabled={saving||!teamId||deleteConfirmName!==data.teams.find(row=>row.id===teamId)?.name}>Delete team</button></div>
+      </form>:<><p className="org-work-hint">There are no teams to delete.</p><div className="org-work-actions"><button type="button" className="outline-button" onClick={()=>setCreateDialog(null)}>Close</button></div></>}
     </WorkspaceDialog>}
     {createDialog==='department'&&data&&<WorkspaceDialog title="Create department" busy={saving} onClose={()=>setCreateDialog(null)}>
       {error&&<p className="org-work-error" role="alert">{error}</p>}
