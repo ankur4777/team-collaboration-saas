@@ -40,10 +40,8 @@ export default function ChatDirectory({data,loading,onReload,onStartChat,busy=fa
         <button className="icon-button" type="button" aria-label="Create department or team" title="Create department or team" aria-expanded={createMenuOpen} onClick={()=>setCreateMenuOpen(value=>!value)}><Plus size={17}/></button>
         {createMenuOpen&&<div className="org-directory-create-menu" role="menu">
           <button type="button" role="menuitem" onClick={()=>{setName('');setError('');setCreateMenuOpen(false);setCreateDialog('department');}}><Building2 size={15}/>Create department</button>
-          <button type="button" role="menuitem" onClick={()=>{setTeamName('');setDepartmentId('');setError('');setCreateMenuOpen(false);setCreateDialog('team');}}><Users size={15}/>Create team</button>
           <div className="org-directory-create-divider"/>
           <button type="button" role="menuitem" onClick={()=>{setDepartmentDeleteId('');setDeleteConfirmName('');setError('');setCreateMenuOpen(false);setCreateDialog('delete-department');}}><Trash2 size={15}/>Delete department</button>
-          <button type="button" role="menuitem" onClick={()=>{setTeamId('');setDeleteConfirmName('');setError('');setCreateMenuOpen(false);setCreateDialog('delete-team');}}><Trash2 size={15}/>Delete team</button>
           <div className="org-directory-create-divider"/>
           <button type="button" role="menuitem" onClick={()=>{setCreateMenuOpen(false);setEditing(true);}}><Settings2 size={15}/>Manage directory</button>
         </div>}
