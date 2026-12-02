@@ -34,13 +34,14 @@ function messageOrder(a: ChatMessage, b: ChatMessage) {
   return a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
 }
 
-interface Props { workspaceId: string|null; currentUser: Person; members: Member[]; presence?: PresenceMap; requestedChat?: {id:string;nonce:number;messageId?:string}|null; onRead?: ()=>void; notificationVersion?:number; callsEnabled?:boolean }
+interface Props { workspaceId: string|null; currentUser: Person; members: Member[]; presence?: PresenceMap; requestedChat?: {id:string;nonce:number;messageId?:string}|null; onRead?: ()=>void; notificationVersion?:number; callsEnabled?:boolean; openTasksRequest?:{nonce:number}|null }
 
-export default function ChatPanel({workspaceId, currentUser, members, presence={}, requestedChat, onRead,notificationVersion=0,callsEnabled=false}: Props) {
+export default function ChatPanel({workspaceId, currentUser, members, presence={}, requestedChat, onRead,notificationVersion=0,callsEnabled=false,openTasksRequest}: Props) {
   const [details,setDetails]=useState<'info'|'search'|'media'|null>(null),[searchJump,setSearchJump]=useState<{id:string;nonce:number}|null>(null),[notice,setNotice]=useState('');
   useEffect(()=>{setDetails(null);setSearchJump(null);},[workspaceId]);
   useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(''),2200);return()=>clearTimeout(timer);},[notice]);
   const [section,setSection]=useState<'chats'|'tasks'>('chats');
+  useEffect(()=>{if(openTasksRequest?.nonce)setSection('tasks');},[openTasksRequest?.nonce]);
   const [directory,setDirectory]=useState<ChatDirectoryData|null>(null),[directoryLoading,setDirectoryLoading]=useState(true);
   const [threadKind,setThreadKind]=useState<'all'|'direct'|'group'>('all');
   const directoryRun=useRef(0);
@@ -505,7 +506,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
       <button className="outline-button" type="button" aria-pressed={section==='tasks'} onClick={()=>setSection('tasks')}><CheckSquare size={16}/>Tasks</button>
     </div>
     {error && <div className="chat-alert" role="alert">{error}<button type="button" onClick={() => setError('')} aria-label="Dismiss error"><X size={16}/></button></div>}
-    {section==='tasks'?<div className="org-chat-tasks"><TasksPanel key={workspaceId||'none'} workspaceId={workspaceId} currentUserId={currentUser.id}/></div>:<div className="private-chat-layout">
+    {section==='tasks'?<div className="org-chat-tasks"><TasksPanel key={workspaceId||'none'} workspaceId={workspaceId}/></div>:<div className="private-chat-layout">
       <aside className="private-chat-list">
         <div className="chat-messages-pane">
         <div className="chat-list-controls">
