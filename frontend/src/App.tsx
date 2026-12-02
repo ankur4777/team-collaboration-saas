@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Hash, Inbox, MessageCircle,
   LayoutGrid, LockKeyhole, LogOut, Mail, Menu, Plus, Send,
-  Settings2, Sparkles, Users, Video, X, CalendarDays, FolderOpen, Search, Ellipsis, Pencil, Archive, ArchiveRestore, Pin, PinOff, Bell, BellOff, Trash2 } from 'lucide-react';
+  Settings2, Sparkles, Users, Video, X, CalendarDays, FolderOpen, Search, Building2, Ellipsis, Pencil, Archive, ArchiveRestore, Pin, PinOff, Bell, BellOff, Trash2 } from 'lucide-react';
 import { api, csrf, type Channel, type ChannelMessageCursor, type ChannelNotice, type Member, type Message, type Person, type Session, type Team } from './api';
 import Brand from './Brand';
 import WorkspacePicker from './WorkspacePicker';
@@ -33,6 +33,7 @@ import ChatNotificationBell from './ChatNotificationBell';
 import SettingsPanel from './SettingsPanel';
 import AccountRecoveryScreen from './AccountRecoveryScreen';
 import SharedFilesPanel from './SharedFilesPanel';
+import DepartmentDirectoryPanel from './DepartmentDirectoryPanel';
 import ProfileMenu from './ProfileMenu';
 
 function initials(name: string) { return name.split(' ').filter(Boolean).slice(0, 2).map(t => t[0].toUpperCase()).join('') || 'TW'; }
@@ -125,12 +126,13 @@ const navItems = [
   {id:'meetings', label:'Meetings', icon:Video, ready:true},
   {id:'calendar', label:'Calendar', icon:CalendarDays, ready:true},
   {id:'files', label:'Shared files', icon:FolderOpen, ready:true},
+  {id:'departments', label:'Departments', icon:Building2, ready:true},
 ];
 function Workspace({ session, onSession, onLogout }: {session:Session;onSession:(value:Session)=>void;onLogout:()=>void}) {
   const presence=useWorkspacePresence(session.active_organization_id);
   const [requestedView,setView] = useState(new URLSearchParams(location.search).has('meeting')?'meetings':new URLSearchParams(location.search).has('mail')?'inbox':'teams'); const [teams,setTeams] = useState<Team[]>([]);
   const allowedModules=session.organizations.find(o=>o.id===session.active_organization_id)?.subscription?.modules;
-  const moduleEnabled=(id:string)=>!allowedModules||allowedModules.includes(id==='inbox'?'email':id);
+  const moduleEnabled=(id:string)=>!allowedModules||allowedModules.includes(id==='inbox'?'email':id==='departments'?'teams':id);
   const teamsEnabled=moduleEnabled('teams'),meetingsEnabled=moduleEnabled('meetings'),calendarEnabled=moduleEnabled('calendar');
   const visibleNav=navItems.filter(item=>moduleEnabled(item.id));
   const view=requestedView==='settings'||moduleEnabled(requestedView)?requestedView:(visibleNav[0]?.id||'settings');
@@ -519,6 +521,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   </>:view==='chats' ? <ChatPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} currentUser={session.user} members={members} presence={presence} callsEnabled={meetingsEnabled} requestedChat={openChatRequest} notificationVersion={chatNotificationVersion} onRead={()=>setNotificationRefresh(current=>current+1)}/>
    :view==='inbox' ? <EmailPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} user={session.user}/>
    :view==='files' ? <SharedFilesPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id}/>
+   :view==='departments' ? <DepartmentDirectoryPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} currentUser={session.user} onOpenChat={id=>{setOpenChatRequest({id,nonce:Date.now()});setView('chats');setSidebarOpen(false);}}/>
    :view==='meetings'||view==='calendar' ? <MeetingsPanel key={(session.active_organization_id||'none')+view} workspaceId={session.active_organization_id} userId={session.user.id} members={members} teams={teams} calendar={view==='calendar'} callsEnabled={meetingsEnabled} requestedMeeting={openMeetingRequest} onChanged={()=>setNotificationRefresh(v=>v+1)}/>
    :view==='settings' ? <SettingsPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} workspaceName={activeOrg?.name||'your workspace'} subscription={activeOrg?.subscription} user={session.user} canManageTheme={activeOrg?.role==='admin'} onPreferencesSaved={()=>setNotificationRefresh(v=>v+1)}/>
    :view==='search' ? <MessageSearchPanel key={session.active_organization_id||'none'}
