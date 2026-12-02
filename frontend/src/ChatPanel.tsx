@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, Bell, BellOff, Check, CheckCheck, CheckSquare, FileText, Info, LogOut, MessageCircle, Pin, PinOff, Plus, RefreshCw, Search, Trash2, Users, X } from 'lucide-react';
 import { api, type ChatMessage, type ChannelMessageCursor, type ChatThread, type Member, type Person, type PresenceMap, type ChatDirectoryData } from './api';
-import ChatDirectory from './ChatDirectory';
 import TasksPanel from './TasksPanel';
 import ChatReactionBar from './ChatReactionBar';
 import {connectConversationSocket,mergeFreshHistory} from './conversationSocket';
@@ -42,7 +41,6 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
   useEffect(()=>{setDetails(null);setSearchJump(null);},[workspaceId]);
   useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(''),2200);return()=>clearTimeout(timer);},[notice]);
   const [section,setSection]=useState<'chats'|'tasks'>('chats');
-  const [listView,setListView]=useState<'messages'|'people'>('messages');
   const [directory,setDirectory]=useState<ChatDirectoryData|null>(null),[directoryLoading,setDirectoryLoading]=useState(true);
   const [threadKind,setThreadKind]=useState<'all'|'direct'|'group'>('all');
   const directoryRun=useRef(0);
@@ -509,11 +507,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
     {error && <div className="chat-alert" role="alert">{error}<button type="button" onClick={() => setError('')} aria-label="Dismiss error"><X size={16}/></button></div>}
     {section==='tasks'?<div className="org-chat-tasks"><TasksPanel key={workspaceId||'none'} workspaceId={workspaceId}/></div>:<div className="private-chat-layout">
       <aside className="private-chat-list">
-        <div className="chat-list-tabs" role="group" aria-label="Browse chats"><button type="button" aria-pressed={listView==='people'} onClick={()=>setListView('people')}><Users size={16}/>Departments</button><button type="button" aria-pressed={listView==='messages'} onClick={()=>setListView('messages')}><MessageCircle size={16}/>Messages</button></div>
-        <div className="chat-people-pane" hidden={listView!=='people'}>
-          <ChatDirectory data={directory} loading={directoryLoading} currentUserId={currentUser.id} workspaceId={workspaceId} busy={working} onReload={()=>void loadDirectory()} onStartChat={email=>void openEmployeeChat(email)}/>
-        </div>
-        <div className="chat-messages-pane" hidden={listView!=='messages'}>
+        <div className="chat-messages-pane">
         <div className="chat-list-controls">
         <div className="private-chat-list-heading"><strong>{showArchived?'Archived conversations':'Conversations'}</strong><button type="button" className="icon-button" aria-label="Refresh chats" title="Refresh chats" onClick={() => void loadThreads()}><RefreshCw size={16}/></button></div>
         <div className="chat-search-field"><Search size={16} aria-hidden="true"/><input className="chat-filter" aria-label="Search conversations" placeholder="Search by name" value={filter} onChange={e => setFilter(e.target.value)}/>{filter&&<button type="button" className="icon-button" aria-label="Clear conversation search" onClick={()=>setFilter('')}><X size={14}/></button>}</div>
