@@ -24,6 +24,7 @@ urlpatterns = [
     path('chat-directory/teams/<uuid:team_id>/members/', directory.DirectoryTeamMembersView.as_view()),
     path('chat-directory/members/<uuid:member_id>/', directory.DirectoryMemberView.as_view()),
     path('tasks/', employee_tasks.EmployeeTasksView.as_view()),
+    path('tasks/<uuid:task_id>/seen/', employee_tasks.EmployeeTaskSeenView.as_view()),
     path('tasks/<uuid:task_id>/', employee_tasks.EmployeeTaskDetailView.as_view()),
     path('platform/users/', platform_users.UserDirectoryView.as_view()),
     path('platform/user-invitations/', platform_users.PendingUserInvitationsView.as_view()),
