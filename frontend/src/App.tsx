@@ -35,6 +35,7 @@ import AccountRecoveryScreen from './AccountRecoveryScreen';
 import SharedFilesPanel from './SharedFilesPanel';
 import DepartmentDirectoryPanel from './DepartmentDirectoryPanel';
 import ProfileMenu from './ProfileMenu';
+import TaskAssignmentNotifier from './TaskAssignmentNotifier';
 
 function initials(name: string) { return name.split(' ').filter(Boolean).slice(0, 2).map(t => t[0].toUpperCase()).join('') || 'TW'; }
 function errorText(error: unknown) { return error instanceof Error ? error.message : 'Something went wrong'; }
@@ -137,6 +138,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const visibleNav=navItems.filter(item=>moduleEnabled(item.id));
   const view=requestedView==='settings'||moduleEnabled(requestedView)?requestedView:(visibleNav[0]?.id||'settings');
   const [openChatRequest,setOpenChatRequest] = useState<{id:string;nonce:number;messageId?:string}|null>(null);
+  const [openTasksRequest,setOpenTasksRequest]=useState<{nonce:number}|null>(null);
   const [channelJump,setChannelJump]=useState<{id:string;messageId:string;nonce:number}|null>(null);
   const [notificationRefresh,setNotificationRefresh] = useState(0);
   const [chatNotificationVersion,setChatNotificationVersion]=useState(0);
@@ -478,6 +480,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
           onOpenChat={id=>{setOpenChatRequest({id,nonce:Date.now()});setView('chats');setSidebarOpen(false);}}
           onOpenChannel={(teamId,channelId)=>openChannel(teamId,channelId)}/><ProfileMenu user={session.user} onSaved={user=>onSession({...session,user})} onOpenSettings={activeOrg?.role==='admin'?()=>setView('settings'):undefined}/></div></header>
   {error&&<div className="floating-error"><ErrorBanner message={error} onClose={()=>setError('')}/></div>}
+  <TaskAssignmentNotifier workspaceId={session.active_organization_id} currentUserId={session.user.id} onOpenTasks={()=>{setOpenTasksRequest({nonce:Date.now()});setView('chats');setSidebarOpen(false);}}/>
   {view==='teams' ? <>{!activeTeam?<div className="hero-empty">{teams.length>0?<Empty icon={<Users size={32}/>} title="Select a team" description="Choose a team to view its channels." action={<div className="team-selection-list">{teams.map(team=><button type="button" key={team.id} className="outline-button" onClick={()=>selectTeam(team.id)}><Users size={16}/>{team.name}{team.archived_at?' · Archived':''}<ArrowRight size={14}/></button>)}<button className="text-link" type="button" onClick={()=>setModal('team')}><Plus size={16}/> Create team</button></div>}/>:<Empty icon={<Users size={32}/>} title="Bring your team together" description="Create your first team to begin organizing conversations and projects." action={<button className="primary-button" onClick={()=>setModal('team')}><Plus size={17}/>Create your first team</button>}/>}</div>:
     <><div className="workspace-heading compact-team-heading"><div className="team-heading-title"><h1>{activeTeam.name}{activeTeam.archived_at?' · Archived':''}</h1></div><div className="heading-actions">
       <button className="outline-button" onClick={()=>setModal('members')}><Users size={16}/> Manage members</button>
@@ -518,7 +521,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
            {channelReadOnly?<div className="compose-caption">Archived conversation — restore it to send messages or upload files.</div>:<form className="message-compose" onSubmit={send}>{replyTarget&&<ReplyPreview message={replyTarget} onCancel={()=>setReplyTo(null)}/>}<div className="compose-box"><MentionInput key={selectedChannel} value={draft} onChange={setDraft} people={activeChannel.is_private?[]:teamMentionPeople.filter(person=>person.id!==session.user.id)} placeholder={`Message #${activeChannel.name}`} ariaLabel="New message"/><button type="submit" className="send-button" disabled={!draft.trim()} aria-label="Send message"><Send size={18}/></button></div><div className="compose-caption">Type @ to mention a teammate · Enter to send · Only team members can read this channel</div></form>}
         </>:<Empty icon={<Hash size={32}/>} title="Select a channel" description="Choose a channel from the list to start collaborating."/>}</section></div>
     </>}
-  </>:view==='chats' ? <ChatPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} currentUser={session.user} members={members} presence={presence} callsEnabled={meetingsEnabled} requestedChat={openChatRequest} notificationVersion={chatNotificationVersion} onRead={()=>setNotificationRefresh(current=>current+1)}/>
+  </>:view==='chats' ? <ChatPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} currentUser={session.user} members={members} presence={presence} callsEnabled={meetingsEnabled} requestedChat={openChatRequest} notificationVersion={chatNotificationVersion} onRead={()=>setNotificationRefresh(current=>current+1)} openTasksRequest={openTasksRequest}/>
    :view==='inbox' ? <EmailPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} user={session.user}/>
    :view==='files' ? <SharedFilesPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id}/>
    :view==='departments' ? <DepartmentDirectoryPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} currentUser={session.user} onOpenChat={id=>{setOpenChatRequest({id,nonce:Date.now()});setView('chats');setSidebarOpen(false);}}/>
