@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, Bell, BellOff, Check, CheckCheck, CheckSquare, FileText, Info, LogOut, MessageCircle, Pin, PinOff, Plus, RefreshCw, Search, Trash2, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, Bell, BellOff, Building2, Check, CheckCheck, CheckSquare, FileText, Info, LogOut, MessageCircle, Pin, PinOff, Plus, RefreshCw, Search, Trash2, Users, X } from 'lucide-react';
 import { api, type ChatMessage, type ChannelMessageCursor, type ChatThread, type Member, type Person, type PresenceMap, type ChatDirectoryData } from './api';
 import TasksPanel from './TasksPanel';
 import ChatReactionBar from './ChatReactionBar';
@@ -284,6 +284,15 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
   const onlineCount=active?.participants.filter(p=>presence[p.user.id]?.online).length||0;
   const colleagues = (directory?.members||members).filter(member => member.user.id !== currentUser.id);
   const groupCandidates = colleagues.filter(m => !active?.participants.some(p => p.user.id === m.user.id));
+  const assignedDepartmentMembers=new Set<string>();
+  const departmentGroups=(directory?.departments||[]).map(department=>{
+    const memberIds=new Set((directory?.teams||[]).filter(team=>team.department_id===department.id).flatMap(team=>team.members.map(member=>member.user.id)));
+    const people=colleagues.filter(member=>memberIds.has(member.user.id)&&!assignedDepartmentMembers.has(member.user.id));
+    people.forEach(member=>assignedDepartmentMembers.add(member.user.id));
+    return {id:department.id,name:department.name,people};
+  });
+  const unassignedColleagues=colleagues.filter(member=>!assignedDepartmentMembers.has(member.user.id));
+  const renderGroupMember=(m:(typeof colleagues)[number])=><label key={m.id} className={'group-person-row'+(groupEmails.includes(m.user.email)?' selected':'')}><input type="checkbox" aria-label={m.user.full_name+' ('+m.user.email+')'} checked={groupEmails.includes(m.user.email)} onChange={e=>setGroupEmails(old=>e.target.checked?[...old,m.user.email]:old.filter(email=>email!==m.user.email))}/><span className="group-person-avatar" aria-hidden="true">{initials(m.user.full_name)}</span><span className="group-person-details"><strong>{m.user.full_name}</strong><small>{m.user.email}</small></span></label>;
   const visibleThreads = threads.filter(thread =>
     Boolean(thread.archived_at)===showArchived && (threadKind==='all'||thread.kind===threadKind) && titleFor(thread, currentUser.id).toLowerCase().includes(filter.toLowerCase()),
   ).sort((a,b)=>Number(Boolean(b.is_pinned))-Number(Boolean(a.is_pinned)));
@@ -617,7 +626,10 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
           </> : <>
             <label>Group name<input required minLength={2} maxLength={100} value={groupTitle} onChange={e => setGroupTitle(e.target.value)} placeholder="e.g. Design discussion"/></label>
             <p className="muted">Select at least two teammates.</p>
-            <div className="group-people-picker" role="group" aria-label="Select teammates">{colleagues.map(m => <label key={m.id} className={'group-person-row'+(groupEmails.includes(m.user.email)?' selected':'')}><input type="checkbox" aria-label={m.user.full_name+' ('+m.user.email+')'} checked={groupEmails.includes(m.user.email)} onChange={e => setGroupEmails(old => e.target.checked ? [...old,m.user.email] : old.filter(email => email!==m.user.email))}/><span className="group-person-avatar" aria-hidden="true">{initials(m.user.full_name)}</span><span className="group-person-details"><strong>{m.user.full_name}</strong><small>{m.user.email}</small></span></label>)}</div>
+            <div className="group-people-picker" role="group" aria-label="Select teammates">
+              {departmentGroups.map(department=><section className="group-department-section" key={department.id}><div className="group-department-heading"><Building2 size={14}/><span>{department.name}</span><small>{department.people.length}</small></div>{department.people.length?department.people.map(renderGroupMember):<p className="group-department-empty">No team members assigned yet.</p>}</section>)}
+              {unassignedColleagues.length>0&&<section className="group-department-section"><div className="group-department-heading"><Users size={14}/><span>Other teammates</span><small>{unassignedColleagues.length}</small></div>{unassignedColleagues.map(renderGroupMember)}</section>}
+            </div>
           </>}
           {colleagues.length===0&&<p className="muted">Invite employees to your company before starting chats.</p>}
           <div className="modal-actions"><button type="button" className="outline-button" onClick={() => setMode(null)}>Cancel</button><button className="primary-button" disabled={working || (mode==='direct' ? !directEmail : !groupTitle.trim()||groupEmails.length<2)}>Create <ArrowRight size={16}/></button></div>
