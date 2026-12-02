@@ -1,0 +1,14 @@
+.task-assignment-popup{position:fixed;z-index:1600;right:24px;bottom:24px;box-sizing:border-box;width:min(390px,calc(100vw - 32px));padding:17px;background:#fff;border:1px solid #efccd2;border-radius:14px;box-shadow:0 18px 50px #18283b24;color:#18283b;animation:task-popup-in .2s ease-out}
+.task-assignment-popup-head{display:flex;align-items:center;gap:9px;color:var(--workspace-accent,#e60019);font-size:12px;font-weight:750}
+.task-assignment-popup-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--workspace-accent,#e60019) 9%,white)}
+.task-assignment-popup-head strong{flex:1}
+.task-assignment-popup-close{display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:#74839a;cursor:pointer}
+.task-assignment-popup-close:hover{background:#f1f5f9;color:#243446}
+.task-assignment-popup h2{margin:13px 0 5px;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.task-assignment-popup p{margin:0;color:#64748b;font-size:12px;line-height:1.5}
+.task-assignment-popup .task-assignment-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:7px}
+.task-assignment-popup-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:15px}
+.task-assignment-popup-actions button{min-height:34px}
+@keyframes task-popup-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:560px){.task-assignment-popup{right:12px;bottom:12px;width:calc(100vw - 24px)}}
+@media(prefers-reduced-motion:reduce){.task-assignment-popup{animation:none}}
