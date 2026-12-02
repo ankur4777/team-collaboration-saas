@@ -17,19 +17,25 @@ function TaskForm({task,people,busy,onSubmit,onCancel}:{task:EmployeeTask|null;p
   </form>;
 }
 
-export default function TasksPanel({workspaceId}:{workspaceId:string|null}) {
+export default function TasksPanel({workspaceId,currentUserId}:{workspaceId:string|null;currentUserId:string}) {
   const [tasks,setTasks]=useState<EmployeeTask[]>([]),[people,setPeople]=useState<DirectoryMember[]>([]),[canAssign,setCanAssign]=useState(false);
   const [status,setStatus]=useState(''),[scope,setScope]=useState('all'),[loading,setLoading]=useState(true),[error,setError]=useState(''),[formError,setFormError]=useState('');
   const [editing,setEditing]=useState<EmployeeTask|null|undefined>(undefined),[busy,setBusy]=useState(false);
-  const generation=useRef(0);
+  const generation=useRef(0),markingSeen=useRef(new Set<string>());
   const load=useCallback(async()=>{
     const run=++generation.current;
     if(!workspaceId){setTasks([]);setLoading(false);return;}
     setLoading(true);
-    try{const data=await api.employeeTasks(status,scope);if(run!==generation.current)return;setTasks(data.results);setCanAssign(data.can_assign);setError('');}
+    try{const data=await api.employeeTasks(status,scope);if(run!==generation.current)return;setTasks(data.results);setCanAssign(data.can_assign);setError('');
+      for(const task of data.results){
+        if(task.assignee.id===currentUserId&&!task.seen_at&&!markingSeen.current.has(task.id)){
+          markingSeen.current.add(task.id);
+          void api.markEmployeeTaskSeen(task.id).then(receipt=>setTasks(current=>current.map(row=>row.id===task.id?{...row,seen_at:receipt.seen_at}:row))).catch(()=>{markingSeen.current.delete(task.id);});
+        }
+      }}
     catch(e){if(run===generation.current)setError(e instanceof Error?e.message:'Could not load tasks');}
     finally{if(run===generation.current)setLoading(false);}
-  },[workspaceId,status,scope]);
+  },[workspaceId,status,scope,currentUserId]);
   useEffect(()=>{void load();const refresh=()=>{if(!document.hidden)void load();};const timer=window.setInterval(refresh,15000);window.addEventListener('focus',refresh);return()=>{generation.current++;window.clearInterval(timer);window.removeEventListener('focus',refresh);};},[load]);
   async function openForm(task:EmployeeTask|null){setFormError('');try{const directory=await api.chatDirectory();setPeople(directory.members);setEditing(task);}catch(e){setError(e instanceof Error?e.message:'Could not load employees');}}
   async function save(data:TaskInput){if(busy)return;setBusy(true);setFormError('');try{if(editing)await api.updateEmployeeTask(editing.id,data);else await api.createEmployeeTask(data);setEditing(undefined);void load();}catch(e){setFormError(e instanceof Error?e.message:'Could not save task');}finally{setBusy(false);}}
