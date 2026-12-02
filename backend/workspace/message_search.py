@@ -84,11 +84,12 @@ class MessageSearchView(APIView):
         modules = enabled_modules(workspace_license(member.organization_id))
         results = []
         if scope in ('all', 'chats') and 'chats' in modules:
-            # Current participation grants access to the full chat history.
+            # Group search is limited to messages sent after this participant joined.
             chats = (
                 ChatMessage.objects.filter(
                     conversation__organization_id=member.organization_id,
                     conversation__participants__user=request.user,
+                    created_at__gte=F('conversation__participants__joined_at'),
                     deleted_at__isnull=True,
                     body__icontains=query,
                 )
