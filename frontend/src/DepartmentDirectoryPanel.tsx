@@ -1,10 +1,10 @@
-import {useCallback,useEffect,useState} from 'react';
+import {Fragment,useCallback,useEffect,useState,type FormEvent} from 'react';
 import {Building2,ChevronDown,Plus,RefreshCw,Trash2,Users} from 'lucide-react';
 import {api,type ChatDirectoryData,type Person} from './api';
 import WorkspaceDialog from './WorkspaceDialog';
 import './DepartmentDirectoryPanel.css';
 
-export default function DepartmentDirectoryPanel({workspaceId,currentUser}:{workspaceId:string|null;currentUser:Person;onOpenChat:(chatId:string)=>void}) {
+export default function DepartmentDirectoryPanel({workspaceId}:{workspaceId:string|null;currentUser:Person;onOpenChat:(chatId:string)=>void}) {
   const [data,setData]=useState<ChatDirectoryData|null>(null);
   const [loading,setLoading]=useState(true);
   const [working,setWorking]=useState(false);
@@ -29,14 +29,14 @@ export default function DepartmentDirectoryPanel({workspaceId,currentUser}:{work
   });
   const unassignedTeams=(data?.teams||[]).filter(team=>!team.department_id);
   const selectedDepartment=data?.departments.find(department=>department.id===departmentId);
-  async function createDepartment(e:React.FormEvent){
+  async function createDepartment(e:FormEvent){
     e.preventDefault();if(!departmentName.trim()||working)return;
     setWorking(true);setError('');
     try{await api.createDepartment(departmentName.trim());setDepartmentName('');setDialog(null);await load();}
     catch(e){setError(e instanceof Error?e.message:'Could not create department.');}
     finally{setWorking(false);}
   }
-  async function deleteDepartment(e:React.FormEvent){
+  async function deleteDepartment(e:FormEvent){
     e.preventDefault();if(!selectedDepartment||confirmName!==selectedDepartment.name||working)return;
     setWorking(true);setError('');
     try{await api.deleteDepartment(selectedDepartment.id);setDepartmentId('');setConfirmName('');setDialog(null);setExpanded(null);await load();}
@@ -60,9 +60,9 @@ export default function DepartmentDirectoryPanel({workspaceId,currentUser}:{work
     <section className="department-directory-card">
       <div className="department-card-heading"><div><h2>All departments</h2><p>View departments, team assignments, and team members.</p></div><span>{rows.length} {rows.length===1?'department':'departments'}</span></div>
       {loading&&!data?<div className="department-empty-state">Loading departments…</div>:!data?<div className="department-empty-state">Department information is unavailable. Refresh to try again.</div>:rows.length===0?<div className="department-empty-state"><span className="department-empty-icon"><Building2 size={23}/></span><strong>No departments yet</strong><p>Create a department to organize your workspace teams.</p>{data.can_manage&&<button type="button" className="primary-button" onClick={()=>setDialog('create')}><Plus size={16}/>Add department</button>}</div>:<div className="department-table-wrap"><table className="department-table"><thead><tr><th>Department</th><th>Teams</th><th>Employees</th><th>Actions</th></tr></thead><tbody>
-        {rows.map(({department,teams,employeeCount})=><><tr key={department.id}><td><div className="department-name-cell"><span className="department-row-icon"><Building2 size={16}/></span><div><strong>{department.name}</strong><small>Department directory</small></div></div></td><td><span className="department-count-pill">{teams.length} {teams.length===1?'team':'teams'}</span></td><td><span className="department-count-pill muted">{employeeCount} {employeeCount===1?'employee':'employees'}</span></td><td><div className="department-row-actions"><button type="button" className="department-expand-button" aria-expanded={expanded===department.id} onClick={()=>setExpanded(expanded===department.id?null:department.id)}><ChevronDown size={15}/><span>{expanded===department.id?'Hide':'View'}</span></button>{data.can_manage&&<button type="button" className="department-delete-button" title={'Delete '+department.name} aria-label={'Delete '+department.name} onClick={()=>{setDepartmentId(department.id);setConfirmName('');setError('');setDialog('delete');}}><Trash2 size={15}/></button>}</div></td></tr>
+        {rows.map(({department,teams,employeeCount})=><Fragment key={department.id}><tr><td><div className="department-name-cell"><span className="department-row-icon"><Building2 size={16}/></span><div><strong>{department.name}</strong><small>Department directory</small></div></div></td><td><span className="department-count-pill">{teams.length} {teams.length===1?'team':'teams'}</span></td><td><span className="department-count-pill muted">{employeeCount} {employeeCount===1?'employee':'employees'}</span></td><td><div className="department-row-actions"><button type="button" className="department-expand-button" aria-expanded={expanded===department.id} onClick={()=>setExpanded(expanded===department.id?null:department.id)}><ChevronDown size={15}/><span>{expanded===department.id?'Hide':'View'}</span></button>{data.can_manage&&<button type="button" className="department-delete-button" title={'Delete '+department.name} aria-label={'Delete '+department.name} onClick={()=>{setDepartmentId(department.id);setConfirmName('');setError('');setDialog('delete');}}><Trash2 size={15}/></button>}</div></td></tr>
           {expanded===department.id&&<tr className="department-expanded-row" key={department.id+'-details'}><td colSpan={4}><div className="department-expanded-content">{teams.length?teams.map(team=><article className="department-team-card" key={team.id}><div><Users size={15}/><strong>{team.name}</strong><span>{team.members.length} {team.members.length===1?'member':'members'}</span></div>{team.members.length>0&&<p>{team.members.map(member=>member.user.full_name).join(' · ')}</p>}</article>):<p className="department-no-teams">No teams are assigned to this department yet.</p>}</div></td></tr>}
-        </>)}
+        </Fragment>)}
       </tbody></table></div>}
       {data&&unassignedTeams.length>0&&<div className="department-unassigned"><div className="department-unassigned-heading"><div><h3><Users size={16}/>Unassigned teams</h3><p>These teams are not linked to a department.</p></div><span>{unassignedTeams.length}</span></div><div className="department-unassigned-list">{unassignedTeams.map(team=><div className="department-team-card" key={team.id}><div><Users size={15}/><strong>{team.name}</strong><span>{team.members.length} {team.members.length===1?'member':'members'}</span></div>{team.members.length>0&&<p>{team.members.map(member=>member.user.full_name).join(' · ')}</p>}</div>)}</div></div>}
     </section>
