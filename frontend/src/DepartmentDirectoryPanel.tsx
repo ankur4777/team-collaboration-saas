@@ -14,7 +14,8 @@ export default function DepartmentDirectoryPanel({workspaceId}:{workspaceId:stri
   const [departmentId,setDepartmentId]=useState('');
   const [confirmName,setConfirmName]=useState('');
   const [expanded,setExpanded]=useState<string|null>(null);
-  const [addingTeamId,setAddingTeamId]=useState<string|null>(null);\n  const [addEmployeeId,setAddEmployeeId]=useState('');
+  const [addingTeamId,setAddingTeamId]=useState<string|null>(null);
+  const [addEmployeeId,setAddEmployeeId]=useState('');
   const load=useCallback(async()=>{
     if(!workspaceId){setData(null);setLoading(false);return;}
     setLoading(true);setError('');
@@ -30,7 +31,17 @@ export default function DepartmentDirectoryPanel({workspaceId}:{workspaceId:stri
   });
   const unassignedTeams=(data?.teams||[]).filter(team=>!team.department_id);
   const selectedDepartment=data?.departments.find(department=>department.id===departmentId);
-  const addingTeam=data?.teams.find(team=>team.id===addingTeamId);\n  const availableEmployees=data?.members.filter(member=>!addingTeam?.members.some(existing=>existing.user.id===member.user.id))||[];\n  async function addEmployeeToTeam(e:FormEvent){\n    e.preventDefault();if(!addingTeamId||!addEmployeeId||working)return;\n    setWorking(true);setError('');\n    try{await api.addDirectoryTeamMember(addingTeamId,addEmployeeId);setAddingTeamId(null);setAddEmployeeId('');await load();}\n    catch(e){setError(e instanceof Error?e.message:'Could not add employee to team.');}\n    finally{setWorking(false);}\n  }\n  const renderTeamCard=(team:DirectoryTeam)=><article className="department-team-card" key={team.id}><div className="department-team-card-heading"><div className="department-team-title"><Users size={15}/><strong>{team.name}</strong><span>{team.members.length} {team.members.length===1?'member':'members'}</span></div>{data?.can_manage&&<button type="button" className="department-add-team-member" title={'Add employee to '+team.name} aria-label={'Add employee to '+team.name} onClick={()=>{setAddingTeamId(team.id);setAddEmployeeId('');setError('');}}><UserPlus size={14}/><span>Add employee</span></button>}</div>{team.members.length>0?<div className="department-team-members">{[...team.members].sort((a,b)=>a.position_rank-b.position_rank||a.user.full_name.localeCompare(b.user.full_name)).map(member=><div className="department-team-member" key={member.id}><span className="department-member-avatar"><UserRound size={14}/></span><span className="department-member-name"><strong>{member.user.full_name}</strong><small>{member.job_title||'Position not set'}</small></span>{member.role==='admin'?<span className="department-member-role admin">Admin</span>:member.is_senior?<span className="department-member-role senior">Senior</span>:null}</div>)}</div>:<p className="department-no-team-members">No employees are assigned to this team yet.</p>}</article>;\n  async function createDepartment(e:FormEvent){
+  const addingTeam=data?.teams.find(team=>team.id===addingTeamId);
+  const availableEmployees=data?.members.filter(member=>!addingTeam?.members.some(existing=>existing.user.id===member.user.id))||[];
+  async function addEmployeeToTeam(e:FormEvent){
+    e.preventDefault();if(!addingTeamId||!addEmployeeId||working)return;
+    setWorking(true);setError('');
+    try{await api.addDirectoryTeamMember(addingTeamId,addEmployeeId);setAddingTeamId(null);setAddEmployeeId('');await load();}
+    catch(e){setError(e instanceof Error?e.message:'Could not add employee to team.');}
+    finally{setWorking(false);}
+  }
+  const renderTeamCard=(team:DirectoryTeam)=><article className="department-team-card" key={team.id}><div className="department-team-card-heading"><div className="department-team-title"><Users size={15}/><strong>{team.name}</strong><span>{team.members.length} {team.members.length===1?'member':'members'}</span></div>{data?.can_manage&&<button type="button" className="department-add-team-member" title={'Add employee to '+team.name} aria-label={'Add employee to '+team.name} onClick={()=>{setAddingTeamId(team.id);setAddEmployeeId('');setError('');}}><UserPlus size={14}/><span>Add employee</span></button>}</div>{team.members.length>0?<div className="department-team-members">{[...team.members].sort((a,b)=>a.position_rank-b.position_rank||a.user.full_name.localeCompare(b.user.full_name)).map(member=><div className="department-team-member" key={member.id}><span className="department-member-avatar"><UserRound size={14}/></span><span className="department-member-name"><strong>{member.user.full_name}</strong><small>{member.job_title||'Position not set'}</small></span>{member.role==='admin'?<span className="department-member-role admin">Admin</span>:member.is_senior?<span className="department-member-role senior">Senior</span>:null}</div>)}</div>:<p className="department-no-team-members">No employees are assigned to this team yet.</p>}</article>;
+  async function createDepartment(e:FormEvent){
     e.preventDefault();if(!departmentName.trim()||working)return;
     setWorking(true);setError('');
     try{await api.createDepartment(departmentName.trim());setDepartmentName('');setDialog(null);await load();}
