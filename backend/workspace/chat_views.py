@@ -250,7 +250,7 @@ class ChatsView(APIView):
             ChatParticipant.objects.filter(conversation=chat, user=request.user).update(archived_at=None)
             chat = ChatConversation.objects.prefetch_related('participants__user').get(pk=chat.pk)
             if created:
-                publish_notification_refresh(chat.organization_id, [request.user.pk, target.user_id])
+                publish_notification_refresh(chat.organization_id, [request.user.pk] if is_self_chat else [request.user.pk, target.user_id])
             return Response(
                 ChatConversationSerializer(chat).data,
                 status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
