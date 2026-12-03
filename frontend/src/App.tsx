@@ -174,12 +174,32 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const [teamRoster,setTeamRoster] = useState<Array<{user:Person;role:string}>>([]);
   const myTeamRole=teamRoster.find(row=>row.user.id===session.user.id)?.role;
   const [error,setError] = useState('');const [modal,setModal] = useState<null|'team'|'channel'|'invite'|'members'>(null);
-  const [sidebarOpen,setSidebarOpen] = useState(false);const [connected,setConnected] = useState(false);
+  const [sidebarOpen,setSidebarOpen] = useState(false);const [connected,setConnected] = useState(false);const [subscriptionExpiryOpen,setSubscriptionExpiryOpen]=useState(false);
 
   const selectedTeamRef=useRef(selectedTeam);selectedTeamRef.current=selectedTeam;
   const selectedChannelRef = useRef(selectedChannel);
   selectedChannelRef.current = selectedChannel;
   const activeOrg = session.organizations.find(o=>o.id===session.active_organization_id);
+  const subscription=activeOrg?.subscription;
+  const expiryNoticeKey=activeOrg?`subscription-expired:${activeOrg.id}:${subscription?.ends_on||subscription?.expires_at||'no-date'}`:'';
+  useEffect(()=>{
+    if(!activeOrg||!subscription||!expiryNoticeKey)return;
+    try{if(sessionStorage.getItem(expiryNoticeKey)==='shown')return;}catch{}
+    const serverRemaining=subscription.remaining_seconds;
+    const parsedExpiry=subscription.expires_at?Date.parse(subscription.expires_at):NaN;
+    const remainingMs=serverRemaining!=null?serverRemaining*1000:Number.isFinite(parsedExpiry)?parsedExpiry-Date.now():null;
+    if(subscription.status==='expired'||remainingMs!=null&&remainingMs<=0){setSubscriptionExpiryOpen(true);return;}
+    if(remainingMs==null)return;
+    const receivedAt=Date.now();
+    let timer:number;
+    const checkExpiry=()=>{
+      const remaining=remainingMs-(Date.now()-receivedAt);
+      if(remaining<=0){setSubscriptionExpiryOpen(true);return;}
+      timer=window.setTimeout(checkExpiry,Math.min(remaining,30000));
+    };
+    timer=window.setTimeout(checkExpiry,Math.min(remainingMs,30000));
+    return()=>window.clearTimeout(timer);
+  },[activeOrg?.id,subscription?.status,subscription?.expires_at,subscription?.remaining_seconds,expiryNoticeKey]);
   useEffect(()=>{
     let active=true;
     if(!session.active_organization_id){document.documentElement.style.setProperty('--workspace-accent','#f00018');return;}
@@ -542,6 +562,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
       {selectedTeam&&<form className="quick-add" onSubmit={addTeamMember}><label>Add organization member to {activeTeam?.name}<input type="email" placeholder="Member email address" value={teamMemberEmail} onChange={e=>setTeamMemberEmail(e.target.value)} required/></label><button disabled={pending} className="outline-button"><Plus size={15}/>Add to team</button></form>}
       {canInvite&&<button className="primary-button wide" disabled={seatsFull} onClick={()=>{setInviteResult('');setModal('invite');}}><Plus size={16}/>Invite new employee</button>}</div>}
   </div></div>}
+  {subscriptionExpiryOpen&&activeOrg?.subscription&&<div className="subscription-expired-overlay"><section className="subscription-expired-dialog" role="alertdialog" aria-modal="true" aria-labelledby="subscription-expired-title" aria-describedby="subscription-expired-description"><button type="button" className="subscription-expired-close" aria-label="Close notice" onClick={()=>{try{sessionStorage.setItem(expiryNoticeKey,'shown');}catch{}setSubscriptionExpiryOpen(false);}}>×</button><div className="subscription-expired-icon">!</div><div className="eyebrow">SUBSCRIPTION NOTICE</div><h2 id="subscription-expired-title">Subscription period ended</h2><p id="subscription-expired-description">Your subscription{activeOrg.subscription.ends_on?` ended on ${new Date(activeOrg.subscription.ends_on+'T00:00:00').toLocaleDateString()}`:''}. All workspace modules are now inactive. You can still sign in; contact your workspace administrator to renew access.</p><button type="button" className="primary-button" onClick={()=>{try{sessionStorage.setItem(expiryNoticeKey,'shown');}catch{}setSubscriptionExpiryOpen(false);}}>Understood</button></section></div>}
   </div>;
 }
 
