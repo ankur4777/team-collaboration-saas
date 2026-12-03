@@ -1,7 +1,7 @@
 from rest_framework.exceptions import PermissionDenied
 from django.db.models import Q
 from .models import OrganizationMember, TeamMember, Channel, PrivateChannelMember
-from .license_access import effective_status, enabled_modules, workspace_license, BLOCKED, route_modules, require_module
+from .license_access import enabled_modules, workspace_license, route_modules, require_module
 
 
 def get_active_membership(request):
@@ -11,8 +11,6 @@ def get_active_membership(request):
     if membership is None:
         raise PermissionDenied('Choose an organization you belong to')
     license_row = workspace_license(membership.organization_id)
-    if effective_status(license_row) in BLOCKED:
-        raise PermissionDenied('Workspace subscription is not active. Contact your company administrator.', code='subscription_inactive')
     required = route_modules(request.path_info)
     if required and not enabled_modules(license_row).intersection(required):
         raise PermissionDenied('This module is not included in your company subscription.', code='module_disabled')
