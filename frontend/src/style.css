@@ -5261,3 +5261,14 @@ h4,
 .group-department-heading span{flex:1;min-width:0}
 .group-department-heading small{display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#f3f6f8;color:#758895;font-size:10px;font-weight:600}
 .group-department-empty{margin:0;padding:4px 10px 10px;color:#95a99e;font-size:11px}
+
+
+/* Workspace modules remain visible but inactive without an enabled entitlement. */
+.sidebar .nav-item.module-inactive,
+.sidebar .nav-item.module-inactive:hover {
+  opacity: .48;
+  cursor: not-allowed;
+  background: transparent;
+  color: #7d8792;
+  box-shadow: none;
+}
