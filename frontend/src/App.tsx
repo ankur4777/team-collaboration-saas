@@ -11,7 +11,6 @@ import {retainSelection} from './explicitSelection';
 import ChatPanel from './ChatPanel';
 import PlatformAdmin from './PlatformAdmin';
 import {showPlatformAdmin} from './adminRouting';
-import SubscriptionBlocked from './SubscriptionBlocked';
 import WorkspaceAnnouncements from './WorkspaceAnnouncements';
 import {SubscriptionSummary} from './SubscriptionSummary';
 import {connectConversationSocket,mergeFreshHistory} from './conversationSocket';
@@ -135,8 +134,9 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const allowedModules=session.organizations.find(o=>o.id===session.active_organization_id)?.subscription?.modules;
   const moduleEnabled=(id:string)=>!allowedModules||allowedModules.includes(id==='inbox'?'email':id==='departments'?'teams':id);
   const teamsEnabled=moduleEnabled('teams'),meetingsEnabled=moduleEnabled('meetings'),calendarEnabled=moduleEnabled('calendar');
-  const visibleNav=navItems.filter(item=>moduleEnabled(item.id));
-  const view=requestedView==='settings'||moduleEnabled(requestedView)?requestedView:(visibleNav[0]?.id||'settings');
+  const enabledNav=navItems.filter(item=>moduleEnabled(item.id));
+  const visibleNav=navItems;
+  const view=requestedView==='settings'||moduleEnabled(requestedView)?requestedView:(enabledNav[0]?.id||'settings');
   const [openChatRequest,setOpenChatRequest] = useState<{id:string;nonce:number;messageId?:string}|null>(null);
   const [openTasksRequest,setOpenTasksRequest]=useState<{nonce:number}|null>(null);
   const [channelJump,setChannelJump]=useState<{id:string;messageId:string;nonce:number}|null>(null);
@@ -465,7 +465,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     <WorkspacePicker organizations={session.organizations} activeId={session.active_organization_id} disabled={pending} onSelect={switchOrg}/>
     {activeOrg&&<WorkspaceAnnouncements key={activeOrg.id+':'+session.user.id} companyId={activeOrg.id}/>}
     {activeOrg?.subscription&&<SubscriptionSummary subscription={activeOrg.subscription} compact onDetails={()=>{setView('settings');setSidebarOpen(false);}}/>}
-    <div className="sidebar-title">WORKSPACE</div><nav className="nav-list">{visibleNav.map(item=><button key={item.id} className={`nav-item ${view===item.id?'active':''}`} disabled={item.id==='inbox'} onClick={()=>{if(item.id==='chats'&&view!=='chats')setOpenChatRequest(null);if(item.id==='teams'&&view!=='teams'){setSelectedTeam(null);setSelectedChannel(null);setChannels([]);setChannelJump(null);}setView(item.id);setSidebarOpen(false);}}><item.icon size={18}/><span className="nav-item-label">{item.label}</span>{item.id==='inbox'&&<span className="coming-soon-label">Coming soon</span>}{!item.ready&&<span className="soon-dot" title="Coming next"/>}</button>)}</nav>
+    <div className="sidebar-title">WORKSPACE</div><nav className="nav-list">{visibleNav.map(item=><button key={item.id} className={`nav-item ${view===item.id?'active':''} ${moduleEnabled(item.id)?'':'module-inactive'}`} disabled={item.id==='inbox'||!moduleEnabled(item.id)} title={!moduleEnabled(item.id)?'Unavailable on the current subscription':undefined} onClick={()=>{if(item.id==='chats'&&view!=='chats')setOpenChatRequest(null);if(item.id==='teams'&&view!=='teams'){setSelectedTeam(null);setSelectedChannel(null);setChannels([]);setChannelJump(null);}setView(item.id);setSidebarOpen(false);}}><item.icon size={18}/><span className="nav-item-label">{item.label}</span>{item.id==='inbox'&&<span className="coming-soon-label">Coming soon</span>}{!item.ready&&<span className="soon-dot" title="Coming next"/>}</button>)}</nav>
     <button className="nav-item" onClick={()=>{setModal('members');setSidebarOpen(false);}}><Users size={18}/><span>Members</span><span className="count-chip">{members.length}</span></button>
     <button className={`nav-item ${view==='settings'?'active':''}`} onClick={()=>{setView('settings');setSidebarOpen(false);}}><Settings2 size={18}/>Settings</button>
     {teamsEnabled&&<><div className="sidebar-title teams-title">YOUR TEAMS <button className="icon-button" aria-label="Create team" onClick={()=>{setError('');setModal('team');setView('teams');}}><Plus size={17}/></button></div>
@@ -476,11 +476,11 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     <div className="sidebar-bottom"><div className="profile"><ProfileMenu variant="sidebar" user={session.user} onSaved={user=>onSession({...session,user})} onOpenSettings={activeOrg?.role==='admin'?()=>setView('settings'):undefined}/><div className="profile-name"><strong>{session.user.full_name}</strong><small>{session.user.email}</small></div><button className="icon-button" aria-label="Log out" title="Log out" onClick={signOut}><LogOut size={18}/></button></div></div>
   </aside>
   {sidebarOpen&&<div className="mobile-shade" onClick={()=>setSidebarOpen(false)}/>}
-  <main className={"main-panel"+(view==='meetings'||view==='calendar'?' meetings-main':'')}><header className="top-bar"><div className="top-bar-left"><button className="mobile-menu icon-button" onClick={()=>setSidebarOpen(true)}><Menu/></button><span className="crumb">Workspace</span><span className="crumb-divider">/</span><strong>{view==='teams'?(activeTeam?.name||'Teams'):navItems.find(n=>n.id===view)?.label||'Settings'}</strong></div><div className="top-bar-right"><ChatNotificationBell enabledModules={allowedModules} workspaceId={session.active_organization_id} userId={session.user.id} emailVerified={session.user.email_verified} onOpenMeeting={id=>{setOpenMeetingRequest({id,nonce:Date.now()});setView(meetingsEnabled?'meetings':'calendar');setSidebarOpen(false);}} refreshVersion={notificationRefresh} onRealtimeNotification={()=>{void loadChannelNotices();void loadTeams();setChatNotificationVersion(v=>v+1);}}
+  <main className={"main-panel"+(view==='meetings'||view==='calendar'?' meetings-main':'')}><header className="top-bar"><div className="top-bar-left"><button className="mobile-menu icon-button" onClick={()=>setSidebarOpen(true)}><Menu/></button><span className="crumb">Workspace</span><span className="crumb-divider">/</span><strong>{view==='teams'?(activeTeam?.name||'Teams'):navItems.find(n=>n.id===view)?.label||'Settings'}</strong></div><div className="top-bar-right">{(moduleEnabled('teams')||moduleEnabled('chats')||moduleEnabled('meetings')||moduleEnabled('calendar'))&&<ChatNotificationBell enabledModules={allowedModules} workspaceId={session.active_organization_id} userId={session.user.id} emailVerified={session.user.email_verified} onOpenMeeting={id=>{setOpenMeetingRequest({id,nonce:Date.now()});setView(meetingsEnabled?'meetings':'calendar');setSidebarOpen(false);}} refreshVersion={notificationRefresh} onRealtimeNotification={()=>{void loadChannelNotices();void loadTeams();setChatNotificationVersion(v=>v+1);}}
           onOpenChat={id=>{setOpenChatRequest({id,nonce:Date.now()});setView('chats');setSidebarOpen(false);}}
-          onOpenChannel={(teamId,channelId)=>openChannel(teamId,channelId)} onOpenTasks={()=>{setOpenTasksRequest({nonce:Date.now()});setView('chats');setSidebarOpen(false);}}/><ProfileMenu user={session.user} onSaved={user=>onSession({...session,user})} onOpenSettings={activeOrg?.role==='admin'?()=>setView('settings'):undefined}/></div></header>
+          onOpenChannel={(teamId,channelId)=>openChannel(teamId,channelId)} onOpenTasks={()=>{setOpenTasksRequest({nonce:Date.now()});setView('chats');setSidebarOpen(false);}}/>}<ProfileMenu user={session.user} onSaved={user=>onSession({...session,user})} onOpenSettings={activeOrg?.role==='admin'?()=>setView('settings'):undefined}/></div></header>
   {error&&<div className="floating-error"><ErrorBanner message={error} onClose={()=>setError('')}/></div>}
-  <TaskAssignmentNotifier workspaceId={session.active_organization_id} currentUserId={session.user.id} isAdmin={activeOrg?.role==='admin'} onOpenTasks={()=>{setOpenTasksRequest({nonce:Date.now()});setView('chats');setSidebarOpen(false);}}/>
+  {moduleEnabled('chats')&&<TaskAssignmentNotifier workspaceId={session.active_organization_id} currentUserId={session.user.id} isAdmin={activeOrg?.role==='admin'} onOpenTasks={()=>{setOpenTasksRequest({nonce:Date.now()});setView('chats');setSidebarOpen(false);}}/>}
   {view==='teams' ? <>{!activeTeam?<div className="hero-empty">{teams.length>0?<Empty icon={<Users size={32}/>} title="Select a team" description="Choose a team to view its channels." action={<div className="team-selection-list">{teams.map(team=><button type="button" key={team.id} className="outline-button" onClick={()=>selectTeam(team.id)}><Users size={16}/>{team.name}{team.archived_at?' · Archived':''}<ArrowRight size={14}/></button>)}<button className="text-link" type="button" onClick={()=>setModal('team')}><Plus size={16}/> Create team</button></div>}/>:<Empty icon={<Users size={32}/>} title="Bring your team together" description="Create your first team to begin organizing conversations and projects." action={<button className="primary-button" onClick={()=>setModal('team')}><Plus size={17}/>Create your first team</button>}/>}</div>:
     <><div className="workspace-heading compact-team-heading"><div className="team-heading-title"><h1>{activeTeam.name}{activeTeam.archived_at?' · Archived':''}</h1></div><div className="heading-actions">
       <button className="primary-button" disabled={Boolean(activeTeam.archived_at)} onClick={()=>setModal('channel')}><Plus size={17}/> New channel</button>
@@ -576,7 +576,6 @@ export default function App() {
   if(platformMode)return <PlatformAdmin session={session} onSession={setSession}/>;
   if(!session)return <>{bootError&&<div className="boot-error"><ErrorBanner message={bootError}/></div>}<AuthScreen onAuth={setSession}/></>;
   const activeSubscription=session.organizations.find(org=>org.id===session.active_organization_id)?.subscription;
-  if(activeSubscription&&!activeSubscription.allowed)return <SubscriptionBlocked session={session} onSession={setSession}/>;
   return <DraftProvider key={session.user.id+':'+(session.active_organization_id||'none')}>
   <Workspace key={(session.active_organization_id||'none')+':'+(activeSubscription?.modules?.join(',')|| (activeSubscription?.modules?'none':'all'))} session={session} onSession={setSession} onLogout={()=>setSession(null)}/>
   </DraftProvider>;
