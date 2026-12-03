@@ -1,13 +1,14 @@
 """Commercial access policy shared by REST, account status and live sockets.
 
-Unassigned/legacy workspaces are deliberately unrestricted during rollout.
+Only active and trial subscriptions grant workspace modules. Unassigned, inactive,
+expired, scheduled, suspended and cancelled subscriptions are blocked.
 Dates are inclusive, interpreted in the application's configured timezone.
 """
 from datetime import date, datetime, time, timedelta
 from django.utils import timezone
 from .models import CompanyLicense
 
-BLOCKED = {'expired', 'scheduled', 'suspended', 'cancelled'}
+BLOCKED = {'unassigned', 'inactive', 'expired', 'scheduled', 'suspended', 'cancelled'}
 MODULES = ('teams', 'chats', 'search', 'email', 'meetings', 'calendar', 'files')
 
 
@@ -32,7 +33,9 @@ def access_allowed(organization_id):
 
 
 def enabled_modules(row):
-    if row is None or not row.enforce_modules:
+    if row is None or effective_status(row) in BLOCKED:
+        return set()
+    if not row.enforce_modules:
         return set(MODULES)
     return set(row.modules) & set(MODULES)
 
