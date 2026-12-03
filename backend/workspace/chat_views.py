@@ -228,8 +228,9 @@ class ChatsView(APIView):
             target = (OrganizationMember.objects.select_related('user')
                       .filter(organization_id=membership.organization_id,
                               user__email__iexact=email, user__is_active=True).first())
-            if not target or target.user_id == request.user.id:
-                raise ValidationError({'email': 'Choose another employee in this workspace'})
+            if not target:
+                raise ValidationError({'email': 'Choose an active employee in this workspace'})
+            is_self_chat = target.user_id == request.user.id
             key = chat_key(membership.organization_id, request.user.id, target.user_id)
             with transaction.atomic():
                 chat, created = ChatConversation.objects.get_or_create(
@@ -241,9 +242,10 @@ class ChatsView(APIView):
                     },
                 )
                 if created:
+                    participants = [request.user] if is_self_chat else [request.user, target.user]
                     ChatParticipant.objects.bulk_create([
-                        ChatParticipant(conversation=chat, user=request.user),
-                        ChatParticipant(conversation=chat, user=target.user),
+                        ChatParticipant(conversation=chat, user=participant)
+                        for participant in participants
                     ])
             ChatParticipant.objects.filter(conversation=chat, user=request.user).update(archived_at=None)
             chat = ChatConversation.objects.prefetch_related('participants__user').get(pk=chat.pk)
