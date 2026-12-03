@@ -104,6 +104,7 @@
 .department-team-member-row+.department-team-member-row{border-top:1px solid #f4f6f8}
 .department-team-member-row .department-team-member+.department-team-member{border-top:0}
 .department-team-member{flex:1;min-width:0}
-.department-message-button{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;min-height:28px;padding:4px 7px;border:1px solid #e5eaf0;border-radius:7px;background:#fff;color:#64778a;font:inherit;font-size:9px;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
-.department-message-button:hover:not(:disabled),.department-message-button:focus-visible{border-color:#f4c9d0;background:#fff4f5;color:var(--workspace-accent,#e60019);outline:none}
+.department-message-button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 28px;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:transparent;color:#64778a;cursor:pointer;transition:color .15s ease,background .15s ease}
+.department-message-button:hover:not(:disabled){background:#fff0f2;color:var(--workspace-accent,#e60019)}
+.department-message-button:focus-visible{color:var(--workspace-accent,#e60019);outline:2px solid var(--workspace-accent,#e60019);outline-offset:2px}
 .department-message-button:disabled{cursor:wait;opacity:.6}
