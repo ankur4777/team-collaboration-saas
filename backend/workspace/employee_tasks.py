@@ -8,7 +8,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from .directory import is_manager, is_senior
-from .models import EmployeeTask, OrganizationMember
+from .models import Department, EmployeeTask, OrganizationMember, Team, TeamMember
 from .permissions import get_active_membership
 from .serializers import UserSerializer
 
@@ -16,7 +16,9 @@ from .serializers import UserSerializer
 class TaskInput(serializers.Serializer):
     title = serializers.CharField(max_length=200)
     description = serializers.CharField(max_length=4000, allow_blank=True, required=False)
-    assignee_id = serializers.UUIDField()
+    assignee_id = serializers.UUIDField(required=False)
+    assignment_type = serializers.ChoiceField(choices=['employee', 'team', 'department'], required=False, default='employee')
+    target_id = serializers.UUIDField(required=False)
     status = serializers.ChoiceField(choices=EmployeeTask.Status.choices, required=False)
     priority = serializers.ChoiceField(choices=['low', 'normal', 'high'], required=False)
     due_date = serializers.DateField(allow_null=True, required=False)
@@ -50,6 +52,8 @@ def validated_changes(request, actor, partial=False):
     if 'assignee_id' in data:
         if not OrganizationMember.objects.filter(organization_id=actor.organization_id, user_id=data['assignee_id'], user__is_active=True).exists():
             raise ValidationError({'assignee_id': 'Choose an active employee in this workspace.'})
+    if partial and ('assignment_type' in data or 'target_id' in data):
+        raise ValidationError({'detail': 'Change task assignments by editing the assigned employee.'})
     return data
 
 
@@ -71,8 +75,35 @@ class EmployeeTasksView(APIView):
         if not is_senior(actor):
             raise PermissionDenied('Only Seniors and company admins can assign tasks.')
         data = validated_changes(request, actor)
-        row = EmployeeTask.objects.create(organization_id=actor.organization_id, assigned_by=request.user, **data)
-        return Response(task_row(row, actor), status=201)
+        assignment_type = data.pop('assignment_type', 'employee')
+        target_id = data.pop('target_id', None)
+        assignee_id = data.pop('assignee_id', None)
+        if assignment_type == 'employee':
+            user_ids = [assignee_id] if assignee_id else []
+        elif assignment_type == 'team':
+            team = Team.objects.filter(organization_id=actor.organization_id, pk=target_id, archived_at__isnull=True).first()
+            if not team:
+                raise ValidationError({'target_id': 'Choose an active team in this workspace.'})
+            user_ids = list(TeamMember.objects.filter(
+                team=team, user__is_active=True,
+                user__organization_memberships__organization_id=actor.organization_id,
+            ).order_by('joined_at').values_list('user_id', flat=True).distinct())
+        else:
+            department = Department.objects.filter(organization_id=actor.organization_id, pk=target_id).first()
+            if not department:
+                raise ValidationError({'target_id': 'Choose a department in this workspace.'})
+            user_ids = list(TeamMember.objects.filter(
+                team__organization_id=actor.organization_id, team__department=department,
+                team__archived_at__isnull=True, user__is_active=True,
+                user__organization_memberships__organization_id=actor.organization_id,
+            ).order_by('joined_at').values_list('user_id', flat=True).distinct())
+        if not user_ids:
+            raise ValidationError({'target_id': 'This selection has no active employees to assign the task to.'})
+        EmployeeTask.objects.bulk_create([
+            EmployeeTask(organization_id=actor.organization_id, assigned_by=request.user, assignee_id=user_id, **data)
+            for user_id in user_ids
+        ])
+        return Response({'created_count': len(user_ids)}, status=201)
 
 
 class EmployeeTaskDetailView(APIView):
