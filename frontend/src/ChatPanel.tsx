@@ -20,9 +20,13 @@ import ChatCallControls from './ChatCallControls';
 import './ChatPanel.css';
 import './WhatsAppChat.css';
 
+function contactFor(chat:ChatThread,userId:string) {
+  return chat.participants.find(p=>p.user.id!==userId)?.user||chat.participants.find(p=>p.user.id===userId)?.user;
+}
 function titleFor(chat: ChatThread, userId: string) {
   if (chat.kind === 'group') return chat.title;
-  return chat.participants.find(p => p.user.id !== userId)?.user.full_name || 'Direct conversation';
+  const contact=contactFor(chat,userId);
+  return contact?(contact.id===userId?`${contact.full_name} (You)`:contact.full_name):'Direct conversation';
 }
 function timeFor(value: string) {
   return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -280,7 +284,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
 
   const active = threads.find(thread => thread.id === selected);
   function dayLabel(value:string){const date=new Date(value),today=new Date(),yesterday=new Date();yesterday.setDate(today.getDate()-1);return date.toDateString()===today.toDateString()?'Today':date.toDateString()===yesterday.toDateString()?'Yesterday':date.toLocaleDateString([],{day:'numeric',month:'long',year:'numeric'});}
-  const peerId=active?.participants.find(p=>p.user.id!==currentUser.id)?.user.id;
+  const peerId=(active?.participants.find(p=>p.user.id!==currentUser.id)||active?.participants.find(p=>p.user.id===currentUser.id))?.user.id;
   const onlineCount=active?.participants.filter(p=>presence[p.user.id]?.online).length||0;
   const colleagues = (directory?.members||members).filter(member => member.user.id !== currentUser.id);
   const groupCandidates = colleagues.filter(m => !active?.participants.some(p => p.user.id === m.user.id));
@@ -525,8 +529,8 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
         </div>
         <div className="chat-thread-scroll">
         {visibleThreads.map(thread => <button type="button" key={thread.id} aria-current={selected===thread.id?'true':undefined} className={`chat-thread ${selected === thread.id ? 'selected' : ''}${thread.unread_count>0?' has-unread':''}`} onClick={() => setSelected(thread.id)}>
-          <span className={`chat-thread-avatar${thread.kind==='group'?' is-group':''}`}>{thread.kind === 'group' ? <Users size={18}/> : <ChatAvatar person={thread.participants.find(p=>p.user.id!==currentUser.id)?.user}/>}</span>
-          <span className="chat-thread-details"><strong>{titleFor(thread,currentUser.id)}</strong><small>{thread.kind === 'group' ? `${thread.participants.length} members` : presenceLabel(presence[thread.participants.find(p=>p.user.id!==currentUser.id)?.user.id||''])}</small></span>
+          <span className={`chat-thread-avatar${thread.kind==='group'?' is-group':''}`}>{thread.kind === 'group' ? <Users size={18}/> : <ChatAvatar person={contactFor(thread,currentUser.id)}/>}</span>
+          <span className="chat-thread-details"><strong>{titleFor(thread,currentUser.id)}</strong><small>{thread.kind === 'group' ? `${thread.participants.length} members` : presenceLabel(presence[contactFor(thread,currentUser.id)?.id||''])}</small></span>
           <span className="chat-thread-indicators">{thread.is_pinned&&<Pin size={13} aria-label="Pinned chat"/>}{thread.is_muted&&<BellOff size={13} aria-label="Muted chat"/>}
           {thread.unread_count>0&&<span className="chat-unread-badge" aria-label={`${thread.unread_count} unread messages`}>{thread.unread_count>99?'99+':thread.unread_count}</span>}
           </span>
@@ -546,7 +550,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
             </button>
             <div className="chat-conversation-title"><button type="button" className="chat-title-button" aria-label={active.kind==='group'?'Open group info':'Open contact info'} onClick={()=>setDetails('info')}><h2>{titleFor(active,currentUser.id)}</h2></button>{active.kind==='direct'?<PresenceStatus row={presence[peerId||'']}/>:<p>{active.participants.length} participants · {onlineCount} online</p>}</div>
             <div className="chat-toolbar-actions">
-              {callsEnabled&&<ChatCallControls key={'calls:'+selected} chat={active} userId={currentUser.id} onActivity={onRead}/>}
+              {callsEnabled&&!(active.kind==='direct'&&peerId===currentUser.id)&&<ChatCallControls key={'calls:'+selected} chat={active} userId={currentUser.id} onActivity={onRead}/>}
               <button type="button" className="conversation-icon-button chat-search-button" aria-label="Search in conversation" title="Search in conversation" onClick={()=>setDetails('search')}><Search size={17}/></button>
               {active.kind==='group'&&active.created_by.id===currentUser.id&&<button type="button" className="conversation-icon-button chat-manage-button" aria-label="Manage group" title="Manage group" disabled={working} onClick={()=>setManagingGroup(true)}><Users size={17}/></button>}
               <PinnedMessages key={'chat-pins:'+selected} kind="chat" id={selected!} compact version={pinVersion} onUnpin={updated=>{if('reactions' in updated){setMessages(old=>old.map(row=>row.id===updated.id?updated as ChatMessage:row));setPinVersion(value=>value+1);}}}/>
