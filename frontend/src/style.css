@@ -5272,3 +5272,15 @@ h4,
   color: #7d8792;
   box-shadow: none;
 }
+
+/* Subscription expiry notice shown over the signed-in workspace. */
+.subscription-expired-overlay{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:18px;background:rgba(20,27,39,.42)}
+.subscription-expired-dialog{position:relative;box-sizing:border-box;width:min(100%,440px);padding:30px;background:#fff;border:1px solid #f0dfe3;border-radius:16px;box-shadow:0 20px 60px rgba(23,32,51,.2);color:#172033}
+.subscription-expired-close{position:absolute;top:12px;right:14px;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:#748092;font-size:24px;line-height:1;cursor:pointer}
+.subscription-expired-close:hover{background:#fff0f2;color:#e60019}
+.subscription-expired-icon{display:grid;place-items:center;width:42px;height:42px;margin:0 0 16px;border-radius:50%;background:#fff0f2;color:#e60019;font-size:24px;font-weight:800}
+.subscription-expired-dialog .eyebrow{margin-bottom:7px;color:#e60019;font-size:10px;font-weight:800;letter-spacing:1.4px}
+.subscription-expired-dialog h2{margin:0 28px 10px 0;color:#172033;font-size:22px;line-height:1.25}
+.subscription-expired-dialog p{margin:0 0 22px;color:#697586;font-size:14px;line-height:1.65}
+.subscription-expired-dialog .primary-button{min-width:116px;justify-content:center}
+@media(max-width:480px){.subscription-expired-dialog{padding:24px 20px}.subscription-expired-dialog h2{font-size:20px}}
