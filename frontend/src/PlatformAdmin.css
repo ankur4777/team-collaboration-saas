@@ -78,3 +78,21 @@
 .pa-country-code-option:hover,.pa-country-code-option[aria-selected=true]{background:#fff1f2;color:#bd3039}
 .pa-country-flag{font-size:16px;white-space:nowrap}
 .pa-country-code-empty{margin:8px;padding:6px;color:#8b696b;font-size:11px;text-align:center}
+
+/* Compact country selector and phone input row. */
+.pa-phone-field{grid-column:1/-1;min-width:0}
+.pa-phone-input-wrap{display:grid;grid-template-columns:108px minmax(0,1fr);gap:8px;align-items:stretch;min-width:0}
+.pa-phone-input-wrap .pa-country-code-picker{width:108px;min-width:0}
+.pa-phone-input-wrap .pa-country-code-trigger{height:40px;min-height:40px;padding:0 9px;justify-content:space-between;gap:6px;color:#172033}
+.pa-country-code-current{display:inline-flex;align-items:center;gap:7px;min-width:0}
+.pa-phone-input-wrap .pa-country-flag{font-size:16px;line-height:1}
+.pa-phone-number{box-sizing:border-box;width:100%;min-width:0;height:40px;padding:9px 11px;border:1px solid #dfe2e9;border-radius:8px;background:#fff;color:#172033;font:inherit;font-size:13px}
+.pa-phone-number:focus,.pa-phone-input-wrap .pa-country-code-trigger:focus-visible{outline:2px solid #f0001833;outline-offset:1px;border-color:#ed5b64}
+.pa-phone-input-wrap .pa-country-code-menu{left:0;right:auto;width:296px;max-width:calc(100vw - 32px);box-sizing:border-box;padding:7px}
+.pa-phone-input-wrap .pa-country-code-options{max-height:210px}
+.pa-phone-input-wrap .pa-country-code-option{grid-template-columns:24px minmax(0,1fr) auto 14px;gap:8px;padding:7px 8px;color:#172033;font-size:12px;min-height:31px}
+.pa-phone-input-wrap .pa-country-code-option:hover,.pa-phone-input-wrap .pa-country-code-option[aria-selected=true]{background:#fff0f2;color:#172033}
+.pa-country-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pa-country-code-value{font-variant-numeric:tabular-nums}
+.pa-country-code-check{color:#e60019;font-weight:700;text-align:center}
+@media(max-width:520px){.pa-phone-input-wrap{grid-template-columns:96px minmax(0,1fr);gap:6px}.pa-phone-input-wrap .pa-country-code-picker{width:96px}.pa-phone-input-wrap .pa-country-code-trigger{padding:0 7px}.pa-country-code-current{gap:5px}}
