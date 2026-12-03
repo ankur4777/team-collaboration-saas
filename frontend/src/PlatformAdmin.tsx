@@ -27,7 +27,7 @@ const countryDialingCodes=[
   {country:'Bolivia',code:'+591'},{country:'Bosnia and Herzegovina',code:'+387'},{country:'Botswana',code:'+267'},{country:'Brazil',code:'+55'},{country:'Brunei',code:'+673'},
   {country:'Bulgaria',code:'+359'},{country:'Cambodia',code:'+855'},{country:'Cameroon',code:'+237'},{country:'Canada / United States',code:'+1'},{country:'Chile',code:'+56'},
   {country:'China',code:'+86'},{country:'Colombia',code:'+57'},{country:'Costa Rica',code:'+506'},{country:'Croatia',code:'+385'},{country:'Cyprus',code:'+357'},
-  {country:'Czechia',code:'+420'},{country:'Denmark',code:'+45'},{country:'Dominican Republic',code:'+1'},{country:'Ecuador',code:'+593'},{country:'Egypt',code:'+20'},
+  {country:'Czechia',code:'+420'},{country:'Denmark',code:'+45'},{country:'Ecuador',code:'+593'},{country:'Egypt',code:'+20'},
   {country:'Estonia',code:'+372'},{country:'Ethiopia',code:'+251'},{country:'Finland',code:'+358'},{country:'France',code:'+33'},{country:'Georgia',code:'+995'},
   {country:'Germany',code:'+49'},{country:'Ghana',code:'+233'},{country:'Greece',code:'+30'},{country:'Hong Kong',code:'+852'},{country:'Hungary',code:'+36'},
   {country:'Iceland',code:'+354'},{country:'India',code:'+91'},{country:'Indonesia',code:'+62'},{country:'Iran',code:'+98'},{country:'Iraq',code:'+964'},
