@@ -87,7 +87,7 @@ class EmployeeTasksView(APIView):
             user_ids = list(TeamMember.objects.filter(
                 team=team, user__is_active=True,
                 user__organization_memberships__organization_id=actor.organization_id,
-            ).order_by('joined_at').values_list('user_id', flat=True).distinct())
+            ).order_by('user_id').values_list('user_id', flat=True).distinct())
         else:
             department = Department.objects.filter(organization_id=actor.organization_id, pk=target_id).first()
             if not department:
