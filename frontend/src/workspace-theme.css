@@ -1,0 +1,130 @@
+/* Tenant color is a workspace-wide accent. Keep this file last in the entry
+   point so it can override older component-specific palette declarations. */
+.app-layout {
+  --workspace-accent-soft: color-mix(in srgb, var(--workspace-accent) 9%, white);
+  --workspace-accent-border: color-mix(in srgb, var(--workspace-accent) 28%, white);
+}
+
+.app-layout .primary-button:not(.danger),
+.app-layout .send-button,
+.app-layout .mail-primary,
+.app-layout .meeting-join.primary-button {
+  background: var(--workspace-accent) !important;
+  border-color: var(--workspace-accent) !important;
+  color: #fff !important;
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--workspace-accent) 20%, transparent);
+}
+
+.app-layout .primary-button:not(.danger):hover,
+.app-layout .send-button:hover,
+.app-layout .mail-primary:hover,
+.app-layout .meeting-join.primary-button:hover {
+  background: color-mix(in srgb, var(--workspace-accent) 86%, #111) !important;
+  border-color: color-mix(in srgb, var(--workspace-accent) 86%, #111) !important;
+}
+
+.app-layout .text-link,
+.app-layout .brand .brand-accent,
+.app-layout .sidebar .brand-accent,
+.app-layout .settings-card-head > svg,
+.app-layout .meeting-back,
+.app-layout .email-shell .mail-primary,
+.app-layout .email-shell .email-search button {
+  color: var(--workspace-accent) !important;
+}
+
+.app-layout .sidebar .brand-mark,
+.app-layout .brand .brand-mark {
+  background: var(--workspace-accent) !important;
+}
+
+.app-layout .sidebar .nav-item:hover,
+.app-layout .sidebar .nav-item.active,
+.app-layout .tree-team.selected,
+.app-layout .tree-channel.selected,
+.app-layout .channel-card.active,
+.app-layout .channel-card:hover,
+.app-layout .email-folders nav button.active,
+.app-layout .email-row.selected,
+.app-layout .shared-files-filter button.active,
+.app-layout .meetings-controls nav button[aria-pressed='true'],
+.app-layout .workspace-picker-option.selected,
+.app-layout .role-picker-popover button.selected,
+.app-layout .mention-options button.selected,
+.app-layout [role='tab'][aria-selected='true'] {
+  background: var(--workspace-accent-soft) !important;
+  border-color: var(--workspace-accent-border);
+  color: var(--workspace-accent) !important;
+}
+
+.app-layout .sidebar .nav-item.active {
+  box-shadow: inset 3px 0 var(--workspace-accent) !important;
+}
+
+.app-layout .org-icon,
+.app-layout .channel-avatar,
+.app-layout .channel-intro-mark,
+.app-layout .empty-state .empty-icon,
+.app-layout .message-search-result-icon,
+.app-layout .meeting-date-tile,
+.app-layout .subscription-expired-icon {
+  background: var(--workspace-accent-soft) !important;
+  color: var(--workspace-accent) !important;
+}
+
+.app-layout :where(input, select, textarea, button):focus-visible {
+  outline-color: color-mix(in srgb, var(--workspace-accent) 58%, white) !important;
+}
+
+.app-layout :where(input[type='checkbox'], input[type='radio'], progress) {
+  accent-color: var(--workspace-accent);
+}
+
+.app-layout .outline-button:hover,
+.app-layout .mail-secondary:hover,
+.app-layout .email-folders nav button:hover {
+  border-color: var(--workspace-accent-border);
+  background: var(--workspace-accent-soft);
+  color: var(--workspace-accent);
+}
+
+.app-layout .settings-success {
+  color: var(--workspace-accent);
+  background: var(--workspace-accent-soft);
+  border-color: var(--workspace-accent-border);
+}
+
+.app-layout .email-shell {
+  --mail-accent: var(--workspace-accent);
+  --mail-border: color-mix(in srgb, var(--workspace-accent) 18%, #e7ddde);
+}
+
+.app-layout .email-heading {
+  background: var(--workspace-accent);
+  border-color: var(--workspace-accent);
+}
+
+.app-layout .email-shell .email-folders nav button.active,
+.app-layout .email-shell .email-row.selected,
+.app-layout .email-shell .email-row.selected:hover {
+  background: var(--workspace-accent-soft) !important;
+  color: var(--workspace-accent) !important;
+}
+
+.app-layout .meetings-controls nav button[aria-pressed='true'] {
+  color: var(--workspace-accent) !important;
+}
+
+.app-layout .meeting-card:hover,
+.app-layout .meeting-card.selected {
+  border-color: var(--workspace-accent-border);
+}
+
+.app-layout .subscription-expired-close:hover,
+.app-layout .subscription-expired-dialog .eyebrow {
+  color: var(--workspace-accent) !important;
+}
+
+.app-layout .subscription-expired-close:hover {
+  background: var(--workspace-accent-soft) !important;
+}

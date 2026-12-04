@@ -67,6 +67,15 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
     finally{setThemeSaving(false);}
   }
 
+  function previewTheme(color:string){
+    setThemeColor(color);
+    setThemeMessage('');
+    setThemeError('');
+    // Preview the selected accent throughout this browser immediately. Saving
+    // persists it for every member of the organization.
+    document.documentElement.style.setProperty('--workspace-accent',color);
+  }
+
   useEffect(()=>{
     let active=true;
     setLoading(true);setPreferencesError('');setPreferencesMessage('');setPrefs(initialPrefs);
@@ -151,9 +160,9 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
       <div className="settings-card-head"><Palette size={19}/><div><h2>Company color palette</h2><p>Choose the main accent color for {workspaceName}. It will appear across this workspace for all members.</p></div></div>
       <form onSubmit={saveTheme}>
         <div className="theme-palette" aria-label="Choose a company color">
-          {[['#f00018','Red'],['#2563eb','Blue'],['#7c3aed','Violet'],['#059669','Green'],['#ea580c','Orange'],['#0f766e','Teal']].map(([color,label])=><button key={color} type="button" className={`theme-swatch${themeColor===color?' selected':''}`} style={{'--swatch':color} as CSSProperties} aria-label={`${label} color`} aria-pressed={themeColor===color} onClick={()=>{setThemeColor(color);setThemeMessage('');}}/>)}
+          {[['#f00018','Red'],['#2563eb','Blue'],['#7c3aed','Violet'],['#059669','Green'],['#ea580c','Orange'],['#0f766e','Teal']].map(([color,label])=><button key={color} type="button" className={`theme-swatch${themeColor===color?' selected':''}`} style={{'--swatch':color} as CSSProperties} aria-label={`${label} color`} aria-pressed={themeColor===color} onClick={()=>previewTheme(color)}/>)}
         </div>
-        <label className="theme-custom-color">Custom color<input type="color" value={themeColor} onChange={e=>{setThemeColor(e.target.value);setThemeMessage('');}}/><span>{themeColor.toUpperCase()}</span></label>
+        <label className="theme-custom-color">Custom color<input type="color" value={themeColor} onChange={e=>previewTheme(e.target.value)}/><span>{themeColor.toUpperCase()}</span></label>
         {themeError&&<p className="settings-error" role="alert">{themeError}</p>}{themeMessage&&<p className="settings-success" role="status">{themeMessage}</p>}
         <button type="submit" className="primary-button" disabled={themeSaving}>{themeSaving?'Saving…':'Save company colors'}</button>
       </form>
