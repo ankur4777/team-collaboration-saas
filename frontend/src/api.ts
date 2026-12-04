@@ -73,7 +73,7 @@ export interface MessageSearchFilters {sender?:string;start?:string;end?:string;
 
 
 export interface Member { id: string; role: string; joined_at: string; user: Person }
-export interface DirectoryMember {id:string;role:string;job_title:string;position_rank:number;is_senior:boolean;user:Pick<Person,'id'|'email'|'full_name'>}
+export interface DirectoryMember {id:string;role:string;job_title:string;position_rank:number;is_senior:boolean;department_id?:string|null;user:Pick<Person,'id'|'email'|'full_name'>}
 export interface DirectoryTeam {id:string;name:string;department_id:string|null;members:DirectoryMember[]}
 export interface ChatDirectoryData {departments:{id:string;name:string}[];teams:DirectoryTeam[];members:DirectoryMember[];can_manage:boolean;can_create_groups:boolean;can_assign_tasks:boolean}
 export type TaskStatus='todo'|'in_progress'|'done';
@@ -212,7 +212,7 @@ export const api = {
     return request<Person>('auth/profile/','PATCH',data);
   },
   chatDirectory:()=>request<ChatDirectoryData>('chat-directory/'),
-  createDepartment:(name:string)=>post<{id:string;name:string}>('departments/',{name}),
+  createDepartment:(name:string,member_ids:string[]=[])=>post<{id:string;name:string;member_ids:string[]}>('departments/',{name,member_ids}),
   deleteDepartment:(id:string)=>request<{status:string;teams_unassigned:number}>('departments/'+id+'/','DELETE'),
   moveDirectoryTeam:(id:string,department_id:string|null)=>request(`chat-directory/teams/${id}/`,'PATCH',{department_id}),
   updateDirectoryMember:(id:string,data:{job_title:string;position_rank:number;is_senior:boolean})=>request<DirectoryMember>(`chat-directory/members/${id}/`,'PATCH',data),

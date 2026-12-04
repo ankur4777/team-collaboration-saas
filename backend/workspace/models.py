@@ -260,6 +260,7 @@ class OrganizationMember(models.Model):
     id = models.UUIDField(primary_key=True, default=make_id, editable=False)
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='members')
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='organization_memberships')
+    department = models.ForeignKey('Department', null=True, blank=True, on_delete=models.SET_NULL, related_name='employees')
     role = models.CharField(max_length=16, choices=Role.choices, default=Role.MEMBER)
     contact_phone = models.CharField(max_length=16, blank=True)
     job_title = models.CharField(max_length=100, blank=True)

@@ -31,6 +31,7 @@ def uuid_value(value, field):
 def member_row(member):
     return {'id': str(member.pk), 'role': member.role, 'job_title': member.job_title,
             'position_rank': member.position_rank, 'is_senior': member.is_senior,
+            'department_id': str(member.department_id) if member.department_id else None,
             'user': {'id': str(member.user_id), 'full_name': member.user.full_name, 'email': member.user.email}}
 
 
@@ -59,14 +60,34 @@ class DepartmentsView(APIView):
         name = request.data.get('name')
         if not isinstance(name, str) or not 1 <= len(name.strip()) <= 120:
             raise ValidationError({'name': 'Enter a department name up to 120 characters.'})
+        member_ids = request.data.get('member_ids', [])
+        if not isinstance(member_ids, list):
+            raise ValidationError({'member_ids': 'Choose a list of unassigned workspace members.'})
+        member_ids = list(dict.fromkeys(str(uuid_value(value, 'member_ids')) for value in member_ids))
         try:
             with transaction.atomic():
                 if Department.objects.filter(organization_id=actor.organization_id, name__iexact=name.strip()).exists():
                     raise ValidationError({'name': 'This department already exists.'})
                 row = Department.objects.create(organization_id=actor.organization_id, name=name.strip())
+                candidates = list(OrganizationMember.objects.select_for_update().filter(
+                    organization_id=actor.organization_id,
+                    user_id__in=member_ids,
+                    user__is_active=True,
+                    department__isnull=True,
+                ))
+                assigned_by_team = set(TeamMember.objects.filter(
+                    user_id__in=member_ids,
+                    team__organization_id=actor.organization_id,
+                    team__department__isnull=False,
+                ).values_list('user_id', flat=True))
+                if len(candidates) != len(member_ids) or assigned_by_team:
+                    raise ValidationError({'member_ids': 'Only members who are not assigned to a department can be selected.'})
+                for member in candidates:
+                    member.department = row
+                OrganizationMember.objects.bulk_update(candidates, ['department'])
         except IntegrityError:
             raise ValidationError({'name': 'This department already exists.'})
-        return Response({'id': str(row.pk), 'name': row.name}, status=201)
+        return Response({'id': str(row.pk), 'name': row.name, 'member_ids': member_ids}, status=201)
 
 
 class DepartmentDetailView(APIView):
