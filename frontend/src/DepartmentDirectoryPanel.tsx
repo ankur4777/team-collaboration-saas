@@ -9,10 +9,8 @@ export default function DepartmentDirectoryPanel({workspaceId,onOpenChat}:{works
   const [loading,setLoading]=useState(true);
   const [working,setWorking]=useState(false);
   const [error,setError]=useState('');
-  const [dialog,setDialog]=useState<null|'create'|'delete'>(null);
+  const [dialog,setDialog]=useState<null|'create'>(null);
   const [departmentName,setDepartmentName]=useState('');
-  const [departmentId,setDepartmentId]=useState('');
-  const [confirmName,setConfirmName]=useState('');
   const [expanded,setExpanded]=useState<string|null>(null);
   const [addingTeamId,setAddingTeamId]=useState<string|null>(null);
   const [addEmployeeId,setAddEmployeeId]=useState('');
@@ -30,7 +28,6 @@ export default function DepartmentDirectoryPanel({workspaceId,onOpenChat}:{works
     return {department,teams,employeeCount:employeeIds.size};
   });
   const unassignedTeams=(data?.teams||[]).filter(team=>!team.department_id);
-  const selectedDepartment=data?.departments.find(department=>department.id===departmentId);
   const addingTeam=data?.teams.find(team=>team.id===addingTeamId);
   const availableEmployees=data?.members.filter(member=>!addingTeam?.members.some(existing=>existing.user.id===member.user.id))||[];
   async function openEmployeeChat(email:string){
@@ -55,10 +52,10 @@ export default function DepartmentDirectoryPanel({workspaceId,onOpenChat}:{works
     catch(e){setError(e instanceof Error?e.message:'Could not create department.');}
     finally{setWorking(false);}
   }
-  async function deleteDepartment(e:FormEvent){
-    e.preventDefault();if(!selectedDepartment||confirmName!==selectedDepartment.name||working)return;
+  async function deleteDepartment(id:string){
+    if(working)return;
     setWorking(true);setError('');
-    try{await api.deleteDepartment(selectedDepartment.id);setDepartmentId('');setConfirmName('');setDialog(null);setExpanded(null);await load();}
+    try{await api.deleteDepartment(id);setExpanded(null);await load();}
     catch(e){setError(e instanceof Error?e.message:'Could not delete department.');}
     finally{setWorking(false);}
   }
@@ -79,7 +76,7 @@ export default function DepartmentDirectoryPanel({workspaceId,onOpenChat}:{works
     <section className="department-directory-card">
       <div className="department-card-heading"><div><h2>All departments</h2><p>View departments, team assignments, and team members.</p></div><span>{rows.length} {rows.length===1?'department':'departments'}</span></div>
       {loading&&!data?<div className="department-empty-state">Loading departments…</div>:!data?<div className="department-empty-state">Department information is unavailable. Refresh to try again.</div>:rows.length===0?<div className="department-empty-state"><span className="department-empty-icon"><Building2 size={23}/></span><strong>No departments yet</strong><p>Create a department to organize your workspace teams.</p>{data.can_manage&&<button type="button" className="primary-button" onClick={()=>setDialog('create')}><Plus size={16}/>Add department</button>}</div>:<div className="department-table-wrap"><table className="department-table"><thead><tr><th>Department</th><th>Teams</th><th>Employees</th><th>Actions</th></tr></thead><tbody>
-        {rows.map(({department,teams,employeeCount})=><Fragment key={department.id}><tr className="department-clickable-row" tabIndex={0} aria-label={`Toggle ${department.name} department details`} aria-expanded={expanded===department.id} onClick={()=>setExpanded(expanded===department.id?null:department.id)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setExpanded(expanded===department.id?null:department.id);}}}><td><div className="department-name-cell"><span className="department-row-icon"><Building2 size={16}/></span><div><strong>{department.name}</strong><small>Department directory</small></div></div></td><td><span className="department-count-pill">{teams.length} {teams.length===1?'team':'teams'}</span></td><td><span className="department-count-pill muted">{employeeCount} {employeeCount===1?'employee':'employees'}</span></td><td><div className="department-row-actions"><button type="button" className="department-expand-button" aria-expanded={expanded===department.id} onClick={e=>{e.stopPropagation();setExpanded(expanded===department.id?null:department.id);}}><ChevronDown size={15}/><span>{expanded===department.id?'Hide':'View'}</span></button>{data.can_manage&&<button type="button" className="department-delete-button" title={'Delete '+department.name} aria-label={'Delete '+department.name} onClick={e=>{e.stopPropagation();setDepartmentId(department.id);setConfirmName('');setError('');setDialog('delete');}}><Trash2 size={15}/></button>}</div></td></tr>
+        {rows.map(({department,teams,employeeCount})=><Fragment key={department.id}><tr className="department-clickable-row" tabIndex={0} aria-label={`Toggle ${department.name} department details`} aria-expanded={expanded===department.id} onClick={()=>setExpanded(expanded===department.id?null:department.id)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setExpanded(expanded===department.id?null:department.id);}}}><td><div className="department-name-cell"><span className="department-row-icon"><Building2 size={16}/></span><div><strong>{department.name}</strong><small>Department directory</small></div></div></td><td><span className="department-count-pill">{teams.length} {teams.length===1?'team':'teams'}</span></td><td><span className="department-count-pill muted">{employeeCount} {employeeCount===1?'employee':'employees'}</span></td><td><div className="department-row-actions"><button type="button" className="department-expand-button" aria-expanded={expanded===department.id} onClick={e=>{e.stopPropagation();setExpanded(expanded===department.id?null:department.id);}}><ChevronDown size={15}/><span>{expanded===department.id?'Hide':'View'}</span></button>{data.can_manage&&<button type="button" className="department-delete-button" title={'Delete '+department.name} aria-label={'Delete '+department.name} disabled={working} onClick={e=>{e.stopPropagation();void deleteDepartment(department.id);}}><Trash2 size={15}/></button>}</div></td></tr>
           {expanded===department.id&&<tr className="department-expanded-row" key={department.id+'-details'}><td colSpan={4}><div className="department-expanded-content">{teams.length?teams.map(renderTeamCard):<p className="department-no-teams">No teams are assigned to this department yet.</p>}</div></td></tr>}
         </Fragment>)}
       </tbody></table></div>}
@@ -87,6 +84,5 @@ export default function DepartmentDirectoryPanel({workspaceId,onOpenChat}:{works
     </section>
     {addingTeam&&<WorkspaceDialog title={'Add employee to '+addingTeam.name} busy={working} onClose={()=>setAddingTeamId(null)}>{error&&<p className="department-dialog-error" role="alert">{error}</p>}{availableEmployees.length?<form className="department-dialog-form" onSubmit={addEmployeeToTeam}><label>Employee<select autoFocus required value={addEmployeeId} onChange={e=>setAddEmployeeId(e.target.value)}><option value="">Select employee</option>{availableEmployees.slice().sort((a,b)=>a.position_rank-b.position_rank||a.user.full_name.localeCompare(b.user.full_name)).map(member=><option value={member.user.id} key={member.id}>{member.user.full_name} — {member.job_title||'Position not set'}</option>)}</select></label><p className="department-add-member-hint">Team members are displayed by position order, with the highest-ranked position first.</p><div className="department-dialog-actions"><button type="button" className="outline-button" onClick={()=>setAddingTeamId(null)}>Cancel</button><button type="submit" className="primary-button" disabled={working||!addEmployeeId}><UserPlus size={15}/>Add employee</button></div></form>:<div className="department-empty-state"><p>All workspace employees are already assigned to this team.</p><button type="button" className="outline-button" onClick={()=>setAddingTeamId(null)}>Close</button></div>}</WorkspaceDialog>}
     {dialog==='create'&&<WorkspaceDialog title="Add department" busy={working} onClose={()=>setDialog(null)}>{error&&<p className="department-dialog-error" role="alert">{error}</p>}<form className="department-dialog-form" onSubmit={createDepartment}><label>Department name<input autoFocus required maxLength={120} value={departmentName} onChange={e=>setDepartmentName(e.target.value)} placeholder="e.g. Engineering"/></label><div className="department-dialog-actions"><button type="button" className="outline-button" onClick={()=>setDialog(null)}>Cancel</button><button type="submit" className="primary-button" disabled={working||!departmentName.trim()}><Plus size={15}/>Create department</button></div></form></WorkspaceDialog>}
-    {dialog==='delete'&&selectedDepartment&&<WorkspaceDialog title="Delete department" busy={working} onClose={()=>setDialog(null)}>{error&&<p className="department-dialog-error" role="alert">{error}</p>}<form className="department-dialog-form" onSubmit={deleteDepartment}><p className="department-delete-note">Teams in <strong>{selectedDepartment.name}</strong> will remain in the workspace and move to Unassigned teams.</p><label>Type <strong>{selectedDepartment.name}</strong> to confirm<input autoFocus required value={confirmName} onChange={e=>setConfirmName(e.target.value)}/></label><div className="department-dialog-actions"><button type="button" className="outline-button" onClick={()=>setDialog(null)}>Cancel</button><button type="submit" className="primary-button danger" disabled={working||confirmName!==selectedDepartment.name}><Trash2 size={15}/>Delete department</button></div></form></WorkspaceDialog>}
   </section>;
 }
