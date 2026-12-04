@@ -35,6 +35,7 @@ export function SubscriptionSummary({subscription:sub,compact=false,onDetails}:{
   const [renewalSending,setRenewalSending]=useState(false);
   const [renewalSent,setRenewalSent]=useState(false);
   const [renewalError,setRenewalError]=useState('');
+  const [renewalDialogOpen,setRenewalDialogOpen]=useState(false);
   const timed=sub.status==='active'||sub.status==='trial';
   const expired=sub.status==='expired'||timed&&remaining===0;
   const warning=timed&&remaining!==null&&remaining<=7*86400;
@@ -60,12 +61,29 @@ export function SubscriptionSummary({subscription:sub,compact=false,onDetails}:{
     {!compact&&<dl className="subscription-details"><div><dt>Start date</dt><dd>{sub.starts_on||'Not set'}</dd></div><div><dt>Valid through</dt><dd>{sub.ends_on||'Not set'}{sub.ends_on&&sub.subscription_timezone?' ('+sub.subscription_timezone+')':''}</dd></div><div><dt>Seats used</dt><dd>{sub.seats_used??'—'} / {sub.seat_limit??'Unlimited'}</dd></div><div><dt>Enabled modules</dt><dd>{sub.modules?.length??'—'}</dd></div></dl>}
     {warning&&<p className="subscription-warning"><AlertCircle size={14}/><span>{remaining===0?'Checking subscription status.':urgent?'Subscription expires within 24 hours. Contact your administrator.':'Subscription expires within 7 days. Arrange renewal with your administrator.'}</span></p>}
     {expired&&<div className="subscription-renewal-action">
-      <button type="button" className="primary-button subscription-renew-button" onClick={()=>void requestRenewal()} disabled={renewalSending||renewalSent}>
+      <button type="button" className="primary-button subscription-renew-button" onClick={()=>setRenewalDialogOpen(true)} disabled={renewalSending||renewalSent}>
         <RefreshCw size={14}/>{renewalSending?'Sending…':renewalSent?'Request sent':'Request renewal'}
       </button>
       {renewalSent&&<p className="subscription-renew-feedback" role="status">Renewal request sent to support.</p>}
       {renewalError&&<p className="subscription-renew-error" role="alert">{renewalError}</p>}
     </div>}
     {compact&&onDetails&&<button type="button" className="subscription-link" onClick={onDetails}>View subscription details</button>}
+    {expired&&renewalDialogOpen&&<div className="subscription-renewal-overlay">
+      <section className="subscription-renewal-dialog" role="alertdialog" aria-modal="true" aria-labelledby="subscription-renewal-title">
+        <button type="button" className="subscription-renewal-close" aria-label="Close renewal request" onClick={()=>setRenewalDialogOpen(false)}>×</button>
+        <div className="subscription-renewal-icon"><RefreshCw size={19}/></div>
+        <h2 id="subscription-renewal-title">Request subscription renewal</h2>
+        <p>Your plan has expired. Send a request to support for the next steps to renew this workspace.</p>
+        <div className="subscription-renewal-plan"><strong>{sub.plan||'Workspace plan'}</strong><span>Expired{sub.ends_on?` on ${sub.ends_on}`:''}</span></div>
+        {renewalSent&&<p className="subscription-renew-feedback" role="status">Renewal request sent to support.</p>}
+        {renewalError&&<p className="subscription-renew-error" role="alert">{renewalError}</p>}
+        <div className="subscription-renewal-actions">
+          <button type="button" className="outline-button" disabled={renewalSending} onClick={()=>setRenewalDialogOpen(false)}>Cancel</button>
+          <button type="button" className="primary-button" disabled={renewalSending||renewalSent} onClick={()=>void requestRenewal()}>
+            <RefreshCw size={14}/>{renewalSending?'Sending…':renewalSent?'Request sent':'Send request'}
+          </button>
+        </div>
+      </section>
+    </div>}
   </section>;
 }

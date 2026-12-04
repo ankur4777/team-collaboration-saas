@@ -26,3 +26,111 @@
 .subscription-renew-error {
   color: #b42318;
 }
+
+.subscription-expired-actions,
+.subscription-renewal-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 9px;
+  margin-top: 18px;
+}
+
+.subscription-expired-actions .primary-button,
+.subscription-renewal-actions .primary-button {
+  min-height: 38px;
+  justify-content: center;
+  gap: 7px;
+}
+
+.subscription-renewal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(20, 27, 39, .42);
+}
+
+.subscription-renewal-dialog {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 440px);
+  padding: 30px;
+  border: 1px solid #f0dfe3;
+  border-radius: 16px;
+  background: #fff;
+  color: #172033;
+  box-shadow: 0 20px 60px rgba(23, 32, 51, .2);
+}
+
+.subscription-renewal-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #748092;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.subscription-renewal-close:hover {
+  background: var(--workspace-accent-soft, #f4f6f8);
+  color: var(--workspace-accent, #526575);
+}
+
+.subscription-renewal-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 15px;
+  border-radius: 50%;
+  background: var(--workspace-accent-soft, #f4f6f8);
+  color: var(--workspace-accent, #526575);
+}
+
+.subscription-renewal-dialog h2 {
+  margin: 0 28px 10px 0;
+  font-size: 21px;
+  line-height: 1.25;
+}
+
+.subscription-renewal-dialog > p {
+  margin: 0 0 16px;
+  color: #697586;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.subscription-renewal-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 11px 12px;
+  border: 1px solid var(--workspace-accent-border, #e3e8ef);
+  border-radius: 9px;
+  background: var(--workspace-accent-soft, #f8fafc);
+  font-size: 12px;
+}
+
+.subscription-renewal-plan span {
+  color: #697586;
+}
+
+@media (max-width: 480px) {
+  .subscription-renewal-dialog {
+    padding: 24px 20px;
+  }
+
+  .subscription-expired-actions,
+  .subscription-renewal-actions {
+    flex-wrap: wrap;
+  }
+}

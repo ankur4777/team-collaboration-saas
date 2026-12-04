@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Hash, Inbox, MessageCircle,
   LayoutGrid, LockKeyhole, LogOut, Mail, Menu, Plus, Send,
-  Settings2, Sparkles, Users, Video, X, CalendarDays, FolderOpen, Search, Building2, Ellipsis, Pencil, Archive, ArchiveRestore, Pin, PinOff, Bell, BellOff, Trash2 } from 'lucide-react';
+  Settings2, Sparkles, Users, Video, X, CalendarDays, FolderOpen, Search, Building2, Ellipsis, Pencil, Archive, ArchiveRestore, Pin, PinOff, Bell, BellOff, Trash2, RefreshCw } from 'lucide-react';
 import { api, csrf, type Channel, type ChannelMessageCursor, type ChannelNotice, type Member, type Message, type Person, type Session, type Team } from './api';
 import Brand from './Brand';
 import WorkspacePicker from './WorkspacePicker';
@@ -175,6 +175,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const myTeamRole=teamRoster.find(row=>row.user.id===session.user.id)?.role;
   const [error,setError] = useState('');const [modal,setModal] = useState<null|'team'|'channel'|'invite'|'members'>(null);
   const [sidebarOpen,setSidebarOpen] = useState(false);const [connected,setConnected] = useState(false);const [subscriptionExpiryOpen,setSubscriptionExpiryOpen]=useState(false);
+  const [renewalSending,setRenewalSending]=useState(false);const [renewalSent,setRenewalSent]=useState(false);const [renewalError,setRenewalError]=useState('');
 
   const selectedTeamRef=useRef(selectedTeam);selectedTeamRef.current=selectedTeam;
   const selectedChannelRef = useRef(selectedChannel);
@@ -182,6 +183,19 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const activeOrg = session.organizations.find(o=>o.id===session.active_organization_id);
   const subscription=activeOrg?.subscription;
   const expiryNoticeKey=activeOrg?`subscription-expired:${activeOrg.id}:${subscription?.ends_on||subscription?.expires_at||'no-date'}`:'';
+  async function requestSubscriptionRenewal(){
+    if(!subscription||renewalSending||renewalSent)return;
+    setRenewalSending(true);setRenewalError('');
+    try{
+      await api.createSupportTicket({
+        subject:`Renewal request: ${subscription.plan||'workspace subscription'}`.slice(0,160),
+        priority:'normal',
+        body:`Our workspace subscription has expired and we would like to renew it.\nPlan: ${subscription.plan||'Not assigned'}\nExpiry date: ${subscription.ends_on||'Not available'}\nPlease share the next steps for renewal.`,
+      });
+      setRenewalSent(true);
+    }catch(e){setRenewalError(errorText(e));}
+    finally{setRenewalSending(false);}
+  }
   useEffect(()=>{
     if(!activeOrg||!subscription||!expiryNoticeKey)return;
     try{if(sessionStorage.getItem(expiryNoticeKey)==='shown')return;}catch{}
@@ -562,7 +576,19 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
       {selectedTeam&&<form className="quick-add" onSubmit={addTeamMember}><label>Add organization member to {activeTeam?.name}<input type="email" placeholder="Member email address" value={teamMemberEmail} onChange={e=>setTeamMemberEmail(e.target.value)} required/></label><button disabled={pending} className="outline-button"><Plus size={15}/>Add to team</button></form>}
       {canInvite&&<button className="primary-button wide" disabled={seatsFull} onClick={()=>{setInviteResult('');setModal('invite');}}><Plus size={16}/>Invite new employee</button>}</div>}
   </div></div>}
-  {subscriptionExpiryOpen&&activeOrg?.subscription&&<div className="subscription-expired-overlay"><section className="subscription-expired-dialog" role="alertdialog" aria-modal="true" aria-labelledby="subscription-expired-title" aria-describedby="subscription-expired-description"><button type="button" className="subscription-expired-close" aria-label="Close notice" onClick={()=>{try{sessionStorage.setItem(expiryNoticeKey,'shown');}catch{}setSubscriptionExpiryOpen(false);}}>×</button><div className="subscription-expired-icon">!</div><div className="eyebrow">SUBSCRIPTION NOTICE</div><h2 id="subscription-expired-title">Subscription period ended</h2><p id="subscription-expired-description">Your subscription{activeOrg.subscription.ends_on?` ended on ${new Date(activeOrg.subscription.ends_on+'T00:00:00').toLocaleDateString()}`:''}. All workspace modules are now inactive. You can still sign in; contact your workspace administrator to renew access.</p><button type="button" className="primary-button" onClick={()=>{try{sessionStorage.setItem(expiryNoticeKey,'shown');}catch{}setSubscriptionExpiryOpen(false);}}>Understood</button></section></div>}
+  {subscriptionExpiryOpen&&activeOrg?.subscription&&<div className="subscription-expired-overlay"><section className="subscription-expired-dialog" role="alertdialog" aria-modal="true" aria-labelledby="subscription-expired-title" aria-describedby="subscription-expired-description">
+    <button type="button" className="subscription-expired-close" aria-label="Close notice" onClick={()=>{try{sessionStorage.setItem(expiryNoticeKey,'shown');}catch{}setSubscriptionExpiryOpen(false);}}>×</button>
+    <div className="subscription-expired-icon"><RefreshCw size={21}/></div><div className="eyebrow">SUBSCRIPTION NOTICE</div>
+    <h2 id="subscription-expired-title">Subscription period ended</h2>
+    <p id="subscription-expired-description">{renewalSent?'Your renewal request has been sent to support.':<>Your subscription{activeOrg.subscription.ends_on?` ended on ${new Date(activeOrg.subscription.ends_on+'T00:00:00').toLocaleDateString()}`:''}. All workspace modules are now inactive. You can still sign in and request renewal from here.</>}</p>
+    {renewalError&&<p className="subscription-renew-error" role="alert">{renewalError}</p>}
+    <div className="subscription-expired-actions">
+      <button type="button" className="outline-button" onClick={()=>{try{sessionStorage.setItem(expiryNoticeKey,'shown');}catch{}setSubscriptionExpiryOpen(false);}}>Understood</button>
+      <button type="button" className="primary-button" onClick={()=>void requestSubscriptionRenewal()} disabled={renewalSending||renewalSent}>
+        <RefreshCw size={14}/>{renewalSending?'Sending…':renewalSent?'Request sent':'Request renewal'}
+      </button>
+    </div>
+  </section></div>}
   </div>;
 }
 
