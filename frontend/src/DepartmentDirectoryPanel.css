@@ -7,7 +7,7 @@
 .department-heading-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
 .department-heading-actions .primary-button{min-height:40px;padding:10px 15px}
 .department-refresh{min-height:40px}
-.department-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;width:min(100%,1180px);margin:0 auto 22px}
+.department-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;width:min(100%,1180px);margin:0 auto 22px}
 .department-stat-card{display:flex;align-items:center;gap:14px;min-width:0;padding:19px 20px;border:1px solid #e6ebf1;border-radius:12px;background:#fff;box-shadow:0 5px 16px #1b2c3d08}
 .department-stat-icon{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:12px}
 .department-stat-icon.red{background:#fff0f2;color:var(--workspace-accent,#e60019)}
@@ -71,13 +71,15 @@
 .department-selected-members{display:grid;gap:6px;margin-top:-7px}
 .department-selected-member{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border:1px solid #e6ebf1;border-radius:7px;background:#fafbfd;color:var(--workspace-accent,#e60019);font-size:11px}
 .department-selected-member button{border:0;background:transparent;color:var(--workspace-accent,#e60019);font:inherit;font-size:10px;cursor:pointer}
+.modal select.team-department-select{color:var(--workspace-accent,#e60019)}
+.modal select.team-department-select:focus{border-color:var(--workspace-accent,#e60019);box-shadow:0 0 0 3px color-mix(in srgb,var(--workspace-accent,#e60019) 14%,transparent)}
 .department-dialog-form input:focus{outline:2px solid #f5cbd0;border-color:var(--workspace-accent,#e60019)}
 .department-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:3px}
 .department-dialog-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .department-dialog-actions .danger{background:#cf3342}
 .department-delete-note{margin:0;padding:10px 12px;border-radius:8px;background:#f7f9fc;color:#64748b;font-size:11px;line-height:1.55}
 .department-delete-note strong{color:#273a4c}
-@media(max-width:760px){.department-directory-page{padding:20px 14px}.department-page-heading{align-items:flex-start;flex-wrap:wrap}.department-heading-actions{width:100%;justify-content:flex-end}.department-stat-grid{grid-template-columns:1fr;gap:9px}.department-stat-card{padding:14px 16px}.department-stat-icon{width:40px;height:40px;flex-basis:40px}.department-card-heading{padding:16px}.department-table{min-width:680px}.department-unassigned{padding:15px}.department-page-heading h1{font-size:23px}}
+@media(max-width:760px){.department-directory-page{padding:20px 14px}.department-page-heading{align-items:flex-start;flex-wrap:wrap}.department-heading-actions{width:100%;justify-content:flex-end}.department-stat-grid{grid-template-columns:1fr;gap:9px}.department-stat-card{padding:14px 16px}.department-stat-icon{width:40px;height:40px;flex-basis:40px}.department-card-heading{padding:16px}.department-table{min-width:560px}.department-unassigned{padding:15px}.department-page-heading h1{font-size:23px}}
 
 .department-team-card>.department-team-card-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .department-team-title{display:flex;align-items:center;gap:7px;min-width:0;flex:1}
@@ -115,6 +117,3 @@
 .department-message-button:hover:not(:disabled){background:#fff0f2;color:var(--workspace-accent,#e60019)}
 .department-message-button:focus-visible{color:var(--workspace-accent,#e60019);outline:2px solid var(--workspace-accent,#e60019);outline-offset:2px}
 .department-message-button:disabled{cursor:wait;opacity:.6}
-
-.modal select.team-department-select{color:var(--workspace-accent,#e60019)}
-.modal select.team-department-select:focus{border-color:var(--workspace-accent,#e60019);box-shadow:0 0 0 3px color-mix(in srgb,var(--workspace-accent,#e60019) 14%,transparent)}
