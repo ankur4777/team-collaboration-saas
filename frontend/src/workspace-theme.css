@@ -128,3 +128,97 @@
 .app-layout .subscription-expired-close:hover {
   background: var(--workspace-accent-soft) !important;
 }
+
+/* Calendar accent surfaces and navigation controls. */
+.app-layout .workspace-calendar .wc-brandbar {
+  background: var(--workspace-accent) !important;
+  border-color: var(--workspace-accent) !important;
+  color: #fff !important;
+}
+
+.app-layout .workspace-calendar .wc-brandbar h1,
+.app-layout .workspace-calendar .wc-brandbar svg {
+  color: #fff !important;
+}
+
+.app-layout .workspace-calendar button:hover:not(:disabled) {
+  background: var(--workspace-accent-soft) !important;
+  border-color: var(--workspace-accent-border) !important;
+  color: var(--workspace-accent) !important;
+}
+
+.app-layout .workspace-calendar button[aria-pressed='true'],
+.app-layout .workspace-calendar .wc-mini-days button.today,
+.app-layout .workspace-calendar .wc-mini-days button.chosen,
+.app-layout .workspace-calendar .wc-month-day.today .wc-day-heading > button:first-child {
+  background: var(--workspace-accent) !important;
+  border-color: var(--workspace-accent) !important;
+  color: #fff !important;
+}
+
+.app-layout .workspace-calendar .wc-month-day.today,
+.app-layout .workspace-calendar .wc-month-day.chosen {
+  background: var(--workspace-accent-soft) !important;
+}
+
+.app-layout .workspace-calendar .wc-month-day.chosen,
+.app-layout .workspace-calendar .wc-event.selected,
+.app-layout .workspace-calendar .wc-timed-event.selected {
+  outline-color: var(--workspace-accent) !important;
+  box-shadow: inset 0 0 0 1px var(--workspace-accent-border);
+}
+
+.app-layout .workspace-calendar .wc-calendar-color,
+.app-layout .workspace-calendar .wc-legend i:not(.invited) {
+  background: var(--workspace-accent) !important;
+}
+
+.app-layout .workspace-calendar .wc-event:not(.invited) {
+  border-left-color: var(--workspace-accent) !important;
+  background: var(--workspace-accent-soft) !important;
+  color: var(--workspace-accent) !important;
+}
+
+/* Shared files use the same accent for upload, filters, previews, and links. */
+.app-layout .shared-files-upload,
+.app-layout .shared-file-preview-confirm {
+  background: var(--workspace-accent) !important;
+  border-color: var(--workspace-accent) !important;
+  color: #fff !important;
+}
+
+.app-layout .shared-files-upload:hover,
+.app-layout .shared-file-preview-confirm:hover {
+  background: color-mix(in srgb, var(--workspace-accent) 86%, #111) !important;
+  border-color: color-mix(in srgb, var(--workspace-accent) 86%, #111) !important;
+}
+
+.app-layout .shared-file-icon,
+.app-layout .shared-file-preview-button,
+.app-layout .shared-file-preview-symbol {
+  background: var(--workspace-accent-soft) !important;
+  border-color: var(--workspace-accent-border) !important;
+  color: var(--workspace-accent) !important;
+}
+
+.app-layout .shared-file-download,
+.app-layout .shared-file-name:hover,
+.app-layout .shared-file-preview-heading p,
+.app-layout .shared-file-preview-spinner {
+  color: var(--workspace-accent) !important;
+}
+
+.app-layout .shared-file-download:hover,
+.app-layout .shared-file-preview-button:hover,
+.app-layout .shared-file-preview-close:hover {
+  background: var(--workspace-accent-soft) !important;
+  border-color: var(--workspace-accent-border) !important;
+  color: var(--workspace-accent) !important;
+}
+
+.app-layout .shared-file-preview-confirm:focus-visible,
+.app-layout .shared-file-preview-button:focus-visible,
+.app-layout .shared-file-name:focus-visible,
+.app-layout .shared-file-preview-dialog button:focus-visible {
+  outline-color: var(--workspace-accent) !important;
+}
