@@ -222,3 +222,27 @@
 .app-layout .shared-file-preview-dialog button:focus-visible {
   outline-color: var(--workspace-accent) !important;
 }
+
+/* Workspace notification bell and unread indicators. */
+.app-layout .top-bar-right .bell-trigger {
+  color: var(--workspace-accent) !important;
+}
+
+.app-layout .top-bar-right .bell-trigger:hover {
+  background: var(--workspace-accent-soft) !important;
+}
+
+.app-layout .bell-badge,
+.app-layout .notification-item b {
+  background: var(--workspace-accent) !important;
+  color: #fff !important;
+}
+
+.app-layout .notification-item > svg,
+.app-layout .verification-notification > svg {
+  color: var(--workspace-accent) !important;
+}
+
+.app-layout .notification-item:hover {
+  background: var(--workspace-accent-soft) !important;
+}
