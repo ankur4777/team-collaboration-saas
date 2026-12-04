@@ -40,6 +40,7 @@ export function SubscriptionSummary({subscription:sub,compact=false,onDetails}:{
   const expired=sub.status==='expired'||timed&&remaining===0;
   const warning=timed&&remaining!==null&&remaining<=7*86400;
   const urgent=warning&&remaining!==null&&remaining<=86400;
+  const active=sub.status==='active'&&!warning&&!expired;
   const label=sub.status==='unassigned'?'No assigned plan':sub.status==='expired'?'Subscription expired':timed?(remaining===null?(sub.ends_on?'Checking expiry…':'No expiry date'):countdownLabel(remaining)):sub.status;
   const status=sub.status.charAt(0).toUpperCase()+sub.status.slice(1);
   async function requestRenewal(){
@@ -55,7 +56,7 @@ export function SubscriptionSummary({subscription:sub,compact=false,onDetails}:{
     }catch(e){setRenewalError(e instanceof Error?e.message:'Could not send the renewal request. Please contact support.');}
     finally{setRenewalSending(false);}
   }
-  return <section className={'subscription-summary'+(compact?' compact':'')+(urgent?' urgent':warning?' warning':'')} aria-label="Company subscription">
+  return <section className={'subscription-summary'+(compact?' compact':'')+(active?' active':'')+(urgent?' urgent':warning?' warning':'')} aria-label="Company subscription">
     <div className="subscription-heading"><CalendarDays size={compact?15:20}/><div><strong>{compact?'Subscription':'Company subscription'}</strong><small>{sub.plan||'No plan assigned'} · {status}</small></div></div>
     <div className="subscription-countdown"><Clock size={15}/><strong>{label}</strong></div>
     {!compact&&<dl className="subscription-details"><div><dt>Start date</dt><dd>{sub.starts_on||'Not set'}</dd></div><div><dt>Valid through</dt><dd>{sub.ends_on||'Not set'}{sub.ends_on&&sub.subscription_timezone?' ('+sub.subscription_timezone+')':''}</dd></div><div><dt>Seats used</dt><dd>{sub.seats_used??'—'} / {sub.seat_limit??'Unlimited'}</dd></div><div><dt>Enabled modules</dt><dd>{sub.modules?.length??'—'}</dd></div></dl>}

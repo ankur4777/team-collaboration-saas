@@ -5284,3 +5284,9 @@ h4,
 .subscription-expired-dialog p{margin:0 0 22px;color:#697586;font-size:14px;line-height:1.65}
 .subscription-expired-dialog .primary-button{min-width:116px;justify-content:center}
 @media(max-width:480px){.subscription-expired-dialog{padding:24px 20px}.subscription-expired-dialog h2{font-size:20px}}
+
+.subscription-summary.active{border-color:#b9e7d7;background:#f0faf6;color:#174b3b}
+.subscription-summary.active .subscription-heading>svg{color:#07845f}
+.subscription-summary.active .subscription-heading small{color:#5f887a}
+.subscription-summary.active .subscription-countdown{color:#07845f}
+.subscription-summary.active .subscription-link{color:#07845f}
