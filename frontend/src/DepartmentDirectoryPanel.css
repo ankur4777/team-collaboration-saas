@@ -64,9 +64,12 @@
 .department-dialog-form{display:grid;gap:15px}
 .department-dialog-form label{display:grid;gap:7px;color:#526476;font-size:11px;font-weight:600}
 .department-dialog-form input{box-sizing:border-box;width:100%;min-height:40px;padding:10px 12px;border:1px solid #dce3ea;border-radius:8px;background:#fff;color:#17283b;font:inherit;font-size:12px}
-.department-dialog-form .department-member-select{box-sizing:border-box;width:100%;min-height:88px;padding:5px;border:1px solid #dce3ea;border-radius:8px;background:#fff;color:#17283b;font:inherit;font-size:12px}
+.department-dialog-form .department-member-select{box-sizing:border-box;width:100%;min-height:40px;padding:9px 11px;border:1px solid #dce3ea;border-radius:8px;background:#fff;color:#17283b;font:inherit;font-size:12px}
 .department-dialog-form .department-member-select:focus{outline:2px solid #f5cbd0;border-color:var(--workspace-accent,#e60019)}
 .department-no-unassigned-members{padding:10px 12px;border:1px solid #e6ebf1;border-radius:8px;background:#f7f9fc;color:#758595;font-size:11px;font-weight:400}
+.department-selected-members{display:grid;gap:6px;margin-top:-7px}
+.department-selected-member{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border:1px solid #e6ebf1;border-radius:7px;background:#fafbfd;color:#334456;font-size:11px}
+.department-selected-member button{border:0;background:transparent;color:var(--workspace-accent,#e60019);font:inherit;font-size:10px;cursor:pointer}
 .department-dialog-form input:focus{outline:2px solid #f5cbd0;border-color:var(--workspace-accent,#e60019)}
 .department-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:3px}
 .department-dialog-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
