@@ -1,0 +1,28 @@
+.subscription-renew-button {
+  width: 100%;
+  min-height: 34px;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 10px;
+  margin-top: 10px;
+  font-size: 11px;
+}
+
+.subscription-renew-button svg {
+  flex: 0 0 auto;
+}
+
+.subscription-renew-feedback,
+.subscription-renew-error {
+  margin: 7px 0 0;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.subscription-renew-feedback {
+  color: #26734d;
+}
+
+.subscription-renew-error {
+  color: #b42318;
+}

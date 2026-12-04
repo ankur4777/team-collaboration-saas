@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
-import {CalendarDays,Clock,AlertCircle} from 'lucide-react';
-import type {SubscriptionAccess,SubscriptionTiming} from './api';
+import {CalendarDays,Clock,AlertCircle,RefreshCw} from 'lucide-react';
+import {api,type SubscriptionAccess,type SubscriptionTiming} from './api';
 
 export function countdownLabel(seconds:number){
   const total=Math.max(0,Math.floor(seconds));
@@ -32,16 +32,40 @@ function useRemaining(timing:SubscriptionTiming){
 
 export function SubscriptionSummary({subscription:sub,compact=false,onDetails}:{subscription:SubscriptionAccess;compact?:boolean;onDetails?:()=>void}){
   const remaining=useRemaining(sub);
+  const [renewalSending,setRenewalSending]=useState(false);
+  const [renewalSent,setRenewalSent]=useState(false);
+  const [renewalError,setRenewalError]=useState('');
   const timed=sub.status==='active'||sub.status==='trial';
+  const expired=sub.status==='expired'||timed&&remaining===0;
   const warning=timed&&remaining!==null&&remaining<=7*86400;
   const urgent=warning&&remaining!==null&&remaining<=86400;
   const label=sub.status==='unassigned'?'No assigned plan':sub.status==='expired'?'Subscription expired':timed?(remaining===null?(sub.ends_on?'Checking expiry…':'No expiry date'):countdownLabel(remaining)):sub.status;
   const status=sub.status.charAt(0).toUpperCase()+sub.status.slice(1);
+  async function requestRenewal(){
+    if(renewalSending||renewalSent)return;
+    setRenewalSending(true);setRenewalError('');
+    try{
+      await api.createSupportTicket({
+        subject:`Renewal request: ${sub.plan||'workspace subscription'}`.slice(0,160),
+        priority:'normal',
+        body:`Our workspace subscription has expired and we would like to renew it.\nPlan: ${sub.plan||'Not assigned'}\nExpiry date: ${sub.ends_on||'Not available'}\nPlease share the next steps for renewal.`,
+      });
+      setRenewalSent(true);
+    }catch(e){setRenewalError(e instanceof Error?e.message:'Could not send the renewal request. Please contact support.');}
+    finally{setRenewalSending(false);}
+  }
   return <section className={'subscription-summary'+(compact?' compact':'')+(urgent?' urgent':warning?' warning':'')} aria-label="Company subscription">
     <div className="subscription-heading"><CalendarDays size={compact?15:20}/><div><strong>{compact?'Subscription':'Company subscription'}</strong><small>{sub.plan||'No plan assigned'} · {status}</small></div></div>
     <div className="subscription-countdown"><Clock size={15}/><strong>{label}</strong></div>
     {!compact&&<dl className="subscription-details"><div><dt>Start date</dt><dd>{sub.starts_on||'Not set'}</dd></div><div><dt>Valid through</dt><dd>{sub.ends_on||'Not set'}{sub.ends_on&&sub.subscription_timezone?' ('+sub.subscription_timezone+')':''}</dd></div><div><dt>Seats used</dt><dd>{sub.seats_used??'—'} / {sub.seat_limit??'Unlimited'}</dd></div><div><dt>Enabled modules</dt><dd>{sub.modules?.length??'—'}</dd></div></dl>}
     {warning&&<p className="subscription-warning"><AlertCircle size={14}/><span>{remaining===0?'Checking subscription status.':urgent?'Subscription expires within 24 hours. Contact your administrator.':'Subscription expires within 7 days. Arrange renewal with your administrator.'}</span></p>}
+    {expired&&<div className="subscription-renewal-action">
+      <button type="button" className="primary-button subscription-renew-button" onClick={()=>void requestRenewal()} disabled={renewalSending||renewalSent}>
+        <RefreshCw size={14}/>{renewalSending?'Sending…':renewalSent?'Request sent':'Request renewal'}
+      </button>
+      {renewalSent&&<p className="subscription-renew-feedback" role="status">Renewal request sent to support.</p>}
+      {renewalError&&<p className="subscription-renew-error" role="alert">{renewalError}</p>}
+    </div>}
     {compact&&onDetails&&<button type="button" className="subscription-link" onClick={onDetails}>View subscription details</button>}
   </section>;
 }
