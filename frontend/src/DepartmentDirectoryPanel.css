@@ -115,3 +115,6 @@
 .department-message-button:hover:not(:disabled){background:#fff0f2;color:var(--workspace-accent,#e60019)}
 .department-message-button:focus-visible{color:var(--workspace-accent,#e60019);outline:2px solid var(--workspace-accent,#e60019);outline-offset:2px}
 .department-message-button:disabled{cursor:wait;opacity:.6}
+
+.modal select.team-department-select{color:var(--workspace-accent,#e60019)}
+.modal select.team-department-select:focus{border-color:var(--workspace-accent,#e60019);box-shadow:0 0 0 3px color-mix(in srgb,var(--workspace-accent,#e60019) 14%,transparent)}
