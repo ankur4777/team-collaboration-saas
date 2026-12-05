@@ -1,7 +1,6 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {Building2,Mail,Plus,RefreshCw,Search,ShieldCheck,Trash2,Users} from 'lucide-react';
 import {api,type ChatDirectoryData,type Member} from './api';
-import RolePicker from './RolePicker';
 import './MembersDashboard.css';
 
 interface Props {
@@ -17,7 +16,7 @@ interface Props {
 
 function initials(name:string){return name.trim().split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]?.toUpperCase()).join('')||'U';}
 
-export default function MembersDashboard({workspaceId,members,currentUserId,canManage,busyMemberId,onInvite,onChangeRole,onRemove}:Props){
+export default function MembersDashboard({workspaceId,members,currentUserId,canManage,busyMemberId,onInvite,onRemove}:Props){
   const [directory,setDirectory]=useState<ChatDirectoryData|null>(null);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
@@ -67,7 +66,7 @@ export default function MembersDashboard({workspaceId,members,currentUserId,canM
         const teams=[...(linked?.teams||[])].sort((a,b)=>a.localeCompare(b));
         const editable=canManage&&member.user.id!==currentUserId;
         const designation=linked?.jobTitle.trim()||'Designation not set';
-        return <tr key={member.id}><td><div className="members-person"><span className="members-avatar">{initials(member.user.full_name)}</span><span><strong>{member.user.full_name}</strong><small><Mail size={12}/>{member.user.email}</small></span></div></td><td><div className="members-role-cell">{editable&&member.role!=='admin'?<RolePicker label={`Access for ${member.user.full_name}`} value="member" disabled={busyMemberId!==null} allowAdmin={false} memberLabel="Employee" onChange={role=>void onChangeRole(member,role)}/>:<span className={'members-role-badge '+(member.role==='admin'?'admin':'member')}>{member.role==='admin'?'Admin':'Employee'}</span>}<small className="members-designation">{designation}</small></div></td><td>{departments.length?<div className="members-tag-list">{departments.map(name=><span className="members-tag department" key={name}>{name}</span>)}</div>:<span className="members-muted">Unassigned</span>}</td><td>{teams.length?<div className="members-tag-list">{teams.map(name=><span className="members-tag" key={name}>{name}</span>)}</div>:<span className="members-muted">No team</span>}</td><td>{editable?<button type="button" className="members-remove-button" disabled={busyMemberId!==null} onClick={()=>void onRemove(member)}><Trash2 size={14}/>{busyMemberId===member.id?'Working…':'Remove'}</button>:<span className="members-muted">—</span>}</td></tr>;
+        return <tr key={member.id}><td><div className="members-person"><span className="members-avatar">{initials(member.user.full_name)}</span><span><span className="members-person-name-line"><strong>{member.user.full_name}</strong><small className="members-designation-inline">{designation}</small></span><small><Mail size={12}/>{member.user.email}</small></span></div></td><td><span className={'members-role-badge '+(member.role==='admin'?'admin':'member')}>{member.role==='admin'?'Admin':'Employee'}</span></td><td>{departments.length?<div className="members-tag-list">{departments.map(name=><span className="members-tag department" key={name}>{name}</span>)}</div>:<span className="members-muted">Unassigned</span>}</td><td>{teams.length?<div className="members-tag-list">{teams.map(name=><span className="members-tag" key={name}>{name}</span>)}</div>:<span className="members-muted">No team</span>}</td><td>{editable?<button type="button" className="members-remove-button" disabled={busyMemberId!==null} onClick={()=>void onRemove(member)}><Trash2 size={14}/>{busyMemberId===member.id?'Working…':'Remove'}</button>:<span className="members-muted">—</span>}</td></tr>;
       })}</tbody></table></div>}
     </section>
   </section>;
