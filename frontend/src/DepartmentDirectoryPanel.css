@@ -33,13 +33,16 @@
 .department-count-pill{display:inline-flex;align-items:center;padding:5px 8px;border-radius:6px;background:#fff1f3;color:#c82336;font-size:10px;font-weight:600;white-space:nowrap}
 .department-count-pill.muted{background:#f1f5f9;color:#64748b}
 .department-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px}
+.department-add-employee-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:31px;padding:5px 9px;border:1px solid var(--workspace-accent-border,#e5eaf0);border-radius:7px;background:#fff;color:var(--workspace-accent,#526779);font:inherit;font-size:10px;cursor:pointer;white-space:nowrap}
+.department-add-employee-button:hover:not(:disabled){border-color:var(--workspace-accent-border);background:var(--workspace-accent-soft);color:var(--workspace-accent)}
+.department-add-employee-button:disabled{cursor:not-allowed;opacity:.55}
 .department-expand-button,.department-delete-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:31px;padding:5px 9px;border:1px solid #e5eaf0;border-radius:7px;background:#fff;color:#5e7184;font:inherit;font-size:10px;cursor:pointer}
 .department-expand-button:hover{border-color:#f0cbd1;background:#fff6f7;color:var(--workspace-accent,#e60019)}
 .department-expand-button[aria-expanded=true] svg{transform:rotate(180deg)}
 .department-delete-button{width:32px;padding:0;color:#bb3b46}
 .department-delete-button:hover{border-color:#fecdd3;background:#fff1f2;color:#b42318}
 .department-expanded-row>td{padding:0 18px 15px;background:#fcfdfe}
-.department-expanded-content{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:9px;padding:12px;border:1px solid #edf1f5;border-radius:9px;background:#fff}
+.department-expanded-content{display:grid;grid-template-columns:1fr;gap:0;padding:12px;border:1px solid #edf1f5;border-radius:9px;background:#fff}
 .department-team-card{min-width:0;padding:11px 12px;border:1px solid #edf1f5;border-radius:8px;background:#fff}
 .department-team-card>div{display:flex;align-items:center;gap:7px;min-width:0}
 .department-team-card>div svg{flex:0 0 auto;color:#71899a}
