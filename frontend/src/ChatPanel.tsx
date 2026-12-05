@@ -311,15 +311,14 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
   function toggleDepartmentGroupMember(email:string) {
     setDepartmentGroupMembers(current=>current.includes(email)?current.filter(value=>value!==email):[...current,email]);
   }
-  function addDepartmentGroupMember(email:string) {
-    if(departmentMemberByEmail.has(email))setDepartmentGroupMembers(current=>current.includes(email)?current:[...current,email]);
-    setDepartmentDropActive(false);
-  }
-  async function createDepartmentGroup() {
-    if(!departmentGroupTitle.trim()||departmentGroupMembers.length<2||working)return;
+  async function createDepartmentGroup(emails=departmentGroupMembers) {
+    if(emails.length<1||working)return;
+    const draggedMember=departmentMemberByEmail.get(emails[0]);
+    const generatedTitle=`${draggedMember?.user.full_name||'Department'} Group`.slice(0,100);
+    const title=departmentGroupTitle.trim()||generatedTitle;
     setWorking(true);setError('');
     try {
-      const thread=await api.startGroupChat(departmentGroupTitle.trim(),departmentGroupMembers);
+      const thread=await api.startGroupChat(title,emails);
       setDepartmentGroupTitle('');setDepartmentGroupMembers([]);setThreadKind('group');setShowArchived(false);setFilter('');
       await loadThreads();setSelected(thread.id);
     } catch(e) {
@@ -560,12 +559,12 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
             {department.people.filter(person=>!filter||department.name.toLowerCase().includes(filter.toLowerCase())||person.user.full_name.toLowerCase().includes(filter.toLowerCase())).map(person=><button type="button" key={person.user.email} draggable aria-pressed={departmentGroupMembers.includes(person.user.email)} className={'department-browser-person'+(departmentGroupMembers.includes(person.user.email)?' selected':'')} onClick={()=>toggleDepartmentGroupMember(person.user.email)} onDragStart={event=>{event.dataTransfer.setData('text/plain',person.user.email);event.dataTransfer.effectAllowed='copy';}} title="Drag into the group area or click to select"><span className="department-browser-avatar">{initials(person.user.full_name)}</span><span>{person.user.full_name}</span><span className="department-browser-grip" aria-hidden="true">⠿</span></button>)}
             {department.people.length===0&&<p className="group-department-empty">No employees assigned to this department.</p>}
           </section>)}
-          {directory?.can_create_groups&&<section className={'department-group-dropzone'+(departmentDropActive?' is-active':'')} onDragOver={event=>{event.preventDefault();setDepartmentDropActive(true);event.dataTransfer.dropEffect='copy';}} onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setDepartmentDropActive(false);}} onDrop={event=>{event.preventDefault();const email=event.dataTransfer.getData('text/plain');if(email)addDepartmentGroupMember(email);else setDepartmentDropActive(false);}}>
+          {directory?.can_create_groups&&<section className={'department-group-dropzone'+(departmentDropActive?' is-active':'')} onDragOver={event=>{event.preventDefault();setDepartmentDropActive(true);event.dataTransfer.dropEffect='copy';}} onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setDepartmentDropActive(false);}} onDrop={event=>{event.preventDefault();const email=event.dataTransfer.getData('text/plain');if(email)void createDepartmentGroup([email]);else setDepartmentDropActive(false);}}>
             <div className="department-group-drop-heading"><Users size={15}/><strong>Create group</strong><span>{departmentGroupMembers.length} selected</span></div>
-            <p>Drag employees here, or click their names to select them.</p>
+            <p>Drop one employee here to create a group instantly. You can add employees or rename it later.</p>
             <div className="department-group-selected">{departmentGroupMembers.map(email=>{const person=departmentMemberByEmail.get(email);return person?<button type="button" key={email} onClick={()=>toggleDepartmentGroupMember(email)} aria-label={`Remove ${person.user.full_name}`}>{person.user.full_name}<X size={12}/></button>:null})}{departmentGroupMembers.length===0&&<span className="department-group-placeholder">Drop employee names here</span>}</div>
-            <input aria-label="Group name" value={departmentGroupTitle} onChange={event=>setDepartmentGroupTitle(event.target.value)} placeholder="Name your group" maxLength={100}/>
-            <button type="button" className="primary-button department-create-group" disabled={working||departmentGroupMembers.length<2||departmentGroupTitle.trim().length<2} onClick={()=>void createDepartmentGroup()}><Users size={14}/> Create group</button>
+            <input aria-label="Group name (optional)" value={departmentGroupTitle} onChange={event=>setDepartmentGroupTitle(event.target.value)} placeholder="Optional group name" maxLength={100}/>
+            <button type="button" className="primary-button department-create-group" disabled={working||departmentGroupMembers.length<1||departmentGroupTitle.trim().length===1} onClick={()=>void createDepartmentGroup()}><Users size={14}/> Create group</button>
           </section>}
         </div>:<>
         {visibleThreads.map(thread => <button type="button" key={thread.id} aria-current={selected===thread.id?'true':undefined} className={`chat-thread ${selected === thread.id ? 'selected' : ''}${thread.unread_count>0?' has-unread':''}`} onClick={() => setSelected(thread.id)}>
