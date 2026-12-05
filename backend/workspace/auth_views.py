@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
-from .models import Invitation, Organization, OrganizationMember, User
+from .models import Invitation, Organization, OrganizationMember, TeamMember, User
 from .ratelimit import login_throttled, record_login_failure
 from .platform_login_events import record_platform_login
 from .seat_limits import seat_available, seat_usage, SEAT_LIMIT_MESSAGE
@@ -150,7 +150,7 @@ def invitation_preview(request, token):
     invite = find_invitation(token)
     if invite is None or not invite.is_valid:
         return bad('Invitation is invalid or expired', 404)
-    return JsonResponse({'email': invite.email, 'organization_name': invite.organization.name, 'role': invite.role})
+    return JsonResponse({'email': invite.email, 'organization_name': invite.organization.name, 'role': invite.role, 'full_name': invite.full_name})
 
 
 @require_http_methods(['POST'])
@@ -179,7 +179,7 @@ def invitation_accept(request, token):
                 if User.objects.filter(email__iexact=invite.email).exists():
                     return bad('This email has an account. Sign in first, then accept the invitation.', 409)
                 password = str(data.get('password', ''))
-                full_name = str(data.get('full_name', '')).strip()
+                full_name = str(data.get('full_name') or invite.full_name).strip()
                 if not full_name or len(full_name) > 150:
                     return bad('Full name is required')
                 try:
@@ -192,8 +192,14 @@ def invitation_accept(request, token):
             if not user.email_verified_at:
                 user.email_verified_at = timezone.now()
                 user.save(update_fields=['email_verified_at'])
-            OrganizationMember.objects.get_or_create(
-                organization=invite.organization, user=user, defaults={'role': invite.role})
+            member, _ = OrganizationMember.objects.get_or_create(
+                organization=invite.organization, user=user,
+                defaults={'role': invite.role, 'department_id': invite.department_id})
+            if invite.department_id and member.department_id != invite.department_id:
+                member.department_id = invite.department_id
+                member.save(update_fields=['department'])
+            if invite.team_id:
+                TeamMember.objects.get_or_create(team_id=invite.team_id, user=user)
             invite.accepted_at = timezone.now()
             invite.save(update_fields=['accepted_at'])
     except IntegrityError:
