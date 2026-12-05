@@ -314,6 +314,12 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
   function toggleDepartmentGroupMember(email:string) {
     setDepartmentGroupMembers(current=>current.includes(email)?current.filter(value=>value!==email):[...current,email]);
   }
+  function startNewDepartmentGroup() {
+    setDepartmentTargetGroupId(null);
+    setDepartmentGroupTitle('');
+    setDepartmentDropActive(false);
+  }
+
   async function createDepartmentGroup(emails=departmentGroupMembers) {
     if(emails.length<1||working)return;
     const draggedMember=departmentMemberByEmail.get(emails[0]);
@@ -659,7 +665,21 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
           <p>{departmentTargetGroup?'Drag employees from any department here to add them to this group. Each employee is added to the same group.':'Drag one employee from a department here to create your group. Then drag more employees here to add them.'}</p>
           <div className="department-group-selected">{departmentGroupMembers.map(email=>{const person=departmentMemberByEmail.get(email);return person?<button type="button" key={email} onClick={()=>toggleDepartmentGroupMember(email)} aria-label={`Remove ${person.user.full_name}`}>{person.user.full_name}<X size={12}/></button>:null})}{departmentGroupMembers.length===0&&<span className="department-group-placeholder">Drop employee names here</span>}</div>
           {!departmentTargetGroup&&<input aria-label="Group name (optional)" value={departmentGroupTitle} onChange={event=>setDepartmentGroupTitle(event.target.value)} placeholder="Optional group name" maxLength={100}/>}
-          <div className="department-group-actions">{departmentTargetGroup&&<button type="button" className="outline-button department-add-selected" disabled={working||departmentGroupMembers.length<1} onClick={()=>void addEmployeesToDepartmentGroup(departmentGroupMembers)}><Users size={14}/>Add selected employees</button>}<button type="button" className="primary-button department-create-group" disabled={working||(!departmentTargetGroup&&(departmentGroupMembers.length<1||departmentGroupTitle.trim().length===1))} onClick={()=>{if(departmentTargetGroup){setDepartmentTargetGroupId(null);setDepartmentGroupTitle('');setDepartmentDropActive(false);}else void createDepartmentGroup();}}><Users size={14}/>{departmentTargetGroup?'Create new group':'Create group'}</button></div>}
+          <div className="department-group-actions">
+            {departmentTargetGroup&&(
+              <button type="button" className="outline-button department-add-selected" disabled={working||departmentGroupMembers.length<1} onClick={()=>void addEmployeesToDepartmentGroup(departmentGroupMembers)}>
+                <Users size={14}/>Add selected employees
+              </button>
+            )}
+            <button
+              type="button"
+              className="primary-button department-create-group"
+              disabled={working||(!departmentTargetGroup&&(departmentGroupMembers.length<1||departmentGroupTitle.trim().length===1))}
+              onClick={departmentTargetGroup?startNewDepartmentGroup:()=>void createDepartmentGroup()}
+            >
+              <Users size={14}/>{departmentTargetGroup?'Create new group':'Create group'}
+            </button>
+          </div>}
         </section><section className="department-created-groups" aria-label="Available group chats"><div className="department-created-groups-heading"><strong>Group chats</strong><span>{threads.filter(thread=>thread.kind==='group'&&!thread.archived_at).length}</span></div>{threads.filter(thread=>thread.kind==='group'&&!thread.archived_at&&(!filter||thread.title.toLowerCase().includes(filter.toLowerCase()))).map(thread=><div key={thread.id} className="department-created-group-row"><button type="button" className="department-created-group" onClick={()=>{setDepartmentTargetGroupId(thread.created_by.id===currentUser.id?thread.id:null);setThreadKind('group');setSelected(thread.id);}}><span className="department-created-group-icon"><Users size={16}/></span><span className="department-created-group-copy"><strong>{thread.title}</strong><small>{thread.participants.length} members · Click to open chat</small></span><ArrowRight size={16}/></button></div>)}{threads.filter(thread=>thread.kind==='group'&&!thread.archived_at&&(!filter||thread.title.toLowerCase().includes(filter.toLowerCase()))).length===0&&<p className="department-created-groups-empty">Groups you create will appear here. Click a group to open its chat.</p>}</section></div>:<div className="private-chat-welcome"><MessageCircle size={32}/><h3>Select a conversation</h3><p>Choose a chat or group from the list to start messaging.</p></div>}
       </div>
     </div>
