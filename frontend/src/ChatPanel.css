@@ -126,8 +126,4 @@
 .simple-chats .department-created-group-copy small{color:#8390a1;font-size:10px}
 .simple-chats .department-created-groups-empty{margin:8px 2px 2px;color:#8390a1;font-size:11px;line-height:1.6}
 
-.simple-chats .department-created-group-row{display:flex;align-items:center;gap:7px}
-.simple-chats .department-created-group-row .department-created-group{flex:1;min-width:0}
-.simple-chats .department-select-drop-target{flex:0 0 auto;padding:7px 8px;border:1px solid var(--workspace-accent-border);border-radius:7px;background:#fff;color:var(--workspace-accent);font-size:10px;cursor:pointer}
-.simple-chats .department-select-drop-target[aria-pressed=true]{background:var(--workspace-accent-soft);font-weight:600}
 .simple-chats .department-browser-person.already-in-group{cursor:grab;opacity:1}
