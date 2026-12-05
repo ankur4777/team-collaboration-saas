@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import {ArrowLeft,ChevronRight,FileText,Maximize2,Image as ImageIcon,Search,Users,X} from 'lucide-react';
+import {ArrowLeft,ChevronRight,FileText,Maximize2,Image as ImageIcon,Search,UserMinus,Users,X} from 'lucide-react';
 import {api,type ChannelMessageCursor,type ChatMessage,type ChatThread,type PrivateAttachment,type Person,type PresenceMap} from './api';
 import {ChatFileMessage} from './ChatFileMessage';
 import ChatAvatar from './ChatAvatar';
@@ -22,7 +22,7 @@ function ContactProfile({person,presence}:{person:Person;presence:PresenceMap}){
   </section>;
 }
 
-export default function ChatDetails({chat,mode,currentUserId,presence={},onClose,onOpenMessage}:{chat:ChatThread;mode:'info'|'search'|'media';currentUserId:string;presence?:PresenceMap;onClose:()=>void;onOpenMessage:(id:string)=>void}){
+export default function ChatDetails({chat,mode,currentUserId,presence={},onClose,onOpenMessage,onRemoveParticipant}:{chat:ChatThread;mode:'info'|'search'|'media';currentUserId:string;presence?:PresenceMap;onClose:()=>void;onOpenMessage:(id:string)=>void;onRemoveParticipant:(user:Person)=>void}){
   const [query,setQuery]=useState(''),[messages,setMessages]=useState<ChatMessage[]>([]),[files,setFiles]=useState<PrivateAttachment[]>([]),[cursor,setCursor]=useState<ChannelMessageCursor|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[searched,setSearched]=useState(false),[filter,setFilter]=useState<'all'|'photos'|'documents'|'audio'>('all');
   const [contactId,setContactId]=useState<string|null>(null);
   const sequence=useRef(0),root=useRef<HTMLElement>(null),previous=useRef(document.activeElement);
@@ -57,13 +57,16 @@ export default function ChatDetails({chat,mode,currentUserId,presence={},onClose
         <h4>{chat.title}</h4>
         <p className="chat-details-hint">{chat.participants.length} participants</p>
         <h5>Participants</h5>
-        {chat.participants.map(({user})=><button type="button" className="chat-details-person chat-profile-member"
-          key={user.id} onClick={()=>setContactId(user.id)} aria-label={`View profile for ${user.full_name}`}>
-          <span><ChatAvatar person={user}/></span>
-          <div><strong>{user.full_name}{user.id===currentUserId?' (You)':''}</strong><small>{user.email}</small></div>
-          {user.id===chat.created_by.id&&<small>Group admin</small>}
-          <ChevronRight size={16} aria-hidden="true"/>
-        </button>)}
+        {chat.participants.map(({user})=><div className="chat-details-person-row" key={user.id}>
+          <button type="button" className="chat-details-person chat-profile-member"
+            onClick={()=>setContactId(user.id)} aria-label={`View profile for ${user.full_name}`}>
+            <span><ChatAvatar person={user}/></span>
+            <div><strong>{user.full_name}{user.id===currentUserId?' (You)':''}</strong><small>{user.email}</small></div>
+            {user.id===chat.created_by.id&&<small>Group admin</small>}
+            <ChevronRight size={16} aria-hidden="true"/>
+          </button>
+          {chat.created_by.id===currentUserId&&user.id!==currentUserId&&<button type="button" className="chat-details-drop-member" title={`Remove ${user.full_name} from group`} aria-label={`Remove ${user.full_name} from group`} onClick={()=>onRemoveParticipant(user)}><UserMinus size={15}/></button>}
+        </div>)}
       </>:<p className="chat-details-hint">Contact information is unavailable.</p>)}
       {mode==='search'&&messages.map(row=><button type="button" className="chat-search-result" key={row.id} onClick={()=>{onOpenMessage(row.id);onClose();}}><strong>{row.sender.full_name}</strong><small>{new Date(row.created_at).toLocaleString()}</small><p>{row.body||row.attachment?.name}</p>{row.attachment&&<span><FileText size={13}/> {row.attachment.name}</span>}</button>)}
       {mode==='search'&&!busy&&searched&&!messages.length&&<p className="chat-details-hint">No matching messages in this conversation.</p>}
