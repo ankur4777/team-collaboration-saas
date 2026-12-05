@@ -266,8 +266,8 @@ class ChatsView(APIView):
                 raise ValidationError({'title': 'Group name must be 2–100 characters'})
             if not isinstance(emails, list):
                 raise ValidationError({'emails': 'Provide a list of employee email addresses'})
-            if not 2 <= len(emails) <= 24 or not all(isinstance(e, str) for e in emails):
-                raise ValidationError({'emails': 'Choose 2–24 teammates for a group'})
+            if not 1 <= len(emails) <= 24 or not all(isinstance(e, str) for e in emails):
+                raise ValidationError({'emails': 'Choose 1–24 teammates for a group'})
             addresses = [e.strip().lower() for e in emails]
             if (len(set(addresses)) != len(addresses)
                     or request.user.email.lower() in addresses
