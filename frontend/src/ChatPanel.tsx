@@ -294,7 +294,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
   const assignedDepartmentMembers=new Set<string>();
   const departmentGroups=(directory?.departments||[]).map(department=>{
     const memberIds=new Set((directory?.teams||[]).filter(team=>team.department_id===department.id).flatMap(team=>team.members.map(member=>member.user.id)));
-    const people=colleagues.filter(member=>memberIds.has(member.user.id)&&!assignedDepartmentMembers.has(member.user.id));
+    const people=colleagues.filter(member=>(member.department_id===department.id||memberIds.has(member.user.id))&&!assignedDepartmentMembers.has(member.user.id));
     people.forEach(member=>assignedDepartmentMembers.add(member.user.id));
     return {id:department.id,name:department.name,people};
   });
