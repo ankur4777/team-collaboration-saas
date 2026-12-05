@@ -78,15 +78,14 @@ def publish_chat_participants(chat_id):
         logger.exception('Could not broadcast chat participants %s', chat_id)
 
 
-def manage_group(request, chat_id, allow_admin=False):
+def manage_group(request, chat_id):
     chat = accessible_chat(request, chat_id)
     chat = ChatConversation.objects.select_for_update().get(pk=chat.pk)
     if not ChatParticipant.objects.filter(conversation=chat, user=request.user).exists():
         raise PermissionDenied('Group membership required')
     if chat.kind != ChatConversation.Kind.GROUP:
         raise ValidationError({'detail': 'Only group chats support participant management'})
-    actor = get_active_membership(request)
-    if chat.created_by_id != request.user.id and not (allow_admin and actor.role == OrganizationMember.Role.ADMIN):
+    if chat.created_by_id != request.user.id:
         raise PermissionDenied('Only the group creator can manage participants')
     return chat
 
@@ -94,7 +93,7 @@ def manage_group(request, chat_id, allow_admin=False):
 class ChatParticipantsView(APIView):
     @transaction.atomic
     def post(self, request, chat_id):
-        chat = manage_group(request, chat_id, allow_admin=True)
+        chat = manage_group(request, chat_id)
         email = str(request.data.get('email', '')).strip().lower()
         membership = (OrganizationMember.objects.select_related('user')
                       .filter(organization_id=chat.organization_id,
