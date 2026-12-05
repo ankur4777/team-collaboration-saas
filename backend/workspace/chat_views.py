@@ -104,8 +104,6 @@ class ChatParticipantsView(APIView):
             ChatConversation.objects.select_for_update().get(pk=chat.pk)
             if ChatParticipant.objects.filter(conversation=chat, user=membership.user).exists():
                 raise ValidationError({'email': 'Employee is already a group participant'})
-            if ChatParticipant.objects.filter(conversation=chat).count() >= 25:
-                raise ValidationError({'email': 'Groups are limited to 25 participants'})
             ChatParticipant.objects.create(conversation=chat, user=membership.user)
             transaction.on_commit(lambda: publish_chat_participants(chat.pk))
         chat = ChatConversation.objects.prefetch_related('participants__user').get(pk=chat.pk)
@@ -266,8 +264,8 @@ class ChatsView(APIView):
                 raise ValidationError({'title': 'Group name must be 2–100 characters'})
             if not isinstance(emails, list):
                 raise ValidationError({'emails': 'Provide a list of employee email addresses'})
-            if not 1 <= len(emails) <= 24 or not all(isinstance(e, str) for e in emails):
-                raise ValidationError({'emails': 'Choose 1–24 teammates for a group'})
+            if not isinstance(emails, list) or not emails or not all(isinstance(e, str) for e in emails):
+                raise ValidationError({'emails': 'Choose one or more teammates for a group'})
             addresses = [e.strip().lower() for e in emails]
             if (len(set(addresses)) != len(addresses)
                     or request.user.email.lower() in addresses
