@@ -334,7 +334,6 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
     const alreadyInGroup=new Set(target.participants.map(participant=>participant.user.email.toLowerCase()));
     const additions=emails.filter(email=>!alreadyInGroup.has(email.toLowerCase()));
     if(!additions.length){setNotice('This employee is already in the group.');setDepartmentDropActive(false);return;}
-    if(target.participants.length+additions.length>25){setError('Groups can have up to 25 participants.');setDepartmentDropActive(false);return;}
     setWorking(true);setError('');
     try {
       for(const email of additions)await api.addGroupParticipant(target.id,email);
@@ -656,7 +655,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
           <ChatComposer key={'composer:'+workspaceId+':'+selected} draft={draft} onDraft={changeDraft} onBlur={()=>emitTyping(false)} people={active.participants.map(p=>p.user).filter(user=>user.id!==currentUser.id)} busy={working} onSendText={send} onSendFile={sendAttachment}/>
           {details&&<ChatDetails key={selected+':'+details} chat={active} mode={details} currentUserId={currentUser.id} presence={presence} onClose={()=>setDetails(null)} onOpenMessage={id=>{setJumpClosed(requestedChat?.nonce??null);setSearchJump({id,nonce:Date.now()});setDetails(null);}}/>}
         </> : threadKind==='department'&&!showArchived&&directory?.can_create_groups?<section className={'department-group-dropzone department-group-dropzone-main'+(departmentDropActive?' is-active':'')} onDragOver={event=>{event.preventDefault();setDepartmentDropActive(true);event.dataTransfer.dropEffect='copy';}} onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setDepartmentDropActive(false);}} onDrop={event=>{event.preventDefault();const email=event.dataTransfer.getData('text/plain');if(email){if(departmentTargetGroup)void addEmployeesToDepartmentGroup([email]);else void createDepartmentGroup([email]);}else setDepartmentDropActive(false);}}>
-          <div className="department-group-drop-heading"><Users size={17}/><strong>{departmentTargetGroup?`Add employees to ${departmentTargetGroup.title}`:'Create group'}</strong><span>{departmentTargetGroup?`${departmentTargetGroup.participants.length}/25 members`:`${departmentGroupMembers.length} selected`}</span></div>
+          <div className="department-group-drop-heading"><Users size={17}/><strong>{departmentTargetGroup?`Add employees to ${departmentTargetGroup.title}`:'Create group'}</strong><span>{departmentTargetGroup?`${departmentTargetGroup.participants.length} members`:`${departmentGroupMembers.length} selected`}</span></div>
           <p>{departmentTargetGroup?'Drag employees from any department here to add them to this group. Each employee is added to the same group.':'Drag one employee from a department here to create your group. Then drag more employees here to add them.'}</p>
           <div className="department-group-selected">{departmentGroupMembers.map(email=>{const person=departmentMemberByEmail.get(email);return person?<button type="button" key={email} onClick={()=>toggleDepartmentGroupMember(email)} aria-label={`Remove ${person.user.full_name}`}>{person.user.full_name}<X size={12}/></button>:null})}{departmentGroupMembers.length===0&&<span className="department-group-placeholder">Drop employee names here</span>}</div>
           {!departmentTargetGroup&&<input aria-label="Group name (optional)" value={departmentGroupTitle} onChange={event=>setDepartmentGroupTitle(event.target.value)} placeholder="Optional group name" maxLength={100}/>}
@@ -675,9 +674,8 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
           <div className="member-list">{active.participants.map(p => <div className="member-row" key={p.user.id}><div className="avatar small-avatar">{initials(p.user.full_name)}</div><div><strong>{p.user.full_name}</strong><small>{p.user.email}</small><PresenceStatus row={presence[p.user.id]}/></div>{p.user.id===active.created_by.id ? <span className="role-pill">Owner</span> : <div><button type="button" className="member-remove" disabled={working} onClick={() => void transferOwnership(p.user)}>Transfer ownership</button><button type="button" className="member-remove" disabled={working} onClick={() => void removeParticipant(p.user)}>Remove</button></div>}</div>)}</div>
           <form className="group-manage-add" onSubmit={addParticipant}>
             <label>Add teammate<select aria-label="Select teammate to add" value={addEmail} onChange={e => setAddEmail(e.target.value)} required><option value="">Choose a member</option>{groupCandidates.map(m => <option key={m.id} value={m.user.email}>{m.user.full_name} ({m.user.email})</option>)}</select></label>
-            <button type="submit" className="primary-button" disabled={!addEmail || working || active.participants.length>=25}><Plus size={15}/> Add to group</button>
+            <button type="submit" className="primary-button" disabled={!addEmail || working}><Plus size={15}/> Add to group</button>
           </form>
-          {active.participants.length>=25 && <p className="muted">Group is at the 25-person limit.</p>}
         </div>
       </div>
     </div>}
