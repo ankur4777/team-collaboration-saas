@@ -330,7 +330,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
   }
   async function addEmployeesToDepartmentGroup(emails:string[]) {
     const target=departmentTargetGroup;
-    if(!target||target.created_by.id!==currentUser.id||!emails.length||working)return;
+    if(!target||(target.created_by.id!==currentUser.id&&!directory?.can_manage)||!emails.length||working)return;
     const alreadyInGroup=new Set(target.participants.map(participant=>participant.user.email.toLowerCase()));
     const additions=emails.filter(email=>!alreadyInGroup.has(email.toLowerCase()));
     if(!additions.length){setNotice('This employee is already in the group.');setDepartmentDropActive(false);return;}
