@@ -108,6 +108,40 @@ class DepartmentDetailView(APIView):
         return Response({'status': 'deleted', 'teams_unassigned': teams_unassigned})
 
 
+class DepartmentEmployeesView(APIView):
+    @transaction.atomic
+    def post(self, request, department_id):
+        actor = get_active_membership(request)
+        if not is_manager(actor):
+            raise PermissionDenied('Only company admins can add employees to departments.')
+        department = get_object_or_404(
+            Department.objects.select_for_update(),
+            pk=department_id,
+            organization_id=actor.organization_id,
+        )
+        values = request.data.get('member_ids')
+        if not isinstance(values, list) or not values:
+            raise ValidationError({'member_ids': 'Select one or more unassigned employees.'})
+        member_ids = list(dict.fromkeys(str(uuid_value(value, 'member_ids')) for value in values))
+        candidates = list(OrganizationMember.objects.select_for_update().filter(
+            organization_id=actor.organization_id,
+            user_id__in=member_ids,
+            user__is_active=True,
+            department__isnull=True,
+        ))
+        assigned_by_team = set(TeamMember.objects.filter(
+            user_id__in=member_ids,
+            team__organization_id=actor.organization_id,
+            team__department__isnull=False,
+        ).values_list('user_id', flat=True))
+        if len(candidates) != len(member_ids) or assigned_by_team:
+            raise ValidationError({'member_ids': 'Only employees without a department can be selected.'})
+        for member in candidates:
+            member.department = department
+        OrganizationMember.objects.bulk_update(candidates, ['department'])
+        return Response({'department_id': str(department.pk), 'member_ids': member_ids}, status=201)
+
+
 class DirectoryTeamView(APIView):
     def patch(self, request, team_id):
         actor = get_active_membership(request)
