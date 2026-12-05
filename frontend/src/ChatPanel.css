@@ -100,3 +100,12 @@
 .simple-chats .department-group-placeholder{padding:3px;color:#9aa4b1;font-size:10px}
 .simple-chats .department-group-dropzone input{width:100%;min-width:0;margin:0 0 7px;padding:8px;border:1px solid #e5eaf0;border-radius:7px;font-size:11px}
 .simple-chats .department-create-group{width:100%;justify-content:center;padding:8px;font-size:11px}
+
+.simple-chats .department-group-dropzone-main{width:min(560px,calc(100% - 48px));margin:auto;padding:22px;border-style:dashed;background:#fff;box-shadow:0 10px 35px #21344d08}
+.simple-chats .department-group-dropzone-main .department-group-drop-heading{padding:4px 0 8px}
+.simple-chats .department-group-dropzone-main .department-group-drop-heading strong{font-size:16px}
+.simple-chats .department-group-dropzone-main>p{margin:0 0 16px;font-size:12px;line-height:1.6}
+.simple-chats .department-group-dropzone-main .department-group-selected{min-height:56px;padding:8px;margin-bottom:12px}
+.simple-chats .department-group-dropzone-main .department-group-drop-heading span{font-size:11px}
+.simple-chats .department-group-dropzone-main .department-create-group{padding:11px;font-size:12px}
+@media(max-width:760px){.simple-chats.department-group-mode .private-chat-list{display:flex;flex:0 0 40%;max-height:40%;min-height:180px}.simple-chats.department-group-mode .private-chat-conversation{display:flex;flex:1;min-height:240px}}
