@@ -5290,3 +5290,32 @@ h4,
 .subscription-summary.active .subscription-heading small{color:#5f887a}
 .subscription-summary.active .subscription-countdown{color:#07845f}
 .subscription-summary.active .subscription-link{color:#07845f}
+
+/* Workspace-themed invite employee dialog. */
+.invite-modal{width:min(100%,900px);max-height:min(90vh,860px)}
+.invite-modal .modal-head{padding:20px 25px 15px;align-items:center}
+.invite-modal .modal-head h2{margin:4px 0 0;font-size:19px}
+.invite-modal-subtitle{margin:5px 0 0;color:#778394;font-size:11px}
+.invite-modal-body{display:grid;grid-template-columns:205px minmax(0,1fr);gap:0;padding:0}
+.invite-process-panel{display:flex;flex-direction:column;gap:23px;padding:25px 20px;background:var(--workspace-accent-soft,#fff0f2);border-right:1px solid var(--workspace-accent-border,#f3cbd1)}
+.invite-process-icon{display:grid;place-items:center;width:66px;height:66px;margin:2px auto 5px;border-radius:19px;background:#fff;color:var(--workspace-accent,#f00018);box-shadow:0 6px 18px color-mix(in srgb,var(--workspace-accent,#f00018) 12%,transparent)}
+.invite-process-step{display:flex;align-items:center;gap:10px;color:#718092;font-size:11px}
+.invite-process-step span{display:grid;place-items:center;flex:0 0 25px;width:25px;height:25px;border-radius:50%;background:#fff;color:#718092;font-size:10px;font-weight:750}
+.invite-process-step.active{color:var(--workspace-accent,#f00018)}
+.invite-process-step.active span{background:var(--workspace-accent,#f00018);color:#fff}
+.invite-form-fields{display:flex;flex-direction:column;gap:13px;min-width:0;padding:20px 25px 22px}
+.invite-form-fields>.muted{margin:0;color:#778394;font-size:11px;line-height:1.5}
+.invite-seat-note{margin:0;padding:8px 10px;border-radius:7px;background:#f7f9fc;color:#647286;font-size:10px;line-height:1.4}
+.invite-field{display:flex;flex-direction:column;gap:5px;color:#415164;font-size:10px;font-weight:650}
+.invite-field input,.invite-field select{box-sizing:border-box;width:100%;height:38px;padding:0 10px;border:1px solid #dfe4eb;border-radius:7px;background:#fff;color:#253247;font:inherit;font-size:11px}
+.invite-field input:focus,.invite-field select:focus{outline:2px solid color-mix(in srgb,var(--workspace-accent,#f00018) 20%,transparent);border-color:var(--workspace-accent,#f00018)}
+.invite-field select:disabled{background:#f7f9fc;color:#98a2af;cursor:not-allowed}
+.invite-employee-role{display:flex;align-items:center;gap:9px;min-height:48px;padding:8px 10px;border:1px solid var(--workspace-accent,#f00018);border-radius:8px;background:var(--workspace-accent-soft,#fff0f2);color:var(--workspace-accent,#f00018)}
+.invite-employee-role-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#fff}
+.invite-employee-role>span:nth-child(2){display:flex;flex:1;flex-direction:column;gap:3px}
+.invite-employee-role strong{color:#263548;font-size:11px}
+.invite-employee-role small{color:#778394;font-size:9px}
+.invite-email-note{display:flex;align-items:center;gap:7px;margin:0;color:#778394;font-size:10px}
+.invite-email-note svg{flex:0 0 auto;color:var(--workspace-accent,#f00018)}
+.invite-form-fields .modal-actions{margin-top:1px}
+@media(max-width:640px){.invite-modal{max-height:92vh}.invite-modal-body{display:flex;flex-direction:column}.invite-process-panel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px;border-right:0;border-bottom:1px solid var(--workspace-accent-border,#f3cbd1)}.invite-process-icon{display:none}.invite-process-step{justify-content:center;gap:6px;font-size:9px}.invite-process-step span{flex-basis:22px;width:22px;height:22px}.invite-form-fields{gap:11px;padding:16px}.invite-modal .modal-head{padding:16px}}
