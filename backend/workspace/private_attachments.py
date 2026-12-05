@@ -16,7 +16,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .chat_views import accessible_chat, visible_chat_messages, publish_chat_message
-from .models import ChatConversation, ChatMessage, ChatParticipant, PrivateAttachment, TeamMember
+from .models import ChatConversation, ChatMessage, ChatParticipant, PrivateAttachment, TeamMember, OrganizationMember
 from .serializers import ChatMessageSerializer
 from .message_replies import resolve_reply_target
 from .mentions import create_mentions
@@ -87,6 +87,7 @@ def response_row(attachment):
             'id': str(attachment.uploaded_by_id),
             'full_name': attachment.uploaded_by.full_name,
             'email': attachment.uploaded_by.email,
+            'job_title': OrganizationMember.objects.filter(organization_id=attachment.organization_id, user_id=attachment.uploaded_by_id).values_list('job_title', flat=True).first() or '',
         },
     }
 
@@ -154,7 +155,7 @@ class ChatAttachmentsView(APIView):
                     content_type=kind, size=upload.size,
                 )
                 ChatConversation.objects.filter(pk=chat.pk).update(updated_at=timezone.now())
-                payload = ChatMessageSerializer(message).data
+                payload = ChatMessageSerializer(message, context={'request': request}).data
                 transaction.on_commit(lambda: publish_chat_message(chat.pk, payload), robust=True)
                 participants = list(ChatParticipant.objects.filter(conversation=chat, user__is_active=True,
                     user__organization_memberships__organization_id=chat.organization_id).select_related('user').distinct())

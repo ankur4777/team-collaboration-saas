@@ -49,8 +49,10 @@ def get_meeting(request, meeting_id, *, lock=False, organizer=False):
     return row
 
 
-def person(user):
-    return {'id': str(user.pk), 'full_name': user.full_name, 'email': user.email}
+def person(user, organization_id):
+    membership = OrganizationMember.objects.filter(organization_id=organization_id, user_id=user.pk).only('job_title').first()
+    return {'id': str(user.pk), 'full_name': user.full_name, 'email': user.email,
+            'job_title': membership.job_title if membership else ''}
 
 
 def serialize(row, user):
@@ -60,11 +62,11 @@ def serialize(row, user):
         'id': str(row.pk), 'title': row.title, 'agenda': row.agenda,
         'starts_at': row.starts_at.isoformat(), 'ends_at': row.ends_at.isoformat(),
         'time_zone': row.time_zone, 'meeting_url': settings.FRONTEND_ORIGIN+'/?meeting='+str(row.pk), 'notes': row.notes, 'call_ended': bool(row.call_ended_at),
-        'cancelled': row.cancelled, 'revision': row.revision, 'organizer': person(row.organizer),
+        'cancelled': row.cancelled, 'revision': row.revision, 'organizer': person(row.organizer, row.organization_id),
         'organizer_in_call': row.organizer_in_call and not row.cancelled and not row.call_ended_at and row.ends_at > timezone.now(),
         'channel': {'id': str(row.channel_id), 'name': row.channel.name, 'team_id': str(row.channel.team_id), 'team_name': row.channel.team.name} if row.channel_id else None,
         'my_response': next((a.response for a in attendees if a.user_id == user.pk), 'pending'),
-        'attendees': [{'user': person(a.user), 'response': a.response} for a in attendees],
+        'attendees': [{'user': person(a.user, row.organization_id), 'response': a.response} for a in attendees],
         'action_items': [{'id': str(t.pk), 'title': t.title, 'assignee_id': str(t.assignee_id) if t.assignee_id in allowed else None,
                           'due_date': t.due_date.isoformat() if t.due_date else None, 'done': t.done} for t in row.action_items.all()],
     }

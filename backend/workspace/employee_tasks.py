@@ -36,7 +36,7 @@ def visible_tasks(actor):
 def task_row(row, actor):
     can_manage = is_manager(actor) or (is_senior(actor) and row.assigned_by_id == actor.user_id)
     return {'id': str(row.pk), 'title': row.title, 'description': row.description,
-            'assignee': UserSerializer(row.assignee).data, 'assigned_by': UserSerializer(row.assigned_by).data,
+            'assignee': UserSerializer(row.assignee, context={'organization_id': actor.organization_id}).data, 'assigned_by': UserSerializer(row.assigned_by, context={'organization_id': actor.organization_id}).data,
             'status': row.status, 'priority': row.priority, 'due_date': row.due_date,
             'created_at': row.created_at, 'updated_at': row.updated_at, 'seen_at': row.seen_at, 'assignment_dismissed_at': row.assignment_dismissed_at,
             'seen_notification_dismissed_at': row.seen_notification_dismissed_at,

@@ -22,10 +22,10 @@ def chat_history(request, chat_id):
     return visible_chat_messages(request, accessible_chat(request, chat_id))
 
 
-def list_pins(rows, serializer):
+def list_pins(request, rows, serializer):
     rows = rows.filter(pinned_at__isnull=False, deleted_at__isnull=True).select_related('sender').order_by('-pinned_at', '-pk')
     # Return a bounded page; older pins remain accessible through conversation history.
-    return Response({'items': serializer(rows[:100], many=True).data, 'has_more': rows.count() > 100})
+    return Response({'items': serializer(rows[:100], many=True, context={'request': request}).data, 'has_more': rows.count() > 100})
 
 
 def set_pin(request, rows, message_id, serializer, publish):
@@ -36,21 +36,21 @@ def set_pin(request, rows, message_id, serializer, publish):
     if desired != bool(message.pinned_at):
         message.pinned_at = timezone.now() if desired else None
         message.save(update_fields=['pinned_at'])
-        payload = serializer(message).data
+        payload = serializer(message, context={'request': request}).data
         transaction.on_commit(lambda: publish(payload))
     else:
-        payload = serializer(message).data
+        payload = serializer(message, context={'request': request}).data
     return Response(payload)
 
 
 class ChannelPinsView(APIView):
     def get(self, request, channel_id):
-        return list_pins(channel_history(request, channel_id), MessageSerializer)
+        return list_pins(request, channel_history(request, channel_id), MessageSerializer)
 
 
 class ChatPinsView(APIView):
     def get(self, request, chat_id):
-        return list_pins(chat_history(request, chat_id).prefetch_related('reactions'), ChatMessageSerializer)
+        return list_pins(request, chat_history(request, chat_id).prefetch_related('reactions'), ChatMessageSerializer)
 
 
 class ChannelPinView(APIView):

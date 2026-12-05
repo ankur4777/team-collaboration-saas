@@ -108,7 +108,7 @@ export default function SharedFilePreview({file,onClose,onUpload,uploading=false
       {preview.kind === 'text' && <pre className="shared-file-preview-text">{preview.text || 'This text file is empty.'}</pre>}
     </div>
     <footer className="shared-file-preview-footer">
-      <div><p>{file instanceof File ? 'This file has not been uploaded yet.' : `Shared by ${file.uploaded_by.full_name}`}</p>{contentType === 'application/pdf' && <small>PDF viewing depends on your browser.</small>}
+      <div><p>{file instanceof File ? 'This file has not been uploaded yet.' : `Shared by ${file.uploaded_by.full_name}${file.uploaded_by.job_title?' · '+file.uploaded_by.job_title:''}`}</p>{contentType === 'application/pdf' && <small>PDF viewing depends on your browser.</small>}
         {uploadError && file instanceof File && <p className="shared-file-preview-download-error" role="alert">{uploadError}</p>}
         {downloadError && <p className="shared-file-preview-download-error" role="alert">{downloadError}</p>}</div>
       {file instanceof File ? <div className="shared-file-preview-footer-actions">

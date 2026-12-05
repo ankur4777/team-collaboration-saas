@@ -15,7 +15,7 @@ function ContactProfile({person,presence}:{person:Person;presence:PresenceMap}){
           <ChatAvatar person={person}/><span aria-hidden="true"><Maximize2 size={22}/></span>
         </button>
       : <div className="chat-details-avatar chat-contact-photo"><ChatAvatar person={person}/></div>}
-    <h4>{person.full_name}</h4>
+    <h4>{person.full_name}{person.job_title&&<small className="employee-designation-inline"> · {person.job_title}</small>}</h4>
     {presence[person.id]&&<PresenceStatus row={presence[person.id]}/>}
     <dl><dt>Email</dt><dd>{person.email}</dd></dl>
     {viewPhoto&&person.avatar_url&&<ProfilePhotoViewer source={person.avatar_url} onClose={()=>setViewPhoto(false)}/>}
@@ -61,17 +61,17 @@ export default function ChatDetails({chat,mode,currentUserId,presence={},onClose
           <button type="button" className="chat-details-person chat-profile-member"
             onClick={()=>setContactId(user.id)} aria-label={`View profile for ${user.full_name}`}>
             <span><ChatAvatar person={user}/></span>
-            <div><strong>{user.full_name}{user.id===currentUserId?' (You)':''}</strong><small>{user.email}</small></div>
+            <div><strong>{user.full_name}{user.id===currentUserId?' (You)':''}{user.job_title&&<small className="employee-designation-inline"> · {user.job_title}</small>}</strong><small>{user.email}</small></div>
             {user.id===chat.created_by.id&&<small>Group admin</small>}
             <ChevronRight size={16} aria-hidden="true"/>
           </button>
           {chat.created_by.id===currentUserId&&user.id!==currentUserId&&<button type="button" className="chat-details-drop-member" title={`Remove ${user.full_name} from group`} aria-label={`Remove ${user.full_name} from group`} onClick={()=>onRemoveParticipant(user)}><UserMinus size={15}/></button>}
         </div>)}
       </>:<p className="chat-details-hint">Contact information is unavailable.</p>)}
-      {mode==='search'&&messages.map(row=><button type="button" className="chat-search-result" key={row.id} onClick={()=>{onOpenMessage(row.id);onClose();}}><strong>{row.sender.full_name}</strong><small>{new Date(row.created_at).toLocaleString()}</small><p>{row.body||row.attachment?.name}</p>{row.attachment&&<span><FileText size={13}/> {row.attachment.name}</span>}</button>)}
+      {mode==='search'&&messages.map(row=><button type="button" className="chat-search-result" key={row.id} onClick={()=>{onOpenMessage(row.id);onClose();}}><strong>{row.sender.full_name}{row.sender.job_title&&<small className="employee-designation-inline"> · {row.sender.job_title}</small>}</strong><small>{new Date(row.created_at).toLocaleString()}</small><p>{row.body||row.attachment?.name}</p>{row.attachment&&<span><FileText size={13}/> {row.attachment.name}</span>}</button>)}
       {mode==='search'&&!busy&&searched&&!messages.length&&<p className="chat-details-hint">No matching messages in this conversation.</p>}
       {mode==='search'&&!searched&&!busy&&<p className="chat-details-hint">Find a message in this chat, including older history.</p>}
-      {mode==='media'&&visible.map(row=><div className="chat-shared-file" key={row.id}><small>{row.uploaded_by.full_name} · {new Date(row.created_at).toLocaleDateString()}</small><ChatFileMessage file={row}/></div>)}
+      {mode==='media'&&visible.map(row=><div className="chat-shared-file" key={row.id}><small>{row.uploaded_by.full_name}{row.uploaded_by.job_title&&` · ${row.uploaded_by.job_title}`} · {new Date(row.created_at).toLocaleDateString()}</small><ChatFileMessage file={row}/></div>)}
       {mode==='media'&&!busy&&!visible.length&&<div className="chat-details-empty"><ImageIcon size={30}/><p>No shared files in this category.</p></div>}
       {busy&&<p role="status" className="chat-details-hint">Loading…</p>}
       {cursor&&<button type="button" className="outline-button" disabled={busy} onClick={()=>void load(true)}>Load more</button>}

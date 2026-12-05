@@ -66,7 +66,7 @@ export default function MentionInput({value,onChange,people,placeholder,ariaLabe
       {suggestions.map((user,i)=><button type="button" key={user.id}
         className={i===index?'selected':''} role="option" aria-selected={i===index}
         onMouseDown={event=>event.preventDefault()} onClick={()=>select(user)}>
-        <strong>{user.full_name}</strong><small>{user.email}</small>
+        <strong>{user.full_name}{user.job_title&&<small className="employee-designation-inline"> · {user.job_title}</small>}</strong><small>{user.email}</small>
       </button>)}
     </div>}
   </div>;

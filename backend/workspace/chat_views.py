@@ -107,7 +107,7 @@ class ChatParticipantsView(APIView):
             ChatParticipant.objects.create(conversation=chat, user=membership.user)
             transaction.on_commit(lambda: publish_chat_participants(chat.pk))
         chat = ChatConversation.objects.prefetch_related('participants__user').get(pk=chat.pk)
-        return Response(ChatConversationSerializer(chat).data, status=status.HTTP_201_CREATED)
+        return Response(ChatConversationSerializer(chat, context={'request': request}).data, status=status.HTTP_201_CREATED)
 
 
 class ChatParticipantDetailView(APIView):
@@ -250,7 +250,7 @@ class ChatsView(APIView):
             if created:
                 publish_notification_refresh(chat.organization_id, [request.user.pk] if is_self_chat else [request.user.pk, target.user_id])
             return Response(
-                ChatConversationSerializer(chat).data,
+                ChatConversationSerializer(chat, context={'request': request}).data,
                 status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
             )
 
@@ -294,7 +294,7 @@ class ChatsView(APIView):
             publish_notification_refresh(
                 chat.organization_id, [request.user.pk] + [m.user_id for m in members],
             )
-            return Response(ChatConversationSerializer(chat).data, status=status.HTTP_201_CREATED)
+            return Response(ChatConversationSerializer(chat, context={'request': request}).data, status=status.HTTP_201_CREATED)
 
         raise ValidationError({'kind': 'Choose direct or group chat'})
 
@@ -346,12 +346,12 @@ class ChatMessagesView(APIView):
             } if has_more and oldest else None)
             rows.reverse()
             return Response({
-                'items': ChatMessageSerializer(rows, many=True).data,
+                'items': ChatMessageSerializer(rows, many=True, context={'request': request}).data,
                 'has_more': has_more,
                 'next_cursor': cursor,
             })
         rows.reverse()
-        return Response(ChatMessageSerializer(rows, many=True).data)
+        return Response(ChatMessageSerializer(rows, many=True, context={'request': request}).data)
 
     def post(self, request, chat_id):
         chat = accessible_chat(request, chat_id)
@@ -362,7 +362,7 @@ class ChatMessagesView(APIView):
             reply_id = resolve_reply_target(request, visible_chat_messages(request, chat))
             message = ChatMessage.objects.create(conversation=chat, sender=request.user, body=body, reply_to_id=reply_id)
             ChatConversation.objects.filter(pk=chat.pk).update(updated_at=timezone.now())
-            payload = ChatMessageSerializer(message).data
+            payload = ChatMessageSerializer(message, context={'request': request}).data
             transaction.on_commit(lambda: publish_chat_message(chat.pk, payload))
             active_participants = list(ChatParticipant.objects.filter(
                 conversation=chat,
@@ -409,7 +409,7 @@ class ChatMessageDetailView(APIView):
             message.body = body
             message.edited_at = timezone.now()
             message.save(update_fields=['body', 'edited_at'])
-            payload = ChatMessageSerializer(message).data
+            payload = ChatMessageSerializer(message, context={'request': request}).data
             transaction.on_commit(
                 lambda: publish_chat_message(chat.pk, payload, action='message.updated')
             )
@@ -431,7 +431,7 @@ class ChatMessageDetailView(APIView):
                 message.pinned_at = None
                 message.save(update_fields=['body', 'deleted_at', 'pinned_at'])
                 message.reactions.all().delete()
-                payload = ChatMessageSerializer(message).data
+                payload = ChatMessageSerializer(message, context={'request': request}).data
                 transaction.on_commit(
                     lambda: publish_chat_message(chat.pk, payload, action='message.deleted')
                 )
@@ -464,7 +464,7 @@ class ChatReactionView(APIView):
             if not same:
                 ChatReaction.objects.create(message=message, user=request.user, emoji=emoji)
             updated = ChatMessage.objects.select_related('sender').prefetch_related('reactions').get(pk=message.pk)
-            payload = ChatMessageSerializer(updated).data
+            payload = ChatMessageSerializer(updated, context={'request': request}).data
             transaction.on_commit(
                 lambda: publish_chat_message(chat.pk, payload, action='message.updated')
             )

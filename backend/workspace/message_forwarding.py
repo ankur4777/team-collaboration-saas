@@ -94,7 +94,7 @@ class ForwardMessageView(APIView):
                     uploaded_by=user, original_name=attachment.original_name, content_type=attachment.content_type,
                     size=attachment.size, file=ContentFile(contents, name=attachment.original_name))
             ChatConversation.objects.filter(pk=dest.pk).update(updated_at=timezone.now())
-            payload = ChatMessageSerializer(message).data
+            payload = ChatMessageSerializer(message, context={'request': request}).data
             recipients = list(ChatParticipant.objects.filter(
                 conversation=dest, user__is_active=True,
                 user__organization_memberships__organization_id=org,
@@ -104,7 +104,7 @@ class ForwardMessageView(APIView):
             dest = get_object_or_404(channel_rows(org, user).select_related('team'), pk=dest_id)
             require_channel_writable(dest)
             message = Message.objects.create(channel=dest, sender=user, body=original.body, is_forwarded=True)
-            payload = MessageSerializer(message).data
+            payload = MessageSerializer(message, context={'request': request}).data
             recipients = list(channel_team_members(dest).filter(
                 user__is_active=True,
                 user__organization_memberships__organization_id=org,

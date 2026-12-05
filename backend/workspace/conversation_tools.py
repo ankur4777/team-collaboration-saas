@@ -43,21 +43,21 @@ class ChannelPreferencesView(APIView):
         return preferences(request, row)
 
 
-def context(rows, message_id, serializer):
+def context(request, rows, message_id, serializer):
     rows = rows.select_related('sender')
     target = get_object_or_404(rows, pk=message_id, deleted_at__isnull=True)
     before = Q(created_at__lt=target.created_at) | Q(created_at=target.created_at, pk__lt=target.pk)
     after = Q(created_at__gt=target.created_at) | Q(created_at=target.created_at, pk__gt=target.pk)
     older = list(rows.filter(before).order_by('-created_at', '-pk')[:10])
     newer = list(rows.filter(after).order_by('created_at', 'pk')[:10])
-    return Response({'items': serializer(list(reversed(older))+[target]+newer, many=True).data})
+    return Response({'items': serializer(list(reversed(older))+[target]+newer, many=True, context={'request': request}).data})
 
 
 class ChatContextView(APIView):
     def get(self, request, chat_id, message_id):
-        return context(chat_history(request, chat_id).prefetch_related('reactions'), message_id, ChatMessageSerializer)
+        return context(request, chat_history(request, chat_id).prefetch_related('reactions'), message_id, ChatMessageSerializer)
 
 
 class ChannelContextView(APIView):
     def get(self, request, channel_id, message_id):
-        return context(channel_history(request, channel_id), message_id, MessageSerializer)
+        return context(request, channel_history(request, channel_id), message_id, MessageSerializer)

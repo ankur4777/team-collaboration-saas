@@ -60,7 +60,7 @@ export default function ChannelMessageItem({channelId,message,isMine,samePerson,
   return <div className={`message ${samePerson?'consecutive':''}`}>
     {!samePerson?<div className="msg-avatar">{initials(message.sender.full_name)}</div>:<div className="msg-avatar-placeholder"/>}
     <div className="msg-content">
-      <div className="msg-meta">{!samePerson&&<strong>{message.sender.full_name}</strong>}<span>{new Date(message.created_at).toLocaleString([], {hour:'2-digit',minute:'2-digit'})}</span>
+      <div className="msg-meta">{!samePerson&&<strong>{message.sender.full_name}{message.sender.job_title&&<small className="employee-designation-inline"> · {message.sender.job_title}</small>}</strong>}<span>{new Date(message.created_at).toLocaleString([], {hour:'2-digit',minute:'2-digit'})}</span>
         {!message.deleted_at&&!editing&&<MessageActions busy={busy} pinned={Boolean(message.pinned_at)}
         onReply={!readOnly?onReply:undefined} onForward={onForward}
         onPin={!readOnly?()=>void pin():undefined}

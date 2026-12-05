@@ -1,6 +1,6 @@
 export interface Presence { user_id:string; online:boolean; last_seen_at:string|null }
 export type PresenceMap = Record<string,Presence>;
-export interface Person { id: string; email: string; full_name: string; email_verified: boolean; is_platform_admin?: boolean; avatar_url?:string|null }
+export interface Person { id: string; email: string; full_name: string; job_title?:string; email_verified: boolean; is_platform_admin?: boolean; avatar_url?:string|null }
 export interface NotificationPreferences { direct_chats: boolean; group_chats: boolean; team_channels: boolean }
 export interface OrganizationTheme { primary_color:string }
 export interface AccountDeviceSession {
@@ -32,12 +32,12 @@ export interface MentionNotification {
 }
 export interface PrivateAttachment {
   id:string; name:string; size:number; content_type:string;
-  created_at:string; uploaded_by:Pick<Person,'id'|'full_name'|'email'>;
+  created_at:string; uploaded_by:Pick<Person,'id'|'full_name'|'email'|'job_title'>;
 }
 export interface WorkspaceFile {
   id:string; name:string; size:number; content_type:string;
   can_delete:boolean;
-  created_at:string; uploaded_by:Pick<Person,'id'|'full_name'|'email'>;
+  created_at:string; uploaded_by:Pick<Person,'id'|'full_name'|'email'|'job_title'>;
 }
 export interface Message { id: string; body: string; created_at: string; edited_at: string|null; deleted_at: string|null; sender: Person; reply_to_id?: string|null; is_forwarded?: boolean; pinned_at?: string|null; attachment?:PrivateAttachment|null }
 export type ForwardDestination = {kind:'chat'|'channel';id:string;label:string};
@@ -72,8 +72,8 @@ export interface MessageSearchResponse {results:MessageSearchResult[];limit:numb
 export interface MessageSearchFilters {sender?:string;start?:string;end?:string;cursor?:string}
 
 
-export interface Member { id: string; role: string; joined_at: string; user: Person }
-export interface DirectoryMember {id:string;role:string;job_title:string;position_rank:number;is_senior:boolean;department_id?:string|null;user:Pick<Person,'id'|'email'|'full_name'>}
+export interface Member { id: string; role: string; joined_at: string; job_title?:string; user: Person }
+export interface DirectoryMember {id:string;role:string;job_title:string;position_rank:number;is_senior:boolean;department_id?:string|null;user:Pick<Person,'id'|'email'|'full_name'|'job_title'>}
 export interface DirectoryTeam {id:string;name:string;department_id:string|null;members:DirectoryMember[]}
 export interface ChatDirectoryData {departments:{id:string;name:string}[];teams:DirectoryTeam[];members:DirectoryMember[];can_manage:boolean;can_create_groups:boolean;can_assign_tasks:boolean}
 export type TaskStatus='todo'|'in_progress'|'done';
@@ -355,7 +355,7 @@ export const api = {
   markChannelRead: (channelId:string, messageId:string) => post<{last_read_at:string}>(`channels/${channelId}/read/`, {message_id:messageId}),
   channels: (teamId:string) => request<Channel[]>(`teams/${teamId}/channels/`),
   createChannel: (teamId:string, name:string, isPrivate=false) => post<Channel>(`teams/${teamId}/channels/`, {name,is_private:isPrivate}),
-  privateChannelMembers: (id:string) => request<Array<Pick<Person,'id'|'email'|'full_name'>>>(`channels/${id}/members/`),
+  privateChannelMembers: (id:string) => request<Array<Pick<Person,'id'|'email'|'full_name'|'job_title'>>>(`channels/${id}/members/`),
   addPrivateChannelMember: (id:string,email:string) => post<{id:string}>(`channels/${id}/members/`,{email}),
   removePrivateChannelMember: (id:string,userId:string) => request<void>(`channels/${id}/members/${userId}/`,'DELETE'),
   teamMembers: (teamId:string) => request<Array<{user:Person;role:string}>>(`teams/${teamId}/members/`),
@@ -378,10 +378,10 @@ export const api = {
 export interface MeetingActionItem {id:string;title:string;assignee_id:string|null;due_date:string|null;done:boolean}
 export interface MeetingRecord {
   id:string;title:string;agenda:string;starts_at:string;ends_at:string;time_zone:string;meeting_url:string;
-  notes:string;call_ended:boolean;organizer_in_call:boolean;cancelled:boolean;revision:number;organizer:Pick<Person,'id'|'full_name'|'email'>;
+  notes:string;call_ended:boolean;organizer_in_call:boolean;cancelled:boolean;revision:number;organizer:Pick<Person,'id'|'full_name'|'email'|'job_title'>;
   channel:{id:string;name:string;team_id:string;team_name:string}|null;
   my_response:'pending'|'accepted'|'tentative'|'declined';
-  attendees:Array<{user:Pick<Person,'id'|'full_name'|'email'>;response:MeetingRecord['my_response']}>;
+  attendees:Array<{user:Pick<Person,'id'|'full_name'|'email'|'job_title'>;response:MeetingRecord['my_response']}>;
   action_items:MeetingActionItem[];
 }
 export interface MeetingPayload {

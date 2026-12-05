@@ -26,7 +26,7 @@ function contactFor(chat:ChatThread,userId:string) {
 function titleFor(chat: ChatThread, userId: string) {
   if (chat.kind === 'group') return chat.title;
   const contact=contactFor(chat,userId);
-  return contact?(contact.id===userId?`${contact.full_name} (You)`:contact.full_name):'Direct conversation';
+  return contact?(contact.id===userId?`${contact.full_name} (You)`:contact.full_name+(contact.job_title?` · ${contact.job_title}`:'')):'Direct conversation';
 }
 function timeFor(value: string) {
   return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -304,7 +304,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
   const unassignedColleagues=colleagues.filter(member=>!assignedDepartmentMembers.has(member.user.id));
   const departmentMemberByEmail=new Map(departmentGroups.flatMap(department=>department.people.map(member=>[member.user.email,member] as const)));
   const departmentMemberIds=new Set(departmentGroups.flatMap(department=>department.people.map(member=>member.user.id)));
-  const renderGroupMember=(m:(typeof colleagues)[number])=><label key={m.id} className={'group-person-row'+(groupEmails.includes(m.user.email)?' selected':'')}><input type="checkbox" aria-label={m.user.full_name+' ('+m.user.email+')'} checked={groupEmails.includes(m.user.email)} onChange={e=>setGroupEmails(old=>e.target.checked?[...old,m.user.email]:old.filter(email=>email!==m.user.email))}/><span className="group-person-avatar" aria-hidden="true">{initials(m.user.full_name)}</span><span className="group-person-details"><strong>{m.user.full_name}</strong><small>{m.user.email}</small></span></label>;
+  const renderGroupMember=(m:(typeof colleagues)[number])=><label key={m.id} className={'group-person-row'+(groupEmails.includes(m.user.email)?' selected':'')}><input type="checkbox" aria-label={m.user.full_name+' ('+m.user.email+')'} checked={groupEmails.includes(m.user.email)} onChange={e=>setGroupEmails(old=>e.target.checked?[...old,m.user.email]:old.filter(email=>email!==m.user.email))}/><span className="group-person-avatar" aria-hidden="true">{initials(m.user.full_name)}</span><span className="group-person-details"><strong>{m.user.full_name}{(m.job_title||m.user.job_title)&&<small className="employee-designation-inline"> · {m.job_title||m.user.job_title}</small>}</strong><small>{m.user.email}</small></span></label>;
   const visibleThreads = threads.filter(thread =>
     Boolean(thread.archived_at)===showArchived &&
     (threadKind==='all'||thread.kind===threadKind) &&
@@ -632,7 +632,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
             {historyCursor && <div style={{textAlign:"center",padding:"8px"}}><button type="button" className="outline-button" disabled={loadingOlder} onClick={()=>void loadOlder()}>{loadingOlder?"Loading…":"Load older messages"}</button></div>}
             {messages.length === 0 && <div className="private-chat-welcome"><MessageCircle size={30}/><h3>Start the conversation</h3><p>Only participants in this workspace can read these messages.</p></div>}
             {messages.map((message,index) => <div key={message.id} className="chat-timeline-entry">{(index===0||new Date(messages[index-1].created_at).toDateString()!==new Date(message.created_at).toDateString())&&<div className="chat-day-label"><span>{dayLabel(message.created_at)}</span></div>}<div className={`private-message ${message.sender.id===currentUser.id ? 'mine' : ''}${message.attachment&&!message.deleted_at?' has-file':''}`}>
-              <div className="private-message-meta"><strong>{message.sender.full_name}</strong><time>{timeFor(message.created_at)}</time>
+              <div className="private-message-meta"><strong>{message.sender.full_name}{message.sender.job_title&&<small className="employee-designation-inline"> · {message.sender.job_title}</small>}</strong><time>{timeFor(message.created_at)}</time>
                 {!message.deleted_at&&editingId!==message.id&&<MessageActions busy={working} pinned={Boolean(message.pinned_at)}
                 onReply={()=>setReplyTo({chatId:selected!,messageId:message.id})} onForward={()=>setForwardId(message.id)} onCopy={()=>{if(!navigator.clipboard){setError('Clipboard access is unavailable in this browser.');return;}void navigator.clipboard.writeText(message.body).then(()=>setNotice('Message copied')).catch(()=>setError('Could not copy the message.'));}}
                 onPin={()=>void pinMessage(message)}
@@ -690,9 +690,9 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
         <div className="modal-body">
           <p className="muted">New participants see messages from the time they join, not earlier chat history. Transfer ownership before leaving this group.</p>
           <button type="button" className="outline-button" disabled={working} onClick={()=>void renameGroup()}>Rename group</button>
-          <div className="member-list">{active.participants.map(p => <div className="member-row" key={p.user.id}><div className="avatar small-avatar">{initials(p.user.full_name)}</div><div><strong>{p.user.full_name}</strong><small>{p.user.email}</small><PresenceStatus row={presence[p.user.id]}/></div>{p.user.id===active.created_by.id ? <span className="role-pill">Owner</span> : <div><button type="button" className="member-remove" disabled={working} onClick={() => void transferOwnership(p.user)}>Transfer ownership</button><button type="button" className="member-remove" disabled={working} onClick={() => void removeParticipant(p.user)}>Remove</button></div>}</div>)}</div>
+          <div className="member-list">{active.participants.map(p => <div className="member-row" key={p.user.id}><div className="avatar small-avatar">{initials(p.user.full_name)}</div><div><strong>{p.user.full_name}{p.user.job_title&&<small className="employee-designation-inline"> · {p.user.job_title}</small>}</strong><small>{p.user.email}</small><PresenceStatus row={presence[p.user.id]}/></div>{p.user.id===active.created_by.id ? <span className="role-pill">Owner</span> : <div><button type="button" className="member-remove" disabled={working} onClick={() => void transferOwnership(p.user)}>Transfer ownership</button><button type="button" className="member-remove" disabled={working} onClick={() => void removeParticipant(p.user)}>Remove</button></div>}</div>)}</div>
           <form className="group-manage-add" onSubmit={addParticipant}>
-            <label>Add teammate<select aria-label="Select teammate to add" value={addEmail} onChange={e => setAddEmail(e.target.value)} required><option value="">Choose a member</option>{groupCandidates.map(m => <option key={m.id} value={m.user.email}>{m.user.full_name} ({m.user.email})</option>)}</select></label>
+            <label>Add teammate<select aria-label="Select teammate to add" value={addEmail} onChange={e => setAddEmail(e.target.value)} required><option value="">Choose a member</option>{groupCandidates.map(m => <option key={m.id} value={m.user.email}>{m.user.full_name}{(m.job_title||m.user.job_title)?' · '+(m.job_title||m.user.job_title):''} ({m.user.email})</option>)}</select></label>
             <button type="submit" className="primary-button" disabled={!addEmail || working}><Plus size={15}/> Add to group</button>
           </form>
         </div>
@@ -704,7 +704,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
         <form className="modal-body" onSubmit={create}>
           {mode==='direct' ? <>
             <p className="muted">Choose an employee in the current company workspace.</p>
-            <label>Teammate<select required value={directEmail} onChange={e => setDirectEmail(e.target.value)}><option value="">Select teammate</option>{colleagues.map(m => <option key={m.id} value={m.user.email}>{m.user.full_name} ({m.user.email})</option>)}</select></label>
+            <label>Teammate<select required value={directEmail} onChange={e => setDirectEmail(e.target.value)}><option value="">Select teammate</option>{colleagues.map(m => <option key={m.id} value={m.user.email}>{m.user.full_name}{(m.job_title||m.user.job_title)?' · '+(m.job_title||m.user.job_title):''} ({m.user.email})</option>)}</select></label>
           </> : <>
             <label>Group name<input required minLength={2} maxLength={100} value={groupTitle} onChange={e => setGroupTitle(e.target.value)} placeholder="e.g. Design discussion"/></label>
             <p className="muted">Select at least two teammates.</p>

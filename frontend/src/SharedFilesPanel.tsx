@@ -142,7 +142,7 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
         <article key={file.id} className="shared-file-row">
           <span className="shared-file-icon"><FileGlyph type={file.content_type}/></span>
           <div className="shared-file-main"><button type="button" className="shared-file-name" onClick={() => setPreview({file,workspaceId})}
-            aria-label={`Preview ${file.name}`} title={file.name}>{file.name}</button><small>{sizeLabel(file.size)} · Uploaded by {file.uploaded_by.full_name} · {dateLabel(file.created_at)}</small></div>
+            aria-label={`Preview ${file.name}`} title={file.name}>{file.name}</button><small>{sizeLabel(file.size)} · Uploaded by {file.uploaded_by.full_name}{file.uploaded_by.job_title&&` · ${file.uploaded_by.job_title}`} · {dateLabel(file.created_at)}</small></div>
           <div className="shared-file-actions">
             <button type="button" className="shared-file-preview-button" onClick={() => setPreview({file,workspaceId})}
               aria-label={`Open preview of ${file.name}`}><Eye size={16}/>Preview</button>

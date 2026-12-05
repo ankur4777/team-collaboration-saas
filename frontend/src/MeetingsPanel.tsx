@@ -362,7 +362,7 @@ function MeetingEditor({
                     }
                   />
                   <span>
-                    {m.user.full_name}
+                    {m.user.full_name}{m.user.job_title&&<small className="employee-designation-inline"> · {m.user.job_title}</small>}
                     <small>{m.user.email}</small>
                   </span>
                 </label>
@@ -811,7 +811,7 @@ export default function MeetingsPanel({
                   </small>
                   <small>
                     {m.channel ? '#' + m.channel.name + ' · ' : ''}
-                    {m.organizer.full_name}
+                    {m.organizer.full_name}{m.organizer.job_title&&` · ${m.organizer.job_title}`}
                   </small>
                 </span>
                 <span
@@ -860,7 +860,7 @@ export default function MeetingsPanel({
                 Displayed in {zone()} · Scheduled in {selected.time_zone}
               </p>
               <p className="meeting-hint">
-                Organized by {selected.organizer.full_name}
+                Organized by {selected.organizer.full_name}{selected.organizer.job_title&&` · ${selected.organizer.job_title}`}
               </p>
               <div className="meeting-detail-actions">
                 {callsEnabled && active && !selected.call_ended && (
@@ -961,7 +961,7 @@ export default function MeetingsPanel({
                 {selected.attendees.map((a) => (
                   <div key={a.user.id}>
                     <span>
-                      {a.user.full_name}
+                      {a.user.full_name}{a.user.job_title&&<small className="employee-designation-inline"> · {a.user.job_title}</small>}
                       <small>{a.user.email}</small>
                     </span>
                     <b>{a.response === 'pending' ? 'Invited' : a.response}</b>
@@ -1046,7 +1046,7 @@ export default function MeetingsPanel({
                     <option value="">Unassigned</option>
                     {selected.attendees.map((a) => (
                       <option value={a.user.id} key={a.user.id}>
-                        {a.user.full_name}
+                        {a.user.full_name}{a.user.job_title&&` · ${a.user.job_title}`}
                       </option>
                     ))}
                   </select>

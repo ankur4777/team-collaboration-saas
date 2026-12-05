@@ -4,9 +4,25 @@ from rest_framework import serializers
 from .models import User, Organization, OrganizationMember, Team, Channel, Message, ChatConversation, ChatParticipant, ChatMessage
 
 class UserSerializer(serializers.ModelSerializer):
+    job_title = serializers.SerializerMethodField()
+
+    def get_job_title(self, user):
+        request = self.context.get('request')
+        organization_id = self.context.get('organization_id')
+        if organization_id is None and request is not None:
+            organization_id = request.session.get('active_organization_id')
+        if not organization_id:
+            return ''
+        cache = self.context.setdefault('_employee_job_titles', {})
+        key = (str(organization_id), str(user.pk))
+        if key not in cache:
+            cache[key] = (OrganizationMember.objects.filter(organization_id=organization_id, user_id=user.pk)
+                          .values_list('job_title', flat=True).first() or '')
+        return cache[key]
+
     class Meta:
         model = User
-        fields = ('id', 'email', 'full_name')
+        fields = ('id', 'email', 'full_name', 'job_title')
 
 class OrganizationSerializer(serializers.ModelSerializer):
     class Meta:
@@ -14,10 +30,14 @@ class OrganizationSerializer(serializers.ModelSerializer):
         fields = ('id', 'name', 'slug', 'created_at')
 
 class OrganizationMemberSerializer(serializers.ModelSerializer):
-    user = UserSerializer(read_only=True)
+    user = serializers.SerializerMethodField()
+
+    def get_user(self, member):
+        return UserSerializer(member.user, context={'organization_id': member.organization_id}).data
+
     class Meta:
         model = OrganizationMember
-        fields = ('id', 'role', 'joined_at', 'user')
+        fields = ('id', 'role', 'joined_at', 'job_title', 'user')
 
 class TeamSerializer(serializers.ModelSerializer):
     class Meta:
@@ -42,7 +62,7 @@ class ChatParticipantSerializer(serializers.ModelSerializer):
 
     def get_user(self, participant):
         user = participant.user
-        data = dict(UserSerializer(user).data)
+        data = dict(UserSerializer(user, context=self.context).data)
         data['avatar_url'] = (
             f'/api/chats/{participant.conversation_id}/profiles/{user.pk}/avatar/'
             f'?v={Path(user.avatar.name).stem}'
@@ -130,7 +150,7 @@ class ChatMessageSerializer(serializers.ModelSerializer):
             return None
         return {'id': str(row.pk), 'name': row.original_name, 'size': row.size,
                 'content_type': row.content_type, 'created_at': row.created_at.isoformat(),
-                'uploaded_by': UserSerializer(row.uploaded_by).data}
+                'uploaded_by': UserSerializer(row.uploaded_by, context=self.context).data}
 
     def get_reactions(self, obj):
         if obj.deleted_at is not None:

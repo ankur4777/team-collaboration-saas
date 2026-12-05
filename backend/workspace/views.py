@@ -313,7 +313,8 @@ class PrivateChannelMembersView(APIView):
             raise ValidationError({'detail': 'Only private channels have separate members'})
         rows = channel_team_members(channel).select_related('user')
         return Response([{'id': str(row.user_id), 'full_name': row.user.full_name,
-                          'email': row.user.email} for row in rows])
+                          'email': row.user.email,
+                          'job_title': OrganizationMember.objects.filter(organization_id=channel.team.organization_id, user_id=row.user_id).values_list('job_title', flat=True).first() or ''} for row in rows])
 
     @transaction.atomic
     def post(self, request, channel_id):
@@ -359,9 +360,11 @@ class TeamMembersView(APIView):
         team = get_object_or_404(Team, pk=team_id)
         require_team_access(request, team)
         members = (TeamMember.objects.filter(team=team).select_related('user')
-                   .values('user__id', 'user__email', 'user__full_name', 'role'))
+                   .filter(user__organization_memberships__organization_id=team.organization_id)
+                   .values('user__id', 'user__email', 'user__full_name', 'role', 'user__organization_memberships__job_title'))
         return Response([{'user': {'id': str(m['user__id']), 'email': m['user__email'],
-                                    'full_name': m['user__full_name']}, 'role': m['role']} for m in members])
+                                    'full_name': m['user__full_name'],
+                                    'job_title': m['user__organization_memberships__job_title'] or ''}, 'role': m['role']} for m in members])
 
     @transaction.atomic
     def post(self, request, team_id):
@@ -429,12 +432,12 @@ class ChannelMessagesView(APIView):
             } if has_more and oldest else None)
             rows.reverse()
             return Response({
-                'items': MessageSerializer(rows, many=True).data,
+                'items': MessageSerializer(rows, many=True, context={'request': request}).data,
                 'has_more': has_more,
                 'next_cursor': cursor,
             })
         rows.reverse()
-        return Response(MessageSerializer(rows, many=True).data)
+        return Response(MessageSerializer(rows, many=True, context={'request': request}).data)
 
     def post(self, request, channel_id):
         channel = require_channel_access(request, channel_id, write=True)
@@ -454,7 +457,7 @@ class ChannelMessagesView(APIView):
                 body=body, eligible_users=[member.user for member in eligible_members],
                 channel_message=message,
             )
-            payload = MessageSerializer(message).data
+            payload = MessageSerializer(message, context={'request': request}).data
             transaction.on_commit(lambda: broadcast_message(channel.id, payload))
             recipients = [member.user_id for member in eligible_members]
             transaction.on_commit(
@@ -484,7 +487,7 @@ class ChannelMessageDetailView(APIView):
             message.body = body.strip()
             message.edited_at = timezone.now()
             message.save(update_fields=['body', 'edited_at'])
-            payload = MessageSerializer(message).data
+            payload = MessageSerializer(message, context={'request': request}).data
             transaction.on_commit(
                 lambda: broadcast_message(channel.pk, payload, action='message.updated')
             )
@@ -509,7 +512,7 @@ class ChannelMessageDetailView(APIView):
                 message.deleted_at = timezone.now()
                 message.pinned_at = None
                 message.save(update_fields=['body', 'deleted_at', 'pinned_at'])
-                payload = MessageSerializer(message).data
+                payload = MessageSerializer(message, context={'request': request}).data
                 transaction.on_commit(
                     lambda: broadcast_message(channel.pk, payload, action='message.deleted')
                 )

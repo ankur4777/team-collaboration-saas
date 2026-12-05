@@ -30,6 +30,7 @@ def file_row(row, membership):
             'id': str(row.uploaded_by_id),
             'full_name': row.uploaded_by.full_name,
             'email': row.uploaded_by.email,
+            'job_title': OrganizationMember.objects.filter(organization_id=row.organization_id, user_id=row.uploaded_by_id).values_list('job_title', flat=True).first() or '',
         },
     }
 
