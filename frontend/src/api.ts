@@ -79,7 +79,7 @@ export interface ChatDirectoryData {departments:{id:string;name:string}[];teams:
 export type TaskStatus='todo'|'in_progress'|'done';
 export interface EmployeeTask {id:string;title:string;description:string;assignee:Person;assigned_by:Person;status:TaskStatus;priority:'low'|'normal'|'high';due_date:string|null;created_at:string;updated_at:string;seen_at:string|null;assignment_dismissed_at:string|null;seen_notification_dismissed_at:string|null;can_manage:boolean;can_update_status:boolean}
 export interface TaskInput {title:string;description:string;assignee_id?:string;assignment_type?:'employee'|'team'|'department';target_id?:string;priority:EmployeeTask['priority'];due_date:string|null}
-export interface InvitePreview { email: string; organization_name: string; role: string }
+export interface InvitePreview { email: string; organization_name: string; role: string; full_name?: string }
 
 let csrfToken = '';
 export class ApiError extends Error {
@@ -307,7 +307,7 @@ export const api = {
   members: (id:string) => request<Member[]>(`organizations/${id}/members/`),
   updateMemberRole: (orgId:string, memberId:string, role:'admin'|'member') => request<Member>(`organizations/${orgId}/members/${memberId}/`, 'PATCH', {role}),
   removeMember: (orgId:string, memberId:string) => request<void>(`organizations/${orgId}/members/${memberId}/`, 'DELETE'),
-  invite: (id:string, email:string, role: string) => post<{detail:string; development_invite_url?:string}>(`organizations/${id}/invitations/`, {email,role}),
+  invite: (id:string, email:string, role: string, details?:{full_name?:string;department_id?:string|null;team_id?:string|null}) => post<{detail:string; development_invite_url?:string}>(`organizations/${id}/invitations/`, {email,role,...details}),
   previewInvite: (token:string) => request<InvitePreview>(`invitations/${encodeURIComponent(token)}/`),
   acceptInvite: (token:string, full_name:string, password:string) => secureLogin(`invitations/${encodeURIComponent(token)}/accept/`, {full_name, password}),
   searchMessages: (query:string,scope:SearchScope='all',filters?:MessageSearchFilters) => {
