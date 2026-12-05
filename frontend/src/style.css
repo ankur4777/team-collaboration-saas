@@ -5321,3 +5321,7 @@ h4,
 @media(max-width:640px){.invite-modal{max-height:92vh}.invite-modal-body{display:flex;flex-direction:column}.invite-process-panel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px;border-right:0;border-bottom:1px solid var(--workspace-accent-border,#f3cbd1)}.invite-process-icon{display:none}.invite-process-step{justify-content:center;gap:6px;font-size:9px}.invite-process-step span{flex-basis:22px;width:22px;height:22px}.invite-form-fields{gap:11px;padding:16px}.invite-modal .modal-head{padding:16px}}
 
 .employee-designation-inline{color:var(--muted,#708090);font-size:.84em;font-weight:500;margin-left:.15em}
+
+.private-chat-toolbar h2 .employee-designation-inline{color:#7b8794}
+
+.private-chat-toolbar h2 .employee-designation-inline{color:#7b8794}
