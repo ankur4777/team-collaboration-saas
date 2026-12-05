@@ -23,7 +23,7 @@
 .simple-chats .chat-filter::placeholder{color:#99a3b2}
 .simple-chats .org-chat-kind-filter{gap:5px;margin:12px 0 0}
 .simple-chats .org-chat-kind-filter button{border:0;border-radius:7px;background:transparent;color:#8390a1;padding:8px 6px;font-size:11px}
-.simple-chats .org-chat-kind-filter button[aria-pressed=true]{background:#fff0f2;color:#e02331;font-weight:600}
+.simple-chats .org-chat-kind-filter button[aria-pressed=true]{background:var(--workspace-accent-soft);color:var(--workspace-accent);font-weight:600}
 .simple-chats .chat-thread-scroll{flex:1;min-height:0;overflow:auto;padding:0 8px 10px}
 .simple-chats .chat-thread{gap:11px;padding:14px 10px;border:0;border-radius:9px;margin-bottom:3px;color:#23354b;min-height:70px}
 .simple-chats .chat-thread:hover{background:#f6f8fb}
