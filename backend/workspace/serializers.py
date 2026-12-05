@@ -31,13 +31,18 @@ class OrganizationSerializer(serializers.ModelSerializer):
 
 class OrganizationMemberSerializer(serializers.ModelSerializer):
     user = serializers.SerializerMethodField()
+    suspension_reason = serializers.SerializerMethodField()
 
     def get_user(self, member):
         return UserSerializer(member.user, context={'organization_id': member.organization_id}).data
 
+    def get_suspension_reason(self, member):
+        return member.suspension_reason if self.context.get('can_manage') else ''
+
     class Meta:
         model = OrganizationMember
-        fields = ('id', 'role', 'joined_at', 'job_title', 'user')
+        fields = ('id', 'role', 'joined_at', 'job_title', 'department_id',
+                  'suspended_until', 'suspension_reason', 'user')
 
 class TeamSerializer(serializers.ModelSerializer):
     class Meta:

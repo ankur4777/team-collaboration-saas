@@ -29,7 +29,7 @@ class WorkspacePresenceView(APIView):
         cutoff = now - timedelta(seconds=ONLINE_WINDOW_SECONDS)
         rows = OrganizationMember.objects.filter(
             organization_id=pk, user__is_active=True,
-        ).values_list('user_id', 'last_seen_at')
+        ).filter(Q(suspended_until__isnull=True)|Q(suspended_until__lte=now)).values_list('user_id', 'last_seen_at')
         return Response({
             'workspace_id': str(pk),
             'members': [

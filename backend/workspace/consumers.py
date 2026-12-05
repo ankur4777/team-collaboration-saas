@@ -1,6 +1,8 @@
 import time
 from channels.db import database_sync_to_async
+from django.db.models import Q
 from django.utils.dateparse import parse_datetime
+from django.utils import timezone
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from .models import Channel, TeamMember, OrganizationMember, ChatConversation, ChatParticipant
 from .device_sessions import GENERATION_KEY, live_websocket_session
@@ -86,6 +88,10 @@ class ChannelConsumer(AsyncJsonWebsocketConsumer):
     def allowed(self, user_id, channel_id, organization_id):
         session = self.scope.get('session')
         if not module_allowed(organization_id, 'teams'):
+            return False
+        if not OrganizationMember.objects.filter(organization_id=organization_id,user_id=user_id).filter(
+            Q(suspended_until__isnull=True)|Q(suspended_until__lte=timezone.now())
+        ).exists():
             return False
         if not session or not live_websocket_session(
             user_id, session.session_key, session.get(GENERATION_KEY),
@@ -220,6 +226,10 @@ class PrivateChatConsumer(AsyncJsonWebsocketConsumer):
     def allowed(self, user_id, chat_id, organization_id):
         session = self.scope.get('session')
         if not module_allowed(organization_id, 'chats'):
+            return False
+        if not OrganizationMember.objects.filter(organization_id=organization_id,user_id=user_id).filter(
+            Q(suspended_until__isnull=True)|Q(suspended_until__lte=timezone.now())
+        ).exists():
             return False
         if not session or not live_websocket_session(
             user_id, session.session_key, session.get(GENERATION_KEY),

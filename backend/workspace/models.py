@@ -266,6 +266,8 @@ class OrganizationMember(models.Model):
     job_title = models.CharField(max_length=100, blank=True)
     position_rank = models.PositiveIntegerField(default=100)
     is_senior = models.BooleanField(default=False)
+    suspended_until = models.DateTimeField(null=True, blank=True)
+    suspension_reason = models.CharField(max_length=500, blank=True)
     joined_at = models.DateTimeField(auto_now_add=True)
     last_seen_at = models.DateTimeField(null=True, blank=True)
 

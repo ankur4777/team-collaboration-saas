@@ -292,7 +292,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
   function dayLabel(value:string){const date=new Date(value),today=new Date(),yesterday=new Date();yesterday.setDate(today.getDate()-1);return date.toDateString()===today.toDateString()?'Today':date.toDateString()===yesterday.toDateString()?'Yesterday':date.toLocaleDateString([],{day:'numeric',month:'long',year:'numeric'});}
   const peerId=(active?.participants.find(p=>p.user.id!==currentUser.id)||active?.participants.find(p=>p.user.id===currentUser.id))?.user.id;
   const onlineCount=active?.participants.filter(p=>presence[p.user.id]?.online).length||0;
-  const colleagues = (directory?.members||members).filter(member => member.user.id !== currentUser.id);
+  const colleagues = (directory?.members||members).filter(member => member.user.id !== currentUser.id&&(!member.suspended_until||new Date(member.suspended_until).getTime()<=Date.now()));
   const groupCandidates = colleagues.filter(m => !active?.participants.some(p => p.user.id === m.user.id));
   const assignedDepartmentMembers=new Set<string>();
   const departmentGroups=(directory?.departments||[]).map(department=>{
@@ -303,7 +303,6 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
   });
   const unassignedColleagues=colleagues.filter(member=>!assignedDepartmentMembers.has(member.user.id));
   const departmentMemberByEmail=new Map(departmentGroups.flatMap(department=>department.people.map(member=>[member.user.email,member] as const)));
-  const departmentMemberIds=new Set(departmentGroups.flatMap(department=>department.people.map(member=>member.user.id)));
   const renderGroupMember=(m:(typeof colleagues)[number])=><label key={m.id} className={'group-person-row'+(groupEmails.includes(m.user.email)?' selected':'')}><input type="checkbox" aria-label={m.user.full_name+' ('+m.user.email+')'} checked={groupEmails.includes(m.user.email)} onChange={e=>setGroupEmails(old=>e.target.checked?[...old,m.user.email]:old.filter(email=>email!==m.user.email))}/><span className="group-person-avatar" aria-hidden="true">{initials(m.user.full_name)}</span><span className="group-person-details"><strong>{m.user.full_name}{(m.job_title||m.user.job_title)&&<small className="employee-designation-inline"> · {m.job_title||m.user.job_title}</small>}</strong><small>{m.user.email}</small></span></label>;
   const visibleThreads = threads.filter(thread =>
     Boolean(thread.archived_at)===showArchived &&

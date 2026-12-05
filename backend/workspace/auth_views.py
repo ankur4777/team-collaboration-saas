@@ -9,6 +9,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.utils import timezone
@@ -37,6 +38,7 @@ def bad(message, status=400):
 
 def set_active_org(request, user):
     membership = (OrganizationMember.objects.filter(user=user)
+                  .filter(Q(suspended_until__isnull=True)|Q(suspended_until__lte=timezone.now()))
                   .order_by('joined_at').first())
     request.session['active_organization_id'] = str(membership.organization_id) if membership else None
 

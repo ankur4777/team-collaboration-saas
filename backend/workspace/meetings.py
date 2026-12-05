@@ -19,7 +19,9 @@ from .notification_events import publish_notification_refresh
 
 
 def active_users(org_id):
-    return OrganizationMember.objects.filter(organization_id=org_id, user__is_active=True).values_list('user_id', flat=True)
+    return OrganizationMember.objects.filter(organization_id=org_id, user__is_active=True).filter(
+        Q(suspended_until__isnull=True)|Q(suspended_until__lte=timezone.now())
+    ).values_list('user_id', flat=True)
 
 
 def visible(request):

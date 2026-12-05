@@ -1,5 +1,6 @@
 from rest_framework.exceptions import PermissionDenied
 from django.db.models import Q
+from django.utils import timezone
 from .models import OrganizationMember, TeamMember, Channel, PrivateChannelMember
 from .license_access import enabled_modules, workspace_license, route_modules, require_module
 
@@ -10,6 +11,11 @@ def get_active_membership(request):
                   .filter(organization_id=active_id, user=request.user).first()) if active_id else None
     if membership is None:
         raise PermissionDenied('Choose an organization you belong to')
+    if membership.suspended_until and membership.suspended_until > timezone.now():
+        raise PermissionDenied(
+            f'Your access to this workspace is temporarily inactive until '
+            f'{membership.suspended_until.isoformat()}. Contact a workspace administrator.'
+        )
     license_row = workspace_license(membership.organization_id)
     required = route_modules(request.path_info)
     if required and not enabled_modules(license_row).intersection(required):

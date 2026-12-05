@@ -5,16 +5,37 @@ Company administrators manage membership roles and removals. Self-removal
 and self-demotion are prohibited; team/group ownership protections remain.
 """
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import status
+from rest_framework import serializers
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Organization, OrganizationMember, TeamMember, ChatConversation, ChatParticipant
+from .models import Department, Organization, OrganizationMember, TeamMember, ChatConversation, ChatParticipant
 from .permissions import get_active_membership
 from .chat_views import publish_chat_participants
 from .notification_events import publish_notification_refresh
 from .serializers import OrganizationMemberSerializer
+
+
+class MemberAdminUpdateInput(serializers.Serializer):
+    role = serializers.ChoiceField(choices=('admin', 'member'), required=False)
+    job_title = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    department_id = serializers.UUIDField(required=False, allow_null=True)
+    suspended_until = serializers.DateTimeField(required=False, allow_null=True)
+    suspension_reason = serializers.CharField(max_length=500, required=False, allow_blank=True)
+
+    def validate_job_title(self, value):
+        return value.strip()
+
+    def validate(self, attrs):
+        until = attrs.get('suspended_until')
+        if until is not None and until <= timezone.now():
+            raise serializers.ValidationError({'suspended_until': 'Choose a future date and time.'})
+        if 'suspended_until' in attrs and until is None:
+            attrs['suspension_reason'] = ''
+        return attrs
 
 
 class OrganizationMemberDetailView(APIView):
@@ -35,19 +56,52 @@ class OrganizationMemberDetailView(APIView):
         return target
 
     def patch(self, request, pk, member_id):
-        role = request.data.get('role')
-        if role not in (OrganizationMember.Role.ADMIN, OrganizationMember.Role.MEMBER):
-            raise ValidationError({'role': 'Role must be admin or member'})
+        form = MemberAdminUpdateInput(data=request.data, partial=True)
+        form.is_valid(raise_exception=True)
+        data = form.validated_data
+        if not data:
+            raise ValidationError({'detail': 'No member changes supplied.'})
         with transaction.atomic():
-            self._authorize(request, pk, member_id, role_change=True)
+            self._authorize(request, pk, member_id)
             Organization.objects.select_for_update().get(pk=pk)
-            target = self._authorize(request, pk, member_id, role_change=True)
+            target = self._authorize(request, pk, member_id)
             # Lock the row and reauthorize against its current role.
-            target = (OrganizationMember.objects.select_for_update()
+            target = (OrganizationMember.objects.select_for_update().select_related('user')
                       .get(pk=target.pk))
-            target.role = role
-            target.save(update_fields=['role'])
-        return Response(OrganizationMemberSerializer(target).data)
+            if 'role' in data and target.suspended_until and target.suspended_until > timezone.now() and data['role'] != target.role:
+                raise ValidationError({'role': 'Reactivate this employee before changing workspace access.'})
+            if 'suspended_until' in data and data['suspended_until'] is not None and target.role != OrganizationMember.Role.MEMBER:
+                raise ValidationError({'suspended_until': 'Only employees can be temporarily deactivated.'})
+            department = None
+            if 'department_id' in data and data['department_id'] is not None:
+                department = Department.objects.filter(pk=data['department_id'], organization_id=pk).first()
+                if department is None:
+                    raise ValidationError({'department_id': 'Choose a department in this workspace.'})
+            changed_member_fields = []
+            if 'role' in data:
+                role = data['role']
+                if target.role == OrganizationMember.Role.ADMIN and role == OrganizationMember.Role.MEMBER and not OrganizationMember.objects.filter(
+                    organization_id=pk, role=OrganizationMember.Role.ADMIN, user__is_active=True,
+                ).exclude(pk=target.pk).exists():
+                    raise ValidationError({'role': 'The workspace must retain at least one active administrator.'})
+                target.role = role
+                changed_member_fields.append('role')
+            if 'job_title' in data:
+                target.job_title = data['job_title']
+                changed_member_fields.append('job_title')
+            if 'department_id' in data:
+                target.department = department
+                changed_member_fields.append('department')
+            if 'suspended_until' in data:
+                target.suspended_until = data['suspended_until']
+                target.suspension_reason = data.get('suspension_reason', '')
+                changed_member_fields.extend(['suspended_until', 'suspension_reason'])
+            elif 'suspension_reason' in data:
+                target.suspension_reason = data['suspension_reason']
+                changed_member_fields.append('suspension_reason')
+            if changed_member_fields:
+                target.save(update_fields=list(dict.fromkeys(changed_member_fields)))
+        return Response(OrganizationMemberSerializer(target, context={'can_manage': True}).data)
 
     def delete(self, request, pk, member_id):
         with transaction.atomic():

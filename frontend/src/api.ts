@@ -72,8 +72,8 @@ export interface MessageSearchResponse {results:MessageSearchResult[];limit:numb
 export interface MessageSearchFilters {sender?:string;start?:string;end?:string;cursor?:string}
 
 
-export interface Member { id: string; role: string; joined_at: string; job_title?:string; user: Person }
-export interface DirectoryMember {id:string;role:string;job_title:string;position_rank:number;is_senior:boolean;department_id?:string|null;user:Pick<Person,'id'|'email'|'full_name'|'job_title'>}
+export interface Member { id: string; role: string; joined_at: string; job_title?:string; department_id?:string|null; suspended_until?:string|null; suspension_reason?:string; user: Person }
+export interface DirectoryMember {id:string;role:string;job_title:string;position_rank:number;is_senior:boolean;department_id?:string|null;suspended_until?:string|null;user:Pick<Person,'id'|'email'|'full_name'|'job_title'>}
 export interface DirectoryTeam {id:string;name:string;department_id:string|null;members:DirectoryMember[]}
 export interface ChatDirectoryData {departments:{id:string;name:string}[];teams:DirectoryTeam[];members:DirectoryMember[];can_manage:boolean;can_create_groups:boolean;can_assign_tasks:boolean}
 export type TaskStatus='todo'|'in_progress'|'done';
@@ -307,6 +307,7 @@ export const api = {
   activate: (id: string) => post<Session>(`organizations/${id}/activate/`, {}),
   members: (id:string) => request<Member[]>(`organizations/${id}/members/`),
   updateMemberRole: (orgId:string, memberId:string, role:'admin'|'member') => request<Member>(`organizations/${orgId}/members/${memberId}/`, 'PATCH', {role}),
+  updateMember: (orgId:string, memberId:string, data:{job_title?:string;department_id?:string|null;suspended_until?:string|null;suspension_reason?:string}) => request<Member>(`organizations/${orgId}/members/${memberId}/`, 'PATCH', data),
   removeMember: (orgId:string, memberId:string) => request<void>(`organizations/${orgId}/members/${memberId}/`, 'DELETE'),
   invite: (id:string, email:string, role: string, details?:{full_name?:string;job_title?:string;department_id?:string|null;team_id?:string|null}) => post<{detail:string; development_invite_url?:string}>(`organizations/${id}/invitations/`, {email,role,...details}),
   previewInvite: (token:string) => request<InvitePreview>(`invitations/${encodeURIComponent(token)}/`),

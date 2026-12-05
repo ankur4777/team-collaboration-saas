@@ -50,7 +50,9 @@ def validated_changes(request, actor, partial=False):
     payload.is_valid(raise_exception=True)
     data = payload.validated_data
     if 'assignee_id' in data:
-        if not OrganizationMember.objects.filter(organization_id=actor.organization_id, user_id=data['assignee_id'], user__is_active=True).exists():
+        if not OrganizationMember.objects.filter(organization_id=actor.organization_id, user_id=data['assignee_id'], user__is_active=True).filter(
+            Q(suspended_until__isnull=True)|Q(suspended_until__lte=timezone.now())
+        ).exists():
             raise ValidationError({'assignee_id': 'Choose an active employee in this workspace.'})
     if partial and ('assignment_type' in data or 'target_id' in data):
         raise ValidationError({'detail': 'Change task assignments by editing the assigned employee.'})

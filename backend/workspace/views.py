@@ -34,8 +34,11 @@ class OrganizationListView(APIView):
 
 class ActivateOrganizationView(APIView):
     def post(self, request, pk):
-        if not OrganizationMember.objects.filter(organization_id=pk, user=request.user).exists():
+        membership = OrganizationMember.objects.filter(organization_id=pk, user=request.user).first()
+        if not membership:
             raise PermissionDenied('Not a member of this organization')
+        if membership.suspended_until and membership.suspended_until > timezone.now():
+            raise PermissionDenied('Your access to this workspace is temporarily inactive. Contact a workspace administrator.')
         request.session['active_organization_id'] = str(pk)
         return Response(auth_payload(request))
 
@@ -46,7 +49,9 @@ class OrganizationMembersView(APIView):
         if str(membership.organization_id) != str(pk):
             raise PermissionDenied('Not the active organization')
         members = OrganizationMember.objects.filter(organization_id=pk).select_related('user').order_by('user__full_name')
-        return Response(OrganizationMemberSerializer(members, many=True).data)
+        return Response(OrganizationMemberSerializer(members, many=True, context={
+            'can_manage': membership.role == OrganizationMember.Role.ADMIN,
+        }).data)
 
 
 class OrganizationInvitationsView(APIView):
