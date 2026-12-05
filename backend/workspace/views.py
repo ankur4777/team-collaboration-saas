@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from .auth_views import auth_payload
 from .seat_limits import seat_available, SEAT_LIMIT_MESSAGE
-from .models import Channel, ChannelReadCursor, PrivateChannelMember, Invitation, MentionNotification, Message, Organization, OrganizationMember, PrivateAttachment, Team, TeamMember, User
+from .models import Channel, ChannelReadCursor, PrivateChannelMember, Department, Invitation, MentionNotification, Message, Organization, OrganizationMember, PrivateAttachment, Team, TeamMember, User
 from .permissions import get_active_membership, require_channel_access, require_team_access, channel_access_filter, channel_joined_at, channel_team_members
 from .notification_events import publish_notification_refresh
 from .mentions import create_mentions
@@ -58,10 +58,23 @@ class OrganizationInvitationsView(APIView):
             raise PermissionDenied('Administrator access required')
         email = str(request.data.get('email', '')).lower().strip()
         role = str(request.data.get('role', 'member'))
+        full_name = str(request.data.get('full_name', '')).strip()
+        department_id = request.data.get('department_id') or None
+        team_id = request.data.get('team_id') or None
         if not email or len(email) > 254 or '@' not in email:
             raise ValidationError({'email': 'Enter a valid email address'})
         if role not in (OrganizationMember.Role.ADMIN, OrganizationMember.Role.MEMBER):
             raise ValidationError({'role': 'Invites may grant admin or member access'})
+        if len(full_name) > 150:
+            raise ValidationError({'full_name': 'Enter a name up to 150 characters.'})
+        department = None
+        team = None
+        if department_id:
+            department = get_object_or_404(Department, pk=department_id, organization_id=pk)
+        if team_id:
+            team = get_object_or_404(Team, pk=team_id, organization_id=pk)
+            if not department or team.department_id != department.pk:
+                raise ValidationError({'team_id': 'Choose a team in the selected department.'})
         if OrganizationMember.objects.filter(organization_id=pk, user__email__iexact=email).exists():
             raise ValidationError({'email': 'This person is already a member'})
         with transaction.atomic():
@@ -76,7 +89,8 @@ class OrganizationInvitationsView(APIView):
                 return Response({'detail': SEAT_LIMIT_MESSAGE}, status=status.HTTP_409_CONFLICT)
             token = Invitation.generate_token()
             inv = Invitation.objects.create(
-                organization_id=pk, email=email, role=role,
+                organization_id=pk, email=email, role=role, full_name=full_name,
+                department=department, team=team,
                 token_hash=hashlib.sha256(token.encode()).hexdigest(), invited_by=request.user,
             )
         invite_url = f'{settings.FRONTEND_ORIGIN}/invite?token={quote(token)}'
