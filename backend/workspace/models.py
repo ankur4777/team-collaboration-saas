@@ -285,6 +285,7 @@ class Invitation(models.Model):
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='invitations')
     email = models.EmailField(max_length=254)
     full_name = models.CharField(max_length=150, blank=True)
+    job_title = models.CharField(max_length=100, blank=True)
     department = models.ForeignKey('Department', null=True, blank=True, on_delete=models.SET_NULL, related_name='invitations')
     team = models.ForeignKey('Team', null=True, blank=True, on_delete=models.SET_NULL, related_name='invitations')
     role = models.CharField(max_length=16, choices=OrganizationMember.Role.choices, default=OrganizationMember.Role.MEMBER)

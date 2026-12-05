@@ -150,7 +150,7 @@ def invitation_preview(request, token):
     invite = find_invitation(token)
     if invite is None or not invite.is_valid:
         return bad('Invitation is invalid or expired', 404)
-    return JsonResponse({'email': invite.email, 'organization_name': invite.organization.name, 'role': invite.role, 'full_name': invite.full_name})
+    return JsonResponse({'email': invite.email, 'organization_name': invite.organization.name, 'role': invite.role, 'full_name': invite.full_name, 'job_title': invite.job_title})
 
 
 @require_http_methods(['POST'])
@@ -194,10 +194,16 @@ def invitation_accept(request, token):
                 user.save(update_fields=['email_verified_at'])
             member, _ = OrganizationMember.objects.get_or_create(
                 organization=invite.organization, user=user,
-                defaults={'role': invite.role, 'department_id': invite.department_id})
+                defaults={'role': invite.role, 'department_id': invite.department_id, 'job_title': invite.job_title})
+            member_updates = []
             if invite.department_id and member.department_id != invite.department_id:
                 member.department_id = invite.department_id
-                member.save(update_fields=['department'])
+                member_updates.append('department')
+            if invite.job_title and member.job_title != invite.job_title:
+                member.job_title = invite.job_title
+                member_updates.append('job_title')
+            if member_updates:
+                member.save(update_fields=member_updates)
             if invite.team_id:
                 TeamMember.objects.get_or_create(team_id=invite.team_id, user=user)
             invite.accepted_at = timezone.now()

@@ -59,6 +59,7 @@ class OrganizationInvitationsView(APIView):
         email = str(request.data.get('email', '')).lower().strip()
         role = str(request.data.get('role', 'member'))
         full_name = str(request.data.get('full_name', '')).strip()
+        job_title = str(request.data.get('job_title', '')).strip()
         department_id = request.data.get('department_id') or None
         team_id = request.data.get('team_id') or None
         if not email or len(email) > 254 or '@' not in email:
@@ -67,6 +68,8 @@ class OrganizationInvitationsView(APIView):
             raise ValidationError({'role': 'Invites may grant admin or member access'})
         if len(full_name) > 150:
             raise ValidationError({'full_name': 'Enter a name up to 150 characters.'})
+        if len(job_title) > 100:
+            raise ValidationError({'job_title': 'Enter a position up to 100 characters.'})
         department = None
         team = None
         if department_id:
@@ -89,7 +92,7 @@ class OrganizationInvitationsView(APIView):
                 return Response({'detail': SEAT_LIMIT_MESSAGE}, status=status.HTTP_409_CONFLICT)
             token = Invitation.generate_token()
             inv = Invitation.objects.create(
-                organization_id=pk, email=email, role=role, full_name=full_name,
+                organization_id=pk, email=email, role=role, full_name=full_name, job_title=job_title,
                 department=department, team=team,
                 token_hash=hashlib.sha256(token.encode()).hexdigest(), invited_by=request.user,
             )
