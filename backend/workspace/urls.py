@@ -20,6 +20,7 @@ urlpatterns = [
     path('chat-directory/', directory.ChatDirectoryView.as_view()),
     path('departments/', directory.DepartmentsView.as_view()),
     path('departments/<uuid:department_id>/', directory.DepartmentDetailView.as_view()),
+    path('departments/<uuid:department_id>/employees/', directory.DepartmentEmployeesView.as_view()),
     path('chat-directory/teams/<uuid:team_id>/', directory.DirectoryTeamView.as_view()),
     path('chat-directory/teams/<uuid:team_id>/members/', directory.DirectoryTeamMembersView.as_view()),
     path('chat-directory/members/<uuid:member_id>/', directory.DirectoryMemberView.as_view()),
