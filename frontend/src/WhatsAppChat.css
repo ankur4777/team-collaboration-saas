@@ -63,3 +63,9 @@
 .chat-profile-member:hover {
   background: #f5f7fa;
 }
+
+.chat-details-person.chat-profile-member{border-bottom:0}
+.chat-details-person-row{display:flex;align-items:center;gap:7px;border-bottom:1px solid #f0f3f7}
+.chat-details-person-row .chat-profile-member{flex:1;min-width:0}
+.chat-details-drop-member{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border:1px solid #f0dadd;border-radius:8px;background:#fff;color:#bd5966;cursor:pointer}
+.chat-details-drop-member:hover{border-color:#e8a6ad;background:#fff0f2;color:#a83443}
