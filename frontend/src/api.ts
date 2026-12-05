@@ -213,6 +213,7 @@ export const api = {
   },
   chatDirectory:()=>request<ChatDirectoryData>('chat-directory/'),
   createDepartment:(name:string,member_ids:string[]=[])=>post<{id:string;name:string;member_ids:string[]}>('departments/',{name,member_ids}),
+  addDepartmentEmployees:(id:string,member_ids:string[])=>post<{department_id:string;member_ids:string[]}>(`departments/${id}/employees/`,{member_ids}),
   deleteDepartment:(id:string)=>request<{status:string;teams_unassigned:number}>('departments/'+id+'/','DELETE'),
   moveDirectoryTeam:(id:string,department_id:string|null)=>request(`chat-directory/teams/${id}/`,'PATCH',{department_id}),
   updateDirectoryMember:(id:string,data:{job_title:string;position_rank:number;is_senior:boolean})=>request<DirectoryMember>(`chat-directory/members/${id}/`,'PATCH',data),
