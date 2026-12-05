@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Hash, Inbox, MessageCircle,
   LayoutGrid, LockKeyhole, LogOut, Mail, Menu, Plus, Send,
-  Settings2, Sparkles, Users, Video, X, CalendarDays, FolderOpen, Search, Building2, Ellipsis, Pencil, Archive, ArchiveRestore, Pin, PinOff, Bell, BellOff, Trash2, RefreshCw } from 'lucide-react';
+  Settings2, Sparkles, Users, Video, X, CalendarDays, FolderOpen, Search, Building2, Ellipsis, Pencil, Archive, ArchiveRestore, Pin, PinOff, Bell, BellOff, Trash2, RefreshCw, Eye, EyeOff } from 'lucide-react';
 import { api, csrf, type Channel, type ChannelMessageCursor, type ChannelNotice, type Member, type Message, type Person, type Session, type Team } from './api';
 import Brand from './Brand';
 import WorkspacePicker from './WorkspacePicker';
@@ -103,7 +103,7 @@ function AuthScreen({ onAuth }: {onAuth:(session:Session)=>void}) {
 function InviteScreen({ session, onDone, onBack }: {session:Session|null;onDone:(session:Session)=>void;onBack:()=>void}) {
   const token = new URLSearchParams(location.search).get('token') || '';
   const [invite,setInvite] = useState<{organization_name:string;email:string;role:string;full_name?:string}|null>(null);
-  const [name,setName] = useState(''); const [password,setPassword] = useState(''); const [confirmPassword,setConfirmPassword] = useState('');
+  const [name,setName] = useState(''); const [password,setPassword] = useState(''); const [confirmPassword,setConfirmPassword] = useState(''); const [showConfirmPassword,setShowConfirmPassword] = useState(false);
   const [error,setError] = useState(''); const [busy,setBusy] = useState(false);
   useEffect(()=>{ api.previewInvite(token).then(value=>{setInvite(value);setName(value.full_name||'');}).catch(e=>setError(errorText(e))); },[token]);
   async function accept(e:FormEvent) { e.preventDefault();if(!session&&password!==confirmPassword){setError('Passwords do not match.');return;}setBusy(true);setError(''); try {
@@ -113,7 +113,7 @@ function InviteScreen({ session, onDone, onBack }: {session:Session|null;onDone:
   return <div className="invite-shell"><div className="invite-card"><Brand/><button className="back-link" onClick={onBack}><ArrowLeft size={16}/> Back to workspace</button><div className="mini-mark"><Mail/></div><h2>You're invited!</h2>
   {error && <ErrorBanner message={error}/>}
   {invite && <><p className="muted">Join <strong>{invite.organization_name}</strong> as a {invite.role}.</p><div className="detail-line"><Mail size={17}/>{invite.email}</div>
-  <form onSubmit={accept}>{!session && <><label>Your name<input required value={name} onChange={e=>setName(e.target.value)}/></label><label>Create password<input type="password" minLength={10} autoComplete="new-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label><label>Confirm password<input type="password" minLength={10} autoComplete="new-password" required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} aria-invalid={confirmPassword.length>0&&password!==confirmPassword}/></label></>}
+  <form onSubmit={accept}>{!session && <><label>Your name<input required value={name} onChange={e=>setName(e.target.value)}/></label><label>Create password<input type="password" minLength={10} autoComplete="new-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label><label>Confirm password<div className="invite-password-field"><input type={showConfirmPassword?'text':'password'} minLength={10} autoComplete="new-password" required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} aria-invalid={confirmPassword.length>0&&password!==confirmPassword}/><button type="button" className="invite-password-toggle" aria-label={showConfirmPassword?'Hide confirm password':'Show confirm password'} aria-pressed={showConfirmPassword} onClick={()=>setShowConfirmPassword(visible=>!visible)}>{showConfirmPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></label></>}
   {session && <p className="muted small">You are signed in as {session.user.email}. The invitation must match your account email.</p>}
   <button className="primary-button wide" disabled={busy}>{busy?<Spinner/>:'Accept invitation'} <ArrowRight size={16}/></button></form></>}
   </div></div>;

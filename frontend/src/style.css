@@ -5325,3 +5325,5 @@ h4,
 .private-chat-toolbar h2 .employee-designation-inline{color:#7b8794}
 
 .private-chat-toolbar h2 .employee-designation-inline{color:#7b8794}
+
+.invite-password-field{position:relative;display:flex;align-items:center;width:100%}.invite-password-field input{padding-right:44px!important}.invite-password-toggle{position:absolute;right:9px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:6px;background:transparent;color:#778394;cursor:pointer}.invite-password-toggle:hover{background:#f4f5f7;color:#253247}.invite-password-toggle:focus-visible{outline:2px solid var(--tw-red);outline-offset:1px}
