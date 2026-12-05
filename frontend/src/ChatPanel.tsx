@@ -532,7 +532,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
     catch(e){if(scopeRef.current.workspaceId===org)setError(e instanceof Error?e.message:'Could not delete group');}finally{setWorking(false);}
   }
 
-  return <section className={`private-chat-page simple-chats${active?' has-chat':''}`}>
+  return <section className={`private-chat-page simple-chats${active?' has-chat':''}${threadKind==='department'&&!showArchived?' department-group-mode':''}`}>
     {notice&&<div className="chat-copy-notice" role="status">{notice}</div>}
     {selected&&forwardTarget&&<ForwardMessageDialog key={selected+forwardTarget.id} kind="chat" sourceId={selected} message={forwardTarget} onClose={()=>setForwardId(null)} onSent={result=>{if(result.kind==='chat'&&result.destination_id===selected&&'reactions' in result.message){const sent=result.message;setMessages(old=>old.some(row=>row.id===sent.id)?old:[...old,sent].sort(messageOrder));}void loadThreads();}}/>}
     <div className="private-chat-heading">
@@ -550,7 +550,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
         <div className="chat-list-controls">
         <div className="private-chat-list-heading"><strong>{showArchived?'Archived conversations':'Conversations'}</strong><button type="button" className="icon-button" aria-label="Refresh chats" title="Refresh chats" onClick={() => void loadThreads()}><RefreshCw size={16}/></button></div>
         <div className="chat-search-field"><Search size={16} aria-hidden="true"/><input className="chat-filter" aria-label="Search conversations" placeholder="Search by name" value={filter} onChange={e => setFilter(e.target.value)}/>{filter&&<button type="button" className="icon-button" aria-label="Clear conversation search" onClick={()=>setFilter('')}><X size={14}/></button>}</div>
-        <div className="org-chat-kind-filter" role="group" aria-label="Conversation type">{([['all','All'],['direct','Chats'],['group','Groups'],['department','Departments']] as const).map(([value,label])=><button type="button" key={value} aria-pressed={threadKind===value} onClick={()=>setThreadKind(value)}>{label}</button>)}</div>
+        <div className="org-chat-kind-filter" role="group" aria-label="Conversation type">{([['all','All'],['direct','Chats'],['group','Groups'],['department','Departments']] as const).map(([value,label])=><button type="button" key={value} aria-pressed={threadKind===value} onClick={()=>{if(value==='department')setSelected(null);setThreadKind(value);}}>{label}</button>)}</div>
         </div>
         <div className="chat-thread-scroll">
         {threadKind==='department'&&!showArchived?<div className="department-browser">
@@ -559,13 +559,7 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
             {department.people.filter(person=>!filter||department.name.toLowerCase().includes(filter.toLowerCase())||person.user.full_name.toLowerCase().includes(filter.toLowerCase())).map(person=><button type="button" key={person.user.email} draggable aria-pressed={departmentGroupMembers.includes(person.user.email)} className={'department-browser-person'+(departmentGroupMembers.includes(person.user.email)?' selected':'')} onClick={()=>toggleDepartmentGroupMember(person.user.email)} onDragStart={event=>{event.dataTransfer.setData('text/plain',person.user.email);event.dataTransfer.effectAllowed='copy';}} title="Drag into the group area or click to select"><span className="department-browser-avatar">{initials(person.user.full_name)}</span><span>{person.user.full_name}</span><span className="department-browser-grip" aria-hidden="true">⠿</span></button>)}
             {department.people.length===0&&<p className="group-department-empty">No employees assigned to this department.</p>}
           </section>)}
-          {directory?.can_create_groups&&<section className={'department-group-dropzone'+(departmentDropActive?' is-active':'')} onDragOver={event=>{event.preventDefault();setDepartmentDropActive(true);event.dataTransfer.dropEffect='copy';}} onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setDepartmentDropActive(false);}} onDrop={event=>{event.preventDefault();const email=event.dataTransfer.getData('text/plain');if(email)void createDepartmentGroup([email]);else setDepartmentDropActive(false);}}>
-            <div className="department-group-drop-heading"><Users size={15}/><strong>Create group</strong><span>{departmentGroupMembers.length} selected</span></div>
-            <p>Drop one employee here to create a group instantly. You can add employees or rename it later.</p>
-            <div className="department-group-selected">{departmentGroupMembers.map(email=>{const person=departmentMemberByEmail.get(email);return person?<button type="button" key={email} onClick={()=>toggleDepartmentGroupMember(email)} aria-label={`Remove ${person.user.full_name}`}>{person.user.full_name}<X size={12}/></button>:null})}{departmentGroupMembers.length===0&&<span className="department-group-placeholder">Drop employee names here</span>}</div>
-            <input aria-label="Group name (optional)" value={departmentGroupTitle} onChange={event=>setDepartmentGroupTitle(event.target.value)} placeholder="Optional group name" maxLength={100}/>
-            <button type="button" className="primary-button department-create-group" disabled={working||departmentGroupMembers.length<1||departmentGroupTitle.trim().length===1} onClick={()=>void createDepartmentGroup()}><Users size={14}/> Create group</button>
-          </section>}
+
         </div>:<>
         {visibleThreads.map(thread => <button type="button" key={thread.id} aria-current={selected===thread.id?'true':undefined} className={`chat-thread ${selected === thread.id ? 'selected' : ''}${thread.unread_count>0?' has-unread':''}`} onClick={() => setSelected(thread.id)}>
           <span className={`chat-thread-avatar${thread.kind==='group'?' is-group':''}`}>{thread.kind === 'group' ? <Users size={18}/> : <ChatAvatar person={contactFor(thread,currentUser.id)}/>}</span>
@@ -641,7 +635,13 @@ export default function ChatPanel({workspaceId, currentUser, members, presence={
           {replyTarget&&<div className="chat-reply-compose"><ReplyPreview message={replyTarget} onCancel={()=>setReplyTo(null)}/></div>}
           <ChatComposer key={'composer:'+workspaceId+':'+selected} draft={draft} onDraft={changeDraft} onBlur={()=>emitTyping(false)} people={active.participants.map(p=>p.user).filter(user=>user.id!==currentUser.id)} busy={working} onSendText={send} onSendFile={sendAttachment}/>
           {details&&<ChatDetails key={selected+':'+details} chat={active} mode={details} currentUserId={currentUser.id} presence={presence} onClose={()=>setDetails(null)} onOpenMessage={id=>{setJumpClosed(requestedChat?.nonce??null);setSearchJump({id,nonce:Date.now()});setDetails(null);}}/>}
-        </> : <div className="private-chat-welcome"><MessageCircle size={32}/><h3>Select a conversation</h3><p>Choose a chat or group from the list to start messaging.</p></div>}
+        </> : threadKind==='department'&&!showArchived&&directory?.can_create_groups?<section className={'department-group-dropzone department-group-dropzone-main'+(departmentDropActive?' is-active':'')} onDragOver={event=>{event.preventDefault();setDepartmentDropActive(true);event.dataTransfer.dropEffect='copy';}} onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setDepartmentDropActive(false);}} onDrop={event=>{event.preventDefault();const email=event.dataTransfer.getData('text/plain');if(email)void createDepartmentGroup([email]);else setDepartmentDropActive(false);}}>
+          <div className="department-group-drop-heading"><Users size={17}/><strong>Create group</strong><span>{departmentGroupMembers.length} selected</span></div>
+          <p>Drag one employee from a department here to create a group instantly. You can add employees or rename the group later.</p>
+          <div className="department-group-selected">{departmentGroupMembers.map(email=>{const person=departmentMemberByEmail.get(email);return person?<button type="button" key={email} onClick={()=>toggleDepartmentGroupMember(email)} aria-label={`Remove ${person.user.full_name}`}>{person.user.full_name}<X size={12}/></button>:null})}{departmentGroupMembers.length===0&&<span className="department-group-placeholder">Drop employee names here</span>}</div>
+          <input aria-label="Group name (optional)" value={departmentGroupTitle} onChange={event=>setDepartmentGroupTitle(event.target.value)} placeholder="Optional group name" maxLength={100}/>
+          <button type="button" className="primary-button department-create-group" disabled={working||departmentGroupMembers.length<1||departmentGroupTitle.trim().length===1} onClick={()=>void createDepartmentGroup()}><Users size={14}/> Create group</button>
+        </section>:<div className="private-chat-welcome"><MessageCircle size={32}/><h3>Select a conversation</h3><p>Choose a chat or group from the list to start messaging.</p></div>}
       </div>
     </div>
     }
