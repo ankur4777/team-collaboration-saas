@@ -28,7 +28,8 @@ class WorkspaceDeletedGroupsView(APIView):
             raise PermissionDenied('Only workspace admins can view deleted group history.')
         rows = DeletedGroupHistory.objects.filter(
             organization_id=membership.organization_id,
-            workspace_admin_visible=True,
+        ).exclude(
+            deleted_by_role=OrganizationMember.Role.ADMIN,
         ).select_related('organization')[:500]
         return Response({'items': [history_row(row) for row in rows]})
 
