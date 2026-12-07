@@ -1,0 +1,4 @@
+diff --cc frontend/src/ChatPanel.tsx
+index 79f75b9,f074663..0000000
+--- a/frontend/src/ChatPanel.tsx
++++ b/frontend/src/ChatPanel.tsx
