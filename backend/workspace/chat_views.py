@@ -19,7 +19,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import ChatConversation, ChatMessage, ChatParticipant, ChatReaction, OrganizationMember
+from .models import ChatConversation, ChatMessage, ChatParticipant, ChatReaction, DeletedGroupHistory, OrganizationMember
 from .permissions import get_active_membership
 from .notification_events import publish_notification_refresh
 from .mentions import create_mentions
@@ -136,6 +136,32 @@ class ChatGroupDetailView(APIView):
         chat_id, org_id = chat.pk, chat.organization_id
         recipients = list(chat.participants.values_list('user_id', flat=True))
         files = [(row.file.storage, row.file.name) for row in chat.attachments.all()]
+        participant_history = [
+            {'name': row.user.full_name, 'email': row.user.email, 'joined_at': row.joined_at.isoformat()}
+            for row in chat.participants.select_related('user').order_by('joined_at', 'pk')
+        ]
+        message_history = []
+        for row in chat.messages.select_related('sender').prefetch_related('file_attachment').order_by('created_at', 'pk'):
+            try:
+                attachment = row.file_attachment
+                attachment_data = {'name': attachment.original_name, 'size': attachment.size,
+                                   'content_type': attachment.content_type, 'created_at': attachment.created_at.isoformat()}
+            except Exception:
+                attachment_data = None
+            message_history.append({
+                'sender': row.sender.full_name, 'sender_email': row.sender.email,
+                'body': row.body, 'created_at': row.created_at.isoformat(),
+                'edited_at': row.edited_at.isoformat() if row.edited_at else None,
+                'deleted_at': row.deleted_at.isoformat() if row.deleted_at else None,
+                'attachment': attachment_data,
+            })
+        DeletedGroupHistory.objects.create(
+            organization_id=org_id, deleted_by=request.user,
+            deleted_by_name=request.user.full_name, deleted_by_email=request.user.email,
+            deleted_by_role=actor.role, group_title=chat.title,
+            group_created_at=chat.created_at, workspace_admin_visible=actor.role != OrganizationMember.Role.ADMIN,
+            participants=participant_history, messages=message_history,
+        )
         chat.delete()
         for storage, name in files:
             transaction.on_commit(lambda storage=storage, name=name: storage.delete(name), robust=True)

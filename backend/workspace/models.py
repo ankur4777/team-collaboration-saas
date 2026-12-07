@@ -462,6 +462,26 @@ class ChatMessage(models.Model):
         ordering = ['created_at', 'id']
 
 
+class DeletedGroupHistory(models.Model):
+    """Read-only snapshot retained for workspace admins and platform admins."""
+    id = models.UUIDField(primary_key=True, default=make_id, editable=False)
+    organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name='deleted_group_history')
+    deleted_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='deleted_groups')
+    deleted_by_name = models.CharField(max_length=150)
+    deleted_by_email = models.EmailField(max_length=254)
+    deleted_by_role = models.CharField(max_length=16)
+    group_title = models.CharField(max_length=100)
+    group_created_at = models.DateTimeField()
+    deleted_at = models.DateTimeField(auto_now_add=True)
+    workspace_admin_visible = models.BooleanField(default=False)
+    participants = models.JSONField(default=list)
+    messages = models.JSONField(default=list)
+
+    class Meta:
+        ordering = ['-deleted_at', '-pk']
+        indexes = [models.Index(fields=['organization', 'deleted_at'], name='deleted_group_org_date')]
+
+
 class ChatReaction(models.Model):
     """One emoji by one user per private/group message."""
     id = models.UUIDField(primary_key=True, default=make_id, editable=False)

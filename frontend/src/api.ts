@@ -54,6 +54,8 @@ export interface ChatThread {
 }
 export interface ReactionSummary {emoji:string; count:number; user_ids:string[]}
 export type ChatMessage = Message & { edited_at: string|null; deleted_at: string|null; reactions:ReactionSummary[] };
+export interface DeletedGroupMessage {id?:string;sender:string;sender_email:string;body:string;created_at:string;edited_at:string|null;deleted_at:string|null;attachment:{name:string;size:number;content_type:string;created_at:string}|null}
+export interface DeletedGroupRecord {id:string;workspace_id:string;workspace:string;group_title:string;group_created_at:string;deleted_at:string;deleted_by:string;deleted_by_email:string;deleted_by_role:'admin'|'member';participants:Array<{name:string;email:string;joined_at:string}>;messages:DeletedGroupMessage[]}
 export interface ChatMessagePage { items:ChatMessage[]; has_more:boolean; next_cursor:ChannelMessageCursor|null }
 export type SearchScope = 'all'|'chats'|'channels';
 export interface MessageSearchResult {
@@ -226,6 +228,8 @@ export const api = {
   updateEmployeeTask:(id:string,data:Partial<TaskInput>&{status?:TaskStatus})=>request<EmployeeTask>(`tasks/${id}/`,'PATCH',data),
   deleteEmployeeTask:(id:string)=>request<void>(`tasks/${id}/`,'DELETE'),
   deleteProjectGroup:(id:string)=>request<void>(`chats/${id}/`,'DELETE'),
+  deletedGroups:()=>request<{items:DeletedGroupRecord[]}>('deleted-groups/'),
+  platformDeletedGroups:()=>request<{items:DeletedGroupRecord[]}>('platform/deleted-groups/'),
   companyUsage:(id:string,days=30)=>request<CompanyUsage>(`platform/companies/${id}/usage/?days=${days}`),
   platformOverview:()=>request<PlatformOverview>('platform/overview/'),
   revenueReport:(start:string,end:string,company='',currency='')=>request<RevenueReport>(`platform/revenue/?${new URLSearchParams({start,end,...(company?{company}:{}),...(currency?{currency}:{})})}`),

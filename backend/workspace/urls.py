@@ -12,6 +12,7 @@ from . import presence
 from . import conversation_tools
 from . import platform_admin, platform_billing, platform_reports, support, platform_users, platform_plans, platform_configuration, platform_notifications, platform_security, platform_audit
 from . import auth_views, views, member_views, chat_views, channel_notifications, account_recovery, settings_views, session_views, message_search, mentions
+from . import deleted_group_history
 
 urlpatterns = [
     path('auth/profile/', profile_views.ProfileView.as_view()),
@@ -45,6 +46,7 @@ urlpatterns = [
     path('platform/plans/<uuid:plan_id>/', platform_plans.PlanDetailView.as_view()),
     path('platform/companies/<uuid:company_id>/apply-plan/', platform_plans.ApplyPlanView.as_view()),
     path('platform/overview/', platform_reports.PlatformOverviewView.as_view()),
+    path('platform/deleted-groups/', deleted_group_history.PlatformDeletedGroupsView.as_view()),
     path('platform/revenue/', platform_reports.RevenueView.as_view()),
     path('platform/companies/<uuid:company_id>/usage/', platform_reports.CompanyUsageView.as_view()),
     path('platform/support/', support.PlatformTicketsView.as_view()),
@@ -101,6 +103,7 @@ urlpatterns = [
     path('messages/forward/', message_forwarding.ForwardMessageView.as_view()),
     path('messages/forward/destinations/', message_forwarding.ForwardDestinationsView.as_view()),
     path('chats/', chat_views.ChatsView.as_view()),
+    path('deleted-groups/', deleted_group_history.WorkspaceDeletedGroupsView.as_view()),
     path('chats/<uuid:chat_id>/preferences/', conversation_tools.ChatPreferencesView.as_view()),
     path('chats/<uuid:chat_id>/messages/<uuid:message_id>/context/', conversation_tools.ChatContextView.as_view()),
     path('chats/<uuid:chat_id>/archive/', chat_views.ChatArchiveView.as_view()),
