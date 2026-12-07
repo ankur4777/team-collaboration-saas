@@ -1046,7 +1046,7 @@ export default function CallRoom({
                       </div>
                     ))}
                     <small className="call-panel-note">
-                      Only invited workspace members can join this room.
+                      Only invited workspace employees can join this room.
                     </small>
                   </div>
                 )}

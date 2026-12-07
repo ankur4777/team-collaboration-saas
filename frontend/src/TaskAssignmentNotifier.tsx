@@ -42,8 +42,8 @@ export default function TaskAssignmentNotifier({workspaceId,currentUserId,isAdmi
   async function acknowledge(){const key=eventKey(event);dismissed.current.add(key);try{localStorage.setItem(storageKey,JSON.stringify([...dismissed.current].slice(-200)));}catch{}setQueue(current=>current.slice(1));try{await api.dismissEmployeeTaskNotification(event.task.id,event.kind);}catch{/* Local dismissal still keeps the popup from repeating in this browser. */}}
   const due=event.task.due_date?new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short',year:'numeric'}).format(new Date(event.task.due_date+'T12:00:00')):null;
   const assigned=event.kind==='assigned';
-  return <div className="task-assignment-popup" role="alertdialog" aria-label={assigned?'New task assigned to you':'Task viewed by member'} aria-live="assertive">
-    <div className="task-assignment-popup-head"><span className="task-assignment-popup-icon"><BellRing size={17}/></span><strong>{assigned?'New task assigned to you':'Member viewed your task'}</strong><button type="button" className="task-assignment-popup-close" aria-label="Dismiss task notification" onClick={()=>void acknowledge()}><X size={17}/></button></div>
+  return <div className="task-assignment-popup" role="alertdialog" aria-label={assigned?'New task assigned to you':'Task viewed by employee'} aria-live="assertive">
+    <div className="task-assignment-popup-head"><span className="task-assignment-popup-icon"><BellRing size={17}/></span><strong>{assigned?'New task assigned to you':'Employee viewed your task'}</strong><button type="button" className="task-assignment-popup-close" aria-label="Dismiss task notification" onClick={()=>void acknowledge()}><X size={17}/></button></div>
     <h2>{event.task.title}</h2>
     {assigned?<p>Assigned by {event.task.assigned_by.full_name}{event.task.assigned_by.job_title?' · '+event.task.assigned_by.job_title:''}{due?' · Due '+due:''}</p>:<p>{event.task.assignee.full_name}{event.task.assignee.job_title?' · '+event.task.assignee.job_title:''} has viewed this task.</p>}
     {event.task.description&&<p className="task-assignment-description">{event.task.description}</p>}

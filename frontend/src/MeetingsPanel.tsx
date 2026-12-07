@@ -335,7 +335,7 @@ function MeetingEditor({
                   checked={inviteChannel}
                   onChange={(e) => setInviteChannel(e.target.checked)}
                 />
-                Invite all current members of this channel’s team
+                Invite all current employees of this channel’s team
               </label>
             )}
             <label>
@@ -343,7 +343,7 @@ function MeetingEditor({
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search workspace members"
+                placeholder="Search workspace employees"
               />
             </label>
             <div className="meeting-member-options">

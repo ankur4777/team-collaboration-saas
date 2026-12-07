@@ -10,7 +10,7 @@ function EmployeePosition({member,busy,onSave}:{member:DirectoryMember;busy:bool
     <label>Position title<input value={title} maxLength={100} placeholder="e.g. Project Manager" onChange={e=>setTitle(e.target.value)}/></label>
     <label>Position order (1 is highest)<input type="number" min={1} max={10000} required value={rank} onChange={e=>setRank(Number(e.target.value))}/></label>
     <label>Employee role<select value={role} onChange={e=>setRole(e.target.value as 'admin'|'senior'|'employee')}><option value="employee">Employee</option><option value="senior">Senior</option><option value="admin">Admin</option></select></label>
-    <p className="org-work-hint">{role==='admin'?'Admins can manage workspace settings, members, teams, and departments.':role==='senior'?'Seniors can create project groups and assign tasks.':'Employees have standard workspace access.'}</p>
+    <p className="org-work-hint">{role==='admin'?'Admins can manage workspace settings, employees, teams, and departments.':role==='senior'?'Seniors can create project groups and assign tasks.':'Employees have standard workspace access.'}</p>
     <button className="primary-button" disabled={busy}>Save employee position</button>
   </form>;
 }
