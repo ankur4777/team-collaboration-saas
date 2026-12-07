@@ -312,13 +312,23 @@ class ChatsView(APIView):
                     title=title,
                     created_by=request.user,
                 )
+                # Workspace administrators are automatic participants in every
+                # group; the employee who created it remains the group admin.
+                admin_ids = OrganizationMember.objects.filter(
+                    organization_id=membership.organization_id,
+                    role=OrganizationMember.Role.ADMIN,
+                    user__is_active=True,
+                ).filter(Q(suspended_until__isnull=True) | Q(suspended_until__lte=timezone.now()))\
+                    .values_list('user_id', flat=True)
+                participant_ids = list(dict.fromkeys(
+                    [request.user.pk] + [m.user_id for m in members] + list(admin_ids)
+                ))
                 ChatParticipant.objects.bulk_create(
-                    [ChatParticipant(conversation=chat, user=request.user)] +
-                    [ChatParticipant(conversation=chat, user=m.user) for m in members]
+                    [ChatParticipant(conversation=chat, user_id=user_id) for user_id in participant_ids]
                 )
             chat = ChatConversation.objects.prefetch_related('participants__user').get(pk=chat.pk)
             publish_notification_refresh(
-                chat.organization_id, [request.user.pk] + [m.user_id for m in members],
+                chat.organization_id, participant_ids,
             )
             return Response(ChatConversationSerializer(chat, context={'request': request}).data, status=status.HTTP_201_CREATED)
 
