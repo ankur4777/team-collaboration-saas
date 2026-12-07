@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {ArrowLeft,Clock3,MessageCircle,ShieldAlert,Users} from 'lucide-react';
 import {api,type DeletedGroupRecord} from './api';
 
-export default function DeletedGroupsPanel({platform=false}:{platform?:boolean}){
+export default function DeletedGroupsPanel({platform=false,onBack}:{platform?:boolean;onBack?:()=>void}){
   const [items,setItems]=useState<DeletedGroupRecord[]>([]);
   const [selected,setSelected]=useState<string|null>(null);
   const [loading,setLoading]=useState(true);
@@ -10,7 +10,7 @@ export default function DeletedGroupsPanel({platform=false}:{platform?:boolean})
   useEffect(()=>{let active=true;setLoading(true);setError('');(platform?api.platformDeletedGroups():api.deletedGroups()).then(r=>{if(active){setItems(r.items);setSelected(r.items[0]?.id||null);}}).catch(e=>{if(active)setError(e instanceof Error?e.message:'Could not load group history');}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[platform]);
   const record=items.find(row=>row.id===selected)||null;
   return <section className={platform?'pa-deleted-groups':'deleted-groups-page'}>
-    <div className="dg-heading"><div><div className="dg-eyebrow">{platform?'PLATFORM AUDIT':'ADMIN ONLY'}</div><h1>Deleted group history</h1><p>Read-only copies of deleted group conversations and membership details.</p></div><span className="dg-count">{items.length} records</span></div>
+    <div className="dg-heading"><div>{onBack&&<button type="button" className="outline-button" onClick={onBack}><ArrowLeft size={15}/> Settings</button>}<div className="dg-eyebrow">{platform?'PLATFORM AUDIT':'ADMIN ONLY'}</div><h1>Deleted group history</h1><p>Read-only copies of deleted group conversations and membership details.</p></div><span className="dg-count">{items.length} records</span></div>
     {error&&<p className="dg-error" role="alert">{error}</p>}
     {loading?<p className="dg-empty">Loading group history…</p>:!items.length?<div className="dg-empty"><ShieldAlert size={24}/><strong>No deleted groups yet</strong><span>Deleted group conversations that you’re allowed to review will appear here.</span></div>:<div className="dg-layout">
       <div className="dg-list" aria-label="Deleted groups">{items.map(row=><button type="button" key={row.id} className={'dg-list-row '+(selected===row.id?'selected':'')} onClick={()=>setSelected(row.id)}><strong>{row.group_title||'Untitled group'}</strong>{platform&&<span>{row.workspace}</span>}<small>Deleted by {row.deleted_by} · {new Date(row.deleted_at).toLocaleString()}</small></button>)}</div>

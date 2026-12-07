@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type CSSProperties } from 'react';
-import { Bell, CheckCircle2, KeyRound, LockKeyhole, MailCheck, ShieldCheck, Laptop, RefreshCw, Palette } from 'lucide-react';
+import { Bell, CheckCircle2, KeyRound, LockKeyhole, MailCheck, ShieldCheck, Laptop, RefreshCw, Palette, Trash2, ArrowRight } from 'lucide-react';
 import { api, type AccountDeviceSession, type NotificationPreferences, type Person, type SubscriptionAccess } from './api';
 
 import {SubscriptionSummary} from './SubscriptionSummary';
@@ -19,6 +19,7 @@ interface Props{
   user:Person;
   onPreferencesSaved:()=>void;
   canManageTheme:boolean;
+  onOpenDeletedGroupHistory:()=>void;
 }
 function errorText(err:unknown) {return err instanceof Error?err.message:'Something went wrong';}
 function deviceName(agent:string){
@@ -28,7 +29,7 @@ function deviceName(agent:string){
 }
 function dateTime(value:string){return new Date(value).toLocaleString();}
 
-export default function SettingsPanel({workspaceId,workspaceName,subscription,user,onPreferencesSaved,canManageTheme}:Props){
+export default function SettingsPanel({workspaceId,workspaceName,subscription,user,onPreferencesSaved,canManageTheme,onOpenDeletedGroupHistory}:Props){
   const [prefs,setPrefs]=useState<NotificationPreferences>(initialPrefs);
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
@@ -166,6 +167,10 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
         {themeError&&<p className="settings-error" role="alert">{themeError}</p>}{themeMessage&&<p className="settings-success" role="status">{themeMessage}</p>}
         <button type="submit" className="primary-button" disabled={themeSaving}>{themeSaving?'Saving…':'Save company colors'}</button>
       </form>
+    </section>}
+    {canManageTheme&&<section className="settings-card">
+      <div className="settings-card-head"><Trash2 size={19}/><div><h2>Deleted group history</h2><p>Review read-only history for groups deleted by employees in this workspace.</p></div></div>
+      <button type="button" className="outline-button" onClick={onOpenDeletedGroupHistory}>Open deleted group history <ArrowRight size={16}/></button>
     </section>}
     {workspaceId&&<section className="settings-card support-settings"><SupportPanel key={workspaceId} provider={false}/></section>}
     <div className="settings-layout">
