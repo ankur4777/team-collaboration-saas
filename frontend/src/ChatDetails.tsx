@@ -62,7 +62,7 @@ export default function ChatDetails({chat,mode,currentUserId,presence={},onClose
             onClick={()=>setContactId(user.id)} aria-label={`View profile for ${user.full_name}`}>
             <span><ChatAvatar person={user}/></span>
             <div><strong>{user.full_name}{user.id===currentUserId?' (You)':''}{user.job_title&&<small className="employee-designation-inline"> · {user.job_title}</small>}</strong><small>{user.email}</small></div>
-            {(user.id===chat.created_by.id||is_workspace_admin)&&<small>{is_workspace_admin?'Workspace admin · Group admin':'Group admin'}</small>}
+            {(user.id===chat.created_by.id||is_workspace_admin)&&<small>Group admin</small>}
             <ChevronRight size={16} aria-hidden="true"/>
           </button>
           {chat.can_manage_group&&user.id!==currentUserId&&!is_workspace_admin&&<button type="button" className="chat-details-drop-member" title={`Remove ${user.full_name} from group`} aria-label={`Remove ${user.full_name} from group`} onClick={()=>onRemoveParticipant(user)}><UserMinus size={15}/></button>}
