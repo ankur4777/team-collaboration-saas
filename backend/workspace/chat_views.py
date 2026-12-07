@@ -85,8 +85,13 @@ def manage_group(request, chat_id):
         raise PermissionDenied('Group membership required')
     if chat.kind != ChatConversation.Kind.GROUP:
         raise ValidationError({'detail': 'Only group chats support participant management'})
-    if chat.created_by_id != request.user.id:
-        raise PermissionDenied('Only the group creator can manage participants')
+    membership = OrganizationMember.objects.filter(
+        organization_id=chat.organization_id, user=request.user,
+    ).first()
+    if chat.created_by_id != request.user.id and not (
+        membership and membership.role == OrganizationMember.Role.ADMIN
+    ):
+        raise PermissionDenied('Only the group admin or workspace admin can manage participants')
     return chat
 
 
@@ -119,6 +124,13 @@ class ChatParticipantDetailView(APIView):
         with transaction.atomic():
             ChatConversation.objects.select_for_update().get(pk=chat.pk)
             participant = get_object_or_404(ChatParticipant, conversation=chat, user_id=user_id)
+            if OrganizationMember.objects.filter(
+                organization_id=chat.organization_id,
+                user_id=user_id,
+                role=OrganizationMember.Role.ADMIN,
+                user__is_active=True,
+            ).exists():
+                raise PermissionDenied('Workspace administrators remain members and group admins.')
             participant.delete()
             transaction.on_commit(lambda: publish_chat_participants(chat.pk))
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -210,6 +222,12 @@ class ChatLeaveView(APIView):
         participant = get_object_or_404(ChatParticipant, conversation=chat, user=request.user)
         if chat.created_by_id == request.user.pk:
             raise ValidationError({'detail': 'Transfer group ownership before leaving'})
+        if OrganizationMember.objects.filter(
+            organization_id=chat.organization_id,
+            user=request.user,
+            role=OrganizationMember.Role.ADMIN,
+        ).exists():
+            raise PermissionDenied('Workspace administrators remain members and group admins.')
         participant.delete()
         transaction.on_commit(lambda: publish_chat_participants(chat.pk))
         transaction.on_commit(lambda: publish_notification_refresh(chat.organization_id, [request.user.pk]))

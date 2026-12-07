@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 23842)
+Total output lines: 2578
+
 import {
   useCallback,
   useEffect,
@@ -755,7 +758,7 @@ export default function ChatPanel({
     const target = departmentTargetGroup;
     if (
       !target ||
-      target.created_by.id !== currentUser.id ||
+      !target.can_manage_group ||
       !emails.length ||
       working
     )
@@ -1304,342 +1307,7 @@ export default function ChatPanel({
           Tasks
         </button>
       </div>
-      {error && (
-        <div className="chat-alert" role="alert">
-          {error}
-          <button
-            type="button"
-            onClick={() => setError("")}
-            aria-label="Dismiss error"
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-      {section === "tasks" ? (
-        <div className="org-chat-tasks">
-          <TasksPanel
-            key={workspaceId || "none"}
-            workspaceId={workspaceId}
-            currentUserId={currentUser.id}
-          />
-        </div>
-      ) : (
-        <div className="private-chat-layout">
-          <aside className="private-chat-list">
-            <div className="chat-messages-pane">
-              <div className="chat-list-controls">
-                <div className="private-chat-list-heading">
-                  <strong>
-                    {showArchived ? "Archived conversations" : "Conversations"}
-                  </strong>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label="Refresh chats"
-                    title="Refresh chats"
-                    onClick={() => void loadThreads()}
-                  >
-                    <RefreshCw size={16} />
-                  </button>
-                </div>
-                <div className="chat-search-field">
-                  <Search size={16} aria-hidden="true" />
-                  <input
-                    className="chat-filter"
-                    aria-label="Search conversations"
-                    placeholder="Search by name"
-                    value={filter}
-                    onChange={(e) => setFilter(e.target.value)}
-                  />
-                  {filter && (
-                    <button
-                      type="button"
-                      className="icon-button"
-                      aria-label="Clear conversation search"
-                      onClick={() => setFilter("")}
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
-                </div>
-                <div
-                  className="org-chat-kind-filter"
-                  role="group"
-                  aria-label="Conversation type"
-                >
-                  {(
-                    [
-                      ["all", "All"],
-                      ["direct", "Chats"],
-                      ["group", "Groups"],
-                      ["department", "Departments"],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <button
-                      type="button"
-                      key={value}
-                      aria-pressed={threadKind === value}
-                      onClick={() => {
-                        if (value === "department") {
-                          if (active?.kind === "group")
-                            setDepartmentTargetGroupId(
-                              active.created_by.id === currentUser.id
-                                ? active.id
-                                : null,
-                            );
-                          setSelected(null);
-                        }
-                        setThreadKind(value);
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="chat-thread-scroll">
-                {threadKind === "department" && !showArchived ? (
-                  <div className="department-browser">
-                    {directoryLoading ? (
-                      <div className="chat-list-empty" role="status">
-                        Loading departments…
-                      </div>
-                    ) : departmentGroups.length === 0 ? (
-                      <div className="chat-list-empty">
-                        <Building2 size={22} />
-                        <strong>No departments yet</strong>
-                        <p>
-                          Create departments and assign employees to see them
-                          here.
-                        </p>
-                      </div>
-                    ) : (
-                      departmentGroups
-                        .filter(
-                          (department) =>
-                            !filter ||
-                            department.name
-                              .toLowerCase()
-                              .includes(filter.toLowerCase()) ||
-                            department.people.some((person) =>
-                              person.user.full_name
-                                .toLowerCase()
-                                .includes(filter.toLowerCase()),
-                            ),
-                        )
-                        .map((department) => (
-                          <section
-                            className="department-browser-section"
-                            key={department.id}
-                          >
-                            <div className="department-browser-heading">
-                              <Building2 size={15} />
-                              <strong>{department.name}</strong>
-                              <span>{department.people.length}</span>
-                            </div>
-                            {department.people
-                              .filter(
-                                (person) =>
-                                  !filter ||
-                                  department.name
-                                    .toLowerCase()
-                                    .includes(filter.toLowerCase()) ||
-                                  person.user.full_name
-                                    .toLowerCase()
-                                    .includes(filter.toLowerCase()),
-                              )
-                              .map((person) => (
-                                <div
-                                  className="department-browser-person-row"
-                                  key={person.user.email}
-                                >
-                                  <button
-                                    type="button"
-                                    draggable
-                                    aria-pressed={departmentGroupMembers.includes(
-                                      person.user.email,
-                                    )}
-                                    className={
-                                      "department-browser-person" +
-                                      (departmentGroupMembers.includes(
-                                        person.user.email,
-                                      )
-                                        ? " selected"
-                                        : "")
-                                    }
-                                    onClick={() =>
-                                      toggleDepartmentGroupMember(
-                                        person.user.email,
-                                      )
-                                    }
-                                    onDragStart={(event) => {
-                                      event.dataTransfer.setData(
-                                        "text/plain",
-                                        person.user.email,
-                                      );
-                                      event.dataTransfer.effectAllowed = "copy";
-                                    }}
-                                    title="Drag into the group area or click to select"
-                                  >
-                                    <span className="department-browser-avatar">
-                                      {initials(person.user.full_name)}
-                                    </span>
-                                    <span className="department-browser-person-copy">
-                                      <span className="department-browser-person-name">
-                                        {person.user.full_name}
-                                      </span>
-                                      <small className="department-browser-person-position">
-                                        {person.job_title ||
-                                          "Designation not set"}
-                                      </small>
-                                    </span>
-                                    <span
-                                      className="department-browser-grip"
-                                      aria-hidden="true"
-                                    >
-                                      ⠿
-                                    </span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="department-browser-chat-button"
-                                    aria-label={
-                                      "Open direct chat with " +
-                                      person.user.full_name
-                                    }
-                                    title={
-                                      "Open direct chat with " +
-                                      person.user.full_name
-                                    }
-                                    onClick={(event) => {
-                                      event.stopPropagation();
-                                      void openEmployeeChat(person.user.email);
-                                    }}
-                                  >
-                                    <MessageCircle size={15} />
-                                  </button>
-                                </div>
-                              ))}
-                            {department.people.length === 0 && (
-                              <p className="group-department-empty">
-                                No employees assigned to this department.
-                              </p>
-                            )}
-                          </section>
-                        ))
-                    )}
-                  </div>
-                ) : (
-                  <>
-                    {visibleThreads.map((thread) => (
-                      <button
-                        type="button"
-                        key={thread.id}
-                        aria-current={
-                          selected === thread.id ? "true" : undefined
-                        }
-                        className={`chat-thread ${selected === thread.id ? "selected" : ""}${thread.unread_count > 0 ? " has-unread" : ""}`}
-                        onClick={() => setSelected(thread.id)}
-                      >
-                        <span
-                          className={`chat-thread-avatar${thread.kind === "group" ? " is-group" : ""}`}
-                        >
-                          {thread.kind === "group" ? (
-                            <Users size={18} />
-                          ) : (
-                            <ChatAvatar
-                              person={contactFor(thread, currentUser.id)}
-                            />
-                          )}
-                        </span>
-                        <span className="chat-thread-details">
-                          <strong>
-                            {titleFor(thread, currentUser.id)}
-                            {thread.kind === "direct" &&
-                              contactFor(thread, currentUser.id)?.job_title && (
-                                <small className="employee-designation-inline">
-                                  {" "}
-                                  ·{" "}
-                                  {
-                                    contactFor(thread, currentUser.id)
-                                      ?.job_title
-                                  }
-                                </small>
-                              )}
-                          </strong>
-                          <small>
-                            {thread.kind === "group"
-                              ? `${thread.participants.length} members`
-                              : presenceLabel(
-                                  presence[
-                                    contactFor(thread, currentUser.id)?.id || ""
-                                  ],
-                                )}
-                          </small>
-                        </span>
-                        <span className="chat-thread-indicators">
-                          {thread.is_pinned && (
-                            <Pin size={13} aria-label="Pinned chat" />
-                          )}
-                          {thread.is_muted && (
-                            <BellOff size={13} aria-label="Muted chat" />
-                          )}
-                          {thread.unread_count > 0 && (
-                            <span
-                              className="chat-unread-badge"
-                              aria-label={`${thread.unread_count} unread messages`}
-                            >
-                              {thread.unread_count > 99
-                                ? "99+"
-                                : thread.unread_count}
-                            </span>
-                          )}
-                        </span>
-                      </button>
-                    ))}
-                    {threadsLoading && threads.length === 0 ? (
-                      <div className="chat-list-empty" role="status">
-                        Loading conversations…
-                      </div>
-                    ) : (
-                      visibleThreads.length === 0 && (
-                        <div className="chat-list-empty">
-                          <MessageCircle size={24} />
-                          <strong>
-                            {filter
-                              ? "No matching conversations"
-                              : showArchived
-                                ? "No archived conversations"
-                                : threadKind === "group"
-                                  ? "No groups yet"
-                                  : "No conversations yet"}
-                          </strong>
-                          <p>
-                            {filter
-                              ? "Try a different name or clear your search."
-                              : showArchived
-                                ? "Conversations you archive will appear here."
-                                : threadKind === "group"
-                                  ? "Project groups you join will appear here."
-                                  : "Start a new chat or find a colleague in Departments."}
-                          </p>
-                        </div>
-                      )
-                    )}
-                  </>
-                )}
-              </div>
-              <button
-                type="button"
-                className="chat-archive-toggle"
-                aria-pressed={showArchived}
-                onClick={() => setShowArchived((value) => !value)}
-              >
-                {showArchived ? <ArrowLeft size={16} /> : <Archive size={16} />}
-                <span>
-                  {showArchived ? "Back to active chats" : "Archived chats"}
-                </span>
+      {e…3842 tokens truncated…pan>
                 <span className="chat-archive-count">
                   {
                     threads.filter((thread) => Boolean(thread.archived_at))
@@ -1735,7 +1403,7 @@ export default function ChatPanel({
                       <Search size={17} />
                     </button>
                     {active.kind === "group" &&
-                      active.created_by.id === currentUser.id && (
+                      active.can_manage_group && (
                         <button
                           type="button"
                           className="conversation-icon-button chat-manage-button"
@@ -1807,7 +1475,7 @@ export default function ChatPanel({
                           onSelect: () => void archiveActiveChat(),
                         },
                         ...(active.kind === "group" &&
-                        active.created_by.id !== currentUser.id
+                        !active.can_manage_group
                           ? [
                               {
                                 label: "Leave group",
@@ -2270,7 +1938,7 @@ export default function ChatPanel({
                           className="department-created-group"
                           onClick={() => {
                             setDepartmentTargetGroupId(
-                              thread.created_by.id === currentUser.id
+                              thread.can_manage_group
                                 ? thread.id
                                 : null,
                             );
@@ -2320,7 +1988,7 @@ export default function ChatPanel({
       )}
       {managingGroup &&
         active?.kind === "group" &&
-        active.created_by.id === currentUser.id && (
+        active.can_manage_group && (
           <div
             className="modal-backdrop"
             onMouseDown={(e) => {
@@ -2379,8 +2047,8 @@ export default function ChatPanel({
                         <small>{p.user.email}</small>
                         <PresenceStatus row={presence[p.user.id]} />
                       </div>
-                      {p.user.id === active.created_by.id ? (
-                        <span className="role-pill">Owner</span>
+                      {p.user.id === active.created_by.id || p.is_workspace_admin ? (
+                        <span className="role-pill">{p.user.id === active.created_by.id ? "Group admin" : "Workspace admin · Group admin"}</span>
                       ) : (
                         <div>
                           <button

@@ -57,15 +57,15 @@ export default function ChatDetails({chat,mode,currentUserId,presence={},onClose
         <h4>{chat.title}</h4>
         <p className="chat-details-hint">{chat.participants.length} participants</p>
         <h5>Participants</h5>
-        {chat.participants.map(({user})=><div className="chat-details-person-row" key={user.id}>
+        {chat.participants.map(({user,is_workspace_admin})=><div className="chat-details-person-row" key={user.id}>
           <button type="button" className="chat-details-person chat-profile-member"
             onClick={()=>setContactId(user.id)} aria-label={`View profile for ${user.full_name}`}>
             <span><ChatAvatar person={user}/></span>
             <div><strong>{user.full_name}{user.id===currentUserId?' (You)':''}{user.job_title&&<small className="employee-designation-inline"> · {user.job_title}</small>}</strong><small>{user.email}</small></div>
-            {user.id===chat.created_by.id&&<small>Group admin</small>}
+            {(user.id===chat.created_by.id||is_workspace_admin)&&<small>{is_workspace_admin?'Workspace admin · Group admin':'Group admin'}</small>}
             <ChevronRight size={16} aria-hidden="true"/>
           </button>
-          {chat.created_by.id===currentUserId&&user.id!==currentUserId&&<button type="button" className="chat-details-drop-member" title={`Remove ${user.full_name} from group`} aria-label={`Remove ${user.full_name} from group`} onClick={()=>onRemoveParticipant(user)}><UserMinus size={15}/></button>}
+          {chat.can_manage_group&&user.id!==currentUserId&&!is_workspace_admin&&<button type="button" className="chat-details-drop-member" title={`Remove ${user.full_name} from group`} aria-label={`Remove ${user.full_name} from group`} onClick={()=>onRemoveParticipant(user)}><UserMinus size={15}/></button>}
         </div>)}
       </>:<p className="chat-details-hint">Contact information is unavailable.</p>)}
       {mode==='search'&&messages.map(row=><button type="button" className="chat-search-result" key={row.id} onClick={()=>{onOpenMessage(row.id);onClose();}}><strong>{row.sender.full_name}{row.sender.job_title&&<small className="employee-designation-inline"> · {row.sender.job_title}</small>}</strong><small>{new Date(row.created_at).toLocaleString()}</small><p>{row.body||row.attachment?.name}</p>{row.attachment&&<span><FileText size={13}/> {row.attachment.name}</span>}</button>)}

@@ -46,11 +46,12 @@ export interface ChannelMessageCursor { before:string; before_id:string }
 export interface ChannelMessagePage { items:Message[]; has_more:boolean; next_cursor:ChannelMessageCursor|null }
 export interface ChatThread {
   can_delete?:boolean;
+  can_manage_group?:boolean;
   is_muted?:boolean;is_pinned?:boolean;
   archived_at?: string|null;
   id: string; kind: 'direct'|'group'; title: string;
   created_at: string; updated_at: string; created_by: Person; unread_count: number;
-  participants: Array<{user: Person; joined_at: string; last_read_at: string|null}>;
+  participants: Array<{user: Person; joined_at: string; last_read_at: string|null; is_workspace_admin?:boolean}>;
 }
 export interface ReactionSummary {emoji:string; count:number; user_ids:string[]}
 export type ChatMessage = Message & { edited_at: string|null; deleted_at: string|null; reactions:ReactionSummary[] };

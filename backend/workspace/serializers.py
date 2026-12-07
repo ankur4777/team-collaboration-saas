@@ -64,6 +64,7 @@ class MessageSerializer(serializers.ModelSerializer):
 
 class ChatParticipantSerializer(serializers.ModelSerializer):
     user = serializers.SerializerMethodField()
+    is_workspace_admin = serializers.SerializerMethodField()
 
     def get_user(self, participant):
         user = participant.user
@@ -75,9 +76,16 @@ class ChatParticipantSerializer(serializers.ModelSerializer):
         )
         return data
 
+    def get_is_workspace_admin(self, participant):
+        return OrganizationMember.objects.filter(
+            organization_id=participant.conversation.organization_id,
+            user_id=participant.user_id,
+            role=OrganizationMember.Role.ADMIN,
+        ).exists()
+
     class Meta:
         model = ChatParticipant
-        fields = ('user', 'joined_at', 'last_read_at')
+        fields = ('user', 'joined_at', 'last_read_at', 'is_workspace_admin')
 
 
 class ChatConversationSerializer(serializers.ModelSerializer):
@@ -88,18 +96,32 @@ class ChatConversationSerializer(serializers.ModelSerializer):
     is_muted = serializers.SerializerMethodField()
     is_pinned = serializers.SerializerMethodField()
     can_delete = serializers.SerializerMethodField()
+    can_manage_group = serializers.SerializerMethodField()
 
-    def get_can_delete(self, obj):
-        from .directory import can_delete_group
+    def get_membership(self, obj):
         request = self.context.get('request')
-        if not request or obj.kind != 'group':
-            return False
+        if not request or not request.user.is_authenticated:
+            return None
         cache = self.context.setdefault('_management_memberships', {})
         key = (obj.organization_id, request.user.pk)
         if key not in cache:
-            cache[key] = OrganizationMember.objects.filter(organization_id=obj.organization_id, user=request.user).first()
-        member = cache[key]
+            cache[key] = OrganizationMember.objects.filter(
+                organization_id=obj.organization_id, user=request.user,
+            ).first()
+        return cache[key]
+
+    def get_can_delete(self, obj):
+        from .directory import can_delete_group
+        member = self.get_membership(obj)
         return bool(member and can_delete_group(member, obj))
+
+    def get_can_manage_group(self, obj):
+        if obj.kind != 'group':
+            return False
+        member = self.get_membership(obj)
+        return bool(member and (
+            member.role == OrganizationMember.Role.ADMIN or obj.created_by_id == member.user_id
+        ))
 
     def get_preference(self, obj, field):
         request = self.context.get('request')
@@ -123,7 +145,7 @@ class ChatConversationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ChatConversation
-        fields = ('id', 'kind', 'title', 'created_at', 'updated_at', 'created_by', 'participants', 'unread_count', 'archived_at', 'is_muted', 'is_pinned', 'can_delete')
+        fields = ('id', 'kind', 'title', 'created_at', 'updated_at', 'created_by', 'participants', 'unread_count', 'archived_at', 'is_muted', 'is_pinned', 'can_delete', 'can_manage_group')
 
     def get_unread_count(self, obj):
         request = self.context.get('request')

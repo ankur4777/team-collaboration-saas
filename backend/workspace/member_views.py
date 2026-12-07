@@ -101,6 +101,22 @@ class OrganizationMemberDetailView(APIView):
                 changed_member_fields.append('suspension_reason')
             if changed_member_fields:
                 target.save(update_fields=list(dict.fromkeys(changed_member_fields)))
+                if 'role' in data and target.role == OrganizationMember.Role.ADMIN:
+                    group_ids = list(ChatConversation.objects.filter(
+                        organization_id=pk, kind=ChatConversation.Kind.GROUP,
+                    ).values_list('id', flat=True))
+                    existing_group_ids = set(ChatParticipant.objects.filter(
+                        conversation_id__in=group_ids, user_id=target.user_id,
+                    ).values_list('conversation_id', flat=True))
+                    new_group_ids = [group_id for group_id in group_ids if group_id not in existing_group_ids]
+                    ChatParticipant.objects.bulk_create(
+                        [ChatParticipant(conversation_id=group_id, user_id=target.user_id)
+                         for group_id in new_group_ids],
+                        ignore_conflicts=True,
+                        batch_size=500,
+                    )
+                    for group_id in new_group_ids:
+                        transaction.on_commit(lambda group_id=group_id: publish_chat_participants(group_id))
         return Response(OrganizationMemberSerializer(target, context={'can_manage': True}).data)
 
     def delete(self, request, pk, member_id):
