@@ -729,10 +729,14 @@ export default function ChatPanel({
     const generatedTitle =
       `${draggedMember?.user.full_name || "Department"} Group`.slice(0, 100);
     const title = departmentGroupTitle.trim() || generatedTitle;
+    const currentMembership = members.find((member) => member.user.id === currentUser.id);
+    const assignedGroupAdminId = currentMembership?.role === "admin"
+      ? draggedMember?.user.id
+      : undefined;
     setWorking(true);
     setError("");
     try {
-      const thread = await api.startGroupChat(title, emails);
+      const thread = await api.startGroupChat(title, emails, assignedGroupAdminId);
       setDepartmentGroupTitle("");
       setDepartmentGroupMembers([]);
       setDepartmentTargetGroupId(thread.id);

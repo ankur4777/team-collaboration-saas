@@ -284,6 +284,22 @@ class ChatsView(APIView):
             from .directory import is_senior
             if not is_senior(membership):
                 raise PermissionDenied('Only employees with the Senior role, owners, and admins can create project groups.')
+            group_admin_membership = membership
+            requested_admin_id = request.data.get('group_admin_id')
+            if requested_admin_id is not None:
+                if membership.role != OrganizationMember.Role.ADMIN:
+                    raise PermissionDenied('Only workspace admins can assign a group admin when creating a group.')
+                try:
+                    requested_admin_id = UUID(str(requested_admin_id))
+                except (TypeError, ValueError):
+                    raise ValidationError({'group_admin_id': 'Choose a valid workspace employee.'})
+                group_admin_membership = OrganizationMember.objects.filter(
+                    organization_id=membership.organization_id,
+                    user_id=requested_admin_id,
+                    user__is_active=True,
+                ).filter(Q(suspended_until__isnull=True) | Q(suspended_until__lte=timezone.now())).first()
+                if not group_admin_membership:
+                    raise ValidationError({'group_admin_id': 'Choose an active employee in this workspace.'})
             title = str(request.data.get('title', '')).strip()
             emails = request.data.get('emails')
             if len(title) < 2 or len(title) > 100:
@@ -310,7 +326,7 @@ class ChatsView(APIView):
                     organization=membership.organization,
                     kind=ChatConversation.Kind.GROUP,
                     title=title,
-                    created_by=request.user,
+                    created_by=group_admin_membership.user,
                 )
                 # Workspace administrators are automatic participants in every
                 # group; the employee who created it remains the group admin.
@@ -321,7 +337,7 @@ class ChatsView(APIView):
                 ).filter(Q(suspended_until__isnull=True) | Q(suspended_until__lte=timezone.now()))\
                     .values_list('user_id', flat=True)
                 participant_ids = list(dict.fromkeys(
-                    [request.user.pk] + [m.user_id for m in members] + list(admin_ids)
+                    [request.user.pk, group_admin_membership.user_id] + [m.user_id for m in members] + list(admin_ids)
                 ))
                 ChatParticipant.objects.bulk_create(
                     [ChatParticipant(conversation=chat, user_id=user_id) for user_id in participant_ids]

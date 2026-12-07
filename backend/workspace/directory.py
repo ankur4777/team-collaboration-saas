@@ -18,7 +18,7 @@ def is_senior(member):
 
 
 def can_delete_group(member, chat):
-    return chat.kind == 'group' and (is_manager(member) or (member.is_senior and chat.created_by_id == member.user_id))
+    return chat.kind == 'group' and (is_manager(member) or chat.created_by_id == member.user_id)
 
 
 def uuid_value(value, field):
