@@ -140,7 +140,7 @@ class WorkspaceReportsView(APIView):
             dept_name=department_map.get(user_id,'Unassigned')
             employee_activity.append({
                 'user_id':str(user_id),'name':row.user.full_name,'email':row.user.email,
-                'job_title':row.job_title or row.user.job_title or '','department':dept_name,
+                'job_title':row.job_title or '','department':dept_name,
                 'last_active_at':as_iso(row.last_seen_at),'messages_sent':sent,'files_shared':shared,
                 'tasks_assigned':task_counts.get('assigned',0),'tasks_completed':task_counts.get('completed',0),
                 'tasks_in_progress':task_counts.get('in_progress',0),'tasks_overdue':task_counts.get('overdue',0),
