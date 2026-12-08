@@ -65,7 +65,7 @@ export default function PlatformReportsHome({onNavigate}:{onNavigate:(section:Re
     {title:'Usage analytics',description:'Open detailed workspace usage and account activity.',icon:Activity,destination:'usage' as const},
     {title:'Revenue & subscriptions',description:'Explore billing, renewal, and revenue details.',icon:Wallet,destination:'revenue' as const},
     {title:'Support report',description:'Review ticket status, workspace volume, and first response times.',icon:ClipboardList,destination:'support' as const},
-    {title:'Security & audit',description:'Inspect sign-in activity and administrative changes.',icon:ShieldCheck,destination:'audit' as const},
+    {title:'Security & audit',description:'Review workspace administrator actions, sign-ins, and provider changes.',icon:ShieldCheck,destination:'audit' as const},
   ];
   return <div className="pa-reports-home">
     <div className="pa-heading"><div><span className="pa-eyebrow">CROSS-WORKSPACE INSIGHTS</span><h1>Platform reports</h1><p>Usage, employee activity, subscriptions, revenue, support, and audit data.</p></div>
