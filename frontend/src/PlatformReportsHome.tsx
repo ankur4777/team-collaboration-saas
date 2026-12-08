@@ -23,7 +23,7 @@ export default function PlatformReportsHome({onNavigate}:{onNavigate:(section:Re
     let active=true;
     if(start>end){setError('Start date must be on or before end date.');setLoading(false);return()=>{active=false;};}
     setLoading(true);setError('');setOverview(null);setReport(null);setRevenue(null);
-    Promise.allSettled([api.platformOverview(),api.platformWorkspaceReports(start,end),api.revenueReport(start,end)])
+    Promise.allSettled([api.platformOverview(),api.platformWorkspaceReports(start,end),api.revenueReport(start,end)] as const)
       .then(results=>{
         if(!active)return;
         const errors:string[]=[];
