@@ -2,7 +2,8 @@
 from datetime import datetime, time, timedelta
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F, Min, Q, Sum
+from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F, FloatField, Min, Q, Sum
+from django.db.models.functions import Cast
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -120,7 +121,8 @@ class PlatformWorkspaceReportsView(PlatformView):
                 F('first_provider_reply')-F('created_at'),output_field=DurationField(),
             ),
         ).filter(first_provider_reply__isnull=False).order_by().values('organization_id').annotate(
-            average=Avg('response_duration'),responded=Count('pk'),
+            average_microseconds=Cast(Avg('response_duration'), output_field=FloatField()),
+            responded=Count('pk'),
         )
         put(replies,'response')
 
@@ -150,7 +152,6 @@ class PlatformWorkspaceReportsView(PlatformView):
             except ObjectDoesNotExist:
                 plan='Unassigned'
                 license_status='unassigned'
-            average=response.get('average')
             rows.append({
                 'id':str(org.pk),'name':org.name,'created_at':org.created_at.isoformat(),
                 'plan':plan,'license_status':license_status,
@@ -177,7 +178,7 @@ class PlatformWorkspaceReportsView(PlatformView):
                 'tickets':tickets.get('total',0),'tickets_open':tickets.get('open',0),
                 'tickets_in_progress':tickets.get('in_progress',0),'tickets_resolved':tickets.get('resolved',0),
                 'tickets_closed':tickets.get('closed',0),
-                'average_first_response_minutes':round(average.total_seconds()/60,1) if average is not None else None,
+                'average_first_response_minutes':round(response.get('average_microseconds')/60_000_000,1) if response.get('average_microseconds') is not None else None,
                 'responded_tickets':response.get('responded',0),
             })
 
