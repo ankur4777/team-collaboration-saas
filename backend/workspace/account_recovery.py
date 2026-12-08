@@ -11,6 +11,8 @@ Security properties:
 """
 import hashlib
 import logging
+import secrets
+from datetime import timedelta
 from urllib.parse import quote
 
 from django.conf import settings
@@ -32,6 +34,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 
 from .auth_views import bad, json_body
+from .models import PendingPasswordChange
 
 
 logger = logging.getLogger(__name__)
@@ -197,4 +200,87 @@ def password_reset_confirm(request):
             revoke_every_session_for_user(user)
     except (ValueError, TypeError, UnicodeDecodeError, OverflowError):
         return bad('Invalid or expired password reset link')
+    return JsonResponse({'detail': 'Password updated. Sign in using your new password.'})
+
+
+PASSWORD_CHANGE_TTL = 60 * 60
+
+
+@require_http_methods(['POST'])
+@csrf_protect
+def profile_password_change_request(request):
+    if not request.user.is_authenticated:
+        return bad('Authentication required', 401)
+    data = json_body(request)
+    password = data.get('new_password')
+    confirmation = data.get('confirm_password')
+    if not isinstance(password, str) or not isinstance(confirmation, str):
+        return bad('Enter and confirm your new password')
+    if password != confirmation:
+        return bad('Passwords do not match')
+    if not request.user.email:
+        return bad('Add an email address before changing your password')
+    try:
+        validate_password(password, user=request.user)
+    except PasswordValidationError as exc:
+        return bad(' '.join(exc.messages))
+    if not attempt_allowed(request, 'profile-password-change', str(request.user.pk), 3, 900):
+        return bad('Too many requests. Try again later.', 429)
+
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    pending_user = User()
+    pending_user.set_password(password)
+    expires_at = timezone.now() + timedelta(seconds=PASSWORD_CHANGE_TTL)
+    PendingPasswordChange.objects.filter(user=request.user).delete()
+    pending = PendingPasswordChange.objects.create(
+        user=request.user,
+        token_hash=token_hash,
+        password_hash=pending_user.password,
+        expires_at=expires_at,
+    )
+    url = f'{settings.FRONTEND_ORIGIN}/confirm-password-change?token={quote(token, safe="")}'
+    try:
+        sent = send_mail(
+            subject='Confirm your TeamWorkspace password change',
+            message=(
+                'A password change was requested for your TeamWorkspace account.\n\n'
+                f'Confirm this change within 1 hour:\n{url}\n\n'
+                'Your password will not change until you confirm. If you did not request this, ignore this email.'
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[request.user.email],
+            fail_silently=False,
+        )
+        if sent != 1:
+            raise RuntimeError('Password confirmation email was not accepted by the mail backend')
+    except Exception:
+        pending.delete()
+        logger.exception('Could not send a TeamWorkspace password-change confirmation')
+        return bad('Could not send the confirmation email. Check email settings and try again.', 503)
+    return JsonResponse({'detail': 'Check your email for a link to confirm the password change.'})
+
+
+@require_http_methods(['POST'])
+@csrf_protect
+def profile_password_change_confirm(request):
+    data = json_body(request)
+    token = data.get('token')
+    if not isinstance(token, str) or not 20 <= len(token) <= 200:
+        return bad('Invalid or expired password-change link')
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    with transaction.atomic():
+        pending = PendingPasswordChange.objects.select_for_update().filter(
+            token_hash=token_hash,
+            expires_at__gt=timezone.now(),
+            user__is_active=True,
+        ).select_related('user').first()
+        if pending is None:
+            return bad('Invalid or expired password-change link')
+        user = User.objects.select_for_update().get(pk=pending.user_id)
+        user.password = pending.password_hash
+        user.save(update_fields=['password'])
+        PendingPasswordChange.objects.filter(user=user).delete()
+        from .device_sessions import revoke_every_session_for_user
+        revoke_every_session_for_user(user)
     return JsonResponse({'detail': 'Password updated. Sign in using your new password.'})
