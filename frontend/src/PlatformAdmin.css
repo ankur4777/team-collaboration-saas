@@ -145,3 +145,24 @@
   .dg-detail{min-width:0;padding:15px}
   .dg-detail>header{flex-direction:column}
 }
+
+/* Match deleted-history typography to the workspace's Inter UI system. */
+.deleted-groups-page,
+.pa-deleted-groups {
+  font-family: "Inter Variable", Inter, sans-serif;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+.deleted-groups-page :is(button,input,select),
+.pa-deleted-groups :is(button,input,select) {
+  font-family: inherit;
+}
+.deleted-groups-page :is(h1,h2,h3),
+.pa-deleted-groups :is(h1,h2,h3) {
+  font-family: "Inter Variable", Inter, sans-serif;
+  letter-spacing: -0.05em;
+}
+.deleted-groups-page .dg-heading h1,
+.pa-deleted-groups .dg-heading h1 {
+  font-size: 24px;
+}
