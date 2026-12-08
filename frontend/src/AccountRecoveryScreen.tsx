@@ -51,7 +51,9 @@ export default function AccountRecoveryScreen({mode}:Props) {
     ? 'Enter your account email and we will send a secure reset link if an account exists.'
     :mode==='reset'
     ? 'Choose a strong password to secure your TeamWorkspace account.'
-    :mode==='password-change'\n    ? 'Confirm the password change requested from your profile. This link expires in one hour.'\n    :'Confirm the email address you used for your TeamWorkspace account.';
+    :mode==='password-change'
+    ? 'Confirm the password change requested from your profile. This link expires in one hour.'
+    :'Confirm the email address you used for your TeamWorkspace account.';
   return <main className="recovery-layout">
     <div className="recovery-card">
       <Brand/>
@@ -65,7 +67,8 @@ export default function AccountRecoveryScreen({mode}:Props) {
         {mode==='forgot'&&<small>Check your inbox and spam folder. In local development, email links appear in the Django API container logs.</small>}
         <a className="primary-button wide" href="/">Return to sign in <ArrowRight size={16}/></a>
       </div> : <form onSubmit={submit} className="recovery-form">
-        {mode==='password-change'&&<small>If you did not request this change, close this page. Your current password stays active until you confirm.</small>}\n        {mode==='forgot'&&<label>Work email
+        {mode==='password-change'&&<small>If you did not request this change, close this page. Your current password stays active until you confirm.</small>}
+        {mode==='forgot'&&<label>Work email
           <input type="email" required autoComplete="email" maxLength={254} placeholder="you@company.com"
             value={email} onChange={e=>setEmail(e.target.value)}/>
         </label>}
