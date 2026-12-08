@@ -15,7 +15,8 @@ export function ProfilePhotoViewer({source,onClose}:{source:string;onClose:()=>v
 
 function ProfileEditor({user,onSaved,onClose}:{user:Person;onSaved:(person:Person)=>void;onClose:()=>void}){
   const [name,setName]=useState(user.full_name),[photo,setPhoto]=useState<File|null>(null);
-  const [remove,setRemove]=useState(false),[preview,setPreview]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const [remove,setRemove]=useState(false),[preview,setPreview]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
+  const [newPassword,setNewPassword]=useState(''),[confirmPassword,setConfirmPassword]=useState('');
   const [viewingPhoto,setViewingPhoto]=useState(false);
   const fileInput=useRef<HTMLInputElement>(null),fileId=useId();
   useEffect(()=>{
@@ -27,9 +28,12 @@ function ProfileEditor({user,onSaved,onClose}:{user:Person;onSaved:(person:Perso
   async function save(event:FormEvent){
     event.preventDefault();if(busy)return;
     if(!name.trim()){setError('Enter your display name.');return;}
-    setBusy(true);setError('');
-    try{const person=await api.updateProfile(name.trim(),photo,remove);onSaved(person);onClose();}
-    catch(reason){setError(reason instanceof Error?reason.message:'Your profile could not be saved.');setBusy(false);}
+    if(Boolean(newPassword)!==Boolean(confirmPassword)){setError('Enter and confirm your new password.');return;}
+    if(newPassword&&newPassword!==confirmPassword){setError('Passwords do not match.');return;}
+    if(newPassword&&newPassword.length<10){setError('Use a password of at least 10 characters.');return;}
+    setBusy(true);setError('');setNotice('');
+    try{const person=await api.updateProfile(name.trim(),photo,remove);onSaved(person);if(newPassword){const result=await api.requestProfilePasswordChange(newPassword,confirmPassword);setNotice(result.detail);setNewPassword('');setConfirmPassword('');}else onClose();}
+    catch(reason){setError(reason instanceof Error?reason.message:'Your profile could not be saved.');}finally{setBusy(false);}
   }
   return <><WorkspaceDialog title="Edit profile" onClose={onClose} busy={busy}>
     <form className="profile-editor org-work-form" onSubmit={save}>
@@ -48,8 +52,11 @@ function ProfileEditor({user,onSaved,onClose}:{user:Person;onSaved:(person:Perso
       </div>
       <label>Display name<input autoFocus value={name} onChange={event=>setName(event.target.value)} maxLength={150} required disabled={busy} autoComplete="name"/></label>
       <label>Email<input type="email" value={user.email} readOnly/></label>
+      <label>New password <span className="profile-password-note">(optional)</span><input type="password" value={newPassword} onChange={event=>setNewPassword(event.target.value)} minLength={10} autoComplete="new-password" placeholder="At least 10 characters" disabled={busy}/></label>
+      <label>Confirm password<input type="password" value={confirmPassword} onChange={event=>setConfirmPassword(event.target.value)} minLength={10} autoComplete="new-password" placeholder="Re-enter new password" disabled={busy}/></label>
+      {notice&&<p className="profile-save-notice" role="status">{notice}</p>}
       {error&&<p className="error-banner" role="alert">{error}</p>}
-      <div className="org-work-actions"><button type="button" className="outline-button" disabled={busy} onClick={onClose}>Cancel</button><button className="primary-button" disabled={busy||!name.trim()} type="submit">{busy?'Saving…':'Save changes'}</button></div>
+      <div className="org-work-actions"><button type="button" className="outline-button" disabled={busy} onClick={onClose}>Cancel</button><button className="primary-button" disabled={busy||!name.trim()} type="submit">{busy?'Saving…':newPassword?'Save and email confirmation':'Save changes'}</button></div>
     </form>
   </WorkspaceDialog>{viewingPhoto&&source&&<ProfilePhotoViewer source={source} onClose={()=>setViewingPhoto(false)}/>}</>;
 }
