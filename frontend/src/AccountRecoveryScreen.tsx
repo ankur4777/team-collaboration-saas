@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, CheckCircle, KeyRound, MailCheck } from 'lucide-
 import { api } from './api';
 import Brand from './Brand';
 
-type Mode = 'forgot' | 'reset' | 'verify';
+type Mode = 'forgot' | 'reset' | 'verify' | 'password-change';
 interface Props { mode: Mode }
 function errorText(e:unknown) { return e instanceof Error ? e.message : 'Request failed'; }
 
@@ -33,6 +33,10 @@ export default function AccountRecoveryScreen({mode}:Props) {
         const result=await api.confirmPasswordReset(uid,token,password);
         setSuccess(result.detail);
         setPassword('');setConfirm('');
+      }else if(mode==='password-change'){
+        if(!token)throw new Error('This password-change link is incomplete.');
+        const result=await api.confirmProfilePasswordChange(token);
+        setSuccess(result.detail);
       }else{
         if(!token)throw new Error('This verification link is incomplete.');
         const result=await api.verifyEmail(token);
@@ -42,12 +46,12 @@ export default function AccountRecoveryScreen({mode}:Props) {
     finally{setBusy(false);}
   }
 
-  const title=mode==='forgot'?'Reset your password':mode==='reset'?'Choose a new password':'Verify your email';
+  const title=mode==='forgot'?'Reset your password':mode==='reset'?'Choose a new password':mode==='password-change'?'Confirm password change':'Verify your email';
   const description=mode==='forgot'
     ? 'Enter your account email and we will send a secure reset link if an account exists.'
     :mode==='reset'
     ? 'Choose a strong password to secure your TeamWorkspace account.'
-    :'Confirm the email address you used for your TeamWorkspace account.';
+    :mode==='password-change'\n    ? 'Confirm the password change requested from your profile. This link expires in one hour.'\n    :'Confirm the email address you used for your TeamWorkspace account.';
   return <main className="recovery-layout">
     <div className="recovery-card">
       <Brand/>
@@ -61,7 +65,7 @@ export default function AccountRecoveryScreen({mode}:Props) {
         {mode==='forgot'&&<small>Check your inbox and spam folder. In local development, email links appear in the Django API container logs.</small>}
         <a className="primary-button wide" href="/">Return to sign in <ArrowRight size={16}/></a>
       </div> : <form onSubmit={submit} className="recovery-form">
-        {mode==='forgot'&&<label>Work email
+        {mode==='password-change'&&<small>If you did not request this change, close this page. Your current password stays active until you confirm.</small>}\n        {mode==='forgot'&&<label>Work email
           <input type="email" required autoComplete="email" maxLength={254} placeholder="you@company.com"
             value={email} onChange={e=>setEmail(e.target.value)}/>
         </label>}
@@ -76,7 +80,7 @@ export default function AccountRecoveryScreen({mode}:Props) {
           </label>
         </>}
         <button type="submit" className="primary-button wide" disabled={busy || (mode!=='forgot'&&!token)}>
-          {busy?'Processing…':mode==='forgot'?'Send reset link':mode==='reset'?'Reset password':'Verify email'} <ArrowRight size={16}/>
+          {busy?'Processing…':mode==='forgot'?'Send reset link':mode==='reset'?'Reset password':mode==='password-change'?'Confirm password change':'Verify email'} <ArrowRight size={16}/>
         </button>
       </form>}
       {!success&&<a className="recovery-back" href="/"><ArrowLeft size={16}/> Back to sign in</a>}
