@@ -22,10 +22,20 @@ export default function PlatformReportsHome({onNavigate}:{onNavigate:(section:Re
   useEffect(()=>{
     let active=true;
     if(start>end){setError('Start date must be on or before end date.');setLoading(false);return()=>{active=false;};}
-    setLoading(true);setError('');
-    Promise.all([api.platformOverview(),api.platformWorkspaceReports(start,end),api.revenueReport(start,end)])
-      .then(([summary,usage,financials])=>{if(active){setOverview(summary);setReport(usage);setRevenue(financials);}})
-      .catch(reason=>{if(active)setError(errorText(reason));})
+    setLoading(true);setError('');setOverview(null);setReport(null);setRevenue(null);
+    Promise.allSettled([api.platformOverview(),api.platformWorkspaceReports(start,end),api.revenueReport(start,end)])
+      .then(results=>{
+        if(!active)return;
+        const errors:string[]=[];
+        const [summary,usage,financials]=results;
+        if(summary.status==='fulfilled')setOverview(summary.value);
+        else errors.push('Workspace summary: '+errorText(summary.reason));
+        if(usage.status==='fulfilled')setReport(usage.value);
+        else errors.push('Workspace usage report: '+errorText(usage.reason));
+        if(financials.status==='fulfilled')setRevenue(financials.value);
+        else errors.push('Revenue report: '+errorText(financials.reason));
+        setError(errors.join(' · '));
+      })
       .finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
   },[start,end,version]);
