@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {ArrowLeft,Clock3,MessageCircle,Search,ShieldAlert,Trash2,Users} from 'lucide-react';
+import {ArrowLeft,Clock3,Download,MessageCircle,Search,ShieldAlert,Trash2,Users} from 'lucide-react';
 import {api,type DeletedGroupRecord} from './api';
 
 type Filter='all'|'direct'|'group';
@@ -11,6 +11,8 @@ export default function DeletedGroupsPanel({platform=false,onBack}:{platform?:bo
   const [error,setError]=useState('');
   const [query,setQuery]=useState('');
   const [filter,setFilter]=useState<Filter>('all');
+  const [actionError,setActionError]=useState('');
+  const [working,setWorking]=useState(false);
 
   useEffect(()=>{
     let active=true;
@@ -35,7 +37,60 @@ export default function DeletedGroupsPanel({platform=false,onBack}:{platform?:bo
   });
   const record=visibleItems.find(row=>row.id===selected)||visibleItems[0]||null;
   const roleLabel=(role:string)=>role==='admin'?'Workspace admin':'Employee';
+
   const dateLabel=(value:string)=>new Date(value).toLocaleString();
+  const downloadTranscript=()=>{
+    if(!record)return;
+    const lines=[
+      record.group_title||'Untitled conversation',
+      record.kind==='direct'?'Direct chat':'Group',
+      `Workspace: ${record.workspace}`,
+      `Deleted: ${dateLabel(record.deleted_at)}`,
+      `Deleted by: ${record.deleted_by} (${roleLabel(record.deleted_by_role)}) <${record.deleted_by_email}>`,
+      '',
+      `Participants (${record.participants.length})`,
+      ...record.participants.map(person=>`- ${person.name} <${person.email}>`),
+      '',
+      `Messages (${record.messages.length})`,
+      ...record.messages.flatMap(message=>[
+        `[${dateLabel(message.created_at)}] ${message.sender} <${message.sender_email}>`,
+        message.deleted_at?'[Message deleted]':(message.body||'[Attachment]'),
+        ...(message.attachment?[`Attachment: ${message.attachment.name} (${message.attachment.content_type}, ${message.attachment.size} bytes)`]:[]),
+        '',
+      ]),
+    ];
+    const blob=new Blob([lines.join('\\n')],{type:'text/plain;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement('a');
+    const safeName=(record.group_title||'conversation').replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'').slice(0,70)||'conversation';
+    link.href=url;
+    link.download=`${safeName}-transcript.txt`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+  };
+  const deleteHistory=async()=>{
+    if(!record||working)return;
+    const message=platform
+      ? 'Permanently delete this saved conversation history? This cannot be undone.'
+      : 'Remove this record from workspace history? The Super Admin will retain it in platform history.';
+    if(!window.confirm(message))return;
+    setWorking(true);
+    setActionError('');
+    try{
+      if(platform)await api.deletePlatformDeletedGroup(record.id);
+      else await api.deleteDeletedGroup(record.id);
+      const nextItems=items.filter(item=>item.id!==record.id);
+      setItems(nextItems);
+      setSelected(nextItems[0]?.id||null);
+    }catch(reason){
+      setActionError(reason instanceof Error?reason.message:'Could not delete this history record');
+    }finally{
+      setWorking(false);
+    }
+  };
+
 
   return <section className={platform?'pa-deleted-groups':'deleted-groups-page'}>
     <div className="dg-heading">
@@ -98,8 +153,14 @@ export default function DeletedGroupsPanel({platform=false,onBack}:{platform?:bo
                       <p className="dg-deleted-by">By <strong>{record.deleted_by}</strong> · {roleLabel(record.deleted_by_role)} · {record.deleted_by_email}</p>
                       {platform&&<p className="dg-workspace-name">Workspace: <strong>{record.workspace}</strong></p>}
                     </div>
-                    <span className="dg-readonly">Read only</span>
+                    <div className="dg-detail-actions">
+                      <span className="dg-readonly">Read only</span>
+                      <button type="button" className="dg-download-button" onClick={downloadTranscript}><Download size={15}/> Download chat</button>
+                      <button type="button" className="dg-delete-button" disabled={working} onClick={deleteHistory}><Trash2 size={15}/>{working?'Deleting…':platform?'Delete permanently':'Remove history'}</button>
+                    </div>
                   </header>
+
+                  {actionError&&<p className="dg-error" role="alert">{actionError}</p>}
 
                   <section>
                     <h3><Users size={16}/> Participants <span>{record.participants.length}</span></h3>
