@@ -167,12 +167,12 @@
   font-size: 24px;
 }
 
-/* Record actions for deleted chat and group transcripts */
-.dg-detail-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
-.dg-detail-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:8px 11px;border:1px solid #e3e8ef;border-radius:9px;background:#fff;color:#42546a;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
-.dg-detail-actions .dg-download-button:hover{border-color:#cbd5e1;background:#f8fafc}
-.dg-detail-actions .dg-delete-button{border-color:#f1c8c5;color:#b43832}
-.dg-detail-actions .dg-delete-button:hover{background:#fff3f1;border-color:#e9a9a4}
-.dg-detail-actions button:disabled{opacity:.6;cursor:wait}
+/* Compact icon-only actions for archived conversation records */
+.dg-detail-actions{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}
+.dg-detail-actions .dg-icon-action{display:inline-grid;place-items:center;width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:8px;background:transparent;color:#61738a;cursor:pointer}
+.dg-detail-actions .dg-icon-action:hover{background:#f3f5f8;color:#263c55}
+.dg-detail-actions .dg-icon-action.danger{color:#c34b45}
+.dg-detail-actions .dg-icon-action.danger:hover{background:#fff0ee;color:#a52a34}
+.dg-detail-actions .dg-icon-action:disabled{opacity:.55;cursor:wait}
 .dg-detail .dg-error{margin:12px 0;padding:9px 11px;border:1px solid #f1c8c5;border-radius:8px;background:#fff3f1;color:#a52a34;font-size:12px}
 @media(max-width:760px){.dg-detail-actions{justify-content:flex-start;width:100%}.dg-detail-actions .dg-readonly{margin-right:auto}}

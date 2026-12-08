@@ -39,36 +39,119 @@ export default function DeletedGroupsPanel({platform=false,onBack}:{platform?:bo
   const roleLabel=(role:string)=>role==='admin'?'Workspace admin':'Employee';
 
   const dateLabel=(value:string)=>new Date(value).toLocaleString();
+
   const downloadTranscript=()=>{
     if(!record)return;
-    const lines=[
-      record.group_title||'Untitled conversation',
-      record.kind==='direct'?'Direct chat':'Group',
-      `Workspace: ${record.workspace}`,
-      `Deleted: ${dateLabel(record.deleted_at)}`,
-      `Deleted by: ${record.deleted_by} (${roleLabel(record.deleted_by_role)}) <${record.deleted_by_email}>`,
-      '',
-      `Participants (${record.participants.length})`,
-      ...record.participants.map(person=>`- ${person.name} <${person.email}>`),
-      '',
-      `Messages (${record.messages.length})`,
-      ...record.messages.flatMap(message=>[
-        `[${dateLabel(message.created_at)}] ${message.sender} <${message.sender_email}>`,
-        message.deleted_at?'[Message deleted]':(message.body||'[Attachment]'),
-        ...(message.attachment?[`Attachment: ${message.attachment.name} (${message.attachment.content_type}, ${message.attachment.size} bytes)`]:[]),
-        '',
-      ]),
-    ];
-    const blob=new Blob([lines.join('\\n')],{type:'text/plain;charset=utf-8'});
-    const url=URL.createObjectURL(blob);
-    const link=document.createElement('a');
-    const safeName=(record.group_title||'conversation').replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'').slice(0,70)||'conversation';
-    link.href=url;
-    link.download=`${safeName}-transcript.txt`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+    void (async()=>{
+      try{
+        await document.fonts?.ready;
+        const scale=2,pageWidth=816,pageHeight=1056,margin=54;
+        const canvas=document.createElement('canvas');
+        canvas.width=pageWidth*scale;
+        canvas.height=pageHeight*scale;
+        const ctx=canvas.getContext('2d');
+        if(!ctx)throw new Error('PDF export is not supported in this browser');
+        ctx.scale(scale,scale);
+        const pages:Uint8Array[]=[];
+        let y=margin;
+        const startPage=(first:boolean)=>{
+          ctx.fillStyle='#ffffff';ctx.fillRect(0,0,pageWidth,pageHeight);
+          if(!first){
+            ctx.fillStyle='#718096';ctx.font='600 11px "Inter Variable", Inter, sans-serif';
+            ctx.fillText(record.group_title||'Conversation transcript',margin,38);
+            ctx.strokeStyle='#e5eaf0';ctx.beginPath();ctx.moveTo(margin,52);ctx.lineTo(pageWidth-margin,52);ctx.stroke();
+            y=76;
+          }else y=margin;
+        };
+        const savePage=()=>{
+          const encoded=canvas.toDataURL('image/jpeg',0.94).split(',')[1];
+          const binary=atob(encoded);
+          const bytes=new Uint8Array(binary.length);
+          for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+          pages.push(bytes);
+        };
+        const addText=(value:string,size=12,color='#34465d',weight=400,gap=7)=>{
+          const font=`${weight} ${size}px "Inter Variable", Inter, sans-serif`;
+          ctx.font=font;ctx.fillStyle=color;
+          const maxWidth=pageWidth-margin*2;
+          const paragraphs=value.split('\n');
+          for(const paragraph of paragraphs){
+            const words=paragraph.split(/\s+/).filter(Boolean);
+            let line='';
+            const lines:string[]=[];
+            if(!words.length)lines.push('');
+            for(const word of words){
+              const candidate=line?line+' '+word:word;
+              if(line&&ctx.measureText(candidate).width>maxWidth){lines.push(line);line=word;}
+              else line=candidate;
+            }
+            if(line)lines.push(line);
+            for(const textLine of lines){
+              const lineHeight=Math.max(16,size*1.55);
+              if(y+lineHeight>pageHeight-margin){savePage();startPage(false);ctx.font=font;ctx.fillStyle=color;}
+              if(textLine)ctx.fillText(textLine,margin,y);
+              y+=lineHeight;
+            }
+          }
+          y+=gap;
+        };
+        startPage(true);
+        addText(record.group_title||'Untitled conversation',22,'#172a42',700,4);
+        addText(record.kind==='direct'?'Direct chat':'Group conversation',11,'#e85a24',700,12);
+        addText(`Workspace: ${record.workspace}`,11,'#64748b',400,3);
+        addText(`Deleted: ${dateLabel(record.deleted_at)}`,11,'#64748b',400,3);
+        addText(`Deleted by: ${record.deleted_by} · ${roleLabel(record.deleted_by_role)} · ${record.deleted_by_email}`,11,'#64748b',400,15);
+        addText(`Participants (${record.participants.length})`,14,'#20364f',700,8);
+        for(const person of record.participants)addText(`${person.name} <${person.email}>`,11,'#42546a',400,2);
+        y+=8;
+        addText(`Messages (${record.messages.length})`,14,'#20364f',700,8);
+        if(!record.messages.length)addText('This conversation had no messages.',11,'#718096',400,8);
+        for(const message of record.messages){
+          addText(`[${dateLabel(message.created_at)}] ${message.sender} <${message.sender_email}>`,11,'#263c55',700,3);
+          addText(message.deleted_at?'[Message deleted]':(message.body||'[Attachment]'),12,'#34465d',400,4);
+          if(message.attachment)addText(`Attachment: ${message.attachment.name} · ${message.attachment.content_type} · ${message.attachment.size} bytes`,10,'#718096',400,6);
+          y+=5;
+        }
+        savePage();
+
+        const encoder=new TextEncoder();
+        const chunks:Uint8Array[]=[];
+        let byteOffset=0;
+        const offsets=[0];
+        const append=(bytes:Uint8Array)=>{chunks.push(bytes);byteOffset+=bytes.length;};
+        const appendText=(value:string)=>append(encoder.encode(value));
+        appendText('%PDF-1.4\n');
+        const objectCount=2+pages.length*3;
+        const addObject=(id:number,parts:(string|Uint8Array)[])=>{
+          offsets[id]=byteOffset;appendText(`${id} 0 obj\n`);
+          for(const part of parts)typeof part==='string'?appendText(part):append(part);
+          appendText('\nendobj\n');
+        };
+        addObject(1,['<< /Type /Catalog /Pages 2 0 R >>']);
+        const pageIds=pages.map((_,index)=>3+index*3);
+        addObject(2,[`<< /Type /Pages /Count ${pages.length} /Kids [ ${pageIds.map(id=>`${id} 0 R`).join(' ')} ] >>`]);
+        pages.forEach((image,index)=>{
+          const pageId=pageIds[index],imageId=pageId+1,contentId=pageId+2;
+          const stream=encoder.encode('q\n612 0 0 792 0 0 cm\n/Im0 Do\nQ');
+          addObject(pageId,[`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>`]);
+          addObject(imageId,[`<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${image.length} >>\nstream\n`,image,'\nendstream']);
+          addObject(contentId,[`<< /Length ${stream.length} >>\nstream\n`,stream,'\nendstream']);
+        });
+        const xrefOffset=byteOffset;
+        appendText(`xref\n0 ${objectCount+1}\n0000000000 65535 f \n`);
+        for(let id=1;id<=objectCount;id++)appendText(`${String(offsets[id]).padStart(10,'0')} 00000 n \n`);
+        appendText(`trailer\n<< /Size ${objectCount+1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
+        const pdf=new Blob(chunks,{type:'application/pdf'});
+        const url=URL.createObjectURL(pdf);
+        const link=document.createElement('a');
+        const safeName=(record.group_title||'conversation').replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'').slice(0,70)||'conversation';
+        link.href=url;link.download=`${safeName}-transcript.pdf`;
+        document.body.appendChild(link);link.click();link.remove();
+        window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+      }catch(reason){
+        setActionError(reason instanceof Error?reason.message:'Could not create the PDF transcript');
+      }
+    })();
   };
   const deleteHistory=async()=>{
     if(!record||working)return;
@@ -155,8 +238,8 @@ export default function DeletedGroupsPanel({platform=false,onBack}:{platform?:bo
                     </div>
                     <div className="dg-detail-actions">
                       <span className="dg-readonly">Read only</span>
-                      <button type="button" className="dg-download-button" onClick={downloadTranscript}><Download size={15}/> Download chat</button>
-                      <button type="button" className="dg-delete-button" disabled={working} onClick={deleteHistory}><Trash2 size={15}/>{working?'Deleting…':platform?'Delete permanently':'Remove history'}</button>
+                      <button type="button" className="dg-icon-action" onClick={downloadTranscript} title="Download chat as PDF" aria-label="Download chat as PDF"><Download size={16}/></button>
+                      <button type="button" className="dg-icon-action danger" disabled={working} onClick={deleteHistory} title={platform?'Permanently delete history':'Remove from workspace history'} aria-label={platform?'Permanently delete history':'Remove from workspace history'}><Trash2 size={16}/></button>
                     </div>
                   </header>
 
