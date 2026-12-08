@@ -612,7 +612,8 @@ export default function App() {
   const inviteMode = location.pathname === '/invite';
   const recoveryMode = location.pathname === '/forgot-password' ? 'forgot'
     : location.pathname === '/reset-password' ? 'reset'
-    : location.pathname === '/verify-email' ? 'verify' : null;
+    : location.pathname === '/verify-email' ? 'verify'
+    : location.pathname === '/confirm-password-change' ? 'password-change' : null;
   useEffect(()=>{let active=true;csrf().then(()=>api.me()).then(s=>{if(active)setSession(s);}).catch(e=>{if(!active)return;if('status' in (e as object) && (e as {status:number}).status===401) setSession(null);else {setBootError(errorText(e));setSession(null);}});return()=>{active=false;};},[]);
   const platformMode=showPlatformAdmin(location.pathname,session);
   useEffect(()=>{
