@@ -12,7 +12,7 @@ from . import presence
 from . import conversation_tools
 from . import platform_admin, platform_billing, platform_reports, support, platform_users, platform_plans, platform_configuration, platform_notifications, platform_security, platform_audit
 from . import auth_views, views, member_views, chat_views, channel_notifications, account_recovery, settings_views, session_views, message_search, mentions
-from . import deleted_group_history, workspace_reports
+from . import deleted_group_history, workspace_reports, platform_workspace_reports
 
 urlpatterns = [
     path('auth/profile/', profile_views.ProfileView.as_view()),
@@ -48,6 +48,7 @@ urlpatterns = [
     path('platform/companies/<uuid:company_id>/apply-plan/', platform_plans.ApplyPlanView.as_view()),
     path('platform/overview/', platform_reports.PlatformOverviewView.as_view()),
     path('platform/deleted-groups/', deleted_group_history.PlatformDeletedGroupsView.as_view()),
+    path('platform/reports/workspaces/', platform_workspace_reports.PlatformWorkspaceReportsView.as_view()),
     path('platform/deleted-groups/<uuid:history_id>/', deleted_group_history.PlatformDeletedGroupDetailView.as_view()),
     path('platform/revenue/', platform_reports.RevenueView.as_view()),
     path('platform/companies/<uuid:company_id>/usage/', platform_reports.CompanyUsageView.as_view()),

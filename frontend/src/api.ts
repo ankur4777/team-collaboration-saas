@@ -193,16 +193,47 @@ export interface ProviderMember {id:string;user_id:string;company_id:string;comp
 export interface ProviderMemberPage {items:ProviderMember[];total:number;page:number;page_size:number;stats?:{memberships:number;admins:number;members:number;active:number;unverified:number}}
 export interface ProviderInvitation {id:string;company_id:string;company:string;email:string;role:'admin'|'member';created_at:string;expires_at:string}
 export interface ProviderInvitationPage {items:ProviderInvitation[];total:number;page:number;page_size:number}
-export interface WorkspaceReportDaily {date:string;channel_messages:number;chat_messages:number;tasks_created:number;meetings_created:number;files_shared:number}
+export interface WorkspaceReportDaily {date:string;chat_messages:number;channel_messages:number;tasks_created:number;meetings_scheduled:number;files_shared:number}
+export interface WorkspaceReportDepartment {department:string;employees:number;messages_sent:number;files_shared:number;tasks_completed:number;tasks_overdue:number}
+export interface WorkspaceReportEmployee {
+  user_id:string;name:string;email:string;job_title:string;department:string;last_active_at:string|null;
+  messages_sent:number;files_shared:number;tasks_assigned:number;tasks_completed:number;tasks_in_progress:number;
+  tasks_overdue:number;meetings_invited:number;meetings_accepted:number;
+}
+export interface WorkspaceReportTask {id:string;title:string;assignee:string;assignee_email:string;department:string;status:string;priority:string;due_date:string|null;created_at:string;updated_at:string}
+export interface WorkspaceReportFile {id:string;name:string;kind:string;uploaded_by:string;department:string;uploaded_at:string;size:number;content_type:string}
+export interface WorkspaceReportMeeting {id:string;title:string;starts_at:string;ends_at:string;organizer:string;attendees:number;accepted:number;tentative:number;declined:number;pending:number;attendee_responses:{name:string;email:string;response:string}[]}
+export interface WorkspaceReportConversation {id:string;kind:'direct'|'group';title:string;created_at:string;updated_at:string;participants:number}
+export interface WorkspaceDeletedReportRow {id:string;kind:'direct'|'group';title:string;deleted_at:string;deleted_by:string;deleted_by_email:string;participants:number;messages:number}
 export interface WorkspaceReports {
-  workspace_id:string;workspace:string;as_of:string;window_days:number;window_start:string;timezone:string;
+  workspace_id:string;workspace:string;as_of:string;start:string;end:string;timezone:string;selected_department:string;
+  departments:{id:string;name:string}[];
   people:{employees:number;active:number;inactive:number;recently_active:number;online:number};
   structure:{departments:number;teams:number;channels:number};
-  conversations:{total:number;direct:number;groups:number;messages:number;recent_messages:number};
-  tasks:{total:number;to_do:number;in_progress:number;done:number;overdue:number;recent:number};
-  meetings:{total:number;recent:number;upcoming:number};
-  files:{shared_files:number;attachments:number;recent:number;storage_bytes:number};
-  daily:WorkspaceReportDaily[];
+  conversations:{total:number;direct:number;groups:number;group_members:number;messages:number;created_in_period:number;created_groups_in_period:number;deleted:number;deleted_groups:number;deleted_direct:number;items:WorkspaceReportConversation[]};
+  tasks:{total:number;to_do:number;in_progress:number;done:number;overdue:number;assigned_in_period:number;completed_in_period:number};
+  meetings:{scheduled:number;upcoming:number;accepted_attendance:number};
+  files:{shared_files:number;attachments:number;shared_in_period:number;storage_bytes:number};
+  employee_activity:WorkspaceReportEmployee[];department_activity:WorkspaceReportDepartment[];
+  task_report:WorkspaceReportTask[];task_report_truncated:boolean;
+  file_report:WorkspaceReportFile[];file_report_truncated:boolean;
+  meeting_report:WorkspaceReportMeeting[];meeting_report_truncated:boolean;
+  deleted_history:WorkspaceDeletedReportRow[];deleted_history_truncated:boolean;daily:WorkspaceReportDaily[];
+}
+export interface PlatformWorkspaceReportRow {
+  id:string;name:string;created_at:string;plan:string;license_status:string;departments:number;
+  employees:number;active_employees:number;recently_active:number;teams:number;channels:number;
+  direct_chats:number;groups:number;conversations_created_in_period:number;group_members:number;groups_created_in_period:number;deleted_conversations:number;deleted_groups:number;
+  chat_messages:number;channel_messages:number;messages_in_period:number;
+  meetings_scheduled:number;upcoming_meetings:number;meeting_invites:number;meeting_acceptances:number;meeting_declines:number;
+  shared_files:number;attachments:number;files_shared_in_period:number;storage_bytes:number;
+  tasks_total:number;tasks_done:number;tasks_in_progress:number;tasks_overdue:number;tasks_completed_in_period:number;tasks_created_in_period:number;
+  tickets:number;tickets_open:number;tickets_in_progress:number;tickets_resolved:number;tickets_closed:number;
+  average_first_response_minutes:number|null;responded_tickets:number;
+}
+export interface PlatformWorkspaceReports {
+  as_of:string;start:string;end:string;workspaces:PlatformWorkspaceReportRow[];
+  totals:{workspaces:number;employees:number;active_employees:number;recently_active:number;messages_in_period:number;tasks_completed:number;deleted_conversations:number;files:number;meetings_scheduled:number;tickets:number;open_tickets:number;average_first_response_minutes:number|null};
 }
 export interface CompanyUsage {company_id:string;as_of:string;window_days:number;members:number;recent_members:number;online_members:number;teams:number;channels:number;conversations:number;channel_messages:number;chat_messages:number;recent_messages:number;meetings:number;recent_meetings:number;shared_files:number;attachments:number;storage_bytes:number;window_start?:string;timezone?:string;active_accounts?:number;inactive_accounts?:number;recent_files?:number;daily?:{date:string;channel_messages:number;chat_messages:number;meetings:number;shared_files:number;attachments:number}[]}
 export interface RevenueReport {start:string;end:string;as_of:string;totals:{currency:string;billed:string;received:string;outstanding:string;overdue:string}[];monthly:{month:string;currency:string;received:string}[];customers:{company_id:string;company:string;currency:string;received:string}[];customers_limit:number;company_name?:string|null;currency?:string|null;billed_monthly?:{month:string;currency:string;billed:string}[];company_balances?:{company_id:string;company:string;currency:string;billed:string;received:string;outstanding:string;overdue:string}[];balances_truncated?:boolean}
@@ -226,7 +257,8 @@ export const api = {
     return request<Person>('auth/profile/','PATCH',data);
   },
   chatDirectory:()=>request<ChatDirectoryData>('chat-directory/'),
-  workspaceReports:(days=30)=>request<WorkspaceReports>(`reports/workspace/?days=${days}`),
+  workspaceReports:(start:string,end:string,department='')=>request<WorkspaceReports>(`reports/workspace/?${new URLSearchParams({start,end,...(department?{department}:{})})}`),
+  platformWorkspaceReports:(start:string,end:string)=>request<PlatformWorkspaceReports>(`platform/reports/workspaces/?${new URLSearchParams({start,end})}`),
   createDepartment:(name:string,member_ids:string[]=[])=>post<{id:string;name:string;member_ids:string[]}>('departments/',{name,member_ids}),
   addDepartmentEmployees:(id:string,member_ids:string[])=>post<{department_id:string;member_ids:string[]}>(`departments/${id}/employees/`,{member_ids}),
   deleteDepartment:(id:string)=>request<{status:string;teams_unassigned:number}>('departments/'+id+'/','DELETE'),
