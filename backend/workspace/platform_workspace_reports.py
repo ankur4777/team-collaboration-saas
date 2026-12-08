@@ -2,8 +2,7 @@
 from datetime import datetime, time, timedelta
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F, FloatField, Min, Q, Sum
-from django.db.models.functions import Cast
+from django.db.models import Count, Min, Q, Sum
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -116,15 +115,19 @@ class PlatformWorkspaceReportsView(PlatformView):
         ),'tickets')
         replies=ticket_base.annotate(
             first_provider_reply=Min('replies__created_at',filter=Q(replies__from_provider=True)),
-        ).annotate(
-            response_duration=ExpressionWrapper(
-                F('first_provider_reply')-F('created_at'),output_field=DurationField(),
-            ),
-        ).filter(first_provider_reply__isnull=False).order_by().values('organization_id').annotate(
-            average_microseconds=Cast(Avg('response_duration'), output_field=FloatField()),
-            responded=Count('pk'),
+        ).filter(first_provider_reply__isnull=False).order_by().values_list(
+            'organization_id','created_at','first_provider_reply',
         )
-        put(replies,'response')
+        for organization_id,created_at,first_reply_at in replies.iterator(chunk_size=1000):
+            stats=data[organization_id].setdefault('response',{'total_seconds':0.0,'responded':0})
+            stats['total_seconds']+=(first_reply_at-created_at).total_seconds()
+            stats['responded']+=1
+        for bucket in data.values():
+            stats=bucket.get('response')
+            if stats and stats['responded']:
+                stats['average_first_response_minutes']=round(
+                    stats['total_seconds']/stats['responded']/60,1,
+                )
 
         rows=[]
         for org in organizations:
@@ -178,7 +181,7 @@ class PlatformWorkspaceReportsView(PlatformView):
                 'tickets':tickets.get('total',0),'tickets_open':tickets.get('open',0),
                 'tickets_in_progress':tickets.get('in_progress',0),'tickets_resolved':tickets.get('resolved',0),
                 'tickets_closed':tickets.get('closed',0),
-                'average_first_response_minutes':round(response.get('average_microseconds')/60_000_000,1) if response.get('average_microseconds') is not None else None,
+                'average_first_response_minutes':response.get('average_first_response_minutes'),
                 'responded_tickets':response.get('responded',0),
             })
 
