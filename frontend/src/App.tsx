@@ -135,8 +135,9 @@ const navItems = [
 function Workspace({ session, onSession, onLogout }: {session:Session;onSession:(value:Session)=>void;onLogout:()=>void}) {
   const presence=useWorkspacePresence(session.active_organization_id);
   const [requestedView,setView] = useState(new URLSearchParams(location.search).has('meeting')?'meetings':new URLSearchParams(location.search).has('mail')?'inbox':'teams'); const [teams,setTeams] = useState<Team[]>([]);
+  const activeOrganizationRole=session.organizations.find(o=>o.id===session.active_organization_id)?.role;
   const allowedModules=session.organizations.find(o=>o.id===session.active_organization_id)?.subscription?.modules;
-  const moduleEnabled=(id:string)=>!allowedModules||allowedModules.includes(id==='inbox'?'email':id==='departments'?'teams':id);
+  const moduleEnabled=(id:string)=>id==='reports'?activeOrganizationRole==='admin':!allowedModules||allowedModules.includes(id==='inbox'?'email':id==='departments'?'teams':id);
   const teamsEnabled=false,meetingsEnabled=moduleEnabled('meetings'),calendarEnabled=moduleEnabled('calendar');
   const enabledNav=navItems.filter(item=>item.id!=='teams'&&moduleEnabled(item.id));
   const visibleNav=navItems.filter(item=>item.id!=='teams'&&(item.id!=='reports'||session.organizations.some(org=>org.id===session.active_organization_id&&org.role==='admin')));
