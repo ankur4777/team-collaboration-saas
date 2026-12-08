@@ -8,6 +8,7 @@ export const moduleOptions=[
   ['meetings','Meetings','Meeting schedules and live meeting calls.'],
   ['calendar','Calendar','Calendar and shared meeting scheduling.'],
   ['files','Shared Files','Workspace file access and sharing.'],
+  ['reports','Reports','Read-only workspace activity, usage, task and file reports.'],
 ];
 type Policy=Pick<CompanyLicense,'modules'|'enforce_modules'>;
 const keys=moduleOptions.map(([key])=>key);
