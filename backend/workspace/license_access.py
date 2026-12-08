@@ -9,7 +9,7 @@ from django.utils import timezone
 from .models import CompanyLicense
 
 BLOCKED = {'unassigned', 'inactive', 'expired', 'scheduled', 'suspended', 'cancelled'}
-MODULES = ('teams', 'chats', 'search', 'email', 'meetings', 'calendar', 'files')
+MODULES = ('teams', 'chats', 'search', 'email', 'meetings', 'calendar', 'files', 'reports')
 
 
 def effective_status(row, today=None):
