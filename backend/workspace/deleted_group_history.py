@@ -1,4 +1,4 @@
-"""Role-filtered read-only access to deleted group snapshots."""
+"""Role-filtered read-only access to deleted conversation snapshots."""
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -10,7 +10,7 @@ from .platform_admin import PlatformView
 
 def history_row(row):
     return {
-        'id': str(row.pk), 'workspace_id': str(row.organization_id),
+        'id': str(row.pk), 'kind': row.kind, 'workspace_id': str(row.organization_id),
         'workspace': row.organization.name, 'group_title': row.group_title,
         'group_created_at': row.group_created_at.isoformat(),
         'deleted_at': row.deleted_at.isoformat(),
@@ -21,7 +21,7 @@ def history_row(row):
 
 
 class WorkspaceDeletedGroupsView(APIView):
-    """Workspace admins can see groups removed by employees, never by admins."""
+    """Workspace admins can see employee-deleted conversations, never admin deletions."""
     def get(self, request):
         membership = get_active_membership(request)
         if membership.role != OrganizationMember.Role.ADMIN:
@@ -35,7 +35,7 @@ class WorkspaceDeletedGroupsView(APIView):
 
 
 class PlatformDeletedGroupsView(PlatformView):
-    """Platform admins can audit deleted groups across all workspaces."""
+    """Platform admins can audit deleted conversations across all workspaces."""
     def get(self, request):
         rows = DeletedGroupHistory.objects.select_related('organization')[:1000]
         return Response({'items': [history_row(row) for row in rows]})

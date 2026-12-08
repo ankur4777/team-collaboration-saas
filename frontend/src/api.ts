@@ -56,7 +56,7 @@ export interface ChatThread {
 export interface ReactionSummary {emoji:string; count:number; user_ids:string[]}
 export type ChatMessage = Message & { edited_at: string|null; deleted_at: string|null; reactions:ReactionSummary[] };
 export interface DeletedGroupMessage {id?:string;sender:string;sender_email:string;body:string;created_at:string;edited_at:string|null;deleted_at:string|null;attachment:{name:string;size:number;content_type:string;created_at:string}|null}
-export interface DeletedGroupRecord {id:string;workspace_id:string;workspace:string;group_title:string;group_created_at:string;deleted_at:string;deleted_by:string;deleted_by_email:string;deleted_by_role:'admin'|'member';participants:Array<{name:string;email:string;joined_at:string}>;messages:DeletedGroupMessage[]}
+export interface DeletedGroupRecord {id:string;kind:'group'|'direct';workspace_id:string;workspace:string;group_title:string;group_created_at:string;deleted_at:string;deleted_by:string;deleted_by_email:string;deleted_by_role:'admin'|'member';participants:Array<{name:string;email:string;joined_at:string}>;messages:DeletedGroupMessage[]}
 export interface ChatMessagePage { items:ChatMessage[]; has_more:boolean; next_cursor:ChannelMessageCursor|null }
 export type SearchScope = 'all'|'chats'|'channels';
 export interface MessageSearchResult {
@@ -329,6 +329,7 @@ export const api = {
   forwardDestinations: () => request<ForwardDestination[]>('messages/forward/destinations/'),
   forwardMessage: (sourceKind:'chat'|'channel',sourceId:string,messageId:string,destination:ForwardDestination) => post<ForwardResult>('messages/forward/',{source_kind:sourceKind,source_id:sourceId,message_id:messageId,destination_kind:destination.kind,destination_id:destination.id}),
   archiveChat: (id:string,archived:boolean) => post<{archived_at:string|null}>(`chats/${id}/archive/`,{archived}),
+  deleteDirectChatForMe: (id:string) => post<void>(`chats/${id}/delete-for-me/`,{}),
   leaveTeam: (id:string) => post<void>(`teams/${id}/leave/`,{}),
   archiveTeam: (id:string,archived:boolean) => post<Team>(`teams/${id}/archive/`,{archived}),
   archiveChannel: (teamId:string,id:string,archived:boolean) => post<Channel>(`teams/${teamId}/channels/${id}/archive/`,{archived}),

@@ -107,6 +107,7 @@ urlpatterns = [
     path('chats/<uuid:chat_id>/preferences/', conversation_tools.ChatPreferencesView.as_view()),
     path('chats/<uuid:chat_id>/messages/<uuid:message_id>/context/', conversation_tools.ChatContextView.as_view()),
     path('chats/<uuid:chat_id>/archive/', chat_views.ChatArchiveView.as_view()),
+    path('chats/<uuid:chat_id>/delete-for-me/', chat_views.ChatSelfDeleteView.as_view()),
     path('chats/<uuid:chat_id>/', chat_views.ChatGroupDetailView.as_view()),
     path('chats/<uuid:chat_id>/pins/', message_pins.ChatPinsView.as_view()),
     path('chats/<uuid:chat_id>/messages/<uuid:message_id>/pin/', message_pins.ChatPinView.as_view()),

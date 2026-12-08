@@ -436,6 +436,7 @@ class ChatParticipant(models.Model):
     last_read_at = models.DateTimeField(null=True, blank=True)
 
     archived_at = models.DateTimeField(null=True, blank=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
 
     is_muted = models.BooleanField(default=False)
     is_pinned = models.BooleanField(default=False)
@@ -463,8 +464,9 @@ class ChatMessage(models.Model):
 
 
 class DeletedGroupHistory(models.Model):
-    """Read-only snapshot retained for workspace admins and platform admins."""
+    """Read-only snapshots retained for workspace admins and platform admins."""
     id = models.UUIDField(primary_key=True, default=make_id, editable=False)
+    kind = models.CharField(max_length=8, default='group')
     organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name='deleted_group_history')
     deleted_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='deleted_groups')
     deleted_by_name = models.CharField(max_length=150)

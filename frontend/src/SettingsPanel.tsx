@@ -169,7 +169,7 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
       </form>
     </section>}
     {canManageTheme&&<section className="settings-card">
-      <div className="settings-card-head"><Trash2 size={19}/><div><h2>Deleted group history</h2><p>Review read-only history for groups deleted by employees in this workspace.</p></div></div>
+      <div className="settings-card-head"><Trash2 size={19}/><div><h2>Deleted chats &amp; groups</h2><p>Review read-only history for conversations deleted by employees in this workspace.</p></div></div>
       <button type="button" className="outline-button" onClick={onOpenDeletedGroupHistory}>Open deleted group history <ArrowRight size={16}/></button>
     </section>}
     {workspaceId&&<section className="settings-card support-settings"><SupportPanel key={workspaceId} provider={false}/></section>}

@@ -497,8 +497,7 @@ export default function ChatPanel({
                     }
                   : t,
               ),
-            );
-          } else if (payload.type === "message" && payload.message) {
+            );          } else if (payload.type === "message" && payload.message) {
             setMessages((current) =>
               current.some((row) => row.id === payload.message.id)
                 ? current
@@ -997,8 +996,7 @@ export default function ChatPanel({
 
   async function addParticipant(e: FormEvent) {
     e.preventDefault();
-    if (!selected || !addEmail || working) return;
-    setWorking(true);
+    if (!selected || !addEmail || working) return;    setWorking(true);
     setError("");
     try {
       await api.addGroupParticipant(selected, addEmail);
@@ -1096,6 +1094,37 @@ export default function ChatPanel({
       setError(
         e instanceof Error ? e.message : "Could not change archive status",
       );
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function deleteDirectChatForMe() {
+    if (
+      !active ||
+      active.kind !== "direct" ||
+      working ||
+      !window.confirm(
+        "Delete this chat from your list? An authorized administrator may retain a read-only audit copy.",
+      )
+    )
+      return;
+    const id = active.id;
+    const org = workspaceId;
+    setWorking(true);
+    setError("");
+    try {
+      await api.deleteDirectChatForMe(id);
+      if (scopeRef.current.workspaceId !== org) return;
+      setThreads((rows) => rows.filter((row) => row.id !== id));
+      setMessages([]);
+      setSelected(null);
+      writeDraft(id, "");
+      await loadThreads();
+      onReadRef.current?.();
+    } catch (e) {
+      if (scopeRef.current.workspaceId === org)
+        setError(e instanceof Error ? e.message : "Could not delete chat");
     } finally {
       setWorking(false);
     }
@@ -1497,8 +1526,7 @@ export default function ChatPanel({
                                     <span
                                       className="department-browser-grip"
                                       aria-hidden="true"
-                                    >
-                                      ⠿
+                                    >                                      ⠿
                                     </span>
                                   </button>
                                   <button
@@ -1806,6 +1834,16 @@ export default function ChatPanel({
                           icon: active.archived_at ? ArchiveRestore : Archive,
                           onSelect: () => void archiveActiveChat(),
                         },
+                        ...(active.kind === "direct"
+                          ? [
+                              {
+                                label: "Delete chat",
+                                icon: Trash2,
+                                danger: true,
+                                onSelect: () => void deleteDirectChatForMe(),
+                              },
+                            ]
+                          : []),
                         ...(active.kind === "group" &&
                         !active.can_manage_group
                           ? [
@@ -1997,8 +2035,7 @@ export default function ChatPanel({
                           >
                             {message.deleted_at ? (
                               "Message deleted"
-                            ) : message.attachment ? (
-                              <>
+                            ) : message.attachment ? (                              <>
                                 <ChatFileMessage file={message.attachment} />
                                 {message.body !== message.attachment.name && (
                                   <div className="chat-file-caption">
@@ -2497,8 +2534,7 @@ export default function ChatPanel({
                 <>
                   <label>
                     Group name
-                    <input
-                      required
+                    <input                      required
                       minLength={2}
                       maxLength={100}
                       value={groupTitle}

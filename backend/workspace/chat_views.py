@@ -38,6 +38,7 @@ def accessible_chat(request, chat_id):
         ChatConversation.objects.filter(
             organization_id=membership.organization_id,
             participants__user=request.user,
+            participants__deleted_at__isnull=True,
         ),
         pk=chat_id,
     )
@@ -249,6 +250,56 @@ class ChatArchiveView(APIView):
         return Response({'archived_at': participant.archived_at})
 
 
+class ChatSelfDeleteView(APIView):
+    """Hide a direct chat for the requesting participant and retain an audit copy."""
+    @transaction.atomic
+    def post(self, request, chat_id):
+        actor = get_active_membership(request)
+        chat = accessible_chat(request, chat_id)
+        if chat.kind != ChatConversation.Kind.DIRECT:
+            raise ValidationError({'detail': 'Only direct chats can be deleted for yourself'})
+        chat = ChatConversation.objects.select_for_update().get(pk=chat.pk)
+        participant = get_object_or_404(
+            ChatParticipant.objects.select_for_update(),
+            conversation=chat, user=request.user,
+        )
+        participants = [
+            {'name': row.user.full_name, 'email': row.user.email, 'joined_at': row.joined_at.isoformat()}
+            for row in chat.participants.select_related('user').order_by('joined_at', 'pk')
+        ]
+        messages = []
+        for row in chat.messages.select_related('sender').prefetch_related('file_attachment').order_by('created_at', 'pk'):
+            try:
+                attachment = row.file_attachment
+                attachment_data = {
+                    'name': attachment.original_name, 'size': attachment.size,
+                    'content_type': attachment.content_type,
+                    'created_at': attachment.created_at.isoformat(),
+                }
+            except Exception:
+                attachment_data = None
+            messages.append({
+                'sender': row.sender.full_name, 'sender_email': row.sender.email,
+                'body': row.body, 'created_at': row.created_at.isoformat(),
+                'edited_at': row.edited_at.isoformat() if row.edited_at else None,
+                'deleted_at': row.deleted_at.isoformat() if row.deleted_at else None,
+                'attachment': attachment_data,
+            })
+        title = ' ↔ '.join(row['name'] for row in participants)[:100] or 'Direct chat'
+        DeletedGroupHistory.objects.create(
+            organization_id=chat.organization_id, deleted_by=request.user,
+            deleted_by_name=request.user.full_name, deleted_by_email=request.user.email,
+            deleted_by_role=actor.role, kind=ChatConversation.Kind.DIRECT,
+            group_title=title, group_created_at=chat.created_at,
+            workspace_admin_visible=actor.role != OrganizationMember.Role.ADMIN,
+            participants=participants, messages=messages,
+        )
+        participant.deleted_at = timezone.now()
+        participant.save(update_fields=['deleted_at'])
+        transaction.on_commit(lambda: publish_notification_refresh(chat.organization_id, [request.user.pk]))
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class ChatsView(APIView):
     def get(self, request):
         membership = get_active_membership(request)
@@ -256,6 +307,7 @@ class ChatsView(APIView):
             ChatConversation.objects.filter(
                 organization_id=membership.organization_id,
                 participants__user=request.user,
+                participants__deleted_at__isnull=True,
             )
             .prefetch_related('participants__user')
             .order_by('-updated_at', '-created_at')[:200]
@@ -289,7 +341,9 @@ class ChatsView(APIView):
                         ChatParticipant(conversation=chat, user=participant)
                         for participant in participants
                     ])
-            ChatParticipant.objects.filter(conversation=chat, user=request.user).update(archived_at=None)
+            ChatParticipant.objects.filter(
+                conversation=chat, user=request.user,
+            ).update(archived_at=None, deleted_at=None)
             chat = ChatConversation.objects.prefetch_related('participants__user').get(pk=chat.pk)
             if created:
                 publish_notification_refresh(chat.organization_id, [request.user.pk] if is_self_chat else [request.user.pk, target.user_id])
@@ -429,6 +483,10 @@ class ChatMessagesView(APIView):
         if not body or len(body) > 4000:
             raise ValidationError({'body': 'Message must contain 1–4000 characters'})
         with transaction.atomic():
+            if chat.kind == ChatConversation.Kind.DIRECT:
+                ChatParticipant.objects.filter(
+                    conversation=chat, deleted_at__isnull=False,
+                ).update(deleted_at=None)
             reply_id = resolve_reply_target(request, visible_chat_messages(request, chat))
             message = ChatMessage.objects.create(conversation=chat, sender=request.user, body=body, reply_to_id=reply_id)
             ChatConversation.objects.filter(pk=chat.pk).update(updated_at=timezone.now())
