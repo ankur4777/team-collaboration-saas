@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Hash, Inbox, MessageCircle,
   LayoutGrid, LockKeyhole, LogOut, Mail, Menu, Plus, Send,
-  Settings2, Sparkles, Users, Video, X, CalendarDays, FolderOpen, Search, Building2, Ellipsis, Pencil, Archive, ArchiveRestore, Pin, PinOff, Bell, BellOff, Trash2, RefreshCw, Eye, EyeOff } from 'lucide-react';
+  Settings2, Sparkles, Users, Video, X, CalendarDays, FolderOpen, Search, Building2, ChartNoAxesCombined, Ellipsis, Pencil, Archive, ArchiveRestore, Pin, PinOff, Bell, BellOff, Trash2, RefreshCw, Eye, EyeOff } from 'lucide-react';
 import { api, csrf, type Channel, type ChannelMessageCursor, type ChannelNotice, type Member, type Message, type Person, type Session, type Team } from './api';
 import Brand from './Brand';
 import WorkspacePicker from './WorkspacePicker';
@@ -37,6 +37,7 @@ import MembersDashboard from './MembersDashboard';
 import ProfileMenu from './ProfileMenu';
 import TaskAssignmentNotifier from './TaskAssignmentNotifier';
 import DeletedGroupsPanel from './DeletedGroupsPanel';
+import WorkspaceReportsPanel from './WorkspaceReportsPanel';
 
 function initials(name: string) { return name.split(' ').filter(Boolean).slice(0, 2).map(t => t[0].toUpperCase()).join('') || 'TW'; }
 function errorText(error: unknown) { return error instanceof Error ? error.message : 'Something went wrong'; }
@@ -129,6 +130,7 @@ const navItems = [
   {id:'calendar', label:'Calendar', icon:CalendarDays, ready:true},
   {id:'files', label:'Shared files', icon:FolderOpen, ready:true},
   {id:'departments', label:'Departments', icon:Building2, ready:true},
+  {id:'reports', label:'Reports', icon:ChartNoAxesCombined, ready:true},
 ];
 function Workspace({ session, onSession, onLogout }: {session:Session;onSession:(value:Session)=>void;onLogout:()=>void}) {
   const presence=useWorkspacePresence(session.active_organization_id);
@@ -137,9 +139,9 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const moduleEnabled=(id:string)=>!allowedModules||allowedModules.includes(id==='inbox'?'email':id==='departments'?'teams':id);
   const teamsEnabled=false,meetingsEnabled=moduleEnabled('meetings'),calendarEnabled=moduleEnabled('calendar');
   const enabledNav=navItems.filter(item=>item.id!=='teams'&&moduleEnabled(item.id));
-  const visibleNav=navItems.filter(item=>item.id!=='teams');
+  const visibleNav=navItems.filter(item=>item.id!=='teams'&&(item.id!=='reports'||session.organizations.some(org=>org.id===session.active_organization_id&&org.role==='admin')));
   const workspaceNotificationModules=allowedModules===undefined?['chats','email','meetings','calendar','files']:allowedModules.filter(id=>id!=='teams');
-  const view=requestedView==='teams'?(enabledNav[0]?.id||'settings'):requestedView==='settings'||requestedView==='members'||requestedView==='deleted-groups'||moduleEnabled(requestedView)?requestedView:(enabledNav[0]?.id||'settings');
+  const view=requestedView==='teams'?(enabledNav[0]?.id||'settings'):requestedView==='settings'||requestedView==='members'||requestedView==='deleted-groups'||requestedView==='reports'||moduleEnabled(requestedView)?requestedView:(enabledNav[0]?.id||'settings');
   const [openChatRequest,setOpenChatRequest] = useState<{id:string;nonce:number;messageId?:string}|null>(null);
   const [openTasksRequest,setOpenTasksRequest]=useState<{nonce:number}|null>(null);
   const [channelJump,setChannelJump]=useState<{id:string;messageId:string;nonce:number}|null>(null);
@@ -567,6 +569,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
    :view==='inbox' ? <EmailPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} user={session.user}/>
    :view==='files' ? <SharedFilesPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id}/>
    :view==='departments' ? <DepartmentDirectoryPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} currentUser={session.user} onOpenChat={id=>{setOpenChatRequest({id,nonce:Date.now()});setView('chats');setSidebarOpen(false);}}/>
+   :view==='reports' ? activeOrg?.role==='admin' ? <WorkspaceReportsPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id||''} onOpenDeletedHistory={()=>{setView('deleted-groups');setSidebarOpen(false);}} /> : <Empty icon={<ChartNoAxesCombined size={24}/>} title="Reports are admin only" description="Ask your workspace admin if you need a report."/>
    :view==='deleted-groups'&&activeOrg?.role==='admin' ? <DeletedGroupsPanel key={session.active_organization_id||'none'} onBack={()=>setView('settings')} />
    :view==='meetings'||view==='calendar' ? <MeetingsPanel key={(session.active_organization_id||'none')+view} workspaceId={session.active_organization_id} userId={session.user.id} members={members} teams={teams} calendar={view==='calendar'} callsEnabled={meetingsEnabled} requestedMeeting={openMeetingRequest} onChanged={()=>setNotificationRefresh(v=>v+1)}/>
    :view==='settings' ? <SettingsPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} workspaceName={activeOrg?.name||'your workspace'} subscription={activeOrg?.subscription} user={session.user} canManageTheme={activeOrg?.role==='admin'} onOpenDeletedGroupHistory={()=>{setView('deleted-groups');setSidebarOpen(false);}} onPreferencesSaved={()=>setNotificationRefresh(v=>v+1)}/>

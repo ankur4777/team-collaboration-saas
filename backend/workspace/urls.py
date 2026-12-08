@@ -12,13 +12,14 @@ from . import presence
 from . import conversation_tools
 from . import platform_admin, platform_billing, platform_reports, support, platform_users, platform_plans, platform_configuration, platform_notifications, platform_security, platform_audit
 from . import auth_views, views, member_views, chat_views, channel_notifications, account_recovery, settings_views, session_views, message_search, mentions
-from . import deleted_group_history
+from . import deleted_group_history, workspace_reports
 
 urlpatterns = [
     path('auth/profile/', profile_views.ProfileView.as_view()),
     path('auth/profile/avatar/', profile_views.ProfileAvatarView.as_view()),
     path('chats/<uuid:chat_id>/profiles/<uuid:user_id>/avatar/', profile_views.ChatProfileAvatarView.as_view()),
     path('chat-directory/', directory.ChatDirectoryView.as_view()),
+    path('reports/workspace/', workspace_reports.WorkspaceReportsView.as_view()),
     path('departments/', directory.DepartmentsView.as_view()),
     path('departments/<uuid:department_id>/', directory.DepartmentDetailView.as_view()),
     path('departments/<uuid:department_id>/employees/', directory.DepartmentEmployeesView.as_view()),

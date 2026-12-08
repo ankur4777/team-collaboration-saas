@@ -193,6 +193,17 @@ export interface ProviderMember {id:string;user_id:string;company_id:string;comp
 export interface ProviderMemberPage {items:ProviderMember[];total:number;page:number;page_size:number;stats?:{memberships:number;admins:number;members:number;active:number;unverified:number}}
 export interface ProviderInvitation {id:string;company_id:string;company:string;email:string;role:'admin'|'member';created_at:string;expires_at:string}
 export interface ProviderInvitationPage {items:ProviderInvitation[];total:number;page:number;page_size:number}
+export interface WorkspaceReportDaily {date:string;channel_messages:number;chat_messages:number;tasks_created:number;meetings_created:number;files_shared:number}
+export interface WorkspaceReports {
+  workspace_id:string;workspace:string;as_of:string;window_days:number;window_start:string;timezone:string;
+  people:{employees:number;active:number;inactive:number;recently_active:number;online:number};
+  structure:{departments:number;teams:number;channels:number};
+  conversations:{total:number;direct:number;groups:number;messages:number;recent_messages:number};
+  tasks:{total:number;to_do:number;in_progress:number;done:number;overdue:number;recent:number};
+  meetings:{total:number;recent:number;upcoming:number};
+  files:{shared_files:number;attachments:number;recent:number;storage_bytes:number};
+  daily:WorkspaceReportDaily[];
+}
 export interface CompanyUsage {company_id:string;as_of:string;window_days:number;members:number;recent_members:number;online_members:number;teams:number;channels:number;conversations:number;channel_messages:number;chat_messages:number;recent_messages:number;meetings:number;recent_meetings:number;shared_files:number;attachments:number;storage_bytes:number;window_start?:string;timezone?:string;active_accounts?:number;inactive_accounts?:number;recent_files?:number;daily?:{date:string;channel_messages:number;chat_messages:number;meetings:number;shared_files:number;attachments:number}[]}
 export interface RevenueReport {start:string;end:string;as_of:string;totals:{currency:string;billed:string;received:string;outstanding:string;overdue:string}[];monthly:{month:string;currency:string;received:string}[];customers:{company_id:string;company:string;currency:string;received:string}[];customers_limit:number;company_name?:string|null;currency?:string|null;billed_monthly?:{month:string;currency:string;billed:string}[];company_balances?:{company_id:string;company:string;currency:string;billed:string;received:string;outstanding:string;overdue:string}[];balances_truncated?:boolean}
 export type TicketStatus='open'|'in_progress'|'resolved'|'closed';
@@ -215,6 +226,7 @@ export const api = {
     return request<Person>('auth/profile/','PATCH',data);
   },
   chatDirectory:()=>request<ChatDirectoryData>('chat-directory/'),
+  workspaceReports:(days=30)=>request<WorkspaceReports>(`reports/workspace/?days=${days}`),
   createDepartment:(name:string,member_ids:string[]=[])=>post<{id:string;name:string;member_ids:string[]}>('departments/',{name,member_ids}),
   addDepartmentEmployees:(id:string,member_ids:string[])=>post<{department_id:string;member_ids:string[]}>(`departments/${id}/employees/`,{member_ids}),
   deleteDepartment:(id:string)=>request<{status:string;teams_unassigned:number}>('departments/'+id+'/','DELETE'),

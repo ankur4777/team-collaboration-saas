@@ -18,6 +18,7 @@ import PlatformBackups from './PlatformBackups';
 import CompanyAccessPanel from './CompanyAccessPanel';
 import ModuleAccessEditor,{moduleOptions,modulePolicyChanged,moduleChangeMessage} from './ModuleAccessEditor';
 import DeletedGroupsPanel from './DeletedGroupsPanel';
+import PlatformReportsHome from './PlatformReportsHome';
 
 const modules=moduleOptions;
 const statuses=['unassigned','trial','active','suspended','cancelled'];
@@ -69,8 +70,8 @@ export default function PlatformAdmin({session,onSession}:{session:Session|null;
   {session?<><p role="alert">This is a company workspace account, not a Super Admin account. Sign out and use the account created with createsuperuser.</p><button className="primary-button" disabled={busy} onClick={()=>void logout()}>Sign out</button><a href="/">Return to workspace</a></>:<form onSubmit={login}><label>Administrator email<input type="email" value={email} autoComplete="username" onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" value={password} autoComplete="current-password" onChange={e=>setPassword(e.target.value)} required/></label><button className="primary-button" disabled={busy}>{busy?'Signing in…':'Sign in'}</button><a href="/forgot-password">Forgot password?</a><a href="/">Company workspace sign in</a></form>}</div></main>;
 }
 type EditorTab='profile'|'modules'|'renewal'|'billing'|'usage'|'access'|'audit';
-type Section='overview'|DirectoryMode|'users'|'support'|'revenue'|'plans'|'settings'|'notifications'|'security'|'audit'|'backups'|'deleted-groups';
-const navigation=[{id:'overview',label:'Overview',icon:Home},{id:'companies',label:'Companies',icon:Building2},{id:'users',label:'Users',icon:Users},{id:'modules',label:'Module settings',icon:SlidersHorizontal},{id:'plans',label:'Subscription plans',icon:Package},{id:'subscriptions',label:'Subscriptions',icon:CalendarClock},{id:'billing',label:'Billing & invoices',icon:Receipt},{id:'usage',label:'Usage analytics',icon:ChartNoAxesCombined},{id:'support',label:'Support tickets',icon:Headset},{id:'revenue',label:'Revenue reports',icon:Wallet},{id:'deleted-groups',label:'Deleted chats & groups',icon:Trash2},{id:'notifications',label:'Notifications',icon:Bell},{id:'security',label:'Security management',icon:ShieldCheck},{id:'audit',label:'Audit logs',icon:ClipboardList},{id:'backups',label:'Backup & recovery',icon:DatabaseBackup},{id:'settings',label:'Platform settings',icon:Settings}] as const;
+type Section='overview'|'reports'|DirectoryMode|'users'|'support'|'revenue'|'plans'|'settings'|'notifications'|'security'|'audit'|'backups'|'deleted-groups';
+const navigation=[{id:'overview',label:'Overview',icon:Home},{id:'reports',label:'Reports',icon:ChartNoAxesCombined},{id:'companies',label:'Companies',icon:Building2},{id:'users',label:'Users',icon:Users},{id:'modules',label:'Module settings',icon:SlidersHorizontal},{id:'plans',label:'Subscription plans',icon:Package},{id:'subscriptions',label:'Subscriptions',icon:CalendarClock},{id:'billing',label:'Billing & invoices',icon:Receipt},{id:'usage',label:'Usage analytics',icon:ChartNoAxesCombined},{id:'support',label:'Support tickets',icon:Headset},{id:'revenue',label:'Revenue reports',icon:Wallet},{id:'deleted-groups',label:'Deleted chats & groups',icon:Trash2},{id:'notifications',label:'Notifications',icon:Bell},{id:'security',label:'Security management',icon:ShieldCheck},{id:'audit',label:'Audit logs',icon:ClipboardList},{id:'backups',label:'Backup & recovery',icon:DatabaseBackup},{id:'settings',label:'Platform settings',icon:Settings}] as const;
 const sectionTabs:Record<DirectoryMode,EditorTab>={companies:'profile',modules:'modules',subscriptions:'renewal',billing:'billing',usage:'usage'};
 
 function Dashboard({session,onLogout}:{session:Session;onLogout:()=>void}){
@@ -88,6 +89,7 @@ function Dashboard({session,onLogout}:{session:Session;onLogout:()=>void}){
     <main className="pa-main"><section className="pa-content"><div className="pa-breadcrumb">Administration <span>›</span> {current.label}</div>{notice&&<p role="status" className="pa-info">{notice}</p>}
     {section==='overview'?<ProviderOverview key={version} onNavigate={setSection} onNew={()=>{setSection('companies');setEditor({company:null,tab:'profile'});}} onManage={row=>open(row,'profile')} onRenewals={()=>setSection('subscriptions')}/>
     :section==='users'?<UserDirectory key={version}/>
+    :section==='reports'?<PlatformReportsHome onNavigate={setSection}/>
     :section==='support'?<SupportPanel provider/>
     :section==='revenue'?<RevenuePanel/>
     :section==='plans'?<SubscriptionPlans defaultCurrency={defaultCurrency}/>
