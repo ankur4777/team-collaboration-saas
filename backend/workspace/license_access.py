@@ -65,6 +65,8 @@ def route_modules(path):
         return ('search',)
     if first == 'mail':
         return ('email',)
+    if first == 'reports':
+        return ('reports',)
     if first == 'files':
         return ('files',)
     if first == 'meetings':
