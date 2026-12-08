@@ -250,6 +250,8 @@ export interface RenewalInput {request_id:string;days:number;reactivate:boolean;
 export interface RenewalPage {items:SubscriptionRenewal[];total:number;page:number;page_size:number}
 export interface PlatformAudit {action:string;actor:string;created_at:string;changes:Record<string,unknown>}
 export const api = {
+  requestProfilePasswordChange:(new_password:string,confirm_password:string)=>post<{detail:string}>('auth/profile/password-change/request/',{new_password,confirm_password}),
+  confirmProfilePasswordChange:(token:string)=>post<{detail:string}>('auth/profile/password-change/confirm/',{token}),
   updateProfile:(full_name:string,avatar:File|null,removeAvatar=false)=>{
     const data=new FormData();data.append('full_name',full_name);
     if(avatar)data.append('avatar',avatar);
