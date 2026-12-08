@@ -739,3 +739,15 @@ class EmployeeTask(models.Model):
         indexes = [models.Index(fields=['organization', 'assignee', 'status'], name='idx_task_org_assignee_status')]
 
 
+
+
+class PendingPasswordChange(models.Model):
+    """One-time email-confirmed password change; password_hash is never plaintext."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='pending_password_changes')
+    token_hash = models.CharField(max_length=64, unique=True)
+    password_hash = models.CharField(max_length=256)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        indexes = [models.Index(fields=['user', 'expires_at'], name='idx_pending_pwd_user_exp')]
