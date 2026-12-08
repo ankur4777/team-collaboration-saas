@@ -140,7 +140,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const moduleEnabled=(id:string)=>(id!=='reports'||activeOrganizationRole==='admin')&&(!allowedModules||allowedModules.includes(id==='inbox'?'email':id==='departments'?'teams':id));
   const teamsEnabled=false,meetingsEnabled=moduleEnabled('meetings'),calendarEnabled=moduleEnabled('calendar');
   const enabledNav=navItems.filter(item=>item.id!=='teams'&&moduleEnabled(item.id));
-  const visibleNav=navItems.filter(item=>item.id!=='teams'&&(item.id!=='reports'||session.organizations.some(org=>org.id===session.active_organization_id&&org.role==='admin')));
+  const visibleNav=navItems.filter(item=>item.id!=='teams'&&(item.id!=='reports'||moduleEnabled('reports')));
   const workspaceNotificationModules=allowedModules===undefined?['chats','email','meetings','calendar','files']:allowedModules.filter(id=>id!=='teams');
   const view=requestedView==='teams'?(enabledNav[0]?.id||'settings'):requestedView==='settings'||requestedView==='members'||requestedView==='deleted-groups'||requestedView==='reports'||moduleEnabled(requestedView)?requestedView:(enabledNav[0]?.id||'settings');
   const [openChatRequest,setOpenChatRequest] = useState<{id:string;nonce:number;messageId?:string}|null>(null);
