@@ -1,8 +1,6 @@
 """Record successful workspace administrator actions for the platform audit report."""
 import logging
 
-from django.db import DatabaseError
-
 from .models import OrganizationMember, PlatformAuditEntry
 
 logger = logging.getLogger(__name__)
