@@ -22,6 +22,8 @@ interface Props{
   onOpenDeletedGroupHistory:()=>void;
 }
 function errorText(err:unknown) {return err instanceof Error?err.message:'Something went wrong';}
+const workspaceAccentStorageKey=(workspaceId:string)=>`teamworkspace:workspace-accent:${workspaceId}`;
+const isWorkspaceAccent=(value:string|null):value is string=>Boolean(value&&/^#[0-9a-f]{6}$/i.test(value));
 function deviceName(agent:string){
   const browser = /Edg\//.test(agent)?'Edge':/Firefox\//.test(agent)?'Firefox':/Chrome\//.test(agent)?'Chrome':/Safari\//.test(agent)?'Safari':'Browser';
   const platform = /Windows/.test(agent)?'Windows':/Macintosh/.test(agent)?'macOS':/Android/.test(agent)?'Android':/iPhone|iPad/.test(agent)?'iOS':'Unknown device';
@@ -56,14 +58,28 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
   useEffect(()=>{
     let active=true;
     if(!workspaceId)return()=>{active=false;};
-    void api.organizationTheme().then(theme=>{if(active){setThemeColor(theme.primary_color);document.documentElement.style.setProperty('--workspace-accent',theme.primary_color);}}).catch(()=>{});
+    const storageKey=workspaceAccentStorageKey(workspaceId);
+    try{
+      const cachedColor=localStorage.getItem(storageKey);
+      if(isWorkspaceAccent(cachedColor)){
+        setThemeColor(cachedColor);
+        document.documentElement.style.setProperty('--workspace-accent',cachedColor);
+      }
+    }catch{}
+    void api.organizationTheme().then(theme=>{
+      if(!active||!isWorkspaceAccent(theme.primary_color))return;
+      const color=theme.primary_color.toLowerCase();
+      setThemeColor(color);
+      document.documentElement.style.setProperty('--workspace-accent',color);
+      try{localStorage.setItem(storageKey,color);}catch{}
+    }).catch(()=>{});
     return()=>{active=false;};
   },[workspaceId]);
 
   async function saveTheme(e:FormEvent){
     e.preventDefault();if(themeSaving)return;
     setThemeSaving(true);setThemeError('');setThemeMessage('');
-    try{const result=await api.saveOrganizationTheme(themeColor);setThemeColor(result.primary_color);document.documentElement.style.setProperty('--workspace-accent',result.primary_color);setThemeMessage('Company colors saved for this workspace.');}
+    try{const result=await api.saveOrganizationTheme(themeColor);const color=result.primary_color.toLowerCase();setThemeColor(color);document.documentElement.style.setProperty('--workspace-accent',color);if(workspaceId){try{localStorage.setItem(workspaceAccentStorageKey(workspaceId),color);}catch{}}setThemeMessage('Company colors saved for this workspace.');}
     catch(e){setThemeError(errorText(e));}
     finally{setThemeSaving(false);}
   }
