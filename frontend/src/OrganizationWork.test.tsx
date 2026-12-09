@@ -8,13 +8,13 @@ import TasksPanel from './TasksPanel';
 const senior:DirectoryMember={id:'senior-membership',role:'member',job_title:'Project Manager',position_rank:1,is_senior:true,user:{id:'senior',full_name:'Senior Employee',email:'senior@example.test'}};
 const employee:DirectoryMember={id:'employee-membership',role:'member',job_title:'Developer',position_rank:10,is_senior:false,user:{id:'employee',full_name:'Junior Employee',email:'junior@example.test'}};
 const directory:ChatDirectoryData={departments:[{id:'engineering',name:'Engineering'}],teams:[{id:'platform',name:'Platform',department_id:'engineering',members:[senior,employee]}],members:[senior,employee],can_manage:true,can_create_groups:true,can_assign_tasks:true};
-const task:EmployeeTask={id:'task',title:'Build release',description:'Prepare the project release',assignee:{...employee.user,email_verified:true},assigned_by:{...senior.user,email_verified:true},status:'todo',priority:'high',due_date:'2026-12-20',created_at:'2026-11-27T12:00:00Z',updated_at:'2026-11-27T12:00:00Z',can_manage:true,can_update_status:true};
+const task:EmployeeTask={id:'task',title:'Build release',description:'Prepare the project release',assignment_batch_id:'batch',assignment_type:'employee',assignment_target_name:'Junior Employee',assignee:{...employee.user,email_verified:true},assigned_by:{...senior.user,email_verified:true},status:'todo',priority:'high',due_date:'2026-12-20',created_at:'2026-11-27T12:00:00Z',updated_at:'2026-11-27T12:00:00Z',seen_at:null,assignment_dismissed_at:null,seen_notification_dismissed_at:null,can_manage:true,can_update_status:true};
 if(!HTMLDialogElement.prototype.showModal)HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
 if(!HTMLDialogElement.prototype.close)HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};
 beforeEach(()=>{
   vi.spyOn(api,'chatDirectory').mockResolvedValue(directory);
   vi.spyOn(api,'employeeTasks').mockResolvedValue({results:[task],can_assign:true,limit:200});
-  vi.spyOn(api,'createEmployeeTask').mockResolvedValue(task);
+  vi.spyOn(api,'createEmployeeTask').mockResolvedValue({created_count:1});
   vi.spyOn(api,'updateEmployeeTask').mockResolvedValue(task);
   vi.spyOn(api,'deleteEmployeeTask').mockResolvedValue();
   vi.spyOn(api,'updateDirectoryMember').mockResolvedValue(senior);
@@ -98,7 +98,7 @@ describe('Department employee directory',()=>{
 describe('Employee tasks',()=>{
   it('lets a Senior assign a task with employee, due date and priority',async()=>{
     const user=userEvent.setup();
-    render(<TasksPanel workspaceId="workspace"/>);
+    render(<TasksPanel workspaceId="workspace" currentUserId="manager"/>);
     await user.click(await screen.findByRole('button',{name:'Assign task'}));
     const dialog=within(screen.getByRole('dialog'));
     await user.type(dialog.getByLabelText('Task title'),'Review release');
@@ -114,7 +114,7 @@ describe('Employee tasks',()=>{
   it('employees can change status without seeing management controls',async()=>{
     vi.mocked(api.employeeTasks).mockResolvedValue({results:[{...task,can_manage:false}],can_assign:false,limit:200});
     const user=userEvent.setup();
-    render(<TasksPanel workspaceId="workspace"/>);
+    render(<TasksPanel workspaceId="workspace" currentUserId="employee"/>);
     await screen.findByRole('heading',{name:task.title});
     expect(screen.queryByRole('button',{name:'Assign task'})).toBeNull();
     expect(screen.queryByRole('button',{name:'Edit '+task.title})).toBeNull();
@@ -126,7 +126,7 @@ describe('Employee tasks',()=>{
   it('retains the assignment form and shows server errors on failed save',async()=>{
     vi.mocked(api.createEmployeeTask).mockRejectedValue(new Error('Employee no longer belongs to this workspace'));
     const user=userEvent.setup();
-    render(<TasksPanel workspaceId="workspace"/>);
+    render(<TasksPanel workspaceId="workspace" currentUserId="manager"/>);
     await user.click(await screen.findByRole('button',{name:'Assign task'}));
     const dialog=within(screen.getByRole('dialog'));
     await user.type(dialog.getByLabelText('Task title'),'Review');

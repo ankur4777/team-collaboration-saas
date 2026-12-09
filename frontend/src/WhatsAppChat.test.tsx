@@ -88,7 +88,7 @@ describe('Voice notes',()=>{
 describe('Chat details and search',()=>{
   it('searches the active chat and opens the selected historical message',async()=>{
     vi.spyOn(api,'searchChatMessages').mockResolvedValue({items:[message],has_more:false,next_cursor:null});
-    const open=vi.fn(),user=userEvent.setup();render(<ChatDetails chat={chat} mode="search" currentUserId={me.id} onClose={vi.fn()} onOpenMessage={open}/>);
+    const open=vi.fn(),user=userEvent.setup();render(<ChatDetails chat={chat} mode="search" currentUserId={me.id} onClose={vi.fn()} onOpenMessage={open} onRemoveParticipant={vi.fn()}/>);
     await user.type(screen.getByRole('searchbox',{name:'Search this conversation'}),'handover');await user.click(screen.getByRole('button',{name:'Find messages'}));
     await user.click(await screen.findByRole('button',{name:/Project handover/}));
     expect(api.searchChatMessages).toHaveBeenCalledWith(chat.id,'handover',null);expect(open).toHaveBeenCalledWith(message.id);
@@ -97,7 +97,7 @@ describe('Chat details and search',()=>{
   it('browses shared files with filters and pagination',async()=>{
     const cursor={before:now,before_id:'file'};
     vi.spyOn(api,'chatMedia').mockResolvedValueOnce({items:[attachment],next_cursor:cursor}).mockResolvedValueOnce({items:[{...attachment,id:'image',name:'Photo.png',content_type:'image/png'}],next_cursor:null});
-    const user=userEvent.setup();render(<ChatDetails chat={chat} mode="media" currentUserId={me.id} onClose={vi.fn()} onOpenMessage={vi.fn()}/>);
+    const user=userEvent.setup();render(<ChatDetails chat={chat} mode="media" currentUserId={me.id} onClose={vi.fn()} onOpenMessage={vi.fn()} onRemoveParticipant={vi.fn()}/>);
     expect(await screen.findByText('Guide.pdf')).toBeTruthy();await user.click(screen.getByRole('button',{name:'Load more'}));
     await screen.findByRole('button',{name:'Preview Photo.png'});await user.click(screen.getByRole('button',{name:'Photos'}));
     expect(screen.queryByText('Guide.pdf')).toBeNull();expect(screen.getByRole('button',{name:'Preview Photo.png'})).toBeTruthy();

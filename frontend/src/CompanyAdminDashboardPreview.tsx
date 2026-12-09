@@ -60,7 +60,7 @@ export default function CompanyAdminDashboardPreview({company,onClose}:{company:
 
     {error&&<p className="pa-error" role="alert">{error}</p>}
     {loading&&!data&&<p className="pa-loading">Loading company dashboard…</p>}
-    {data&&<>
+    {data&&stats&&<>
       <div className="pa-overview-metrics pa-preview-metrics">{cards.map(card=><article className="pa-stat pa-overview-stat pa-preview-metric" key={card.label}>
         <div className="pa-overview-stat-top"><span className="pa-overview-icon"><card.icon size={18}/></span></div>
         <span>{card.label}</span><strong>{number(card.value)}</strong><small>{card.detail}</small>
@@ -78,7 +78,7 @@ export default function CompanyAdminDashboardPreview({company,onClose}:{company:
 
         <section className="pa-table-card pa-overview-panel pa-preview-panel">
           <div className="pa-overview-panel-head"><div><h2><Users size={17}/> Company administrators</h2><p>Current admin access for this workspace</p></div><span className="pa-preview-count">{number(stats.administrators)} active</span></div>
-          {data.administrators.length?<div className="pa-preview-admin-list">{data.administrators.map((admin,index)=><div className="pa-preview-admin" key={admin.email}>
+          {data.administrators.length?<div className="pa-preview-admin-list">{data.administrators.map(admin=><div className="pa-preview-admin" key={admin.email}>
             <span className="pa-preview-avatar">{(admin.name||admin.email).trim().split(/\s+/).slice(0,2).map(part=>part[0]?.toUpperCase()).join('')||'A'}</span>
             <span className="pa-preview-admin-copy"><strong>{admin.name||admin.email}</strong><small>{admin.email}</small></span>
             <span className="pa-preview-admin-state"><i/>{admin.last_seen_at?'Active account':'No activity'}</span>

@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState} from 'react';
-import {Activity,ArrowRight,Building2,CalendarDays,ChartNoAxesCombined,Download,Eye,FileText,FolderOpen,MessageCircle,RefreshCw,ShieldCheck,Trash2,Users} from 'lucide-react';
+import {Activity,ArrowRight,Building2,CalendarDays,ChartNoAxesCombined,Download,Eye,FileText,FolderOpen,MessageCircle,RefreshCw,Trash2,Users} from 'lucide-react';
 import {api,type WorkspaceReports,type WorkspaceReportConversation} from './api';
 import WorkspaceChatTranscriptDialog from './WorkspaceChatTranscriptDialog';
 import './WorkspaceReports.css';
@@ -147,6 +147,7 @@ export default function WorkspaceReportsPanel({workspaceId,onOpenDeletedHistory}
           </section>
         </div>}
         {tab==='chats'&&<div className="wr-content">
+          {chatDownloadError&&<p className="wr-error" role="alert">{chatDownloadError}</p>}
           <div className="wr-quick-stats"><div><small>Direct chats</small><strong>{data.conversations.direct}</strong></div><div><small>Groups</small><strong>{data.conversations.groups}</strong></div><div><small>Group participants</small><strong>{data.conversations.group_members}</strong></div><div><small>Messages in period</small><strong>{data.conversations.messages}</strong></div><div><small>New conversations</small><strong>{data.conversations.created_in_period}</strong></div><div><small>Deleted in period</small><strong>{data.conversations.deleted}</strong></div></div>
           <section className="wr-card"><div className="wr-card-head"><div><h2>Chat and group activity</h2><p>Conversation counts and deletion audit metadata for the selected period</p></div><MessageCircle size={18}/></div>
             <div className="wr-structure-list"><div><span>Groups created</span><strong>{data.conversations.created_groups_in_period}</strong></div><div><span>Deleted groups</span><strong>{data.conversations.deleted_groups}</strong></div><div><span>Deleted direct chats</span><strong>{data.conversations.deleted_direct}</strong></div></div>
