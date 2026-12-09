@@ -1,5 +1,7 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {api,type AccountDeviceSession,type PlatformSecurityPage} from './api';
+import {Laptop,ShieldCheck,RefreshCw,LogOut,KeyRound,Activity} from 'lucide-react';
+import './PlatformSecurity.css';
 
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Request failed';
 export default function PlatformSecurity(){
@@ -14,17 +16,119 @@ export default function PlatformSecurity(){
   function revoke(row:AccountDeviceSession){if(row.current||!window.confirm('Sign out this device?'))return;void run(async()=>{await api.signOutDevice(row.id);setNotice('Device signed out.');});}
   function revokeOthers(){if(!window.confirm('Sign out all other devices? This browser stays signed in.'))return;void run(async()=>{const r=await api.signOutOtherDevices();setNotice(r.detail);});}
   function change(e:FormEvent){e.preventDefault();if(password!==repeat){setSessionError('New passwords do not match.');return;}void run(async()=>{const r=await api.changePassword(current,password);setCurrent('');setPassword('');setRepeat('');setNotice(r.detail);});}
-  return <div className="pa-revenue"><div className="pa-heading"><div><div className="pa-eyebrow">SYSTEM ADMINISTRATION</div><h1>Security management</h1><p>Monitor your Super Admin login activity and manage your account security.</p></div><button type="button" className="outline-button" disabled={busy} onClick={()=>setVersion(v=>v+1)}>Refresh</button></div>
-  <div className="pa-metric-grid">{[['Successful logins',history?.counts.success],['Failed logins',history?.counts.failed],['Failed in last 24h',history?.failed_24h],['Tracked active sessions',sessions?.length]].map(([label,n])=><div className="pa-stat" key={label}><span>{label}</span><strong>{n??'—'}</strong></div>)}</div>
-  {history&&history.failed_24h>=5&&<p className="pa-info" role="status">Multiple failed login attempts in the last 24 hours. If unexpected, change your password and review signed-in devices.</p>}
-  <section className="pa-report-panel"><h2>Login history</h2><p className="pa-renewal-description">History covers your account only, from installation of this feature. The first two counters use the selected period. Attempts blocked by the existing login throttle are not counted. IP addresses may reflect your proxy rather than your device.</p>
-  <div className="pa-fields"><label>Period<select value={days} onChange={e=>{setDays(Number(e.target.value));setPage(1);}}>{[7,30,90].map(n=><option key={n} value={n}>Last {n} days</option>)}</select></label><label>Outcome<select value={outcome} onChange={e=>{setOutcome(e.target.value);setPage(1);}}><option value="">All outcomes</option><option value="success">Successful</option><option value="failed">Failed</option></select></label></div>
-  {historyError&&<p className="pa-error" role="alert">{historyError}</p>}{!history&&!historyError&&<p role="status">Loading history…</p>}
-  <div className="pa-table-card pa-table-scroll"><table><thead><tr><th>Time</th><th>Outcome</th><th>IP address</th><th>Browser information</th></tr></thead><tbody>{history?.items.map(r=><tr key={r.id}><td>{new Date(r.created_at).toLocaleString()}</td><td>{r.outcome==='success'?'Successful':'Failed'}</td><td>{r.ip_address||'Unavailable'}</td><td style={{maxWidth:320,overflowWrap:'anywhere'}}>{r.user_agent||'Unavailable'}</td></tr>)}</tbody></table>{history?.items.length===0&&<p className="pa-loading">No matching login events.</p>}</div>
-  {history&&history.total>history.page_size&&<div className="pa-pagination"><span>Page {page}</span><button type="button" className="outline-button" disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Previous</button><button type="button" className="outline-button" disabled={page*history.page_size>=history.total} onClick={()=>setPage(p=>p+1)}>Next</button></div>}</section>
-  {sessionError&&<p className="pa-error" role="alert">{sessionError}</p>}{notice&&<p className="pa-info" role="status">{notice}</p>}
-  <section className="pa-report-panel"><div className="pa-report-head"><h2>Active sessions & devices</h2><button type="button" className="outline-button" disabled={busy} onClick={revokeOthers}>Sign out other devices</button></div>
-  {!sessions&&!sessionError&&<p role="status">Loading sessions…</p>}{sessions?.length===0&&<p>No tracked sessions.</p>}{sessions?.map(r=><article className="pa-audit" key={r.id}><strong>{r.current?'Current device':'Other device'}</strong><small style={{overflowWrap:'anywhere'}}>{r.user_agent||'Unknown browser'}</small><small>IP: {r.ip_address||'Unavailable'} · Last seen: {new Date(r.last_seen_at).toLocaleString()}</small>{!r.current&&<button type="button" className="outline-button" disabled={busy} onClick={()=>revoke(r)}>Sign out device</button>}</article>)}</section>
-  <section className="pa-report-panel"><h2>Change password</h2><p className="pa-renewal-description">Changing your password signs out other sessions while keeping this browser signed in.</p><form onSubmit={change}><label>Current password<input type="password" required autoComplete="current-password" value={current} disabled={busy} onChange={e=>setCurrent(e.target.value)}/></label><label>New password<input type="password" required minLength={10} autoComplete="new-password" value={password} disabled={busy} onChange={e=>setPassword(e.target.value)}/></label><label>Confirm new password<input type="password" required minLength={10} autoComplete="new-password" value={repeat} disabled={busy} onChange={e=>setRepeat(e.target.value)}/></label><button className="primary-button" disabled={busy} type="submit">Update password</button></form></section>
-  <section className="pa-report-panel"><h2>Authentication protections</h2><p>Existing login throttling and session invalidation remain enabled. Two-factor authentication and distributed rate limiting are not configured through this console.</p></section></div>;
+  const metrics=[
+    {label:'Successful logins',value:history?.counts.success,tone:'security-success'},
+    {label:'Failed logins',value:history?.counts.failed,tone:'security-failed'},
+    {label:'Failed in last 24 hours',value:history?.failed_24h,tone:'security-warning'},
+    {label:'Tracked active sessions',value:sessions?.length,tone:'security-neutral'},
+  ];
+  return <div className="pa-revenue pa-security-page">
+    <div className="pa-security-breadcrumb">Administration <span>›</span> Security management</div>
+    <div className="pa-heading">
+      <div>
+        <div className="pa-eyebrow">SYSTEM ADMINISTRATION</div>
+        <h1>Security management</h1>
+        <p>Monitor login activity, review signed-in devices and protect your Super Admin account.</p>
+      </div>
+      <button type="button" className="outline-button" disabled={busy} onClick={()=>setVersion(v=>v+1)}>
+        <RefreshCw size={15}/> Refresh
+      </button>
+    </div>
+
+    <div className="pa-metric-grid" aria-label="Login activity summary">
+      {metrics.map(({label,value,tone})=><div className={`pa-stat ${tone}`} key={label}>
+        <span>{label}</span><strong>{value??'—'}</strong>
+      </div>)}
+    </div>
+
+    {history&&history.failed_24h>=5&&<p className="pa-info pa-security-warning" role="status">
+      <ShieldCheck size={17}/><span>Multiple failed login attempts were recorded in the last 24 hours. If this activity is unexpected, change your password and review signed-in devices.</span>
+    </p>}
+
+    <section className="pa-security-section pa-security-history">
+      <div className="pa-security-section-heading">
+        <span className="pa-security-heading-icon"><Activity size={18}/></span>
+        <div><h2>Login history</h2><p>Review authentication events for your Super Admin account.</p></div>
+      </div>
+      <p className="pa-renewal-description">The summary uses the selected period. Attempts blocked by the login throttle are not included. IP addresses may reflect your proxy rather than your device.</p>
+      <div className="pa-fields pa-security-filters">
+        <label>Period
+          <select value={days} onChange={e=>{setDays(Number(e.target.value));setPage(1);}}>
+            {[7,30,90].map(n=><option key={n} value={n}>Last {n} days</option>)}
+          </select>
+        </label>
+        <label>Outcome
+          <select value={outcome} onChange={e=>{setOutcome(e.target.value);setPage(1);}}>
+            <option value="">All outcomes</option><option value="success">Successful</option><option value="failed">Failed</option>
+          </select>
+        </label>
+      </div>
+      {historyError&&<p className="pa-error" role="alert">{historyError}</p>}
+      {!history&&!historyError&&<p className="pa-loading" role="status">Loading login history…</p>}
+      <div className="pa-table-card pa-table-scroll">
+        <table>
+          <thead><tr><th>Time</th><th>Outcome</th><th>IP address</th><th>Browser information</th></tr></thead>
+          <tbody>{history?.items.map(r=><tr key={r.id}>
+            <td>{new Date(r.created_at).toLocaleString()}</td>
+            <td><span className={`pa-security-outcome ${r.outcome==='success'?'is-success':'is-failed'}`}>{r.outcome==='success'?'Successful':'Failed'}</span></td>
+            <td>{r.ip_address||'Unavailable'}</td>
+            <td className="pa-security-agent">{r.user_agent||'Unavailable'}</td>
+          </tr>)}</tbody>
+        </table>
+        {history?.items.length===0&&<p className="pa-loading">No matching login events for this period.</p>}
+      </div>
+      {history&&history.total>history.page_size&&<div className="pa-pagination">
+        <span>Page {page} · {history.total} events</span>
+        <button type="button" className="outline-button" disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Previous</button>
+        <button type="button" className="outline-button" disabled={page*history.page_size>=history.total} onClick={()=>setPage(p=>p+1)}>Next</button>
+      </div>}
+    </section>
+
+    {sessionError&&<p className="pa-error" role="alert">{sessionError}</p>}
+    {notice&&<p className="pa-info" role="status">{notice}</p>}
+
+    <section className="pa-security-section">
+      <div className="pa-security-section-heading pa-security-session-heading">
+        <span className="pa-security-heading-icon"><Laptop size={18}/></span>
+        <div><h2>Active sessions &amp; devices</h2><p>Review browsers currently signed in to your Super Admin account.</p></div>
+        <button type="button" className="outline-button" disabled={busy} onClick={revokeOthers}><LogOut size={15}/> Sign out other devices</button>
+      </div>
+      {!sessions&&!sessionError&&<p className="pa-loading" role="status">Loading active sessions…</p>}
+      {sessions?.length===0&&<p className="pa-security-empty">No tracked active sessions were found.</p>}
+      {sessions?.map(r=><article className="pa-security-session" key={r.id}>
+        <div className="pa-security-session-device">
+          <span className="pa-security-session-icon"><Laptop size={18}/></span>
+          <span>
+            <strong>{r.current?'This browser':'Signed-in device'}</strong>
+            {r.current&&<small className="pa-security-current">Current session</small>}
+            <small>{r.user_agent||'Unknown browser'}</small>
+          </span>
+        </div>
+        <div className="pa-security-session-data"><small>IP address</small><strong>{r.ip_address||'Unavailable'}</strong></div>
+        <div className="pa-security-session-data"><small>Last activity</small><strong>{new Date(r.last_seen_at).toLocaleString()}</strong></div>
+        {!r.current&&<button type="button" className="outline-button" disabled={busy} onClick={()=>revoke(r)}>Sign out</button>}
+      </article>)}
+    </section>
+
+    <section className="pa-security-section">
+      <div className="pa-security-section-heading">
+        <span className="pa-security-heading-icon"><KeyRound size={18}/></span>
+        <div><h2>Change password</h2><p>Changing your password signs out other sessions while keeping this browser signed in.</p></div>
+      </div>
+      <form onSubmit={change} className="pa-security-password-form">
+        <label>Current password<input type="password" required autoComplete="current-password" value={current} disabled={busy} onChange={e=>setCurrent(e.target.value)}/></label>
+        <label>New password<input type="password" required minLength={10} autoComplete="new-password" value={password} disabled={busy} onChange={e=>setPassword(e.target.value)}/></label>
+        <label>Confirm new password<input type="password" required minLength={10} autoComplete="new-password" value={repeat} disabled={busy} onChange={e=>setRepeat(e.target.value)}/></label>
+        <button className="primary-button" disabled={busy} type="submit"><ShieldCheck size={15}/> Update password</button>
+      </form>
+    </section>
+
+    <section className="pa-security-section">
+      <div className="pa-security-section-heading">
+        <span className="pa-security-heading-icon"><ShieldCheck size={18}/></span>
+        <div><h2>Authentication protections</h2><p>Current safeguards applied to Super Admin sign-in.</p></div>
+      </div>
+      <div className="pa-security-protections"><ShieldCheck size={17}/><p>Login throttling and session invalidation are enabled. Two-factor authentication and distributed rate limiting are not configured through this console.</p></div>
+    </section>
+  </div>;
 }
