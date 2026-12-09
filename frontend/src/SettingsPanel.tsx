@@ -50,31 +50,10 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
   const [deviceBusy,setDeviceBusy]=useState<string|null>(null);
   const [deviceMessage,setDeviceMessage]=useState('');
   const [deviceError,setDeviceError]=useState('');
-  const [themeColor,setThemeColor]=useState('#f00018');
+  const [themeColor,setThemeColor]=useState(()=>{const applied=document.documentElement.style.getPropertyValue('--workspace-accent').trim();return isWorkspaceAccent(applied)?applied:'#f00018';});
   const [themeSaving,setThemeSaving]=useState(false);
   const [themeMessage,setThemeMessage]=useState('');
   const [themeError,setThemeError]=useState('');
-
-  useEffect(()=>{
-    let active=true;
-    if(!workspaceId)return()=>{active=false;};
-    const storageKey=workspaceAccentStorageKey(workspaceId);
-    try{
-      const cachedColor=localStorage.getItem(storageKey);
-      if(isWorkspaceAccent(cachedColor)){
-        setThemeColor(cachedColor);
-        document.documentElement.style.setProperty('--workspace-accent',cachedColor);
-      }
-    }catch{}
-    void api.organizationTheme().then(theme=>{
-      if(!active||!isWorkspaceAccent(theme.primary_color))return;
-      const color=theme.primary_color.toLowerCase();
-      setThemeColor(color);
-      document.documentElement.style.setProperty('--workspace-accent',color);
-      try{localStorage.setItem(storageKey,color);}catch{}
-    }).catch(()=>{});
-    return()=>{active=false;};
-  },[workspaceId]);
 
   async function saveTheme(e:FormEvent){
     e.preventDefault();if(themeSaving)return;
