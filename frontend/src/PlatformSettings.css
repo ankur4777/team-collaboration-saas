@@ -1,0 +1,180 @@
+.pa-platform-settings {
+  box-sizing: border-box;
+  display: grid;
+  gap: 18px;
+  width: 100%;
+  padding: clamp(20px, 3vw, 34px);
+  color: #18283b;
+}
+.pa-platform-settings > .pa-heading {
+  align-items: flex-start;
+  margin: 0 0 2px;
+}
+.pa-platform-settings > .pa-heading h1 {
+  margin: 5px 0 7px;
+  font-size: clamp(25px, 3vw, 32px);
+  line-height: 1.15;
+  letter-spacing: -.045em;
+}
+.pa-platform-settings > .pa-heading p {
+  color: #718096;
+  font-size: 13px;
+}
+.pa-settings-form {
+  display: grid;
+  gap: 16px;
+}
+.pa-settings-card {
+  min-width: 0;
+  padding: clamp(17px, 2.2vw, 24px);
+  border: 1px solid #e5eaf0;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #fff 0%, #fbfcfe 100%);
+  box-shadow: 0 5px 18px rgba(28, 45, 68, .035);
+}
+.pa-settings-section-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 19px;
+}
+.pa-settings-section-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #fff0f2;
+  color: #c92b37;
+}
+.pa-settings-section-head h2 {
+  margin: 0 0 4px;
+  color: #1b2b40;
+  font-size: 16px;
+  letter-spacing: -.025em;
+}
+.pa-settings-section-head p {
+  margin: 0;
+  color: #7b8797;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.pa-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.pa-platform-settings .pa-settings-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0;
+  color: #425267;
+  font-size: 11px;
+  font-weight: 650;
+}
+.pa-platform-settings .pa-settings-field input,
+.pa-platform-settings .pa-settings-field select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  margin-top: 7px;
+  padding: 0 12px;
+  border: 1px solid #dce3eb;
+  border-radius: 8px;
+  background: #fff;
+  color: #1e2c40;
+  font: inherit;
+  font-size: 12px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.pa-platform-settings .pa-settings-field input:focus,
+.pa-platform-settings .pa-settings-field select:focus {
+  border-color: #b84b57;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(184, 75, 87, .1);
+}
+.pa-platform-settings .pa-settings-field small {
+  margin-top: 6px;
+  color: #8290a0;
+  font-size: 10px;
+  font-weight: 450;
+  line-height: 1.5;
+}
+.pa-settings-brand-preview {
+  display: flex;
+  min-height: 76px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 17px;
+  padding: 12px 15px;
+  border: 1px dashed #dce3eb;
+  border-radius: 10px;
+  background: #fff;
+}
+.pa-settings-brand-preview > small {
+  color: #8995a5;
+  font-size: 10px;
+  font-weight: 650;
+}
+.pa-settings-brand-preview .brand {
+  align-self: flex-start;
+}
+.pa-settings-note {
+  margin: 14px 0 0;
+  color: #7b8797;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.pa-settings-server-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 14px 15px;
+  border: 1px solid #dce8f5;
+  border-radius: 10px;
+  background: #f5f9fe;
+  color: #52677f;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.pa-settings-server-note svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: #477ab3;
+}
+.pa-settings-saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0;
+  color: #7b8797;
+  font-size: 10px;
+}
+.pa-settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  padding-top: 2px;
+}
+.pa-settings-actions .primary-button,
+.pa-settings-actions .outline-button {
+  min-height: 40px;
+}
+@media (max-width: 640px) {
+  .pa-platform-settings { padding: 18px 14px; gap: 14px; }
+  .pa-platform-settings > .pa-heading { align-items: flex-start; gap: 12px; }
+  .pa-settings-grid { grid-template-columns: minmax(0, 1fr); gap: 13px; }
+  .pa-settings-card { padding: 16px; }
+}
+@media (max-width: 420px) {
+  .pa-platform-settings > .pa-heading { flex-direction: column; }
+  .pa-settings-actions { flex-direction: column-reverse; }
+  .pa-settings-actions > button { width: 100%; }
+}
