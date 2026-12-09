@@ -1,0 +1,21 @@
+/* Keep message search controls in sync with the workspace administrator's theme. */
+.message-search-form .message-search-field {
+  border-color: color-mix(in srgb, var(--workspace-accent, #f00018) 28%, #e8cbd1) !important;
+}
+.message-search-form .message-search-field:focus-within {
+  border-color: var(--workspace-accent, #f00018) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--workspace-accent, #f00018) 10%, transparent) !important;
+}
+.message-search-form .message-search-field > svg,
+.message-search-form .message-search-empty > svg {
+  color: var(--workspace-accent, #f00018) !important;
+}
+.message-search-form .message-search-filter select,
+.message-search-form > label:not(.message-search-field):not(.message-search-filter) > input {
+  border-color: color-mix(in srgb, var(--workspace-accent, #f00018) 22%, #e8cbd1);
+}
+.message-search-form .message-search-filter select:focus,
+.message-search-form > label:not(.message-search-field):not(.message-search-filter) > input:focus {
+  border-color: var(--workspace-accent, #f00018);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--workspace-accent, #f00018) 10%, transparent);
+}
