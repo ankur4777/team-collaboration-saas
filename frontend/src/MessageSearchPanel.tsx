@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Hash, MessageCircle, Search } from 'lucide-react';
 import { api, type MessageSearchResult, type SearchScope } from './api';
+import './MessageSearchPanel.css';
 
 interface Props {
   onOpenChat: (chatId:string,messageId:string)=>void;
