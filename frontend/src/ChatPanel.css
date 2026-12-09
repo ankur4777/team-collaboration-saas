@@ -973,14 +973,3 @@
 .simple-chats .chat-thread-details small.employee-designation-inline {
   color: #7b8794;
 }
-
-
-.simple-chats .org-chat-section-switch button[aria-pressed=true] {
-  border-bottom-color: var(--workspace-accent, #f00018) !important;
-  color: var(--workspace-accent, #f00018) !important;
-  background: transparent !important;
-}
-
-.simple-chats .org-chat-section-switch button[aria-pressed=true] svg {
-  color: inherit;
-}
