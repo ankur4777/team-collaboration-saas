@@ -7,7 +7,7 @@
 .simple-chats .org-chat-heading-actions button{padding:10px 14px;box-shadow:none}
 .simple-chats .org-chat-section-switch{padding:0;gap:22px;border-bottom:1px solid #e8ecf1;margin-bottom:18px;flex-shrink:0}
 .simple-chats .org-chat-section-switch button{border:0;border-bottom:2px solid transparent;border-radius:0;box-shadow:none;background:transparent;padding:0 2px 13px;color:#788597;font-size:12px;font-weight:600}
-.simple-chats .org-chat-section-switch button[aria-pressed=true]{border-color:var(--workspace-accent,#f00018);color:var(--workspace-accent,#f00018);background:transparent}
+.simple-chats .org-chat-section-switch button[aria-pressed=true]{border-bottom-color:var(--workspace-accent,#f00018)!important;color:var(--workspace-accent,#f00018)!important;background:transparent!important}.simple-chats .org-chat-section-switch button[aria-pressed=true] svg{color:inherit}
 .simple-chats .private-chat-layout{grid-template-columns:310px minmax(0,1fr);min-height:0;border:1px solid #e5eaf0;border-radius:12px;box-shadow:0 4px 20px #13223804}
 .simple-chats .private-chat-list{overflow:hidden;background:#fff;border-color:#e8ecf1}
 .simple-chats .chat-list-tabs{display:flex;gap:4px;background:#f3f5f8;border-radius:9px;margin:16px 16px 4px;padding:4px;flex-shrink:0}
