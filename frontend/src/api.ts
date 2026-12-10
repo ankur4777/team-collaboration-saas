@@ -80,7 +80,7 @@ export interface DirectoryMember {id:string;role:string;job_title:string;positio
 export interface DirectoryTeam {id:string;name:string;department_id:string|null;members:DirectoryMember[]}
 export interface ChatDirectoryData {departments:{id:string;name:string}[];teams:DirectoryTeam[];members:DirectoryMember[];can_manage:boolean;can_create_groups:boolean;can_assign_tasks:boolean}
 export type TaskStatus='todo'|'in_progress'|'done';
-export interface EmployeeTask {id:string;title:string;description:string;assignee:Person;assigned_by:Person;status:TaskStatus;priority:'low'|'normal'|'high';due_date:string|null;created_at:string;updated_at:string;seen_at:string|null;assignment_dismissed_at:string|null;seen_notification_dismissed_at:string|null;can_manage:boolean;can_update_status:boolean}
+export interface EmployeeTask {id:string;title:string;description:string;assignment_batch_id:string;assignment_type:'employee'|'team'|'department';assignment_target_name:string;assignee:Person;assigned_by:Person;status:TaskStatus;priority:'low'|'normal'|'high';due_date:string|null;created_at:string;updated_at:string;seen_at:string|null;assignment_dismissed_at:string|null;seen_notification_dismissed_at:string|null;can_manage:boolean;can_update_status:boolean}
 export interface TaskInput {title:string;description:string;assignee_id?:string;assignment_type?:'employee'|'team'|'department';target_id?:string;priority:EmployeeTask['priority'];due_date:string|null}
 export interface InvitePreview { email: string; organization_name: string; role: string; full_name?: string; job_title?:string }
 
