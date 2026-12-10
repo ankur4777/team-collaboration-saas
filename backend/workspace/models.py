@@ -721,6 +721,9 @@ class EmployeeTask(models.Model):
 
     id = models.UUIDField(primary_key=True, default=make_id, editable=False)
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='employee_tasks')
+    assignment_batch_id = models.UUIDField(default=uuid.uuid4, editable=False)
+    assignment_type = models.CharField(max_length=12, choices=[('employee','Employee'),('team','Team'),('department','Department')], default='employee')
+    assignment_target_name = models.CharField(max_length=140, blank=True, default='')
     title = models.CharField(max_length=200)
     description = models.TextField(max_length=4000, blank=True)
     assignee = models.ForeignKey(User, on_delete=models.PROTECT, related_name='assigned_tasks')
