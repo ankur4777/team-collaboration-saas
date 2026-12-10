@@ -1,4 +1,5 @@
 """Tenant-scoped assignments; employees see only tasks assigned to them."""
+import uuid
 from django.db.models import Q
 from django.db import transaction
 from django.utils import timezone
@@ -36,6 +37,8 @@ def visible_tasks(actor):
 def task_row(row, actor):
     can_manage = is_manager(actor) or (is_senior(actor) and row.assigned_by_id == actor.user_id)
     return {'id': str(row.pk), 'title': row.title, 'description': row.description,
+            'assignment_batch_id': str(row.assignment_batch_id), 'assignment_type': row.assignment_type,
+            'assignment_target_name': row.assignment_target_name,
             'assignee': UserSerializer(row.assignee, context={'organization_id': actor.organization_id}).data, 'assigned_by': UserSerializer(row.assigned_by, context={'organization_id': actor.organization_id}).data,
             'status': row.status, 'priority': row.priority, 'due_date': row.due_date,
             'created_at': row.created_at, 'updated_at': row.updated_at, 'seen_at': row.seen_at, 'assignment_dismissed_at': row.assignment_dismissed_at,
@@ -80,12 +83,14 @@ class EmployeeTasksView(APIView):
         assignment_type = data.pop('assignment_type', 'employee')
         target_id = data.pop('target_id', None)
         assignee_id = data.pop('assignee_id', None)
+        target_name = ''
         if assignment_type == 'employee':
             user_ids = [assignee_id] if assignee_id else []
         elif assignment_type == 'team':
             team = Team.objects.filter(organization_id=actor.organization_id, pk=target_id, archived_at__isnull=True).first()
             if not team:
                 raise ValidationError({'target_id': 'Choose an active team in this workspace.'})
+            target_name = team.name
             user_ids = list(TeamMember.objects.filter(
                 team=team, user__is_active=True,
                 user__organization_memberships__organization_id=actor.organization_id,
@@ -94,6 +99,7 @@ class EmployeeTasksView(APIView):
             department = Department.objects.filter(organization_id=actor.organization_id, pk=target_id).first()
             if not department:
                 raise ValidationError({'target_id': 'Choose a department in this workspace.'})
+            target_name = department.name
             user_ids = list(TeamMember.objects.filter(
                 team__organization_id=actor.organization_id, team__department=department,
                 team__archived_at__isnull=True, user__is_active=True,
@@ -101,8 +107,11 @@ class EmployeeTasksView(APIView):
             ).order_by('joined_at').values_list('user_id', flat=True).distinct())
         if not user_ids:
             raise ValidationError({'target_id': 'This selection has no active employees to assign the task to.'})
+        batch_id = uuid.uuid4()
         EmployeeTask.objects.bulk_create([
-            EmployeeTask(organization_id=actor.organization_id, assigned_by=request.user, assignee_id=user_id, **data)
+            EmployeeTask(organization_id=actor.organization_id, assigned_by=request.user, assignee_id=user_id,
+                         assignment_batch_id=batch_id, assignment_type=assignment_type,
+                         assignment_target_name=target_name, **data)
             for user_id in user_ids
         ])
         return Response({'created_count': len(user_ids)}, status=201)
@@ -119,9 +128,15 @@ class EmployeeTaskDetailView(APIView):
         data = validated_changes(request, actor, partial=True)
         if not data:
             raise ValidationError({'detail': 'Provide a task change.'})
-        for key, value in data.items():
-            setattr(row, key, value)
-        row.save()
+        if can_manage and any(key != 'status' for key in data) and row.assignment_type in {'team', 'department'}:
+            EmployeeTask.objects.filter(
+                organization_id=actor.organization_id, assignment_batch_id=row.assignment_batch_id
+            ).update(**data, updated_at=timezone.now())
+            row.refresh_from_db()
+        else:
+            for key, value in data.items():
+                setattr(row, key, value)
+            row.save()
         return Response(task_row(row, actor))
 
     @transaction.atomic
@@ -130,7 +145,12 @@ class EmployeeTaskDetailView(APIView):
         row = get_object_or_404(visible_tasks(actor).select_for_update(), pk=task_id)
         if not task_row(row, actor)['can_manage']:
             raise PermissionDenied('Only the assigning Senior, a company admin can delete this task.')
-        row.delete()
+        if row.assignment_type in {'team', 'department'}:
+            EmployeeTask.objects.filter(
+                organization_id=actor.organization_id, assignment_batch_id=row.assignment_batch_id
+            ).delete()
+        else:
+            row.delete()
         return Response(status=204)
 
 
