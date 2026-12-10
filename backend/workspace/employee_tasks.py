@@ -100,11 +100,11 @@ class EmployeeTasksView(APIView):
             if not department:
                 raise ValidationError({'target_id': 'Choose a department in this workspace.'})
             target_name = department.name
-            user_ids = list(TeamMember.objects.filter(
-                team__organization_id=actor.organization_id, team__department=department,
-                team__archived_at__isnull=True, user__is_active=True,
-                user__organization_memberships__organization_id=actor.organization_id,
-            ).order_by('joined_at').values_list('user_id', flat=True).distinct())
+            user_ids = list(OrganizationMember.objects.filter(
+                organization_id=actor.organization_id, department=department,
+                user__is_active=True,
+            ).filter(Q(suspended_until__isnull=True) | Q(suspended_until__lte=timezone.now()))
+             .order_by('user_id').values_list('user_id', flat=True).distinct())
         if not user_ids:
             raise ValidationError({'target_id': 'This selection has no active employees to assign the task to.'})
         batch_id = uuid.uuid4()
