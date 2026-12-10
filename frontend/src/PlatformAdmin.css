@@ -215,3 +215,49 @@
 .pa-reports-license-status strong{color:#402c2e;font-size:14px}
 @media(max-width:1000px){.pa-reports-license-status{grid-template-columns:repeat(4,minmax(80px,1fr))}}
 @media(max-width:650px){.pa-reports-license-status{grid-template-columns:repeat(2,minmax(80px,1fr))}}
+
+/* Super Admin notifications */
+.pa-notifications-page{--pa-ink:#172033;--pa-muted:#687386}
+.pa-notifications-page .pa-heading{padding:22px 24px;margin:0 0 22px;border:1px solid #e2e7ef;border-radius:16px;background:linear-gradient(115deg,#fff 58%,#fff2f2);box-shadow:0 8px 24px #19283c08}
+.pa-notifications-page .pa-heading h1{font-size:30px;letter-spacing:-.8px}
+.pa-notifications-page .pa-heading p{margin:7px 0 0}
+.pa-notifications-page .pa-metric-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:0 0 16px}
+.pa-notifications-page .pa-notification-metric{position:relative;min-height:134px;justify-content:space-between;padding:15px;border-radius:13px;text-align:left;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.pa-notifications-page .pa-notification-metric:hover{transform:translateY(-2px);border-color:#f1a8ac;box-shadow:0 9px 22px #17203310}
+.pa-notification-metric-top{display:flex;align-items:center;gap:10px}
+.pa-notification-metric-top>i,.pa-notification-panel-heading>i{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border-radius:11px;background:#fff0f0;color:#d64a52;font-style:normal}
+.pa-notification-metric-top>span{font-size:12px;line-height:1.4;color:#657187}
+.pa-notifications-page .pa-notification-metric strong{font-size:26px;color:#172033;line-height:1}
+.pa-notification-metric>small{display:flex;align-items:center;gap:5px;color:#b73d47;font-size:10px;font-weight:650}
+.pa-notifications-page .pa-alert-freshness{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 16px;padding:12px 15px;background:#f0f8f4;border-color:#d7eee0;color:#355c48}
+.pa-alert-freshness>span{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700}
+.pa-alert-freshness>span svg{color:#14804a}
+.pa-alert-freshness>small{font-size:11px;color:#668071}
+.pa-notification-alerts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 26px}
+.pa-notifications-page .pa-notification-alert{display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-width:0;margin:0;padding:17px;border:1px solid #e1e5ec;border-radius:13px;background:#fff;box-shadow:0 5px 18px #17203307}
+.pa-notification-panel-heading{display:flex;align-items:center;gap:11px;width:100%;margin-bottom:3px}
+.pa-notification-panel-heading>i{width:38px;height:38px;flex-basis:38px;background:#fff0f0}
+.pa-notification-panel-heading h2,.pa-notification-panel-heading h3{margin:0;color:#172033;font-size:16px;letter-spacing:-.2px}
+.pa-notification-panel-heading p{margin:4px 0 0;color:#7b8495;font-size:11px;line-height:1.45}
+.pa-notification-empty{display:flex;align-items:center;gap:7px;width:100%;padding:11px;border-radius:9px;background:#f4f8f6;color:#547062;font-size:11px}
+.pa-notification-empty svg{flex:0 0 auto;color:#14804a}
+.pa-notifications-page .pa-notification-row{width:100%;padding:10px 0;border-top:1px solid #edf0f4}
+.pa-notification-row strong{color:#253148}
+.pa-notification-row small{color:#798397}
+.pa-notification-alert>.outline-button{margin-top:auto}
+.pa-notification-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:16px}
+.pa-notifications-page .pa-announcement-compose,.pa-notifications-page .pa-announcement-history{min-width:0;margin:0;padding:19px;border:1px solid #e1e5ec;border-radius:14px;background:#fff;box-shadow:0 5px 18px #17203307}
+.pa-announcement-compose>.pa-notification-panel-heading,.pa-announcement-history>.pa-notification-panel-heading{margin-bottom:9px}
+.pa-announcement-compose>label,.pa-announcement-compose form label{display:flex;flex-direction:column;gap:6px;margin:12px 0 7px;color:#536176;font-size:12px;font-weight:600}
+.pa-announcement-compose form{display:flex;flex-direction:column;gap:3px;margin-top:10px}
+.pa-notifications-page .pa-announcement-compose input,.pa-notifications-page .pa-announcement-compose select,.pa-notifications-page .pa-announcement-compose textarea{width:100%;min-height:40px;padding:10px 11px;border:1px solid #dfe3eb;border-radius:9px;background:#fff;color:#253148;font:inherit;font-size:12px}
+.pa-notifications-page .pa-announcement-compose textarea{min-height:110px;resize:vertical}
+.pa-announcement-compose .pa-renewal-description{padding:11px 12px;border-radius:9px;background:#f7f8fb;color:#687386}
+.pa-publish-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;align-self:flex-start;margin-top:9px;min-height:40px!important;padding:10px 15px!important;background:#e84752!important;border-color:#e84752!important;color:#fff!important;font-weight:700}
+.pa-notifications-page .pa-audit{overflow-wrap:anywhere}
+.pa-notification-history .pa-audit{padding:12px;border:1px solid #e6e9ef;border-radius:10px;margin:10px 0;background:#fcfcfd}
+.pa-announcement-history .pa-audit p{font-size:12px;line-height:1.6;color:#465268}
+.pa-announcement-history .pa-audit>button{margin-top:6px}
+@media(max-width:1050px){.pa-notifications-page .pa-metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.pa-notification-alerts{grid-template-columns:1fr 1fr}.pa-notification-alert:last-child{grid-column:1/-1}}
+@media(max-width:760px){.pa-notifications-page .pa-heading{padding:17px;margin-bottom:16px}.pa-notifications-page .pa-heading h1{font-size:24px}.pa-notifications-page .pa-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.pa-notifications-page .pa-notification-metric{min-height:116px;padding:12px}.pa-notification-metric-top>i{width:32px;height:32px;flex-basis:32px}.pa-notifications-page .pa-alert-freshness{align-items:flex-start;flex-direction:column}.pa-notification-alerts,.pa-notification-workspace{grid-template-columns:1fr}.pa-notification-alert:last-child{grid-column:auto}.pa-notifications-page .pa-notification-alert,.pa-notifications-page .pa-announcement-compose,.pa-notifications-page .pa-announcement-history{padding:15px}}
+@media(max-width:420px){.pa-notifications-page .pa-metric-grid{grid-template-columns:1fr 1fr}.pa-notification-metric-top{align-items:flex-start;flex-direction:column;gap:7px}.pa-notification-metric-top>span{font-size:11px}}
