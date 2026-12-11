@@ -3,6 +3,8 @@ from decimal import Decimal
 from io import BytesIO
 from xml.sax.saxutils import escape
 from django.db import transaction
+from django.conf import settings
+from django.core.mail import EmailMessage
 from django.db.models import Sum, Q, Count, CharField, Value
 from django.db.models.functions import Cast, Concat, Replace, Upper
 from django.http import FileResponse
@@ -54,6 +56,7 @@ def invoice_data(row):
             'description': row.description, 'amount': str(row.amount), 'currency': row.currency,
             'issued_on': row.issued_on.isoformat(), 'due_on': row.due_on.isoformat() if row.due_on else None,
             'status': row.status, 'overdue': row.status == 'unpaid' and bool(row.due_on and row.due_on < timezone.localdate()),
+            'receipt_number': f'RC-{row.number}' if payment else None,
             'created_at': row.created_at.isoformat(),
             'payment': {'paid_on': payment.paid_on.isoformat(), 'method': payment.method,
                         'reference': payment.reference, 'note': payment.note} if payment else None}
@@ -167,6 +170,34 @@ class InvoiceVoidView(PlatformView):
         return Response(invoice_data(row))
 
 
+class InvoiceSendView(PlatformView):
+    """Email the generated invoice PDF, or its payment receipt after settlement."""
+    def post(self,request,company_id,invoice_id):
+        row=get_object_or_404(BillingInvoice.objects.select_related('payment'),organization_id=company_id,pk=invoice_id)
+        if row.status=='void':
+            raise ValidationError({'detail':'Voided invoices cannot be sent.'})
+        if not row.contact_email:
+            raise ValidationError({'detail':'Add a billing contact email to the company before sending this document.'})
+        pdf=invoice_pdf_response(row)
+        attachment=pdf.file_to_stream.read()
+        is_receipt=row.status=='paid'
+        document='payment receipt' if is_receipt else 'invoice'
+        subject=f'{document.title()} {row.number} from {row.issuer_name}'
+        body=(f'Hello {row.company_name},\n\nPlease find the {document} for {row.currency} {row.amount} attached.\n'
+              f'Invoice number: {row.number}\n'
+              +(f'Receipt number: RC-{row.number}\nPayment reference: {row.payment.reference}\n' if is_receipt else '')
+              +'\nRegards,\n'+row.issuer_name)
+        message=EmailMessage(subject,body,settings.DEFAULT_FROM_EMAIL,[row.contact_email])
+        filename=f'RC-{row.number}.pdf' if is_receipt else f'{row.number}.pdf'
+        message.attach(filename,attachment,'application/pdf')
+        if not message.send(fail_silently=False):
+            raise ValidationError({'detail':'The email could not be sent. Check the configured mail service and try again.'})
+        audit(row.organization,request.user,'payment_receipt_sent' if is_receipt else 'invoice_sent',
+              {'invoice':row.number,'recipient':row.contact_email})
+        return Response({'sent':True,'recipient':row.contact_email,'document':document,
+                         'number':f'RC-{row.number}' if is_receipt else row.number})
+
+
 class InvoicePDFView(PlatformView):
     def get(self,request,company_id,invoice_id):
         row=get_object_or_404(BillingInvoice.objects.select_related('payment'),organization_id=company_id,pk=invoice_id)
@@ -182,11 +213,13 @@ def invoice_pdf_response(row):
     styles.add(ParagraphStyle(name='InvoiceCell',fontSize=10,leading=14,wordWrap='CJK'))
     def para(value,style='InvoiceCell'):
         return Paragraph(escape(str(value)).replace('\n','<br/>'),styles[style])
-    elements=[para(row.issuer_name,'InvoiceBrand'),para('INVOICE','Heading1'),para(row.number),Spacer(1,12)]
+    document_title='PAYMENT RECEIPT' if row.status=='paid' else 'INVOICE'
+    elements=[para(row.issuer_name,'InvoiceBrand'),para(document_title,'Heading1'),para(row.number),Spacer(1,12)]
     details=[['Billed to',row.company_name],['Contact',row.contact_email or 'Not specified'],
         ['Issued on',row.issued_on],['Due on',row.due_on or 'Not specified'],['Status',row.status.upper()],
         ['Description',row.description],['Total',f'{row.currency} {row.amount:.2f}']]
     if row.status=='paid':
+        details += [['Receipt number',f'RC-{row.number}']]
         details += [['Paid on',row.payment.paid_on],['Payment method',row.payment.method.replace('_',' ')],['Reference',row.payment.reference]]
     table=Table([[para(key),para(value)] for key,value in details],colWidths=[130,350])
     table.setStyle(TableStyle([('BACKGROUND',(0,0),(0,-1),colors.HexColor('#fff0f1')),

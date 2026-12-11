@@ -62,6 +62,7 @@ urlpatterns = [
     path('platform/companies/<uuid:company_id>/', platform_admin.CompanyDetailView.as_view()),
     path('platform/companies/<uuid:company_id>/invoices/', platform_billing.InvoiceListView.as_view()),
     path('platform/companies/<uuid:company_id>/invoices/<uuid:invoice_id>/payment/', platform_billing.InvoicePaymentView.as_view()),
+    path('platform/companies/<uuid:company_id>/invoices/<uuid:invoice_id>/send/', platform_billing.InvoiceSendView.as_view()),
     path('platform/companies/<uuid:company_id>/invoices/<uuid:invoice_id>/void/', platform_billing.InvoiceVoidView.as_view()),
     path('platform/companies/<uuid:company_id>/invoices/<uuid:invoice_id>/pdf/', platform_billing.InvoicePDFView.as_view()),
     path('workspace/invoices/', platform_billing.WorkspaceInvoiceHistoryView.as_view()),

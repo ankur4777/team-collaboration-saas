@@ -33,11 +33,14 @@ export default function BillingPanel({companyId,onChanged,defaultCurrency='CAD'}
   function settle(e:FormEvent){
     e.preventDefault();if(!selected||!payment.reference.trim())return;
     if(!window.confirm('Confirm the full invoice amount has already been received outside this application?'))return;
-    void run(async()=>{await api.recordPlatformPayment(companyId,selected.id,{...payment,reference:payment.reference.trim(),note:payment.note.trim()});setSelected(null);setPage(1);setNotice('Full payment recorded.');});
+    void run(async()=>{const invoice=await api.recordPlatformPayment(companyId,selected.id,{...payment,reference:payment.reference.trim(),note:payment.note.trim()});setSelected(null);setPage(1);setNotice(`Payment recorded. Receipt ${invoice.receipt_number||`RC-${invoice.number}`} is ready to send.`);});
   }
   function voidInvoice(row:BillingInvoice){
     if(!window.confirm('Void this unpaid invoice? The original record will remain in history.'))return;
     void run(async()=>{await api.voidPlatformInvoice(companyId,row.id);if(selected?.id===row.id)setSelected(null);setPage(1);setNotice('Invoice voided.');});
+  }
+  function sendInvoice(row:BillingInvoice){
+    void run(async()=>{const result=await api.sendPlatformInvoice(companyId,row.id);setNotice(`${result.document==='payment receipt'?'Payment receipt':'Invoice'} sent to ${result.recipient}.`);});
   }
   return <section className="pa-billing" aria-label="Billing and invoices"><h3>Billing &amp; invoices</h3><p className="pa-renewal-description">Manual billing only. No money is collected by this dashboard. Invoices do not automatically renew subscriptions.</p>
   {error&&<p className="pa-error" role="alert">{error}</p>}{notice&&<p className="pa-info" role="status">{notice}</p>}
@@ -56,7 +59,7 @@ export default function BillingPanel({companyId,onChanged,defaultCurrency='CAD'}
   {!loading&&rows&&<p className="pa-renewal-description">{rows.total} matching invoice(s). Overdue invoices are also included in unpaid totals.</p>}{loading&&<p role="status">Loading invoices…</p>}{!loading&&rows?.items.length===0&&<p>{status||filterCurrency||search?'No matching invoices.':'No invoices yet.'}</p>}
   {!loading&&rows?.items.map(row=><article className="pa-bill-row" key={row.id}><strong>{row.description}</strong><small>{row.number}</small><div className="pa-bill-status">{row.currency} {row.amount} · {row.overdue?'OVERDUE':row.status.toUpperCase()}</div><small>Issued {row.issued_on}{row.due_on?' · Due '+row.due_on:''}</small>
   {row.payment&&<small>Paid {row.payment.paid_on} · {row.payment.method.replace(/_/g,' ')} · Ref: {row.payment.reference}{row.payment.note?' · '+row.payment.note:''}</small>}
-  <div className="pa-bill-actions"><a className="outline-button" href={'/api/platform/companies/'+companyId+'/invoices/'+row.id+'/pdf/'} download>Download PDF</a>{row.status==='unpaid'&&<><button type="button" className="outline-button" disabled={busy} onClick={()=>{setSelected(row);setPayment(blankPayment(serverDate));}}>Record payment</button><button type="button" className="outline-button" disabled={busy} onClick={()=>voidInvoice(row)}>Void</button></>}</div>
+  <div className="pa-bill-actions"><a className="outline-button" href={'/api/platform/companies/'+companyId+'/invoices/'+row.id+'/pdf/'} download>Download PDF</a>{row.status!=='void'&&<button type="button" className="outline-button" disabled={busy} onClick={()=>sendInvoice(row)}>{row.status==='paid'?'Send receipt':'Send invoice'}</button>}{row.status==='unpaid'&&<><button type="button" className="outline-button" disabled={busy} onClick={()=>{setSelected(row);setPayment(blankPayment(serverDate));}}>Record payment</button><button type="button" className="outline-button" disabled={busy} onClick={()=>voidInvoice(row)}>Void</button></>}</div>
   {selected?.id===row.id&&row.status==='unpaid'&&<form onSubmit={settle}><p className="pa-renewal-description">Record full payment: {row.currency} {row.amount}</p><label>Payment date<input type="date" required min={row.issued_on} max={serverDate} value={payment.paid_on} onChange={e=>setPayment(p=>({...p,paid_on:e.target.value}))}/></label>
   <label>Payment method<select value={payment.method} onChange={e=>setPayment(p=>({...p,method:e.target.value}))}>{[['bank_transfer','Bank transfer'],['card','Card (external)'],['upi','UPI'],['cash','Cash'],['other','Other']].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
   <label>Transaction / receipt reference<input required maxLength={120} value={payment.reference} onChange={e=>setPayment(p=>({...p,reference:e.target.value}))}/></label><label>Payment note (optional)<input maxLength={300} value={payment.note} onChange={e=>setPayment(p=>({...p,note:e.target.value}))}/></label>
