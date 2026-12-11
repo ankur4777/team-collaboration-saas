@@ -177,6 +177,18 @@ textarea:focus-visible,
   border-top: 1px solid rgb(255 255 255 / 12%);
 }
 
+/* Keep the sidebar menu scrollable without displaying its scrollbar. */
+.app-layout .sidebar-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.app-layout .sidebar-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 .app-layout .sidebar-bottom .profile-trigger,
 .app-layout .sidebar-bottom .icon-button {
   color: #e4e9f1;
