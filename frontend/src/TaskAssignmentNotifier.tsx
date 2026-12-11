@@ -14,7 +14,8 @@ export default function TaskAssignmentNotifier({workspaceId,currentUserId,isAdmi
     if(!workspaceId||!currentUserId||requesting.current)return;
     requesting.current=true;
     try{
-      const data=await api.employeeTasks('','all');
+      const [data,prefs]=await Promise.all([api.employeeTasks('','all'),api.notificationPreferences()]);
+      if(!prefs.task_notifications){setQueue([]);return;}
       const events:TaskEvent[]=[];
       for(const task of data.results){
         if(task.assignee.id===currentUserId&&task.assigned_by.id!==currentUserId&&!task.assignment_dismissed_at)events.push({task,kind:'assigned'});

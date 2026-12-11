@@ -31,7 +31,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
   const [channels,setChannels] = useState<ChannelNotice[]>([]);
   const [mentions,setMentions] = useState<MentionNotification[]>([]);
   const [tasks,setTasks] = useState<EmployeeTask[]>([]);
-  const [preferences,setPreferences] = useState<NotificationPreferences>({direct_chats:true,group_chats:true,team_channels:true});
+  const [preferences,setPreferences] = useState<NotificationPreferences>({direct_chats:true,group_chats:true,team_channels:true,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false});
   const [open,setOpen] = useState(false);
   const [sendingVerification,setSendingVerification] = useState(false);
   const [verificationNotice,setVerificationNotice] = useState('');
@@ -54,6 +54,22 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
   const [error,setError] = useState('');
   const latestId = useRef(workspaceId);
   latestId.current = workspaceId;
+  const knownAlerts=useRef<Set<string>|null>(null);
+
+  function alertForNewItems(items:string[], settings:NotificationPreferences){
+    const current=new Set(items);
+    const previous=knownAlerts.current;
+    knownAlerts.current=current;
+    if(!previous)return;
+    const fresh=[...current].filter(key=>!previous.has(key));
+    if(!fresh.length)return;
+    if(settings.sound_enabled){
+      try{const AudioContextClass=window.AudioContext||(window as typeof window&{webkitAudioContext?:typeof AudioContext}).webkitAudioContext;if(AudioContextClass){const context=new AudioContextClass();const oscillator=context.createOscillator();const gain=context.createGain();oscillator.type='sine';oscillator.frequency.value=880;gain.gain.setValueAtTime(0.0001,context.currentTime);gain.gain.exponentialRampToValueAtTime(0.07,context.currentTime+0.02);gain.gain.exponentialRampToValueAtTime(0.0001,context.currentTime+0.18);oscillator.connect(gain);gain.connect(context.destination);oscillator.start();oscillator.stop(context.currentTime+0.2);oscillator.onended=()=>void context.close();}}catch{/* Browser autoplay settings may block sound. */}
+    }
+    if(settings.desktop_notifications&&'Notification'in window&&Notification.permission==='granted'){
+      try{new Notification('TeamWorkspace',{body:`You have ${fresh.length} new workspace alert${fresh.length===1?'':'s'}.`,tag:'teamworkspace-alert'});}catch{/* Browser notifications are optional. */}
+    }
+  }
 
   const refresh = useCallback(async()=>{
     if(!workspaceId){setThreads([]);setChannels([]);setMentions([]);setMeetings([]);setTasks([]);return;}
@@ -66,6 +82,17 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
       setMeetings(meetingRows.results);
       setTasks(taskRows);
       setPreferences(settings);
+      const alertKeys=[
+        ...chatRows.filter(t=>t.unread_count>0&&!t.is_muted&&(t.kind==='direct'?settings.direct_chats:settings.group_chats)).map(t=>`chat:${t.id}:${t.unread_count}`),
+        ...channelRows.filter(c=>c.unread_count>0&&!c.is_muted&&settings.team_channels).map(c=>`channel:${c.channel_id}:${c.unread_count}`),
+        ...mentionRows.results.filter(m=>!m.read_at&&(m.kind==='channel'?settings.team_channels:m.chat_kind==='group'?settings.group_chats:settings.direct_chats)).map(m=>`mention:${m.id}`),
+        ...(settings.meeting_notifications?meetingRows.results.map(m=>`meeting:${m.id}`):[]),
+        ...(settings.task_notifications?taskRows.flatMap(task=>[
+          ...(task.assignee.id===userId&&task.assigned_by.id!==userId&&!task.assignment_dismissed_at?[`task:assigned:${task.id}`]:[]),
+          ...(task.assigned_by.id===userId&&task.assignee.id!==userId&&task.seen_at&&!task.seen_notification_dismissed_at?[`task:viewed:${task.id}`]:[]),
+        ]):[]),
+      ];
+      alertForNewItems(alertKeys,settings);
       setError('');
     }catch(e){
       if(latestId.current===workspaceId)setError(e instanceof Error?e.message:'Could not load notifications');
@@ -78,7 +105,8 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
     setChannels([]);
     setMentions([]);
     setTasks([]);
-    setPreferences({direct_chats:true,group_chats:true,team_channels:true});
+    setPreferences({direct_chats:true,group_chats:true,team_channels:true,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false});
+    knownAlerts.current=null;
     setOpen(false);
     void refresh();
     const interval = window.setInterval(()=>{void refresh();},20000);
@@ -139,11 +167,13 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
   ));
   const taskNotifications:TaskNotice[]=[];
   for(const task of tasks){
+    if(!preferences.task_notifications)continue;
     if(task.assignee.id===userId&&task.assigned_by.id!==userId&&!task.assignment_dismissed_at)taskNotifications.push({task,kind:'assigned'});
     if(task.assigned_by.id===userId&&task.assignee.id!==userId&&task.seen_at&&!task.seen_notification_dismissed_at)taskNotifications.push({task,kind:'viewed'});
   }
+  const visibleMeetings=preferences.meeting_notifications?meetings:[];
   const unreadCount=unreadChats.reduce((sum,t)=>sum+t.unread_count,0)
-    +unreadChannels.reduce((sum,c)=>sum+c.unread_count,0) + unreadMentions.length + meetings.length + taskNotifications.length + (emailVerified?0:1);
+    +unreadChannels.reduce((sum,c)=>sum+c.unread_count,0) + unreadMentions.length + visibleMeetings.length + taskNotifications.length + (emailVerified?0:1);
   async function openTaskNotification(notice:TaskNotice) {
     setOpen(false);
     try{await api.dismissEmployeeTaskNotification(notice.task.id,notice.kind);}catch{/* The task page and popup can still be opened if acknowledgement fails. */}
@@ -170,7 +200,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
     {open&&<div className="notification-popover" role="dialog" aria-label="Workspace notifications">
       <div className="notification-head"><div><strong>Notifications</strong><small>Tasks, meetings, account reminders and conversations</small></div><button className="icon-button" type="button" aria-label="Close notifications" onClick={()=>setOpen(false)}><X size={17}/></button></div>
       {error&&<div className="notification-error">{error}</div>}
-      {(!emailVerified||meetings.length>0||taskNotifications.length>0||unreadMentions.length>0||unreadChats.length>0||unreadChannels.length>0) ? <div className="notification-items">
+      {(!emailVerified||visibleMeetings.length>0||taskNotifications.length>0||unreadMentions.length>0||unreadChats.length>0||unreadChannels.length>0) ? <div className="notification-items">
         {!emailVerified&&<section className="verification-notification" aria-label="Email verification reminder">
           <Mail size={18} aria-hidden="true"/>
           <div><strong>Please verify your email address</strong>
@@ -183,7 +213,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
         {taskNotifications.map(notice=><button key={'task-'+notice.kind+'-'+notice.task.id} type="button" className="notification-item task-notification-item" onClick={()=>void openTaskNotification(notice)}>
           <CheckSquare size={18}/><span><strong>{notice.kind==='assigned'?'New task: '+notice.task.title:'Task viewed: '+notice.task.title}</strong><small>{notice.kind==='assigned'?'Assigned by '+notice.task.assigned_by.full_name+(notice.task.assigned_by.job_title?' · '+notice.task.assigned_by.job_title:''):notice.task.assignee.full_name+(notice.task.assignee.job_title?' · '+notice.task.assignee.job_title:'')+' viewed this task'}</small></span><b>New</b>
         </button>)}
-        {meetings.map(m=><button key={'meeting-'+m.id} type="button" className="notification-item" onClick={()=>{setOpen(false);onOpenMeeting?.(m.id);void meetingsApi.read(m.id).then(()=>void refresh()).catch(()=>{});}}><Video size={18}/><span><strong>{m.title}</strong><small>{m.kind==='reminder'?'Starts within 15 minutes':m.kind==='cancelled'?'Meeting cancelled':m.kind==='response'?'Participant response':m.kind==='updated'?'Meeting updated':'Meeting invitation'} · {new Date(m.starts_at).toLocaleString()}</small></span></button>)}
+        {visibleMeetings.map(m=><button key={'meeting-'+m.id} type="button" className="notification-item" onClick={()=>{setOpen(false);onOpenMeeting?.(m.id);void meetingsApi.read(m.id).then(()=>void refresh()).catch(()=>{});}}><Video size={18}/><span><strong>{m.title}</strong><small>{m.kind==='reminder'?'Starts within 15 minutes':m.kind==='cancelled'?'Meeting cancelled':m.kind==='response'?'Participant response':m.kind==='updated'?'Meeting updated':'Meeting invitation'} · {new Date(m.starts_at).toLocaleString()}</small></span></button>)}
         {unreadMentions.map(m=><button key={m.id} type="button" className="notification-item mention-item" onClick={()=>void openMention(m)}>
           <AtSign size={18}/><span><strong>{m.sender_name} mentioned you</strong><small>{m.kind==='channel'?`#${m.source_name}`:m.source_name||'Direct chat'} · Mention</small></span><b>New</b>
         </button>)}

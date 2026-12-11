@@ -15,7 +15,10 @@ from .models import NotificationPreference, OrganizationMember, OrganizationThem
 from .permissions import get_active_membership
 
 
-PREFERENCE_FIELDS = ('direct_chats', 'group_chats', 'team_channels')
+PREFERENCE_FIELDS = (
+    'direct_chats', 'group_chats', 'team_channels', 'task_notifications',
+    'meeting_notifications', 'sound_enabled', 'desktop_notifications',
+)
 DEFAULTS = {field: True for field in PREFERENCE_FIELDS}
 
 
@@ -39,7 +42,7 @@ class NotificationPreferencesView(APIView):
             for key, value in payload.items()
         ):
             raise ValidationError({
-                'detail': 'Only direct_chats, group_chats, team_channels boolean values are allowed',
+                'detail': 'Notification preferences must use supported boolean fields.',
             })
         with transaction.atomic():
             record, _ = NotificationPreference.objects.get_or_create(

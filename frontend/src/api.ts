@@ -1,7 +1,7 @@
 export interface Presence { user_id:string; online:boolean; last_seen_at:string|null }
 export type PresenceMap = Record<string,Presence>;
 export interface Person { id: string; email: string; full_name: string; job_title?:string; email_verified: boolean; is_platform_admin?: boolean; avatar_url?:string|null }
-export interface NotificationPreferences { direct_chats: boolean; group_chats: boolean; team_channels: boolean }
+export interface NotificationPreferences { direct_chats: boolean; group_chats: boolean; team_channels: boolean; task_notifications:boolean; meeting_notifications:boolean; sound_enabled:boolean; desktop_notifications:boolean }
 export interface OrganizationTheme { primary_color:string }
 export interface AccountDeviceSession {
   id:string; user_agent:string; ip_address:string|null;

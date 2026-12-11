@@ -585,6 +585,10 @@ class NotificationPreference(models.Model):
     direct_chats = models.BooleanField(default=True)
     group_chats = models.BooleanField(default=True)
     team_channels = models.BooleanField(default=True)
+    task_notifications = models.BooleanField(default=True)
+    meeting_notifications = models.BooleanField(default=True)
+    sound_enabled = models.BooleanField(default=False)
+    desktop_notifications = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

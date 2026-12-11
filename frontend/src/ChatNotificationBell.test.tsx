@@ -12,7 +12,7 @@ beforeEach(()=>{
   vi.mocked(api.chats).mockResolvedValue([]);
   vi.mocked(api.channelNotifications).mockResolvedValue([]);
   vi.mocked(api.mentionNotifications).mockResolvedValue({results:[]});
-  vi.mocked(api.notificationPreferences).mockResolvedValue({direct_chats:false,group_chats:false,team_channels:false});
+  vi.mocked(api.notificationPreferences).mockResolvedValue({direct_chats:false,group_chats:false,team_channels:false,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false});
   vi.mocked(api.resendVerification).mockResolvedValue({detail:'Verification instructions have been sent.'});
 });
 afterEach(()=>{cleanup();vi.clearAllMocks();vi.unstubAllGlobals();});

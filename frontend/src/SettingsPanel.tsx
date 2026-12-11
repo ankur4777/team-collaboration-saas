@@ -5,11 +5,15 @@ import { api, type AccountDeviceSession, type NotificationPreferences, type Pers
 import {SubscriptionSummary} from './SubscriptionSummary';
 import SupportPanel from './SupportPanel';
 
-const initialPrefs:NotificationPreferences={direct_chats:true,group_chats:true,team_channels:true};
+const initialPrefs:NotificationPreferences={direct_chats:true,group_chats:true,team_channels:true,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false};
 const options: Array<{key:keyof NotificationPreferences;title:string;description:string}>=[
   {key:'direct_chats',title:'Direct messages',description:'Show unread direct conversations in the notification bell.'},
   {key:'group_chats',title:'Group chats',description:'Show unread group conversations in the notification bell.'},
   {key:'team_channels',title:'Team channels',description:'Show unread team channels in the notification bell.'},
+  {key:'task_notifications',title:'Task updates',description:'Show new task assignments and task view updates.'},
+  {key:'meeting_notifications',title:'Meeting updates',description:'Show meeting invitations, changes, cancellations and reminders.'},
+  {key:'sound_enabled',title:'Notification sound',description:'Play a brief sound when a new workspace alert arrives.'},
+  {key:'desktop_notifications',title:'Desktop notifications',description:'Show browser notifications while TeamWorkspace is open.'},
 ];
 
 interface Props{
@@ -175,7 +179,7 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
           <div className="settings-options">{options.map(option=><label className="settings-option" key={option.key}>
             <span><strong>{option.title}</strong><small>{option.description}</small></span>
             <input type="checkbox" checked={prefs[option.key]} disabled={loading||saving}
-              onChange={e=>{setPrefs(p=>({...p,[option.key]:e.target.checked}));setPreferencesMessage('');}}/>
+              onChange={async e=>{const checked=e.target.checked;if(option.key==='desktop_notifications'&&checked&&'Notification'in window&&Notification.permission==='default'){const permission=await Notification.requestPermission();if(permission!=='granted'){setPreferencesError('Allow browser notifications to enable desktop alerts.');return;}}if(option.key==='desktop_notifications'&&checked&&(!('Notification'in window)||Notification.permission==='denied')){setPreferencesError('Desktop notifications are blocked in this browser. Allow them in browser site settings.');return;}setPrefs(p=>({...p,[option.key]:checked}));setPreferencesMessage('');setPreferencesError('');}}/>
           </label>)}</div>
           <p className="settings-help">Unread counts in chats and channels are still available even when bell alerts are hidden. This does not disable message delivery.</p>
           {preferencesError&&<p className="settings-error" role="alert">{preferencesError}</p>}
