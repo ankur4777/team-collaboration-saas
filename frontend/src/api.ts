@@ -290,6 +290,7 @@ export const api = {
   createPlatformInvoice: (id:string,data:InvoiceInput) => post<BillingInvoice>(`platform/companies/${id}/invoices/`,data),
   recordPlatformPayment: (id:string,invoice:string,data:PaymentInput) => post<BillingInvoice>(`platform/companies/${id}/invoices/${invoice}/payment/`,data),
   voidPlatformInvoice: (id:string,invoice:string) => post<BillingInvoice>(`platform/companies/${id}/invoices/${invoice}/void/`,{}),
+  workspaceInvoices:(page=1,status='')=>request<InvoicePage>(`workspace/invoices/?${new URLSearchParams({page:String(page),status})}`),
   platformRenewals: (id:string,page=1) => request<RenewalPage>(`platform/companies/${id}/renewals/?page=${page}`),
   renewPlatformCompany: (id:string,data:RenewalInput) => post<{company:PlatformCompany;renewal:SubscriptionRenewal;replayed:boolean}>(`platform/companies/${id}/renewals/`,data),
   platformCompanies: (q='',status='',page=1,pageSize=25,sort='newest',onboarding='') => request<PlatformCompanies>(`platform/companies/?${new URLSearchParams({q,status,page:String(page),page_size:String(pageSize),sort,onboarding})}`),

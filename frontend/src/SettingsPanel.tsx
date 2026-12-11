@@ -4,6 +4,7 @@ import { api, type AccountDeviceSession, type NotificationPreferences, type Pers
 
 import {SubscriptionSummary} from './SubscriptionSummary';
 import SupportPanel from './SupportPanel';
+import CompanyInvoiceHistory from './CompanyInvoiceHistory';
 
 const initialPrefs:NotificationPreferences={direct_chats:true,group_chats:true,team_channels:true,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false};
 const options: Array<{key:keyof NotificationPreferences;title:string;description:string}>=[
@@ -156,6 +157,7 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
     <div className="settings-title"><div className="eyebrow">WORKSPACE / SETTINGS</div><h1>Account & notifications</h1>
       <p>Manage your personal security and notification choices for {workspaceName}.</p></div>
     {subscription&&<SubscriptionSummary subscription={subscription}/>}
+    {canManageTheme&&<CompanyInvoiceHistory/>}
     {canManageTheme&&<section className="settings-card theme-settings">
       <div className="settings-card-head"><Palette size={19}/><div><h2>Company color palette</h2><p>Choose the main accent color for {workspaceName}. It will appear across this workspace for all members.</p></div></div>
       <form onSubmit={saveTheme}>

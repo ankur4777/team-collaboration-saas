@@ -1,0 +1,29 @@
+import {useEffect,useState} from 'react';
+import {Download,FileText,RefreshCw} from 'lucide-react';
+import {api,type InvoicePage} from './api';
+import './CompanyInvoiceHistory.css';
+
+const message=(error:unknown)=>error instanceof Error?error.message:'Could not load invoice history.';
+
+export default function CompanyInvoiceHistory(){
+  const [data,setData]=useState<InvoicePage|null>(null),[page,setPage]=useState(1),[status,setStatus]=useState('');
+  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[version,setVersion]=useState(0);
+  useEffect(()=>{let active=true;setLoading(true);setError('');api.workspaceInvoices(page,status).then(result=>{if(active)setData(result);}).catch(reason=>{if(active)setError(message(reason));}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[page,status,version]);
+  return <section className="settings-card company-invoice-history" aria-labelledby="company-invoices-heading">
+    <div className="settings-card-head"><FileText size={19}/><div><h2 id="company-invoices-heading">Invoice history</h2><p>View and download invoices issued for this workspace.</p></div>
+      <button type="button" className="outline-button" disabled={loading} onClick={()=>setVersion(v=>v+1)}><RefreshCw size={15}/> Refresh</button>
+    </div>
+    {data?.totals.map(total=><div className="company-invoice-total" key={total.currency}><strong>{total.currency}</strong><span>Paid {total.paid} <i>·</i> Outstanding {total.unpaid}</span></div>)}
+    <div className="company-invoice-filters"><label htmlFor="company-invoice-status">Status</label><select id="company-invoice-status" value={status} onChange={event=>{setStatus(event.target.value);setPage(1);}}><option value="">All invoices</option><option value="unpaid">Unpaid</option><option value="paid">Paid</option><option value="overdue">Overdue</option><option value="void">Void</option></select></div>
+    {error&&<p className="settings-error" role="alert">{error}</p>}
+    {loading&&<p role="status">Loading invoice history…</p>}
+    {!loading&&!error&&data?.items.length===0&&<p className="company-invoice-empty">No invoices have been issued for this workspace.</p>}
+    {!loading&&data?.items.map(invoice=><article className="company-invoice-row" key={invoice.id}>
+      <div className="company-invoice-main"><strong>{invoice.description}</strong><small>{invoice.number} · Issued {invoice.issued_on}{invoice.due_on?` · Due ${invoice.due_on}`:''}</small></div>
+      <div className="company-invoice-amount"><strong>{invoice.currency} {invoice.amount}</strong><span className={`company-invoice-status ${invoice.overdue?'overdue':invoice.status}`}>{invoice.overdue?'Overdue':invoice.status}</span></div>
+      {invoice.payment&&<small className="company-invoice-payment">Paid {invoice.payment.paid_on} · {invoice.payment.method.replace(/_/g,' ')} · Ref: {invoice.payment.reference}</small>}
+      <a className="outline-button" href={`/api/workspace/invoices/${invoice.id}/pdf/`} download aria-label={`Download invoice ${invoice.number}`}><Download size={15}/> PDF</a>
+    </article>)}
+    {data&&data.total>data.page_size&&<div className="company-invoice-pagination"><span>{data.total} invoices · Page {page}</span><div><button type="button" className="outline-button" disabled={loading||page<=1} onClick={()=>setPage(value=>value-1)}>Previous</button><button type="button" className="outline-button" disabled={loading||page*data.page_size>=data.total} onClick={()=>setPage(value=>value+1)}>Next</button></div></div>}
+  </section>;
+}

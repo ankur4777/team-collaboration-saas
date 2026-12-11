@@ -1,0 +1,23 @@
+.company-invoice-history{min-width:0}
+.company-invoice-history>.settings-card-head{align-items:center}
+.company-invoice-history>.settings-card-head>button{margin-left:auto}
+.company-invoice-total{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;margin:0 0 8px;border:1px solid var(--border,#dfe4eb);border-radius:9px;background:#f8fafc;color:#526174;font-size:13px}
+.company-invoice-total strong{color:#172033}
+.company-invoice-total i{font-style:normal;color:#94a3b8;padding:0 4px}
+.company-invoice-filters{display:flex;align-items:center;gap:9px;margin:12px 0;color:#64748b;font-size:13px}
+.company-invoice-filters select{min-height:36px;padding:6px 30px 6px 10px;border:1px solid #dfe4eb;border-radius:8px;background:#fff;color:#172033;font:inherit}
+.company-invoice-row{display:grid;grid-template-columns:minmax(180px,1fr) auto auto;align-items:center;gap:8px 14px;padding:13px 0;border-top:1px solid #e6eaf0}
+.company-invoice-main,.company-invoice-amount{display:flex;flex-direction:column;gap:4px;min-width:0}
+.company-invoice-main>strong{color:#172033;font-size:14px;overflow-wrap:anywhere}
+.company-invoice-row small{color:#64748b;font-size:12px;line-height:1.45}
+.company-invoice-amount{align-items:flex-end;white-space:nowrap;color:#172033;font-size:13px}
+.company-invoice-status{padding:3px 8px;border-radius:999px;background:#eef1f5;color:#526174;font-size:11px;text-transform:capitalize}
+.company-invoice-status.paid{background:#e3f6e8;color:#08752f}
+.company-invoice-status.unpaid,.company-invoice-status.overdue{background:#fce6e9;color:#bc1630}
+.company-invoice-status.void{background:#eef1f5;color:#526174}
+.company-invoice-row>.outline-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:6px 10px;text-decoration:none;font-size:12px}
+.company-invoice-payment{grid-column:1/3}
+.company-invoice-empty{padding:15px 0;color:#64748b;font-size:13px}
+.company-invoice-pagination{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:12px;border-top:1px solid #e6eaf0;color:#64748b;font-size:12px}
+.company-invoice-pagination>div{display:flex;gap:8px}
+@media(max-width:580px){.company-invoice-row{grid-template-columns:1fr auto}.company-invoice-main{grid-column:1/-1}.company-invoice-payment{grid-column:1/-1}.company-invoice-amount{align-items:flex-start}.company-invoice-row>.outline-button{grid-column:2;grid-row:2}.company-invoice-total{align-items:flex-start;flex-direction:column;gap:4px}.company-invoice-pagination{align-items:flex-start;flex-direction:column}}

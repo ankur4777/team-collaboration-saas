@@ -11,13 +11,17 @@ from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import PermissionDenied
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
-from .models import Organization, BillingInvoice, BillingPayment
+from .models import Organization, OrganizationMember, BillingInvoice, BillingPayment
 from .platform_admin import PlatformView, audit, PAGE_SIZE
 from .platform_configuration import billing_issuer
+from .permissions import get_active_membership
 
 CURRENCIES = ('INR','CAD','AUD','USD','GBP','EUR')
 METHODS = ('bank_transfer','card','upi','cash','other')
@@ -166,30 +170,83 @@ class InvoiceVoidView(PlatformView):
 class InvoicePDFView(PlatformView):
     def get(self,request,company_id,invoice_id):
         row=get_object_or_404(BillingInvoice.objects.select_related('payment'),organization_id=company_id,pk=invoice_id)
-        output=BytesIO()
-        doc=SimpleDocTemplate(output,pagesize=A4,rightMargin=48,leftMargin=48,topMargin=48,bottomMargin=48,
-            title=row.number,author=row.issuer_name)
-        styles=getSampleStyleSheet()
-        styles.add(ParagraphStyle(name='InvoiceBrand',fontSize=19,leading=23,textColor=colors.HexColor('#a72e39'),spaceAfter=14))
-        styles.add(ParagraphStyle(name='InvoiceCell',fontSize=10,leading=14,wordWrap='CJK'))
-        def para(value,style='InvoiceCell'):
-            return Paragraph(escape(str(value)).replace('\n','<br/>'),styles[style])
-        elements=[para(row.issuer_name,'InvoiceBrand'),para('INVOICE','Heading1'),
-            para(row.number),Spacer(1,12)]
-        details=[
-            ['Billed to',row.company_name],['Contact',row.contact_email or 'Not specified'],
-            ['Issued on',row.issued_on],['Due on',row.due_on or 'Not specified'],['Status',row.status.upper()],
-            ['Description',row.description],['Total',f'{row.currency} {row.amount:.2f}'],
-        ]
-        if row.status=='paid':
-            details += [['Paid on',row.payment.paid_on],['Payment method',row.payment.method.replace('_',' ')],['Reference',row.payment.reference]]
-        table=Table([[para(key),para(value)] for key,value in details],colWidths=[130,350])
-        table.setStyle(TableStyle([('BACKGROUND',(0,0),(0,-1),colors.HexColor('#fff0f1')),
-            ('VALIGN',(0,0),(-1,-1),'TOP'),('BOTTOMPADDING',(0,0),(-1,-1),10),
-            ('TOPPADDING',(0,0),(-1,-1),10),('LINEBELOW',(0,0),(-1,-1),0.4,colors.HexColor('#e9d8da'))]))
-        elements.extend([table,Spacer(1,20),para('Commercial billing record. No automated tax calculation or payment processing. Verify legal invoice requirements before issuing externally.')])
-        doc.build(elements)
-        output.seek(0)
-        response=FileResponse(output,as_attachment=True,filename=row.number+'.pdf',content_type='application/pdf')
-        response['X-Content-Type-Options']='nosniff'
+        return invoice_pdf_response(row)
+
+
+def invoice_pdf_response(row):
+    output=BytesIO()
+    doc=SimpleDocTemplate(output,pagesize=A4,rightMargin=48,leftMargin=48,topMargin=48,bottomMargin=48,
+        title=row.number,author=row.issuer_name)
+    styles=getSampleStyleSheet()
+    styles.add(ParagraphStyle(name='InvoiceBrand',fontSize=19,leading=23,textColor=colors.HexColor('#a72e39'),spaceAfter=14))
+    styles.add(ParagraphStyle(name='InvoiceCell',fontSize=10,leading=14,wordWrap='CJK'))
+    def para(value,style='InvoiceCell'):
+        return Paragraph(escape(str(value)).replace('\n','<br/>'),styles[style])
+    elements=[para(row.issuer_name,'InvoiceBrand'),para('INVOICE','Heading1'),para(row.number),Spacer(1,12)]
+    details=[['Billed to',row.company_name],['Contact',row.contact_email or 'Not specified'],
+        ['Issued on',row.issued_on],['Due on',row.due_on or 'Not specified'],['Status',row.status.upper()],
+        ['Description',row.description],['Total',f'{row.currency} {row.amount:.2f}']]
+    if row.status=='paid':
+        details += [['Paid on',row.payment.paid_on],['Payment method',row.payment.method.replace('_',' ')],['Reference',row.payment.reference]]
+    table=Table([[para(key),para(value)] for key,value in details],colWidths=[130,350])
+    table.setStyle(TableStyle([('BACKGROUND',(0,0),(0,-1),colors.HexColor('#fff0f1')),
+        ('VALIGN',(0,0),(-1,-1),'TOP'),('BOTTOMPADDING',(0,0),(-1,-1),10),
+        ('TOPPADDING',(0,0),(-1,-1),10),('LINEBELOW',(0,0),(-1,-1),0.4,colors.HexColor('#e9d8da'))]))
+    elements.extend([table,Spacer(1,20),para('Commercial billing record. No automated tax calculation or payment processing. Verify legal invoice requirements before issuing externally.')])
+    doc.build(elements)
+    output.seek(0)
+    response=FileResponse(output,as_attachment=True,filename=row.number+'.pdf',content_type='application/pdf')
+    response['X-Content-Type-Options']='nosniff'
+    response['Cache-Control']='private, no-store'
+    return response
+
+
+class WorkspaceInvoiceHistoryView(APIView):
+    permission_classes=[IsAuthenticated]
+
+    def finalize_response(self,request,response,*args,**kwargs):
+        response=super().finalize_response(request,response,*args,**kwargs)
+        response['Cache-Control']='private, no-store'
         return response
+
+    def get(self,request):
+        membership=get_active_membership(request)
+        if membership.role!=OrganizationMember.Role.ADMIN:
+            raise PermissionDenied('Only workspace administrators can view invoice history.')
+        try: page=int(request.query_params.get('page','1'))
+        except (TypeError,ValueError): raise ValidationError({'page':'Invalid page'})
+        if not 1<=page<=100000: raise ValidationError({'page':'Invalid page'})
+        status=request.query_params.get('status','')
+        if status not in ('','unpaid','paid','void','overdue'): raise ValidationError({'status':'Invalid invoice status'})
+        today=timezone.localdate()
+        rows=membership.organization.billing_invoices.select_related('payment').order_by('-issued_on','-created_at')
+        counts=rows.aggregate(all=Count('pk'),unpaid=Count('pk',filter=Q(status='unpaid')),
+            paid=Count('pk',filter=Q(status='paid')),void=Count('pk',filter=Q(status='void')),
+            overdue=Count('pk',filter=Q(status='unpaid',due_on__lt=today)))
+        if status=='overdue': rows=rows.filter(status='unpaid',due_on__lt=today)
+        elif status: rows=rows.filter(status=status)
+        offset=(page-1)*PAGE_SIZE
+        totals=[]
+        for item in membership.organization.billing_invoices.exclude(status='void').values('currency','status').annotate(total=Sum('amount')):
+            group=next((value for value in totals if value['currency']==item['currency']),None)
+            if group is None: group={'currency':item['currency'],'paid':'0.00','unpaid':'0.00'};totals.append(group)
+            group[item['status']]=str(item['total'])
+        return Response({'items':[invoice_data(row) for row in rows[offset:offset+PAGE_SIZE]],
+            'total':rows.count(),'page':page,'page_size':PAGE_SIZE,'totals':sorted(totals,key=lambda item:item['currency']),
+            'counts':counts,'today':today.isoformat()})
+
+
+class WorkspaceInvoicePDFView(APIView):
+    permission_classes=[IsAuthenticated]
+
+    def finalize_response(self,request,response,*args,**kwargs):
+        response=super().finalize_response(request,response,*args,**kwargs)
+        response['Cache-Control']='private, no-store'
+        return response
+
+    def get(self,request,invoice_id):
+        membership=get_active_membership(request)
+        if membership.role!=OrganizationMember.Role.ADMIN:
+            raise PermissionDenied('Only workspace administrators can download invoices.')
+        row=get_object_or_404(BillingInvoice.objects.select_related('payment'),organization_id=membership.organization_id,pk=invoice_id)
+        return invoice_pdf_response(row)
