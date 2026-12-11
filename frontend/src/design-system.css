@@ -26,6 +26,13 @@
   --tw-sidebar-hover: #26334a;
   --tw-sidebar-active-bg: color-mix(in srgb, var(--workspace-accent) 18%, #172033);
   --tw-sidebar-active-text: color-mix(in srgb, var(--workspace-accent) 50%, white);
+  /* Shared LMS-style type scale: readable by default, compact for metadata. */
+  --tw-text-xs: 12px;
+  --tw-text-sm: 13px;
+  --tw-text-base: 14px;
+  --tw-text-lg: 16px;
+  --tw-text-xl: 20px;
+  --tw-text-title: 28px;
   --workspace-accent: #bd1728;
   --workspace-accent-soft: color-mix(in srgb, var(--workspace-accent) 9%, white);
   --workspace-accent-border: color-mix(in srgb, var(--workspace-accent) 26%, white);
@@ -57,6 +64,8 @@ body {
   min-height: 100%;
   background: var(--tw-page);
   color: var(--tw-navy);
+  font-size: var(--tw-text-base);
+  line-height: 1.5;
 }
 
 body,
@@ -627,6 +636,65 @@ textarea:focus-visible,
   border-color: #bce5c7;
   background: var(--tw-green-soft);
   color: var(--tw-green);
+}
+
+/* One readable typography rhythm across workspace and Super Admin pages. */
+.app-layout,
+.pa-layout {
+  font-size: var(--tw-text-base);
+  line-height: 1.5;
+}
+
+.app-layout :is(.nav-item, .top-bar, .org-picker, .profile-popover, .notification-popover),
+.pa-layout :is(.pa-section-nav .pa-nav, .pa-global-header, .pa-top) {
+  font-size: var(--tw-text-base);
+}
+
+.app-layout :is(.workspace-heading h1, .settings-title h1, .message-search-intro h1,
+  .private-chat-heading h1, .meetings-heading h1, .org-tasks-heading h1),
+.pa-layout :is(.pa-heading h1, .pa-report-head h1, .pa-login h1) {
+  font-size: clamp(24px, 2.2vw, var(--tw-text-title));
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.app-layout :is(.workspace-heading p, .settings-page p, .message-search-page p,
+  .meetings-shell p, .org-tasks-heading p),
+.pa-layout :is(.pa-heading p, .pa-report-head p, .pa-description) {
+  font-size: var(--tw-text-sm);
+  line-height: 1.55;
+}
+
+.app-layout :is(button, input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+.pa-layout :is(button, input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  font-size: var(--tw-text-sm);
+}
+
+.app-layout :is(label, .form-label, .field-label),
+.pa-layout :is(label, .pa-field-label) {
+  font-size: var(--tw-text-sm);
+}
+
+.app-layout table,
+.pa-layout table {
+  font-size: var(--tw-text-sm);
+}
+
+.app-layout table thead th,
+.pa-layout table thead th {
+  font-size: var(--tw-text-xs);
+  font-weight: 700;
+}
+
+.app-layout :is(.sidebar-title, .eyebrow, .section-eyebrow),
+.pa-layout :is(.pa-eyebrow, .pa-section-label) {
+  font-size: var(--tw-text-xs);
+  letter-spacing: 0.08em;
+}
+
+.app-layout :is(.org-task-status, .org-task-priority, .members-status-badge,
+  .members-role-badge, .pa-status) {
+  font-size: var(--tw-text-xs);
 }
 
 /* Keep dense tables and page toolbars within the viewport on smaller screens. */
