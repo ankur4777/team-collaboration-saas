@@ -194,6 +194,27 @@ textarea:focus-visible,
   color: #e4e9f1;
 }
 
+/* Profile menus can be rendered inside the navy sidebar; restore readable
+   dark text on their white popup surface. */
+.app-layout .profile-popover {
+  background: #fff;
+  color: var(--tw-navy);
+}
+
+.app-layout .profile-popover :is(strong, small) {
+  color: var(--tw-navy);
+}
+
+.app-layout .profile-popover > button {
+  background: transparent;
+  color: var(--tw-slate);
+}
+
+.app-layout .profile-popover > button:hover {
+  background: var(--tw-primary-soft);
+  color: var(--tw-primary);
+}
+
 .app-layout .main-panel {
   background: var(--tw-page);
 }
