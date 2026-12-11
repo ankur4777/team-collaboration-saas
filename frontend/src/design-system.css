@@ -659,6 +659,128 @@ textarea:focus-visible,
   line-height: 1.5;
 }
 
+/* Workspace Admin and Employee screens share the same foundations as
+   Super Admin; workspace actions and table headers follow its saved accent. */
+.app-layout :is(.members-dashboard, .department-directory-page, .org-tasks-page,
+  .settings-page, .message-search-page, .shared-files-page, .meetings-shell,
+  .private-chat-page, .future-page) {
+  background: var(--tw-page);
+  color: var(--tw-navy);
+}
+
+.app-layout :is(.members-dashboard-heading h1, .department-page-heading h1,
+  .org-tasks-heading h1, .private-chat-heading h1, .workspace-heading h1,
+  .settings-title h1, .message-search-intro h1, .future-page h1) {
+  color: var(--tw-navy);
+}
+
+.app-layout :is(.members-dashboard-heading p, .department-page-heading p,
+  .org-tasks-heading p, .private-chat-heading p, .workspace-heading p) {
+  color: var(--tw-muted);
+}
+
+.app-layout :is(.members-stat-card, .members-directory-card,
+  .department-stat-card, .department-directory-card, .org-task-card,
+  .settings-card, .message-search-form, .message-search-result,
+  .channels-panel, .conversation-panel, .private-chat-layout,
+  .private-chat-list, .private-chat-conversation, .meeting-card,
+  .meeting-detail, .workspace-calendar, .shared-file-row) {
+  border-color: var(--tw-border);
+  border-radius: 11px;
+  background-color: var(--tw-surface);
+  color: var(--tw-navy);
+  box-shadow: var(--tw-shadow);
+}
+
+.app-layout :is(.members-dashboard-actions .members-refresh-button,
+  .department-refresh, .department-expand-button, .members-modal-cancel) {
+  border-color: var(--tw-border);
+  background: var(--tw-surface);
+  color: var(--tw-slate);
+}
+
+.app-layout :is(.members-invite-button, .members-modal-save:not(.warning),
+  .department-heading-actions .primary-button, .department-empty-state .primary-button) {
+  border-color: var(--workspace-accent);
+  background: var(--workspace-accent);
+  color: #fff;
+}
+
+.app-layout :is(.members-table, .department-table) thead th {
+  border-color: color-mix(in srgb, var(--workspace-accent) 78%, #fff);
+  background: var(--workspace-accent) !important;
+  color: #fff !important;
+}
+
+.app-layout :is(.members-table, .department-table) tbody tr:nth-child(even) {
+  background: var(--tw-page);
+}
+
+.app-layout :is(.members-table, .department-table) tbody tr:hover > td {
+  background: var(--workspace-accent-soft);
+}
+
+.app-layout :is(.members-table td, .members-table th,
+  .department-table td, .department-table th) {
+  border-color: var(--tw-border);
+}
+
+.app-layout :is(.members-search, .members-role-filter select,
+  .members-modal-body input, .members-modal-body select,
+  .members-modal-body textarea, .department-dialog-form input,
+  .department-dialog-form select, .department-dialog-form textarea,
+  .org-work-form input, .org-work-form select, .org-work-form textarea) {
+  border-color: var(--tw-border);
+  background-color: var(--tw-surface);
+  color: var(--tw-navy);
+}
+
+.app-layout :is(.members-search:focus-within, .members-role-filter select:focus,
+  .members-modal-body input:focus, .members-modal-body select:focus,
+  .members-modal-body textarea:focus, .department-dialog-form input:focus,
+  .department-dialog-form select:focus, .org-work-form input:focus,
+  .org-work-form select:focus, .org-work-form textarea:focus) {
+  border-color: var(--workspace-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--workspace-accent) 14%, transparent);
+}
+
+.app-layout :is(.members-modal, .members-modal-heading, .members-modal-body,
+  .department-dialog, .org-work-dialog, .profile-popover, .notification-popover) {
+  border-color: var(--tw-border);
+  background: var(--tw-surface);
+  color: var(--tw-navy);
+}
+
+.app-layout :is(.members-status-badge.active, .org-task-status.done) {
+  background: var(--tw-green-soft);
+  color: var(--tw-green);
+}
+
+.app-layout :is(.members-status-badge.suspended, .org-task-status.overdue,
+  .org-task-status.cancelled, .org-task-status.expired, .org-task-priority.high) {
+  background: var(--tw-red-soft);
+  color: var(--tw-red);
+}
+
+.app-layout :is(.org-task-status.in_progress, .org-task-status.pending,
+  .org-task-status.scheduled, .members-icon-action.deactivate) {
+  background: var(--tw-amber-soft);
+  color: var(--tw-amber);
+}
+
+.app-layout :is(.members-role-badge.member, .department-count-pill.muted,
+  .members-tag, .members-directory-heading > span) {
+  background: var(--tw-slate-soft);
+  color: var(--tw-slate);
+}
+
+.app-layout :is(.members-dashboard-error, .department-page-error,
+  .department-dialog-error, .org-work-error) {
+  border-color: color-mix(in srgb, var(--tw-red) 24%, #fff);
+  background: var(--tw-red-soft);
+  color: var(--tw-red);
+}
+
 .app-layout :is(.nav-item, .top-bar, .org-picker, .profile-popover, .notification-popover),
 .pa-layout :is(.pa-section-nav .pa-nav, .pa-global-header, .pa-top) {
   font-size: var(--tw-text-base);
