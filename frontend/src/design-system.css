@@ -196,8 +196,26 @@ textarea:focus-visible,
 
 .app-layout .profile-trigger {
   border: 1px solid var(--tw-border);
-  background: var(--tw-primary-soft);
-  color: var(--tw-primary);
+  background: var(--tw-red-soft);
+  color: var(--tw-primary) !important;
+}
+
+.app-layout .sidebar-bottom .profile-trigger {
+  border-color: color-mix(in srgb, var(--tw-primary) 20%, white);
+  background: var(--tw-red-soft);
+  color: var(--tw-primary) !important;
+}
+
+.app-layout .sidebar-bottom .profile > .icon-button {
+  border: 1px solid rgb(255 255 255 / 18%);
+  background: #26334a;
+  color: #fff;
+}
+
+.app-layout .sidebar-bottom .profile > .icon-button:hover {
+  border-color: rgb(255 255 255 / 30%);
+  background: #34435d;
+  color: #fff;
 }
 
 /* Profile menus can be rendered inside the navy sidebar; restore readable
