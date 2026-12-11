@@ -24,8 +24,9 @@
   --tw-slate: #526174;
   --tw-slate-soft: #eef1f5;
   --tw-sidebar-hover: #26334a;
-  --tw-sidebar-active-bg: color-mix(in srgb, var(--workspace-accent) 18%, #172033);
-  --tw-sidebar-active-text: color-mix(in srgb, var(--workspace-accent) 50%, white);
+  --tw-sidebar-active-bg: #3d293d;
+  --tw-sidebar-active-text: #f48b9b;
+  --tw-sidebar-active-edge: #e34b5a;
   /* Shared LMS-style type scale: readable by default, compact for metadata. */
   --tw-text-xs: 12px;
   --tw-text-sm: 13px;
@@ -172,10 +173,15 @@ textarea:focus-visible,
 .app-layout .nav-item.active {
   background: var(--tw-sidebar-active-bg) !important;
   color: var(--tw-sidebar-active-text) !important;
-  box-shadow: inset 4px 0 var(--workspace-accent) !important;
+  box-shadow: inset 4px 0 var(--tw-sidebar-active-edge) !important;
   border-radius: 10px;
   box-sizing: border-box;
   width: 100%;
+}
+
+.app-layout .nav-item.active:hover {
+  background: var(--tw-sidebar-active-bg) !important;
+  color: var(--tw-sidebar-active-text) !important;
 }
 
 .app-layout .nav-item.active svg {
@@ -185,7 +191,7 @@ textarea:focus-visible,
 .app-layout .sidebar :is(.tree-team.selected, .tree-channel.selected) {
   background: var(--tw-sidebar-active-bg) !important;
   color: var(--tw-sidebar-active-text) !important;
-  box-shadow: inset 4px 0 var(--workspace-accent);
+  box-shadow: inset 4px 0 var(--tw-sidebar-active-edge);
 }
 
 .app-layout .sidebar :is(.tree-team.selected, .tree-channel.selected) svg {
@@ -431,14 +437,14 @@ textarea:focus-visible,
 }
 
 .pa-layout .pa-section-nav .pa-nav.selected {
-  background: color-mix(in srgb, var(--tw-primary) 18%, var(--tw-navy)) !important;
-  color: color-mix(in srgb, var(--tw-primary) 50%, white) !important;
-  box-shadow: inset 4px 0 var(--tw-primary);
+  background: var(--tw-sidebar-active-bg) !important;
+  color: var(--tw-sidebar-active-text) !important;
+  box-shadow: inset 4px 0 var(--tw-sidebar-active-edge);
   border-radius: 10px;
 }
 
 .pa-layout .pa-section-nav .pa-nav.selected svg {
-  color: color-mix(in srgb, var(--tw-primary) 50%, white);
+  color: var(--tw-sidebar-active-text);
 }
 
 .pa-layout .pa-sidebar-note {
