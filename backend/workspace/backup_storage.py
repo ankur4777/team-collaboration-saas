@@ -119,7 +119,7 @@ def create_backup():
         raise RuntimeError('Backup failed. Failed record: '+backup_id) from None
 
 
-def verify_backup(backup_id):
+def verify_backup(backup_id, *, record=True):
     directory=backup_directory(backup_id)
     meta=read_manifest(directory)
     if meta['status']!='complete':
@@ -129,11 +129,13 @@ def verify_backup(backup_id):
         expected=meta['files'][name]
         if path.is_symlink() or not path.is_file() or path.stat().st_size!=expected['size_bytes'] or checksum(path)!=expected['sha256']:
             # Revoke a previously successful integrity check after corruption.
-            meta['verified_at']=None
-            manifest_write(directory,meta)
+            if record:
+                meta['verified_at']=None
+                manifest_write(directory,meta)
             raise ValueError('Backup integrity check failed')
-    meta['verified_at']=timezone.now().isoformat()
-    manifest_write(directory,meta)
+    if record:
+        meta['verified_at']=timezone.now().isoformat()
+        manifest_write(directory,meta)
     return meta
 
 

@@ -1,6 +1,6 @@
 # Backup and recovery (operator runbook)
 
-The Super Admin Backup & Recovery page lists private backup manifests only. The actual archives contain all tenant data (including authentication-related database records). Restrict server and Docker access to trusted infrastructure operators. No archive is sent to a browser.
+The Super Admin Backup & Recovery page lists backup manifests and lets an authenticated Super Admin download a completed snapshot as a ZIP. A download is allowed only after the database dump and private-upload archive pass SHA-256 verification. The ZIP contains all tenant data, including authentication-related database records; it is not encrypted. Restrict dashboard, server and Docker access, use HTTPS, and store downloaded archives in an access-controlled encrypted location. The dashboard does not create snapshots because this deployment's consistent backup procedure requires stopping application writers.
 
 ## Docker backup creation
 

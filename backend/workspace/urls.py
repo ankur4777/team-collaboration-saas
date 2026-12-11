@@ -38,6 +38,7 @@ urlpatterns = [
     path('platform/users/<uuid:member_id>/', platform_users.UserMembershipView.as_view()),
     path('platform/companies/<uuid:company_id>/invite-user/', platform_users.InviteUserView.as_view()),
     path('platform/backups/', platform_backups.BackupDirectoryView.as_view()),
+    path('platform/backups/<str:backup_id>/download/', platform_backups.BackupDownloadView.as_view()),
     path('platform/audit/', platform_audit.PlatformAuditView.as_view()),
     path('platform/security/', platform_security.PlatformSecurityView.as_view()),
     path('platform/alerts/', platform_notifications.AlertsView.as_view()),
