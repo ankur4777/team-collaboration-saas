@@ -474,10 +474,15 @@ textarea:focus-visible,
   color: var(--tw-navy);
 }
 
-.pa-layout :is(table, .department-table) thead th,
-.app-layout table thead th {
+.pa-layout :is(table, .department-table) thead th {
   border-color: color-mix(in srgb, var(--tw-primary) 78%, #fff);
   background: var(--tw-primary) !important;
+  color: #fff !important;
+}
+
+.app-layout :is(table, .department-table) thead th {
+  border-color: color-mix(in srgb, var(--workspace-accent) 78%, #fff);
+  background: var(--workspace-accent) !important;
   color: #fff !important;
 }
 
@@ -486,9 +491,12 @@ textarea:focus-visible,
   background: var(--tw-page);
 }
 
-.pa-layout :is(table, .department-table) tbody tr:hover,
-.app-layout table tbody tr:hover {
+.pa-layout :is(table, .department-table) tbody tr:hover {
   background: var(--tw-primary-soft);
+}
+
+.app-layout :is(table, .department-table) tbody tr:hover {
+  background: var(--workspace-accent-soft);
 }
 
 .pa-layout :is(.pa-table-scroll td, .pa-table-scroll th, .department-table td, .department-table th),
@@ -686,8 +694,12 @@ textarea:focus-visible,
   font-size: var(--tw-text-sm);
 }
 
-.app-layout table thead th,
 .pa-layout table thead th {
+  font-size: var(--tw-text-xs);
+  font-weight: 700;
+}
+
+.app-layout :is(table, .department-table) thead th {
   font-size: var(--tw-text-xs);
   font-weight: 700;
 }
