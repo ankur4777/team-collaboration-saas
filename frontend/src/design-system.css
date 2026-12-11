@@ -177,6 +177,12 @@ textarea:focus-visible,
   border-top: 1px solid rgb(255 255 255 / 12%);
 }
 
+.app-layout .sidebar-bottom .profile {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 10px;
+}
+
 /* Keep the sidebar menu scrollable without displaying its scrollbar. */
 .app-layout .sidebar-scroll {
   scrollbar-width: none;
