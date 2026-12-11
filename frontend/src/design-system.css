@@ -165,6 +165,8 @@ textarea:focus-visible,
   color: var(--tw-sidebar-active-text) !important;
   box-shadow: inset 4px 0 var(--workspace-accent) !important;
   border-radius: 10px;
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .app-layout .nav-item.active svg {
@@ -420,8 +422,14 @@ textarea:focus-visible,
 }
 
 .pa-layout .pa-section-nav .pa-nav.selected {
-  background: var(--tw-primary) !important;
-  color: #fff !important;
+  background: color-mix(in srgb, var(--tw-primary) 18%, var(--tw-navy)) !important;
+  color: color-mix(in srgb, var(--tw-primary) 50%, white) !important;
+  box-shadow: inset 4px 0 var(--tw-primary);
+  border-radius: 10px;
+}
+
+.pa-layout .pa-section-nav .pa-nav.selected svg {
+  color: color-mix(in srgb, var(--tw-primary) 50%, white);
 }
 
 .pa-layout .pa-sidebar-note {
