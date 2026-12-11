@@ -1,0 +1,603 @@
+/* TeamWorkspace visual system. Imported last so every portal shares the same
+   foundations while workspace-selected accents remain available. */
+:root {
+  color-scheme: light;
+  --tw-primary: #bd1728;
+  --tw-primary-hover: #a41423;
+  --tw-primary-soft: #fff0f2;
+  --tw-navy: #172033;
+  --tw-page: #f5f7fa;
+  --tw-surface: #ffffff;
+  --tw-muted: #64748b;
+  --tw-border: #dfe4eb;
+  --tw-shadow: 0 2px 10px rgb(23 32 51 / 5%);
+  --tw-green: #08752f;
+  --tw-green-soft: #e3f6e8;
+  --tw-blue: #1759cf;
+  --tw-blue-soft: #e7efff;
+  --tw-amber: #925508;
+  --tw-amber-soft: #fff1da;
+  --tw-red: #bc1630;
+  --tw-red-soft: #fce6e9;
+  --tw-purple: #7123a9;
+  --tw-purple-soft: #f1e7fc;
+  --tw-slate: #526174;
+  --tw-slate-soft: #eef1f5;
+  --workspace-accent: #bd1728;
+  --workspace-accent-soft: color-mix(in srgb, var(--workspace-accent) 9%, white);
+  --workspace-accent-border: color-mix(in srgb, var(--workspace-accent) 26%, white);
+  --shabdd-red: #bd1728;
+  --shabdd-red-soft: #fff0f2;
+  --shabdd-ink: #172033;
+  --shabdd-muted: #64748b;
+  --shabdd-line: #dfe4eb;
+  --tw-red: #bd1728;
+  --tw-ink: #172033;
+  --tw-pink: #fff0f2;
+  --tw-line: #dfe4eb;
+  --tw-soft: #fff0f2;
+  --tw-plum: #172033;
+}
+
+html,
+body,
+button,
+input,
+select,
+textarea {
+  font-family: Inter, "Inter Variable", ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+html,
+body {
+  min-height: 100%;
+  background: var(--tw-page);
+  color: var(--tw-navy);
+}
+
+body,
+.page-loader {
+  background: var(--tw-page);
+  color: var(--tw-navy);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: var(--tw-navy);
+  letter-spacing: -0.025em;
+}
+
+p,
+.muted,
+.small,
+small {
+  color: var(--tw-muted);
+}
+
+a {
+  color: var(--tw-primary);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--workspace-accent) 45%, white);
+  outline-offset: 2px;
+}
+
+/* Shared workspace shell */
+.app-layout {
+  background: var(--tw-page);
+  color: var(--tw-navy);
+}
+
+.app-layout .sidebar,
+.app-layout .sidebar-bottom {
+  background: var(--tw-navy);
+  border-color: rgb(255 255 255 / 10%);
+  color: #fff;
+}
+
+.app-layout .sidebar .brand,
+.app-layout .sidebar .brand-accent,
+.app-layout .sidebar .sidebar-header,
+.app-layout .sidebar-bottom,
+.app-layout .sidebar-bottom :is(strong, span, small, button) {
+  color: #fff;
+}
+
+.app-layout .sidebar .brand-accent {
+  color: #ffb8c0;
+}
+
+.app-layout .sidebar .brand-mark {
+  background: var(--tw-primary) !important;
+  color: #fff;
+  box-shadow: none;
+}
+
+.app-layout .org-picker {
+  background: #202b40;
+  border-color: rgb(255 255 255 / 15%);
+  color: #fff;
+  box-shadow: none;
+}
+
+.app-layout .org-picker :is(strong, small, span) {
+  color: #fff;
+}
+
+.app-layout .org-picker small,
+.app-layout .sidebar-title {
+  color: #b8c1d0;
+}
+
+.app-layout .org-icon {
+  background: var(--tw-primary-soft);
+  color: var(--tw-primary);
+}
+
+.app-layout .nav-item {
+  color: #e4e9f1;
+}
+
+.app-layout .nav-item svg {
+  color: #c2cad7;
+}
+
+.app-layout .nav-item:hover {
+  background: #26334a !important;
+  color: #fff !important;
+}
+
+.app-layout .nav-item.active {
+  background: var(--workspace-accent) !important;
+  color: #fff !important;
+  box-shadow: inset 3px 0 rgb(255 255 255 / 45%) !important;
+}
+
+.app-layout .nav-item.active svg {
+  color: #fff !important;
+}
+
+.app-layout .nav-item.module-inactive,
+.app-layout .nav-item.module-inactive:hover {
+  color: #9aa5b6;
+  opacity: 0.62;
+}
+
+.app-layout .sidebar-bottom {
+  border-top: 1px solid rgb(255 255 255 / 12%);
+}
+
+.app-layout .sidebar-bottom .profile-trigger,
+.app-layout .sidebar-bottom .icon-button {
+  color: #e4e9f1;
+}
+
+.app-layout .main-panel {
+  background: var(--tw-page);
+}
+
+.app-layout .top-bar {
+  background: var(--tw-surface);
+  border-color: var(--tw-border);
+  box-shadow: 0 1px 3px rgb(23 32 51 / 4%);
+  color: var(--tw-navy);
+}
+
+.app-layout .top-bar :is(strong, .crumb) {
+  color: var(--tw-navy);
+}
+
+.app-layout .top-bar .crumb:not(strong) {
+  color: var(--tw-muted);
+}
+
+.app-layout :is(.workspace-heading, .settings-page, .message-search-page, .shared-files-page, .meetings-shell, .org-tasks-page) {
+  background: var(--tw-page);
+  color: var(--tw-navy);
+}
+
+.app-layout .workspace-heading :is(h1, h2, h3),
+.app-layout :is(.settings-title, .message-search-intro, .private-chat-heading) h1 {
+  color: var(--tw-navy);
+}
+
+.app-layout :is(.channels-panel, .conversation-panel, .message-area, .settings-card,
+  .message-search-form, .message-search-result, .meeting-card, .meeting-detail,
+  .workspace-calendar, .shared-file-row, .shared-file-preview-dialog,
+  .org-task-card, .department-directory-card, .private-chat-layout,
+  .private-chat-list, .private-chat-conversation) {
+  background-color: var(--tw-surface);
+  border-color: var(--tw-border);
+  color: var(--tw-navy);
+  box-shadow: var(--tw-shadow);
+}
+
+.app-layout :is(.settings-card, .channels-panel, .conversation-panel, .message-search-form,
+  .meeting-card, .meeting-detail, .shared-file-row, .org-task-card) {
+  border-radius: 11px;
+}
+
+/* Buttons, form controls and validation */
+.primary-button,
+.send-button,
+.shared-files-upload,
+.shared-file-preview-confirm,
+.mail-primary,
+.app-layout .mail-primary,
+.app-layout .email-search button {
+  border-color: var(--workspace-accent) !important;
+  background: var(--workspace-accent) !important;
+  color: #fff !important;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--workspace-accent) 18%, transparent);
+}
+
+.primary-button:hover:not(:disabled),
+.send-button:hover:not(:disabled),
+.shared-files-upload:hover:not(:disabled),
+.shared-file-preview-confirm:hover:not(:disabled),
+.mail-primary:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--workspace-accent) 84%, #000) !important;
+  background: color-mix(in srgb, var(--workspace-accent) 84%, #000) !important;
+}
+
+.outline-button,
+.app-layout .mail-secondary,
+.app-layout .icon-button {
+  border-color: var(--tw-border);
+  background: #fff;
+  color: var(--tw-navy);
+}
+
+.outline-button:hover:not(:disabled),
+.app-layout .mail-secondary:hover,
+.app-layout .icon-button:hover {
+  border-color: var(--workspace-accent-border);
+  background: var(--workspace-accent-soft);
+  color: var(--workspace-accent);
+}
+
+.app-layout :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+.pa-layout :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  border-color: var(--tw-border);
+  border-radius: 8px;
+  background-color: #fff;
+  color: var(--tw-navy);
+}
+
+.app-layout :is(input, select, textarea)::placeholder,
+.pa-layout :is(input, select, textarea)::placeholder {
+  color: var(--tw-muted);
+  opacity: 0.85;
+}
+
+.app-layout :is(input, select, textarea):focus,
+.pa-layout :is(input, select, textarea):focus {
+  border-color: var(--workspace-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--workspace-accent) 14%, transparent);
+}
+
+.app-layout :is(input[type="checkbox"], input[type="radio"]),
+.pa-layout :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--workspace-accent);
+}
+
+.error-banner,
+.pa-error,
+.dg-error,
+.pa-layout [role="alert"] {
+  border-color: #f2c4cb;
+  background: var(--tw-red-soft);
+  color: var(--tw-red);
+}
+
+/* Consistent white cards, tables and popups */
+.pa-layout {
+  background: var(--tw-page);
+  color: var(--tw-navy);
+}
+
+.pa-layout .pa-global-header,
+.pa-layout .pa-top {
+  border-color: var(--tw-border);
+  background: #fff;
+  color: var(--tw-navy);
+}
+
+.pa-layout .pa-sidebar {
+  background: var(--tw-navy) !important;
+  border-color: rgb(255 255 255 / 10%);
+  color: #fff;
+}
+
+.pa-layout .pa-sidebar :is(.pa-brand, .pa-brand small, .pa-sidebar-note, .pa-sidebar-note small, .pa-eyebrow) {
+  color: #fff;
+}
+
+.pa-layout .pa-brand span,
+.pa-layout .pa-brand small,
+.pa-layout .pa-sidebar-note small {
+  color: #c5ccda;
+}
+
+.pa-layout .pa-mark {
+  background: var(--tw-primary);
+}
+
+.pa-layout .pa-section-nav .pa-nav {
+  color: #e4e9f1;
+}
+
+.pa-layout .pa-section-nav .pa-nav:hover {
+  background: #26334a;
+  color: #fff;
+}
+
+.pa-layout .pa-section-nav .pa-nav.selected {
+  background: var(--tw-primary) !important;
+  color: #fff !important;
+}
+
+.pa-layout .pa-sidebar-note {
+  border-color: rgb(255 255 255 / 15%);
+}
+
+.pa-layout .pa-content {
+  background: var(--tw-page);
+}
+
+.pa-layout :is(.pa-heading h1, .pa-login h1, .pa-table-head h2, .pa-report-head h2,
+  .pa-stat strong, .pa-reports-stat strong, .pa-editor h2, .pa-editor h3,
+  .pa-report-link, .pa-reports-revenue > div strong) {
+  color: var(--tw-navy);
+}
+
+.pa-layout :is(.pa-stat, .pa-table-card, .pa-report-link, .pa-reports-revenue > div,
+  .pa-notification-alert, .pa-announcement-compose, .pa-announcement-history,
+  .pa-login-card, .pa-editor, .dg-list, .dg-detail, .dg-metric) {
+  border-color: var(--tw-border);
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: var(--tw-shadow);
+}
+
+.pa-layout .pa-table-scroll table {
+  color: var(--tw-navy);
+}
+
+.pa-layout :is(table, .department-table) thead th,
+.app-layout table thead th {
+  border-color: color-mix(in srgb, var(--tw-primary) 78%, #fff);
+  background: var(--tw-primary) !important;
+  color: #fff !important;
+}
+
+.pa-layout :is(table, .department-table) tbody tr:nth-child(even),
+.app-layout table tbody tr:nth-child(even) {
+  background: var(--tw-page);
+}
+
+.pa-layout :is(table, .department-table) tbody tr:hover,
+.app-layout table tbody tr:hover {
+  background: var(--tw-primary-soft);
+}
+
+.pa-layout :is(.pa-table-scroll td, .pa-table-scroll th, .department-table td, .department-table th),
+.app-layout table :is(td, th) {
+  border-color: var(--tw-border);
+}
+
+.pa-layout .pa-overlay {
+  background: rgb(23 32 51 / 48%);
+}
+
+.pa-layout .pa-editor {
+  color: var(--tw-navy);
+}
+
+.pa-layout .pa-editor-tabs button.selected,
+.pa-layout .pa-section-nav .pa-nav.selected {
+  border-color: var(--tw-primary);
+}
+
+.pa-layout .pa-report-link:hover {
+  border-color: #e5a1aa;
+  background: #fff8f9;
+  color: var(--tw-navy);
+}
+
+.pa-layout :is(.pa-eyebrow, .pa-report-link-copy em, .pa-reports-icon, .pa-report-date) {
+  color: var(--tw-primary);
+}
+
+.pa-layout .pa-reports-icon {
+  background: var(--tw-primary-soft);
+}
+
+.pa-layout .pa-status {
+  background: var(--tw-slate-soft);
+  color: var(--tw-slate);
+}
+
+.pa-layout :is(.pa-status.active, .pa-status.paid, .pa-status.approved, .pa-status.published) {
+  background: var(--tw-green-soft);
+  color: var(--tw-green);
+}
+
+.pa-layout :is(.pa-status.trial, .pa-status.scheduled, .pa-status.pending, .pa-status.late, .pa-status.unpublished) {
+  background: var(--tw-amber-soft);
+  color: var(--tw-amber);
+}
+
+.pa-layout :is(.pa-status.expired, .pa-status.suspended, .pa-status.cancelled, .pa-status.overdue, .pa-status.rejected) {
+  background: var(--tw-red-soft);
+  color: var(--tw-red);
+}
+
+.pa-layout :is(.pa-status.inactive, .pa-status.unassigned) {
+  background: var(--tw-slate-soft);
+  color: var(--tw-slate);
+}
+
+.members-status-badge.active,
+.org-task-status.done,
+.subscription-summary.active {
+  background: var(--tw-green-soft);
+  color: var(--tw-green);
+}
+
+.org-task-status.in_progress,
+.org-task-status.pending,
+.org-task-status.scheduled {
+  background: var(--tw-amber-soft);
+  color: var(--tw-amber);
+}
+
+.org-task-status.overdue,
+.org-task-status.cancelled,
+.org-task-status.expired,
+.members-status-badge.suspended {
+  background: var(--tw-red-soft);
+  color: var(--tw-red);
+}
+
+.org-task-priority.high {
+  background: var(--tw-red-soft);
+  color: var(--tw-red);
+}
+
+.org-task-priority:not(.high),
+.members-role-badge.member {
+  background: var(--tw-slate-soft);
+  color: var(--tw-slate);
+}
+
+.org-task-status,
+.members-status-badge,
+.members-role-badge,
+.pa-status {
+  border-radius: 999px;
+}
+
+/* Authentication and shared modal surfaces */
+.auth-aside {
+  background: var(--tw-navy);
+}
+
+.auth-aside .brand-accent,
+.auth-aside .eyebrow.light,
+.auth-aside .little-star {
+  color: #ffb8c0;
+}
+
+.auth-aside .brand-mark,
+.mini-mark {
+  background: var(--tw-primary-soft);
+  color: var(--tw-primary);
+}
+
+.modal-backdrop,
+.subscription-expired-overlay {
+  background: rgb(23 32 51 / 48%);
+}
+
+.modal,
+.profile-popover,
+.notification-popover,
+.conversation-actions-popover,
+.message-action-popover,
+.workspace-picker-list,
+.role-picker-popover,
+.subscription-expired-dialog,
+.pa-login-card {
+  border-color: var(--tw-border);
+  background: #fff;
+  color: var(--tw-navy);
+  box-shadow: 0 12px 32px rgb(23 32 51 / 14%);
+}
+
+.modal-head,
+.notification-head,
+.notification-foot {
+  border-color: var(--tw-border);
+}
+
+.modal-head h2,
+.subscription-expired-dialog h2 {
+  color: var(--tw-navy);
+}
+
+.success-note,
+.settings-success,
+.meeting-feedback.success-note {
+  border-color: #bce5c7;
+  background: var(--tw-green-soft);
+  color: var(--tw-green);
+}
+
+/* Keep dense tables and page toolbars within the viewport on smaller screens. */
+@media (max-width: 900px) {
+  .pa-layout .pa-content {
+    padding: 18px;
+  }
+
+  .app-layout .workspace-heading {
+    padding-inline: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .pa-layout .pa-content {
+    padding: 12px;
+  }
+
+  .pa-layout .pa-heading,
+  .pa-layout .pa-report-head {
+    align-items: stretch;
+  }
+
+  .pa-layout .pa-heading-actions,
+  .pa-layout .pa-report-filters {
+    width: 100%;
+  }
+
+  .pa-layout .pa-heading-actions > button,
+  .pa-layout .pa-report-filters > label {
+    flex: 1 1 auto;
+    min-width: min(100%, 140px);
+  }
+
+  .pa-layout .pa-table-scroll {
+    max-width: 100%;
+  }
+
+  .modal-backdrop {
+    padding: 10px;
+  }
+
+  .modal {
+    max-width: 100%;
+    max-height: calc(100dvh - 20px);
+    overflow: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
