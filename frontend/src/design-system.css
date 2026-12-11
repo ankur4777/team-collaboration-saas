@@ -194,6 +194,12 @@ textarea:focus-visible,
   color: #e4e9f1;
 }
 
+.app-layout .profile-trigger {
+  border: 1px solid var(--tw-border);
+  background: var(--tw-primary-soft);
+  color: var(--tw-primary);
+}
+
 /* Profile menus can be rendered inside the navy sidebar; restore readable
    dark text on their white popup surface. */
 .app-layout .profile-popover {
