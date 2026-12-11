@@ -90,7 +90,7 @@ def license_data(row):
 
 
 def companies():
-    return Organization.objects.select_related('license').annotate(
+    return Organization.objects.filter(deleted_at__isnull=True).select_related('license').annotate(
         employee_count=Count('members', distinct=True),
         team_count=Count('teams', distinct=True),
     )
@@ -200,7 +200,7 @@ class CompanyListView(PlatformView):
         if sort not in ordering:
             raise ValidationError({'sort':'Invalid sort order'})
         offset = (page-1)*page_size
-        all_rows = Organization.objects.all()
+        all_rows = Organization.objects.filter(deleted_at__isnull=True)
         stats = {
             'companies': all_rows.count(),
             'active': all_rows.filter(license__status='active').exclude(expired | scheduled).count(),
@@ -239,7 +239,7 @@ class CompanyDetailView(PlatformView):
 
     @transaction.atomic
     def patch(self, request, company_id):
-        org = get_object_or_404(Organization.objects.select_for_update(),pk=company_id)
+        org = get_object_or_404(Organization.objects.select_for_update(),pk=company_id,deleted_at__isnull=True)
         row,_ = CompanyLicense.objects.get_or_create(organization=org)
         serializer = CompanyUpdateInput(row,data=request.data,partial=True)
         serializer.is_valid(raise_exception=True)
@@ -265,6 +265,18 @@ class CompanyDetailView(PlatformView):
         if changes:
             audit(org,request.user,'license_updated',changes)
         return Response(company_data(companies().get(pk=org.pk)))
+
+    @transaction.atomic
+    def delete(self, request, company_id):
+        org = get_object_or_404(Organization.objects.select_for_update(),pk=company_id,deleted_at__isnull=True)
+        now = timezone.now()
+        org.deleted_at = now
+        org.deleted_by = request.user
+        org.save(update_fields=['deleted_at','deleted_by'])
+        CompanyLicense.objects.filter(organization=org).update(status=CompanyLicense.Status.CANCELLED,updated_at=now)
+        Invitation.objects.filter(organization=org,accepted_at__isnull=True).update(expires_at=now)
+        audit(org,request.user,'company_deleted',{'name':org.name,'access':'revoked','records':'retained'})
+        return Response(status=204)
 
 
 class CompanyAdminInvitationsView(PlatformView):

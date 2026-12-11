@@ -8,7 +8,7 @@ from .license_access import enabled_modules, workspace_license, route_modules, r
 def get_active_membership(request):
     active_id = request.session.get('active_organization_id')
     membership = (OrganizationMember.objects.select_related('organization')
-                  .filter(organization_id=active_id, user=request.user).first()) if active_id else None
+                  .filter(organization_id=active_id, user=request.user,organization__deleted_at__isnull=True).first()) if active_id else None
     if membership is None:
         raise PermissionDenied('Choose an organization you belong to')
     if membership.suspended_until and membership.suspended_until > timezone.now():

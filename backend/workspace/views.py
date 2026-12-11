@@ -34,7 +34,7 @@ class OrganizationListView(APIView):
 
 class ActivateOrganizationView(APIView):
     def post(self, request, pk):
-        membership = OrganizationMember.objects.filter(organization_id=pk, user=request.user).first()
+        membership = OrganizationMember.objects.filter(organization_id=pk, user=request.user,organization__deleted_at__isnull=True).first()
         if not membership:
             raise PermissionDenied('Not a member of this organization')
         if membership.suspended_until and membership.suspended_until > timezone.now():

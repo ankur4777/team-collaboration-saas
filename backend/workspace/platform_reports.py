@@ -19,7 +19,7 @@ class PlatformOverviewView(PlatformView):
         now = timezone.now()
         today = timezone.localdate(now)
         horizon = today + timedelta(days=30)
-        rows = Organization.objects.all()
+        rows = Organization.objects.filter(deleted_at__isnull=True)
         current = Q(license__status__in=['active', 'trial'])
         expired = current & Q(license__ends_on__lt=today)
         scheduled = current & Q(license__starts_on__gt=today) & (
@@ -36,10 +36,13 @@ class PlatformOverviewView(PlatformView):
             unassigned=Count('pk', filter=Q(license__isnull=True) | Q(license__status='unassigned')),
             expiring=Count('pk', filter=expiring),
         )
-        counts['memberships'] = OrganizationMember.objects.count()
+        active_org_ids = rows.values('pk')
+        counts['memberships'] = OrganizationMember.objects.filter(organization_id__in=active_org_ids).count()
         counts['online_memberships'] = OrganizationMember.objects.filter(
-            user__is_active=True, last_seen_at__gte=now-timedelta(seconds=90)).count()
-        counts['pending_tickets'] = SupportTicket.objects.filter(status__in=['open','in_progress']).count()
+            organization_id__in=active_org_ids, user__is_active=True,
+            last_seen_at__gte=now-timedelta(seconds=90)).count()
+        counts['pending_tickets'] = SupportTicket.objects.filter(
+            organization_id__in=active_org_ids, status__in=['open','in_progress']).count()
         return Response({
             'as_of': now.isoformat(), 'today': today.isoformat(), 'renewal_window_days': 30,
             'stats': counts,

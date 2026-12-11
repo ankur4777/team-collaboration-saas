@@ -38,6 +38,7 @@ def bad(message, status=400):
 
 def set_active_org(request, user):
     membership = (OrganizationMember.objects.filter(user=user)
+                  .filter(organization__deleted_at__isnull=True)
                   .filter(Q(suspended_until__isnull=True)|Q(suspended_until__lte=timezone.now()))
                   .order_by('joined_at').first())
     request.session['active_organization_id'] = str(membership.organization_id) if membership else None
@@ -46,7 +47,10 @@ def set_active_org(request, user):
 def auth_payload(request):
     from pathlib import Path
     from .license_access import access_summary
-    memberships = list(OrganizationMember.objects.filter(user=request.user).select_related('organization', 'organization__license').order_by('joined_at'))
+    memberships = list(OrganizationMember.objects.filter(user=request.user,organization__deleted_at__isnull=True).select_related('organization', 'organization__license').order_by('joined_at'))
+    active_id = request.session.get('active_organization_id')
+    if active_id and not any(str(m.organization_id) == str(active_id) for m in memberships):
+        request.session['active_organization_id'] = None
     return {
         'user': {'id': str(request.user.id), 'email': request.user.email, 'full_name': request.user.full_name,
                  'email_verified': request.user.email_verified_at is not None,
@@ -144,7 +148,7 @@ def find_invitation(raw_token):
     if not raw_token or len(raw_token) > 180:
         return None
     hashed = hashlib.sha256(raw_token.encode()).hexdigest()
-    return Invitation.objects.select_related('organization').filter(token_hash=hashed).first()
+    return Invitation.objects.select_related('organization').filter(token_hash=hashed,organization__deleted_at__isnull=True).first()
 
 
 @require_http_methods(['GET'])

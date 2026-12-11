@@ -33,7 +33,7 @@ class PlatformWorkspaceReportsView(PlatformView):
         start_at=timezone.make_aware(datetime.combine(start_date,time.min),tz)
         end_at=timezone.make_aware(datetime.combine(end_date,time.max),tz)
         now=timezone.now()
-        organizations=list(Organization.objects.select_related('license').order_by('name','pk')[:1000])
+        organizations=list(Organization.objects.filter(deleted_at__isnull=True).select_related('license').order_by('name','pk')[:1000])
         ids=[row.pk for row in organizations]
         if not ids:
             return Response({'as_of':now.isoformat(),'start':start_date.isoformat(),'end':end_date.isoformat(),

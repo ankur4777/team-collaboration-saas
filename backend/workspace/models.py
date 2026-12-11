@@ -69,6 +69,8 @@ class Organization(models.Model):
     slug = models.SlugField(max_length=160, unique=True)
     created_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name='created_organizations')
     created_at = models.DateTimeField(auto_now_add=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='deleted_organizations')
 
     def __str__(self):
         return self.name

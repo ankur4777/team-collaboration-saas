@@ -316,6 +316,7 @@ export const api = {
   platformCompany: (id:string) => request<{company:PlatformCompany;audit:PlatformAudit[]}>(`platform/companies/${id}/`),
   createPlatformCompany: (data:CompanyLicense&{name:string;owner_email:string}) => post<{company:PlatformCompany;invitation_sent:boolean}>('platform/companies/',data),
   updatePlatformCompany: (id:string,data:Partial<CompanyLicense>&{name?:string}) => request<PlatformCompany>(`platform/companies/${id}/`,'PATCH',data),
+  deletePlatformCompany: (id:string) => request<void>(`platform/companies/${id}/`,'DELETE'),
   companyAdminInvitations:(id:string)=>request<{items:{id:string;email:string;created_at:string;expires_at:string}[];total:number}>(`platform/companies/${id}/admin-invitations/`),
   revokeCompanyAdminInvitation:(id:string,invitationId:string)=>request<void>(`platform/companies/${id}/admin-invitations/${invitationId}/`,'DELETE'),
   invitePlatformOwner: (id:string,email:string) => post<{invitation_sent:boolean}>(`platform/companies/${id}/invite-owner/`,{email}),
