@@ -23,6 +23,9 @@
   --tw-purple-soft: #f1e7fc;
   --tw-slate: #526174;
   --tw-slate-soft: #eef1f5;
+  --tw-sidebar-hover: #26334a;
+  --tw-sidebar-active-bg: color-mix(in srgb, var(--workspace-accent) 18%, #172033);
+  --tw-sidebar-active-text: color-mix(in srgb, var(--workspace-accent) 50%, white);
   --workspace-accent: #bd1728;
   --workspace-accent-soft: color-mix(in srgb, var(--workspace-accent) 9%, white);
   --workspace-accent-border: color-mix(in srgb, var(--workspace-accent) 26%, white);
@@ -153,18 +156,29 @@ textarea:focus-visible,
 }
 
 .app-layout .nav-item:hover {
-  background: #26334a !important;
+  background: var(--tw-sidebar-hover) !important;
   color: #fff !important;
 }
 
 .app-layout .nav-item.active {
-  background: var(--workspace-accent) !important;
-  color: #fff !important;
-  box-shadow: inset 3px 0 rgb(255 255 255 / 45%) !important;
+  background: var(--tw-sidebar-active-bg) !important;
+  color: var(--tw-sidebar-active-text) !important;
+  box-shadow: inset 4px 0 var(--workspace-accent) !important;
+  border-radius: 10px;
 }
 
 .app-layout .nav-item.active svg {
-  color: #fff !important;
+  color: var(--tw-sidebar-active-text) !important;
+}
+
+.app-layout .sidebar :is(.tree-team.selected, .tree-channel.selected) {
+  background: var(--tw-sidebar-active-bg) !important;
+  color: var(--tw-sidebar-active-text) !important;
+  box-shadow: inset 4px 0 var(--workspace-accent);
+}
+
+.app-layout .sidebar :is(.tree-team.selected, .tree-channel.selected) svg {
+  color: var(--tw-sidebar-active-text);
 }
 
 .app-layout .nav-item.module-inactive,
