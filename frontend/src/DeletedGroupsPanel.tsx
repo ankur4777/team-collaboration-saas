@@ -4,7 +4,7 @@ import {api,type DeletedGroupRecord} from './api';
 
 type Filter='all'|'direct'|'group';
 
-export default function DeletedGroupsPanel({platform=false,onBack}:{platform?:boolean;onBack?:()=>void}){
+export default function DeletedGroupsPanel({platform=false,onBack,initialId}:{platform?:boolean;onBack?:()=>void;initialId?:string}){
   const [items,setItems]=useState<DeletedGroupRecord[]>([]);
   const [selected,setSelected]=useState<string|null>(null);
   const [loading,setLoading]=useState(true);
@@ -19,11 +19,11 @@ export default function DeletedGroupsPanel({platform=false,onBack}:{platform?:bo
     setLoading(true);
     setError('');
     (platform?api.platformDeletedGroups():api.deletedGroups())
-      .then(result=>{if(active){setItems(result.items);setSelected(result.items[0]?.id||null);}})
+      .then(result=>{if(active){setItems(result.items);setSelected(result.items.some(row=>row.id===initialId)?initialId||null:result.items[0]?.id||null);}})
       .catch(reason=>{if(active)setError(reason instanceof Error?reason.message:'Could not load deleted history');})
       .finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
-  },[platform]);
+  },[platform,initialId]);
 
   const directCount=items.filter(row=>row.kind==='direct').length;
   const groupCount=items.length-directCount;

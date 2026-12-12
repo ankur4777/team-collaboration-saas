@@ -13,7 +13,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import ChatMessage, Message, PrivateChannelMember
+from .models import ChatMessage, DeletedGroupHistory, Message, OrganizationMember, PrivateChannelMember
 from .permissions import get_active_membership
 from .license_access import enabled_modules, workspace_license
 
@@ -31,8 +31,8 @@ class MessageSearchView(APIView):
         query = raw.strip()
         if not 2 <= len(query) <= MAX_QUERY_LENGTH:
             raise ValidationError({'q': 'Search text must be 2–100 characters'})
-        if scope not in ('all', 'chats', 'channels'):
-            raise ValidationError({'scope': 'Choose all, chats or channels'})
+        if scope not in ('all', 'department', 'active_chats', 'deleted_chats', 'chats', 'channels'):
+            raise ValidationError({'scope': 'Choose all, department, active chats or deleted chats'})
 
         sender = request.query_params.get('sender', '').strip()
         start = request.query_params.get('start', '')
@@ -52,6 +52,36 @@ class MessageSearchView(APIView):
             raise ValidationError({'date': 'Use valid YYYY-MM-DD dates'})
         if lower and upper and lower >= upper:
             raise ValidationError({'date': 'Start date must not be after end date'})
+        if scope == 'deleted_chats':
+            if member.role != OrganizationMember.Role.ADMIN:
+                return Response({'results': [], 'limit': MAX_RESULTS})
+            rows = DeletedGroupHistory.objects.filter(
+                organization_id=member.organization_id,
+                workspace_admin_visible=True,
+            ).order_by('-deleted_at', '-pk')[:500]
+            results = []
+            for history in rows:
+                for index, item in enumerate(history.messages or []):
+                    created_at = parse_datetime(item.get('created_at', ''))
+                    if not created_at or item.get('deleted_at') or query.casefold() not in (item.get('body') or '').casefold():
+                        continue
+                    sender_name = item.get('sender') or ''
+                    sender_email = item.get('sender_email') or ''
+                    if sender and sender.casefold() not in f'{sender_name} {sender_email}'.casefold():
+                        continue
+                    if lower and created_at < lower:
+                        continue
+                    if upper and created_at >= upper:
+                        continue
+                    results.append({
+                        'id': f'{history.pk}:{index}', 'source': 'deleted_chat',
+                        'source_id': str(history.pk), 'source_name': history.group_title,
+                        'chat_kind': history.kind, 'team_id': None,
+                        'sender_name': sender_name or sender_email or 'Former employee',
+                        'created_at': created_at.isoformat(), 'excerpt': (item.get('body') or '')[:300],
+                    })
+            results.sort(key=lambda result: (parse_datetime(result['created_at']), result['id']), reverse=True)
+            return Response({'results': results[:MAX_RESULTS], 'limit': MAX_RESULTS})
         filters = [str(member.organization_id), str(request.user.pk), query, scope, sender, start, end]
         anchor = None
         if cursor:
@@ -83,7 +113,7 @@ class MessageSearchView(APIView):
 
         modules = enabled_modules(workspace_license(member.organization_id))
         results = []
-        if scope in ('all', 'chats') and 'chats' in modules:
+        if scope in ('all', 'department', 'active_chats', 'chats') and 'chats' in modules:
             # Group search is limited to messages sent after this participant joined.
             chats = (
                 ChatMessage.objects.filter(
@@ -95,6 +125,13 @@ class MessageSearchView(APIView):
                 )
                 .select_related('sender', 'conversation')
             )
+            if scope == 'department':
+                chats = chats.filter(conversation__kind='group')
+            if scope == 'department':
+                chats = chats.filter(
+                    conversation__participants__user__organization_memberships__organization_id=member.organization_id,
+                    conversation__participants__user__organization_memberships__department__isnull=False,
+                ).distinct()
             for message in constrain(chats, 'chat'):
                 results.append({
                     'id': str(message.pk),
@@ -108,7 +145,7 @@ class MessageSearchView(APIView):
                     'excerpt': message.body[:300],
                 })
 
-        if scope in ('all', 'channels') and 'teams' in modules:
+        if scope in ('all', 'department', 'channels') and 'teams' in modules:
             # Unlike a channel's normal message-history API, search never
             # returns messages predating the employee's latest team admission.
             channels = (
@@ -125,6 +162,8 @@ class MessageSearchView(APIView):
                 )))
                 .select_related('sender', 'channel__team')
             )
+            if scope == 'department':
+                channels = channels.filter(channel__team__department__isnull=False)
             for message in constrain(channels, 'channel'):
                 results.append({
                     'id': str(message.pk),

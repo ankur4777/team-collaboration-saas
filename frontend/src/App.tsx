@@ -152,6 +152,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const [channelJump,setChannelJump]=useState<{id:string;messageId:string;nonce:number}|null>(null);
   const [notificationRefresh,setNotificationRefresh] = useState(0);
   const [chatNotificationVersion,setChatNotificationVersion]=useState(0);
+  const [deletedHistoryRequest,setDeletedHistoryRequest]=useState<string|undefined>();
   const [openMeetingRequest,setOpenMeetingRequest] = useState<{id:string;nonce:number}|null>(()=>{const id=new URLSearchParams(location.search).get('meeting');return id?{id,nonce:Date.now()}:null;});
   const [channelNotices,setChannelNotices] = useState<ChannelNotice[]>([]);
   const currentOrgRef = useRef(session.active_organization_id);
@@ -586,12 +587,13 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
    :view==='departments' ? <DepartmentDirectoryPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} currentUser={session.user} onOpenChat={id=>{setOpenChatRequest({id,nonce:Date.now()});setView('chats');setSidebarOpen(false);}}/>
    :view==='reports' ? activeOrg?.role==='admin' ? <WorkspaceReportsPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id||''} onOpenDeletedHistory={()=>{setView('deleted-groups');setSidebarOpen(false);}} /> : <Empty icon={<ChartNoAxesCombined size={24}/>} title="Reports are admin only" description="Ask your workspace admin if you need a report."/>
    :view==='billing'&&activeOrg?.role==='admin' ? <WorkspaceBillingPanel workspaceName={activeOrg.name} subscription={activeOrg.subscription}/>
-   :view==='deleted-groups'&&activeOrg?.role==='admin' ? <DeletedGroupsPanel key={session.active_organization_id||'none'} onBack={()=>setView('settings')} />
+   :view==='deleted-groups'&&activeOrg?.role==='admin' ? <DeletedGroupsPanel key={(session.active_organization_id||'none')+(deletedHistoryRequest||'')} initialId={deletedHistoryRequest} onBack={()=>setView('settings')} />
    :view==='meetings'||view==='calendar' ? <MeetingsPanel key={(session.active_organization_id||'none')+view} workspaceId={session.active_organization_id} userId={session.user.id} members={members} teams={teams} calendar={view==='calendar'} callsEnabled={meetingsEnabled} requestedMeeting={openMeetingRequest} onChanged={()=>setNotificationRefresh(v=>v+1)}/>
    :view==='settings' ? <SettingsPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} workspaceName={activeOrg?.name||'your workspace'} subscription={activeOrg?.subscription} user={session.user} canManageTheme={activeOrg?.role==='admin'} onOpenDeletedGroupHistory={()=>{setView('deleted-groups');setSidebarOpen(false);}} onPreferencesSaved={()=>setNotificationRefresh(v=>v+1)}/>
-   :view==='search' ? <MessageSearchPanel key={session.active_organization_id||'none'}
+   :view==='search' ? <MessageSearchPanel key={session.active_organization_id||'none'} canSearchDeletedHistory={activeOrg?.role==='admin'}
         onOpenChat={(id,messageId)=>{setOpenChatRequest({id,messageId,nonce:Date.now()});setView('chats');setSidebarOpen(false);}}
-        onOpenChannel={(teamId,channelId,messageId)=>openChannel(teamId,channelId,messageId)}/>
+        onOpenChannel={(teamId,channelId,messageId)=>openChannel(teamId,channelId,messageId)}
+        onOpenDeletedChat={id=>{setDeletedHistoryRequest(id);setView('deleted-groups');setSidebarOpen(false);}}/>
    : <div className="future-page"><div className="future-icon">{view==='inbox'?<Inbox size={32}/>:view==='meetings'?<Video size={32}/>:view==='calendar'?<CalendarDays size={32}/>:view==='files'?<FolderOpen size={32}/>:<Settings2 size={32}/>}</div><div className="eyebrow">COMING IN A FUTURE PHASE</div><h1>{navItems.find(n=>n.id===view)?.label||'Workspace settings'}</h1><p>{view==='inbox'?'Connect Gmail and Outlook accounts, read inbox threads and send, reply or forward emails from your own mailbox.':view==='meetings'?'Schedule secure team meetings with audio, video and screen sharing.':'This module is planned after the authentication and real-time team chat foundation.'}</p><button className="outline-button" onClick={()=>setView('teams')}><ArrowLeft size={16}/>Back to Teams</button></div>}
   </main>
   {view==='teams'&&selectedChannel&&forwardTarget&&<ForwardMessageDialog key={selectedChannel+forwardTarget.id} kind="channel" sourceId={selectedChannel} message={forwardTarget} onClose={()=>setForwardId(null)} onSent={result=>{if(result.kind==='channel'&&result.destination_id===selectedChannel)setMessages(old=>old.some(row=>row.id===result.message.id)?old:[...old,result.message]);}}/>}

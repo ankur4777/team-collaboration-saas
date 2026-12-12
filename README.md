@@ -160,9 +160,9 @@ This is an ephemeral **in-app update channel**, not persistent push notification
 
 ## Workspace message search (Phase 2)
 
-Open **Search messages** in the sidebar. Enter a phrase of 2–100 characters, select All messages, Chats & groups or Team channels, and click Search. Results are most recent first, at most 50, and are scoped to the current active organization and current user. Only chats the user participates in and channels from teams they belong to can appear. Group and channel messages preceding the user's join time are excluded; deleted private chat messages are never returned.
+Open **Search messages** in the sidebar. Enter a phrase of 2–100 characters and choose All messages, Department, Active chats & groups, or Deleted chats & groups. Department searches department-associated group conversations and department teams' channels. Deleted chat history search is available to workspace admins and opens the matching record in Deleted group history. Results are scoped to the current organization; active conversation results are limited to chats/channels the user can access, and deleted history results are limited to admin-visible retained records. The legacy API scopes `chats` and `channels` remain supported for existing clients.
 
-Clicking a result opens the corresponding conversation. Search does not yet scroll to a historical message; chats and channels load the latest 50 messages by default, so navigating to an old result may require later history navigation. Full-text indexing, pagination, phrase ranking and message-highlight navigation are later improvements.
+Clicking an active conversation result opens that conversation; clicking a deleted-history result opens the matching retained record. Active conversation search excludes deleted messages and messages sent before the user's join time. Search is bounded to 50 results per request.
 
 Search uses the current MySQL database and Django REST API; **no new migration** is required.
 

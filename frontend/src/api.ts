@@ -58,10 +58,10 @@ export type ChatMessage = Message & { edited_at: string|null; deleted_at: string
 export interface DeletedGroupMessage {id?:string;sender:string;sender_email:string;body:string;created_at:string;edited_at:string|null;deleted_at:string|null;attachment:{name:string;size:number;content_type:string;created_at:string}|null}
 export interface DeletedGroupRecord {id:string;kind:'group'|'direct';workspace_id:string;workspace:string;group_title:string;group_created_at:string;deleted_at:string;deleted_by:string;deleted_by_email:string;deleted_by_role:'admin'|'member';participants:Array<{name:string;email:string;joined_at:string}>;messages:DeletedGroupMessage[]}
 export interface ChatMessagePage { items:ChatMessage[]; has_more:boolean; next_cursor:ChannelMessageCursor|null }
-export type SearchScope = 'all'|'chats'|'channels';
+export type SearchScope = 'all'|'department'|'active_chats'|'deleted_chats'|'chats'|'channels';
 export interface MessageSearchResult {
   id:string;
-  source:'chat'|'channel';
+  source:'chat'|'channel'|'deleted_chat';
   source_id:string;
   source_name:string;
   chat_kind:'direct'|'group'|null;

@@ -6,6 +6,8 @@ import './MessageSearchPanel.css';
 interface Props {
   onOpenChat: (chatId:string,messageId:string)=>void;
   onOpenChannel: (teamId:string,channelId:string,messageId:string)=>void;
+  onOpenDeletedChat?: (historyId:string)=>void;
+  canSearchDeletedHistory?: boolean;
 }
 
 function destinationName(item:MessageSearchResult) {
@@ -13,7 +15,7 @@ function destinationName(item:MessageSearchResult) {
   return item.chat_kind==='group'?item.source_name:'Direct conversation';
 }
 
-export default function MessageSearchPanel({onOpenChat,onOpenChannel}:Props) {
+export default function MessageSearchPanel({onOpenChat,onOpenChannel,onOpenDeletedChat,canSearchDeletedHistory=false}:Props) {
   const [phrase,setPhrase]=useState('');
   const [scope,setScope]=useState<SearchScope>('all');
   const [sender,setSender]=useState('');
@@ -50,7 +52,8 @@ export default function MessageSearchPanel({onOpenChat,onOpenChannel}:Props) {
   }
 
   function openResult(item:MessageSearchResult){
-    if(item.source==='chat') onOpenChat(item.source_id,item.id);
+    if(item.source==='deleted_chat') onOpenDeletedChat?.(item.source_id);
+    else if(item.source==='chat') onOpenChat(item.source_id,item.id);
     else if(item.team_id) onOpenChannel(item.team_id,item.source_id,item.id);
   }
 
@@ -58,7 +61,7 @@ export default function MessageSearchPanel({onOpenChat,onOpenChannel}:Props) {
     <div className="message-search-intro">
       <div className="eyebrow">WORKSPACE / SEARCH</div>
       <h1>Find a message</h1>
-      <p>Search messages in your accessible conversations and team channels. Results are limited to your current company.</p>
+      <p>Search messages in your departments and active conversations. Results are limited to your current company.</p>
     </div>
     <form className="message-search-form" onSubmit={e=>void search(e)}>
       <label className="message-search-field">
@@ -73,8 +76,9 @@ export default function MessageSearchPanel({onOpenChat,onOpenChannel}:Props) {
         <span className="sr-only">Search location</span>
         <select value={scope} aria-label="Search location" onChange={e=>{setScope(e.target.value as SearchScope);resetResults();}}>
           <option value="all">All messages</option>
-          <option value="chats">Chats & groups</option>
-          <option value="channels">Team channels</option>
+          <option value="department">Department</option>
+          <option value="active_chats">Active chats & groups</option>
+          <option value="deleted_chats" disabled={!canSearchDeletedHistory}>Deleted chats & groups{!canSearchDeletedHistory?' (workspace admin only)':''}</option>
         </select>
       </label>
       <label>Sender<input type="search" aria-label="Filter by sender" placeholder="Name or email" maxLength={100} value={sender} onChange={e=>{setSender(e.target.value);resetResults();}}/></label>
@@ -98,7 +102,7 @@ export default function MessageSearchPanel({onOpenChat,onOpenChannel}:Props) {
       </div>}
       {searched&&results.map(result=><button className="message-search-result" type="button"
         key={`${result.source}:${result.id}`} onClick={()=>openResult(result)}>
-        <span className="message-search-result-icon">{result.source==='chat'?<MessageCircle size={18}/>:<Hash size={18}/>}</span>
+        <span className="message-search-result-icon">{result.source==='channel'?<Hash size={18}/>:<MessageCircle size={18}/>}</span>
         <span className="message-search-result-content">
           <span className="message-search-result-title">{destinationName(result)}</span>
           <span className="message-search-result-body">{result.excerpt}</span>
