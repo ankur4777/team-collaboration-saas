@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Download, Eye, File as FileIcon, FileText, FolderOpen, Image, Search, Trash2, Upload } from 'lucide-react';
+import { CheckCircle2, Download, Eye, File as FileIcon, FileText, FolderOpen, Image, Search, Trash2, Upload, X } from 'lucide-react';
 import { api, type WorkspaceFile } from './api';
 import SharedFilePreview from './SharedFilePreview';
 import SharedFileDeleteDialog from './SharedFileDeleteDialog';
@@ -25,6 +25,7 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
   const [loading,setLoading] = useState(true);
   const [uploading,setUploading] = useState(false);
   const [error,setError] = useState('');
+  const [success,setSuccess] = useState('');
   const [preview,setPreview] = useState<{file:WorkspaceFile|File;workspaceId:string|null}|null>(null);
   const [uploadError,setUploadError] = useState('');
   const [deleteTarget,setDeleteTarget] = useState<{file:WorkspaceFile;workspaceId:string|null}|null>(null);
@@ -74,6 +75,7 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
       if (activeWorkspace.current === uploadWorkspace) {
         setFiles(current => [row, ...current.filter(item => item.id !== row.id)]);
         setPreview(null);
+        setSuccess('File uploaded successfully.');
       }
     } catch (reason) {
       if (activeWorkspace.current === uploadWorkspace) setUploadError(reason instanceof Error ? reason.message : 'Could not upload file');
@@ -88,7 +90,7 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
   }
 
   async function download(file:WorkspaceFile) {
-    try { await api.downloadWorkspaceFile(file); }
+    try { await api.downloadWorkspaceFile(file); setSuccess(`Download started for ${file.name}.`); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not download file'); }
   }
 
@@ -101,6 +103,7 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
       if (activeWorkspace.current === target.workspaceId) {
         setFiles(current => current.filter(file => file.id !== target.file.id));
         setDeleteTarget(null);
+        setSuccess(`${target.file.name} deleted successfully.`);
       }
     } catch (reason) {
       if (activeWorkspace.current === target.workspaceId) setDeleteError(reason instanceof Error ? reason.message : 'Could not delete file');
@@ -108,6 +111,7 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
   }
 
   return <section className="shared-files-page" aria-label="Shared files">
+    {success && <div className="shared-files-success" role="status" aria-live="polite"><CheckCircle2 size={18}/><span>{success}</span><button type="button" aria-label="Dismiss message" onClick={()=>setSuccess('')}><X size={16}/></button></div>}
     <header className="shared-files-heading">
       <div>
         <div className="eyebrow">WORKSPACE LIBRARY</div>
