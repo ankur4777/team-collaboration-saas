@@ -163,9 +163,18 @@ class ChatConversationSerializer(serializers.ModelSerializer):
 
 class ChatMessageSerializer(serializers.ModelSerializer):
     reply_to_id = serializers.UUIDField(read_only=True, allow_null=True)
-    sender = UserSerializer(read_only=True)
+    sender = serializers.SerializerMethodField()
     reactions = serializers.SerializerMethodField()
     attachment = serializers.SerializerMethodField()
+
+    def get_sender(self, obj):
+        # Resolve the designation in the conversation's workspace rather than
+        # relying on session state, so workspace admins and employees see the
+        # correct workspace-specific title on chat messages.
+        return UserSerializer(
+            obj.sender,
+            context={**self.context, 'organization_id': obj.conversation.organization_id},
+        ).data
 
     def get_attachment(self, obj):
         if obj.deleted_at:
