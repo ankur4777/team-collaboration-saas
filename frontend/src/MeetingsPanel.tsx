@@ -107,6 +107,16 @@ function MeetingEditor({
   const [teamId, setTeamId] = useState(meeting?.channel?.team_id || '');
   const [channelId, setChannelId] = useState(meeting?.channel?.id || '');
   const [channels, setChannels] = useState<Channel[]>([]);
+  const [departments, setDepartments] = useState<Array<{id:string;name:string}>>([]);
+  const [departmentId, setDepartmentId] = useState(() => {
+    const selectedIds = new Set(meeting?.attendees.map((a) => a.user.id) || []);
+    const selectedDepartments = new Set(
+      members
+        .filter((member) => selectedIds.has(member.user.id))
+        .map((member) => member.department_id || 'unassigned'),
+    );
+    return selectedDepartments.size === 1 ? [...selectedDepartments][0] : '';
+  });
   const [teamUsers, setTeamUsers] = useState<string[] | null>(null);
   const [attendees, setAttendees] = useState<string[]>(
     meeting?.attendees.map((a) => a.user.id) || [],
@@ -119,6 +129,19 @@ function MeetingEditor({
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.querySelector<HTMLInputElement>('input')?.focus();
+  }, []);
+  useEffect(() => {
+    let active = true;
+    api.chatDirectory()
+      .then((directory) => {
+        if (active) setDepartments(directory.departments);
+      })
+      .catch((e) => {
+        if (active) setError(errorText(e));
+      });
+    return () => {
+      active = false;
+    };
   }, []);
   useEffect(() => {
     if (!teamId) {
@@ -205,14 +228,23 @@ function MeetingEditor({
       first?.focus();
     }
   }
-  const candidates = members.filter(
+  const departmentCandidates = members.filter(
     (m) =>
       m.user.id !== userId &&
       (!channelId || teamUsers?.includes(m.user.id)) &&
+      (!departmentId ||
+        (departmentId === 'unassigned'
+          ? !m.department_id
+          : m.department_id === departmentId)),
+  );
+  const candidates = departmentCandidates.filter(
+    (m) =>
       (m.user.full_name + ' ' + m.user.email)
         .toLowerCase()
         .includes(search.toLowerCase()),
   );
+  const allCandidatesSelected =
+    candidates.length > 0 && candidates.every((m) => attendees.includes(m.user.id));
   return (
     <div className="meeting-shade">
       <div
@@ -339,12 +371,46 @@ function MeetingEditor({
               </label>
             )}
             <label>
+              Department
+              <select
+                value={departmentId}
+                onChange={(e) => setDepartmentId(e.target.value)}
+              >
+                <option value="">All departments</option>
+                {departments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                  </option>
+                ))}
+                <option value="unassigned">Unassigned</option>
+              </select>
+            </label>
+            <label>
               Invite teammates
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search workspace employees"
               />
+            </label>
+            <label className="meeting-check meeting-select-all">
+              <input
+                type="checkbox"
+                disabled={inviteChannel || candidates.length === 0}
+                checked={allCandidatesSelected}
+                onChange={(e) => {
+                  const visibleIds = new Set(candidates.map((m) => m.user.id));
+                  setAttendees((current) => {
+                    if (e.target.checked) {
+                      return [...new Set([...current, ...visibleIds])];
+                    }
+                    return current.filter((id) => !visibleIds.has(id));
+                  });
+                }}
+              />
+              <span>
+                Select all {search ? 'matching ' : ''}members ({candidates.length})
+              </span>
             </label>
             <div className="meeting-member-options">
               {candidates.map((m) => (
