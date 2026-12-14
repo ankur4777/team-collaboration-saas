@@ -100,13 +100,35 @@ function Dashboard({session,onLogout}:{session:Session;onLogout:()=>void}){
   const [previewCompany,setPreviewCompany]=useState<PlatformCompany|null>(null);
   const [configuration,setConfiguration]=useState<PlatformConfiguration|null>(null);
   useEffect(()=>{let active=true;api.platformSettings().then(r=>{if(active)setConfiguration(r);}).catch(()=>{});return()=>{active=false;};},[]);
+  useEffect(()=>{
+    if(!mobile)return;
+    const closeOnEscape=(event:KeyboardEvent)=>{if(event.key==='Escape')setMobile(false);};
+    window.addEventListener('keydown',closeOnEscape);
+    return()=>window.removeEventListener('keydown',closeOnEscape);
+  },[mobile]);
   const defaultCurrency=configuration?.default_currency||'CAD';
   const refresh=()=>setVersion(v=>v+1);
   const current=navigation.find(n=>n.id===section)!;
   const open=(company:PlatformCompany,tab:EditorTab)=>{setNotice('');setEditor({company,tab});};
   return <div className="pa-layout pa-admin-shell">
-    <header className="pa-global-header"><div className="pa-global-brand"><button className="pa-mobile-menu" aria-label="Toggle navigation" onClick={()=>setMobile(v=>!v)}>{mobile?<X size={20}/>:<Menu size={20}/>}</button><strong>Admin Workspace</strong><Brand name={configuration?.platform_name}/></div><div className="pa-global-user"><span>{session.user.full_name}</span><span className="pa-avatar" aria-label="Platform administrator">{session.user.full_name.split(/\s+/).slice(0,2).map(s=>s[0]?.toUpperCase()).join('')||'SA'}</span><button type="button" className="outline-button" onClick={onLogout}><LogOut size={15}/> Sign out</button></div></header>
-    <aside className={'pa-sidebar '+(mobile?'mobile-open':'')}><nav className="pa-section-nav" aria-label="Provider navigation">{navigation.map(item=><button key={item.id} type="button" className={'pa-nav '+(section===item.id?'selected':'')} aria-current={section===item.id?'page':undefined} onClick={()=>{setSection(item.id);setPreviewCompany(null);setNotice('');setMobile(false);}}><item.icon size={18}/>{item.label}</button>)}</nav><div className="pa-sidebar-note"><span>Powered by</span><strong className="pa-powered-brand">SHABDD <b>TECHNOLOGY</b></strong><small>{configuration?.platform_name||'TeamWorkspace'} · Provider console</small><small>Deleted group history is retained for platform audit.</small></div></aside>
+    <header className="pa-global-header"><div className="pa-global-brand"><button className="pa-mobile-menu" type="button" aria-label={mobile?"Close navigation":"Open navigation"} aria-expanded={mobile} aria-controls="provider-sidebar" onClick={()=>setMobile(v=>!v)}>{mobile?<X size={20}/>:<Menu size={20}/>}</button><strong>Admin Workspace</strong><Brand name={configuration?.platform_name}/></div><div className="pa-global-user"><span>{session.user.full_name}</span><span className="pa-avatar" aria-label="Platform administrator">{session.user.full_name.split(/\s+/).slice(0,2).map(s=>s[0]?.toUpperCase()).join('')||'SA'}</span><button type="button" className="outline-button" onClick={onLogout}><LogOut size={15}/> Sign out</button></div></header>
+    <aside id="provider-sidebar" className={'pa-sidebar '+(mobile?'mobile-open':'')} aria-label="Super Admin sidebar">
+      <div className="pa-sidebar-scroll">
+        <div className="pa-sidebar-context">
+          <span className="pa-sidebar-context-icon"><ShieldCheck size={19}/></span>
+          <div><strong>{configuration?.platform_name||'TeamWorkspace'}</strong><small>Super Admin workspace</small></div>
+        </div>
+        <div className="pa-sidebar-label">ADMINISTRATION</div>
+        <nav className="pa-section-nav" aria-label="Provider navigation">{navigation.map(item=><button key={item.id} type="button" className={'pa-nav '+(section===item.id?'selected':'')} aria-current={section===item.id?'page':undefined} onClick={()=>{setSection(item.id);setPreviewCompany(null);setNotice('');setMobile(false);}}><item.icon size={18}/><span>{item.label}</span></button>)}</nav>
+        <div className="pa-sidebar-note"><span>Powered by</span><strong className="pa-powered-brand">SHABDD <b>TECHNOLOGY</b></strong><small>{configuration?.platform_name||'TeamWorkspace'} · Provider console</small><small>Deleted group history is retained for platform audit.</small></div>
+      </div>
+      <div className="pa-sidebar-account">
+        <span className="pa-sidebar-context-icon" aria-hidden="true"><ShieldCheck size={18}/></span>
+        <div><strong>{session.user.full_name}</strong><small>{session.user.email}</small></div>
+        <button type="button" className="pa-sidebar-signout" onClick={onLogout} aria-label="Sign out" title="Sign out"><LogOut size={17}/></button>
+      </div>
+    </aside>
+    {mobile&&<button type="button" className="pa-sidebar-shade" aria-label="Close navigation overlay" onClick={()=>setMobile(false)}/>}
     <main className="pa-main"><section className="pa-content"><div className="pa-breadcrumb">Administration <span>›</span> {previewCompany?'Companies › Admin dashboard':current.label}</div>{notice&&<div role="status" aria-live="polite" className="pa-success-toast"><span>{notice}</span><button type="button" aria-label="Dismiss confirmation" onClick={()=>setNotice('')}><X size={16}/></button></div>}
     {previewCompany?<CompanyAdminDashboardPreview company={previewCompany} onClose={()=>setPreviewCompany(null)}/>
     :section==='overview'?<ProviderOverview key={version} onNavigate={setSection} onNew={()=>{setSection('companies');setEditor({company:null,tab:'profile'});}} onManage={row=>open(row,'profile')} onRenewals={()=>setSection('subscriptions')}/>
