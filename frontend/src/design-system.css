@@ -107,31 +107,31 @@ textarea:focus-visible,
 
 /* Shared workspace shell */
 .app-layout {
-  --tw-page: #ffffff;
-  --tw-sidebar-hover: var(--workspace-accent-soft);
-  --tw-sidebar-active-bg: var(--workspace-accent-soft);
-  --tw-sidebar-active-text: var(--workspace-accent);
-  --tw-sidebar-active-edge: var(--workspace-accent);
-  background: #fff;
+  --tw-page: #f5f7fa;
+  --tw-sidebar-hover: #26334a;
+  --tw-sidebar-active-bg: #3d293d;
+  --tw-sidebar-active-text: #f48b9b;
+  --tw-sidebar-active-edge: #e34b5a;
+  background: var(--tw-page);
   color: var(--tw-navy);
 }
 
 .app-layout .sidebar,
 .app-layout .sidebar-bottom {
-  background: #fff;
-  border-color: var(--tw-border);
-  color: var(--tw-navy);
+  background: var(--tw-navy);
+  border-color: rgb(255 255 255 / 10%);
+  color: #fff;
 }
 
 .app-layout .sidebar .brand,
 .app-layout .sidebar .sidebar-header,
 .app-layout .sidebar-bottom,
 .app-layout .sidebar-bottom :is(strong, span, button) {
-  color: var(--tw-navy);
+  color: #fff;
 }
 
 .app-layout .sidebar-bottom :is(small, .muted) {
-  color: var(--tw-muted);
+  color: #c5ccda;
 }
 
 .app-layout .sidebar .brand-accent {
@@ -145,19 +145,19 @@ textarea:focus-visible,
 }
 
 .app-layout .org-picker {
-  background: #fff;
-  border-color: var(--tw-border);
-  color: var(--tw-navy);
-  box-shadow: none;
+  background: #202c41;
+  border-color: rgb(255 255 255 / 14%);
+  color: #fff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
 }
 
 .app-layout .org-picker :is(strong, small, span) {
-  color: var(--tw-navy);
+  color: #fff;
 }
 
 .app-layout .org-picker small,
 .app-layout .sidebar-title {
-  color: var(--tw-muted);
+  color: #aeb9ca;
 }
 
 .app-layout .org-icon {
@@ -166,16 +166,16 @@ textarea:focus-visible,
 }
 
 .app-layout .nav-item {
-  color: var(--tw-slate);
+  color: #e4e9f1;
 }
 
 .app-layout .nav-item svg {
-  color: var(--tw-muted);
+  color: #c5ccda;
 }
 
 .app-layout .nav-item:hover {
-  background: var(--workspace-accent-soft) !important;
-  color: var(--workspace-accent) !important;
+  background: var(--tw-sidebar-hover) !important;
+  color: #fff !important;
 }
 
 .app-layout .nav-item.active {
@@ -196,6 +196,28 @@ textarea:focus-visible,
   color: var(--tw-sidebar-active-text) !important;
 }
 
+.app-layout .sidebar :is(.tree-team, .tree-channel) {
+  color: #e4e9f1;
+}
+
+.app-layout .sidebar :is(.tree-team:hover, .tree-channel:hover) {
+  background: var(--tw-sidebar-hover);
+  color: #fff;
+}
+
+.app-layout .sidebar :is(.tree-team-icon, .count-chip) {
+  background: #26334a;
+  color: #c5ccda;
+}
+
+.app-layout .sidebar :is(.soon-dot, .coming-soon-label) {
+  color: #c5ccda;
+}
+
+.app-layout .sidebar .sidebar-empty {
+  color: #aeb9ca;
+}
+
 .app-layout .sidebar :is(.tree-team.selected, .tree-channel.selected) {
   background: var(--tw-sidebar-active-bg) !important;
   color: var(--tw-sidebar-active-text) !important;
@@ -208,12 +230,12 @@ textarea:focus-visible,
 
 .app-layout .nav-item.module-inactive,
 .app-layout .nav-item.module-inactive:hover {
-  color: #94a0af;
+  color: #aeb9ca;
   opacity: 0.62;
 }
 
 .app-layout .sidebar-bottom {
-  border-top: 1px solid var(--tw-border);
+  border-top: 1px solid rgb(255 255 255 / 12%);
 }
 
 .app-layout .sidebar-bottom .profile {
@@ -236,31 +258,31 @@ textarea:focus-visible,
 
 .app-layout .sidebar-bottom .profile-trigger,
 .app-layout .sidebar-bottom .icon-button {
-  color: var(--tw-slate);
+  color: #e4e9f1;
 }
 
 .app-layout .profile-trigger {
-  border: 1px solid var(--tw-border);
-  background: var(--workspace-accent-soft);
-  color: var(--workspace-accent) !important;
+  border: 1px solid rgb(255 255 255 / 16%);
+  background: #26334a;
+  color: #fff !important;
 }
 
 .app-layout .sidebar-bottom .profile-trigger {
-  border-color: var(--workspace-accent-border);
-  background: var(--workspace-accent-soft);
-  color: var(--workspace-accent) !important;
+  border-color: rgb(255 255 255 / 16%);
+  background: #26334a;
+  color: #fff !important;
 }
 
 .app-layout .sidebar-bottom .profile > .icon-button {
-  border: 1px solid var(--tw-border);
-  background: #fff;
-  color: var(--tw-slate);
+  border: 1px solid rgb(255 255 255 / 16%);
+  background: #26334a;
+  color: #e4e9f1;
 }
 
 .app-layout .sidebar-bottom .profile > .icon-button:hover {
-  border-color: var(--workspace-accent-border);
-  background: var(--workspace-accent-soft);
-  color: var(--workspace-accent);
+  border-color: var(--tw-sidebar-active-edge);
+  background: var(--tw-sidebar-active-bg);
+  color: var(--tw-sidebar-active-text);
 }
 
 /* Profile menus can be rendered inside the navy sidebar; restore readable
@@ -285,7 +307,7 @@ textarea:focus-visible,
 }
 
 .app-layout .main-panel {
-  background: #fff;
+  background: var(--tw-page);
 }
 
 .app-layout .top-bar {
