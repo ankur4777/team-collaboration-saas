@@ -2,9 +2,10 @@
 
 Only active and trial subscriptions grant workspace modules. Unassigned, inactive,
 expired, scheduled, suspended and cancelled subscriptions are blocked.
-Dates are inclusive, interpreted in the application's configured timezone.
+Date-only licenses are inclusive; timed licenses use each company's saved IANA time zone.
 """
 from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django.utils import timezone
 from .models import CompanyLicense
 
@@ -12,14 +13,34 @@ BLOCKED = {'unassigned', 'inactive', 'expired', 'scheduled', 'suspended', 'cance
 MODULES = ('teams', 'chats', 'search', 'email', 'meetings', 'calendar', 'files', 'reports')
 
 
-def effective_status(row, today=None):
+def _company_zone(row):
+    if row and row.time_zone:
+        try:
+            return ZoneInfo(row.time_zone)
+        except (ZoneInfoNotFoundError, ValueError):
+            pass
+    return timezone.get_default_timezone()
+
+
+def effective_status(row, today=None, now=None):
     if row is None:
         return 'unassigned'
-    today = today or timezone.localdate()
+    now = now or timezone.now()
+    zone = _company_zone(row)
+    local_now = timezone.localtime(now, zone)
+    today = local_now.date() if row.time_zone else (today or local_now.date())
     if row.status in ('active', 'trial'):
-        if row.ends_on and row.ends_on < today:
+        if row.ends_on and row.ends_time:
+            ends_at = datetime.combine(row.ends_on, row.ends_time).replace(tzinfo=zone)
+            if local_now >= ends_at:
+                return 'expired'
+        elif row.ends_on and row.ends_on < today:
             return 'expired'
-        if row.starts_on and row.starts_on > today:
+        if row.starts_on and row.starts_time:
+            starts_at = datetime.combine(row.starts_on, row.starts_time).replace(tzinfo=zone)
+            if local_now < starts_at:
+                return 'scheduled'
+        elif row.starts_on and row.starts_on > today:
             return 'scheduled'
     return row.status
 
@@ -77,25 +98,33 @@ def route_modules(path):
 
 
 def expiry_summary(row, now=None):
-    """End date is inclusive; access expires at the next local midnight."""
+    """Return exact expiry for timed licenses, otherwise the end of the inclusive date."""
     now = now or timezone.now()
+    zone = _company_zone(row)
     end = row.ends_on if row else None
     expires_at = None
-    if end and end < date.max:
-        expires_at = timezone.make_aware(datetime.combine(end + timedelta(days=1), time.min),
-                                         timezone.get_default_timezone())
-    return {'server_now': now.isoformat(), 'expires_at': expires_at.isoformat() if expires_at else None,
-            'subscription_timezone': str(timezone.get_default_timezone()),
-            'remaining_seconds': max(0, int((expires_at-now).total_seconds())) if expires_at else None}
-
+    if end and row and row.ends_time:
+        expires_at = datetime.combine(end, row.ends_time).replace(tzinfo=zone)
+    elif end and end < date.max:
+        expires_at = datetime.combine(end + timedelta(days=1), time.min).replace(tzinfo=zone)
+    return {
+        'server_now': now.isoformat(),
+        'expires_at': expires_at.isoformat() if expires_at else None,
+        'subscription_timezone': str(zone),
+        'remaining_seconds': max(0, int((expires_at-now).total_seconds())) if expires_at else None,
+    }
 
 def access_summary(row):
     now = timezone.now()
-    status = effective_status(row, timezone.localdate(now, timezone.get_default_timezone()))
+    status = effective_status(row, now=now)
     return {**expiry_summary(row, now), 'status': status, 'allowed': status not in BLOCKED,
             'plan': row.plan if row else '',
             'modules': sorted(enabled_modules(row)),
             'enforce_modules': bool(row and row.enforce_modules),
             'starts_on': row.starts_on.isoformat() if row and row.starts_on else None,
-            'ends_on': row.ends_on.isoformat() if row and row.ends_on else None}
+            'ends_on': row.ends_on.isoformat() if row and row.ends_on else None,
+            'starts_time': row.starts_time.isoformat() if row and row.starts_time else None,
+            'ends_time': row.ends_time.isoformat() if row and row.ends_time else None,
+            'time_zone': row.time_zone if row else '',
+            'billing_cycle': row.billing_cycle if row else 'monthly'}
 

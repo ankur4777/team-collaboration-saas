@@ -1,5 +1,6 @@
 """Provider-only commercial administration. No tenant message/content access."""
 from datetime import timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import hashlib
 import logging
 import secrets
@@ -53,8 +54,20 @@ class LicenseInput(serializers.Serializer):
     seat_limit = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=1000000)
     starts_on = serializers.DateField(required=False, allow_null=True)
     ends_on = serializers.DateField(required=False, allow_null=True)
+    starts_time = serializers.TimeField(required=False, allow_null=True)
+    ends_time = serializers.TimeField(required=False, allow_null=True)
+    time_zone = serializers.CharField(required=False, allow_blank=True, max_length=64)
+    billing_cycle = serializers.ChoiceField(choices=('monthly','yearly'), required=False)
     enforce_modules = serializers.BooleanField(required=False)
     modules = serializers.ListField(child=serializers.ChoiceField(choices=MODULES), required=False, max_length=len(MODULES))
+
+    def validate_time_zone(self, value):
+        if value:
+            try:
+                ZoneInfo(value)
+            except (ZoneInfoNotFoundError, ValueError):
+                raise serializers.ValidationError('Choose a valid IANA time zone.')
+        return value
 
     def validate_modules(self, value):
         if len(set(value)) != len(value):
@@ -73,6 +86,17 @@ class LicenseInput(serializers.Serializer):
         end = data.get('ends_on', instance.ends_on if instance else None)
         if start and end and end < start:
             raise serializers.ValidationError({'ends_on': 'End date must be on or after start date'})
+        starts_time = data.get('starts_time', instance.starts_time if instance else None)
+        ends_time = data.get('ends_time', instance.ends_time if instance else None)
+        time_zone = data.get('time_zone', instance.time_zone if instance else '')
+        if starts_time and not start:
+            raise serializers.ValidationError({'starts_on': 'A start date is required when a start time is set.'})
+        if ends_time and not end:
+            raise serializers.ValidationError({'ends_on': 'An end date is required when an end time is set.'})
+        if (starts_time or ends_time) and not time_zone:
+            raise serializers.ValidationError({'time_zone': 'Choose a time zone when setting subscription times.'})
+        if start and end and start == end and starts_time and ends_time and ends_time < starts_time:
+            raise serializers.ValidationError({'ends_time': 'End time must be after start time when both are on the same date.'})
         return data
 
 

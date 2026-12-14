@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {Building2,Users,ShieldCheck,LogOut,Home,SlidersHorizontal,CalendarClock,Receipt,ChartNoAxesCombined,Headset,Wallet,Menu,X,Package,Settings,Bell,ClipboardList,DatabaseBackup,Trash2} from 'lucide-react';
-import {api,type Session,type CompanyLicense,type PlatformCompany,type PlatformAudit,type LicenseStatus,type PlatformConfiguration} from './api';
+import {api,type Session,type CompanyLicense,type PlatformCompany,type PlatformAudit,type LicenseStatus,type PlatformConfiguration,type SubscriptionPlan} from './api';
 import './PlatformAdmin.css';
 import Brand from './Brand';
 import {CompanyDirectory,UserDirectory,type DirectoryMode} from './ProviderDirectory';
@@ -58,9 +58,28 @@ const countryFlags:Record<string,string>={
   'South Africa':'🇿🇦','South Korea':'🇰🇷','Spain':'🇪🇸','Sri Lanka':'🇱🇰','Sweden':'🇸🇪','Switzerland':'🇨🇭','Taiwan':'🇹🇼','Tanzania':'🇹🇿','Thailand':'🇹🇭','Tunisia':'🇹🇳','Turkey':'🇹🇷',
   'Ukraine':'🇺🇦','United Arab Emirates':'🇦🇪','United Kingdom':'🇬🇧','Uruguay':'🇺🇾','Uzbekistan':'🇺🇿','Venezuela':'🇻🇪','Vietnam':'🇻🇳',
 };
-const fresh=():CompanyLicense=>({contact_email:'',country:'',country_code:'',phone:'',website:'',tax_number:'',address:'',plan:'',status:'unassigned',seat_limit:null,starts_on:null,ends_on:null,modules:modules.map(([key])=>key),enforce_modules:true});
+const fresh=():CompanyLicense=>({contact_email:'',country:'',country_code:'',phone:'',website:'',tax_number:'',address:'',plan:'',status:'unassigned',seat_limit:null,starts_on:null,ends_on:null,starts_time:null,ends_time:null,time_zone:browserTimeZone(),billing_cycle:'monthly',modules:modules.map(([key])=>key),enforce_modules:true});
 const message=(e:unknown)=>e instanceof Error?e.message:'Request failed';
 const title=(s:string)=>s.charAt(0).toUpperCase()+s.slice(1);
+const browserTimeZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
+const supportedTimeZones=(()=>{
+  const intl=Intl as unknown as {supportedValuesOf?:(key:'timeZone')=>string[]};
+  return [...new Set(['UTC',browserTimeZone(),...(intl.supportedValuesOf?.('timeZone')||[])])].sort();
+})();
+const localDateTime=(zone:string)=>{
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+  const part=(type:string)=>parts.find(row=>row.type===type)?.value||'00';
+  return {date:`${part('year')}-${part('month')}-${part('day')}`,time:`${part('hour')}:${part('minute')}`};
+};
+const addBillingCycle=(date:string,cycle:'monthly'|'yearly')=>{
+  if(!date)return '';
+  const [year,month,day]=date.split('-').map(Number);
+  const targetMonth=month+(cycle==='yearly'?12:1);
+  const first=new Date(Date.UTC(year,targetMonth-1,1));
+  const lastDay=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
+  return `${first.getUTCFullYear()}-${String(first.getUTCMonth()+1).padStart(2,'0')}-${String(Math.min(day,lastDay)).padStart(2,'0')}`;
+};
+
 
 export default function PlatformAdmin({session,onSession}:{session:Session|null;onSession:(s:Session|null)=>void}){
   const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -109,24 +128,62 @@ function Dashboard({session,onLogout}:{session:Session;onLogout:()=>void}){
 }
 function CompanyEditor({company,initialTab,defaultCurrency,onClose,onSaved}:{company:PlatformCompany|null;initialTab:EditorTab;defaultCurrency:string;onClose:()=>void;onSaved:(msg:string)=>void}){
   const [tab,setTab]=useState<EditorTab>(initialTab);
-  const [values,setValues]=useState<CompanyLicense>(()=>company?{contact_email:company.contact_email,country:company.country||'',country_code:company.country_code||'',phone:company.phone||'',website:company.website||'',tax_number:company.tax_number||'',address:company.address||'',plan:company.plan,status:company.status,seat_limit:company.seat_limit,starts_on:company.starts_on,ends_on:company.ends_on,modules:company.modules,enforce_modules:company.enforce_modules??false}:fresh());
+  const [values,setValues]=useState<CompanyLicense>(()=>company?{contact_email:company.contact_email,country:company.country||'',country_code:company.country_code||'',phone:company.phone||'',website:company.website||'',tax_number:company.tax_number||'',address:company.address||'',plan:company.plan,status:company.status,seat_limit:company.seat_limit,starts_on:company.starts_on,ends_on:company.ends_on,starts_time:company.starts_time||null,ends_time:company.ends_time||null,time_zone:company.time_zone||browserTimeZone(),billing_cycle:company.billing_cycle||'monthly',modules:company.modules,enforce_modules:company.enforce_modules??false}:fresh());
   const [name,setName]=useState(company?.name||''),[owner,setOwner]=useState(company?.pending_owner_email||company?.contact_email||''),[audit,setAudit]=useState<PlatformAudit[]>([]),[auditError,setAuditError]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [countryCodeOpen,setCountryCodeOpen]=useState(false),[countryCodeSearch,setCountryCodeSearch]=useState('');
+  const [planOptions,setPlanOptions]=useState<SubscriptionPlan[]>([]),[plansLoading,setPlansLoading]=useState(!company),[plansError,setPlansError]=useState('');
   const countryCodePicker=useRef<HTMLDivElement>(null);
   const lock=useRef(false);
+  useEffect(()=>{if(company){setPlansLoading(false);return;}let active=true;setPlansLoading(true);api.subscriptionPlans().then(result=>{if(active)setPlanOptions(result.items);}).catch(reason=>{if(active)setPlansError(message(reason));}).finally(()=>{if(active)setPlansLoading(false);});return()=>{active=false;};},[company]);
   useEffect(()=>{if(!countryCodeOpen)return;const close=(event:MouseEvent)=>{if(!countryCodePicker.current?.contains(event.target as Node)){setCountryCodeOpen(false);setCountryCodeSearch('');}};document.addEventListener('mousedown',close);return()=>document.removeEventListener('mousedown',close);},[countryCodeOpen]);
   const filteredCountryCodes=countryDialingCodes.filter(item=>item.country.toLowerCase().includes(countryCodeSearch.toLowerCase())||item.code.includes(countryCodeSearch.trim()));
   const update=<K extends keyof CompanyLicense>(key:K,value:CompanyLicense[K])=>setValues(old=>({...old,[key]:value}));
+  function choosePlan(planName:string){
+    const plan=planOptions.find(row=>row.name===planName);
+    if(!plan){
+      if(!planName&&!company){setValues(old=>({...old,plan:'',status:'unassigned',seat_limit:null,starts_on:null,ends_on:null,starts_time:null,ends_time:null,modules:modules.map(([key])=>key),enforce_modules:true}));}
+      else update('plan',planName);
+      return;
+    }
+    const zone=values.time_zone||browserTimeZone();
+    const start=localDateTime(zone);
+    setValues(old=>({...old,plan:plan.name,status:'active',seat_limit:plan.seat_limit,modules:plan.modules,enforce_modules:plan.enforce_modules,billing_cycle:old.billing_cycle||'monthly',starts_on:start.date,starts_time:start.time,ends_on:addBillingCycle(start.date,old.billing_cycle||'monthly'),ends_time:start.time,time_zone:zone}));
+  }
+  function changeBillingCycle(cycle:'monthly'|'yearly'){
+    setValues(old=>{
+      if(!old.plan)return {...old,billing_cycle:cycle};
+      const start=old.starts_on||localDateTime(old.time_zone||browserTimeZone()).date;
+      const startTime=old.starts_time||localDateTime(old.time_zone||browserTimeZone()).time;
+      return {...old,billing_cycle:cycle,starts_on:start,starts_time:startTime,ends_on:addBillingCycle(start,cycle),ends_time:startTime};
+    });
+  }
+  function changeTimeZone(zone:string){
+    setValues(old=>{
+      if(!old.plan||company)return {...old,time_zone:zone};
+      const start=localDateTime(zone);
+      return {...old,time_zone:zone,starts_on:start.date,starts_time:start.time,ends_on:addBillingCycle(start.date,old.billing_cycle||'monthly'),ends_time:start.time};
+    });
+  }
   const loadAudit=useCallback(()=>{if(!company)return;api.platformCompany(company.id).then(r=>setAudit(r.audit)).catch(e=>setAuditError(message(e)));},[company]);
   useEffect(loadAudit,[loadAudit]);
-  async function save(e:FormEvent){e.preventDefault();if(lock.current)return;if(company&&tab==='modules'){if(!modulePolicyChanged(company,values))return;const confirmation=moduleChangeMessage(company,values);if(confirmation&&!window.confirm(confirmation))return;}if(company&&tab==='profile'&&values.status!==company.status&&['suspended','cancelled'].includes(values.status)&&!window.confirm('This change blocks company workspace access. Existing data is retained. Continue?'))return;lock.current=true;setBusy(true);setError('');try{if(company){const payload:Partial<CompanyLicense>&{name?:string}={};if(tab==='modules'){payload.modules=values.modules;payload.enforce_modules=values.enforce_modules;}else{payload.name=name.trim();const {modules:_modules,enforce_modules:_enforce,...profile}=values;void _modules;void _enforce;Object.assign(payload,profile);}await api.updatePlatformCompany(company.id,payload);onSaved(tab==='modules'?'Company module permissions saved.':'Company license record saved.');}else{const r=await api.createPlatformCompany({...values,contact_email:values.contact_email||owner,name:name.trim(),owner_email:owner.trim()});onSaved(r.invitation_sent?'Company created. Administrator invitation submitted to mail service.':'Company created, but email delivery failed. Use Manage to resend the administrator invitation.');}}catch(e){setError(message(e));}finally{lock.current=false;setBusy(false);}}
+  async function save(e:FormEvent){e.preventDefault();if(lock.current)return;if(company&&tab==='modules'){if(!modulePolicyChanged(company,values))return;const confirmation=moduleChangeMessage(company,values);if(confirmation&&!window.confirm(confirmation))return;}if(company&&tab==='profile'&&values.status!==company.status&&['suspended','cancelled'].includes(values.status)&&!window.confirm('This change blocks company workspace access. Existing data is retained. Continue?'))return;lock.current=true;setBusy(true);setError('');try{if(company){const payload:Partial<CompanyLicense>&{name?:string}={};if(tab==='modules'){payload.modules=values.modules;payload.enforce_modules=values.enforce_modules;}else{payload.name=name.trim();const {modules:_modules,enforce_modules:_enforce,...profile}=values;void _modules;void _enforce;Object.assign(payload,profile);}await api.updatePlatformCompany(company.id,payload);onSaved(tab==='modules'?'Company module permissions saved.':'Company license record saved.');}else{const r=await api.createPlatformCompany({...values,contact_email:values.contact_email||owner,name:name.trim(),owner_email:owner.trim()});onSaved(r.invitation_sent?`Company created successfully. Administrator invitation sent to ${owner.trim()}.`:'Company created successfully, but the administrator invitation email could not be sent. Open Manage to resend it.');}}catch(e){setError(message(e));}finally{lock.current=false;setBusy(false);}}
   return <div className="pa-overlay"><section className="pa-editor" role="dialog" aria-modal="true" aria-label={company?'Manage company':'Add company'}><header><div><div className="pa-eyebrow">COMPANY RECORD</div><h2>{company?company.name:'Add company'}</h2></div><button type="button" className="outline-button" disabled={busy} onClick={onClose}>Close</button></header>{company&&<nav className="pa-editor-tabs" aria-label="Company details">{(['profile','modules','renewal','billing','usage','access','audit'] as EditorTab[]).map(t=><button type="button" disabled={busy} key={t} className={tab===t?'selected':''} onClick={()=>setTab(t)}>{title(t)}</button>)}</nav>}
   {company&&tab!=='access'&&<div className="pa-company-summary"><div><span>Workspace status</span><strong className={'pa-status '+company.effective_status}>{title(company.effective_status)}</strong></div><div><span>Employees / seats</span><strong>{company.employee_count} / {company.seat_limit??'Unlimited'}</strong></div><div><span>Teams</span><strong>{company.team_count}</strong></div><div><span>Admin access</span><strong>{company.onboarding_status==='ready'?'Active':company.onboarding_status==='invited'?'Pending':'Needs review'}</strong></div></div>}
   {(tab==='profile'||tab==='modules')&&<form onSubmit={save}>
   {error&&<p role="alert" className="pa-error">{error}</p>}
   {tab==='profile'&&<><label>Legal / company name<input autoFocus required maxLength={140} value={name} onChange={e=>setName(e.target.value)}/></label>{!company&&<label>Company administrator email<input type="email" required value={owner} onChange={e=>setOwner(e.target.value)}/></label>}
   <label>Business contact email<input type="email" value={values.contact_email} onChange={e=>update('contact_email',e.target.value)}/></label><div className="pa-fields"><label>Country<input maxLength={80} value={values.country||''} onChange={e=>update('country',e.target.value)}/></label><div className="pa-country-code-field"><span className="pa-country-code-label" id="pa-country-code-label">Country dialing code</span><div className="pa-country-code-picker" ref={countryCodePicker} onKeyDown={e=>{if(e.key==='Escape'){setCountryCodeOpen(false);setCountryCodeSearch('');}}}><button type="button" className="pa-country-code-trigger" aria-labelledby="pa-country-code-label" aria-haspopup="listbox" aria-expanded={countryCodeOpen} onClick={()=>setCountryCodeOpen(open=>!open)}><span>{values.country_code||'Select code'}</span><span className="pa-country-code-chevron" aria-hidden="true">▾</span></button>{countryCodeOpen&&<div className="pa-country-code-menu"><input className="pa-country-code-search" autoFocus aria-label="Search country or dialing code" placeholder="Search country or code" value={countryCodeSearch} onChange={e=>setCountryCodeSearch(e.target.value)}/><div className="pa-country-code-options" role="listbox" aria-labelledby="pa-country-code-label">{values.country_code&&!countryDialingCodes.some(item=>item.code===values.country_code)&&<button type="button" role="option" aria-selected="true" className="pa-country-code-option" onClick={()=>{setCountryCodeOpen(false);setCountryCodeSearch('');}}><span className="pa-country-flag">🏳️</span><span>{values.country_code}</span></button>}{filteredCountryCodes.map(item=><button type="button" role="option" aria-selected={item.code===values.country_code} title={item.country} aria-label={`${item.country} ${item.code}`} className="pa-country-code-option" key={item.country} onClick={()=>{update('country_code',item.code);setCountryCodeOpen(false);setCountryCodeSearch('');}}><span className="pa-country-flag">{countryFlags[item.country]||'🏳️'}</span><span>{item.code}</span></button>)}</div>{filteredCountryCodes.length===0&&<p className="pa-country-code-empty">No matching country or code</p>}</div>}</div></div><label>Phone number<input inputMode="numeric" maxLength={15} pattern="[0-9]{4,15}" value={values.phone||''} onChange={e=>update('phone',e.target.value.replace(/[^0-9]/g,''))}/></label><label>Website<input type="url" placeholder="https://example.com" maxLength={250} value={values.website||''} onChange={e=>update('website',e.target.value)}/></label><label>GST / Tax number<input maxLength={60} value={values.tax_number||''} onChange={e=>update('tax_number',e.target.value)}/></label></div><label>Business address<textarea maxLength={500} value={values.address||''} onChange={e=>update('address',e.target.value)}/></label>
-  <div className="pa-fields"><label>Plan name<input maxLength={80} placeholder="e.g. Business" value={values.plan} onChange={e=>update('plan',e.target.value)}/></label><label>License status<select value={values.status} onChange={e=>update('status',e.target.value as LicenseStatus)}>{statuses.map(s=><option key={s} value={s}>{title(s)}</option>)}</select></label><label>Allocated seats<input type="number" min={Math.max(1,company?.employee_count??0)} max={1000000} value={values.seat_limit??''} onChange={e=>update('seat_limit',e.target.value?Number(e.target.value):null)}/><small>Includes administrators and all employees. Leave blank for unlimited.</small></label><label>Start date<input type="date" value={values.starts_on||''} onChange={e=>update('starts_on',e.target.value||null)}/></label><label>End date<input type="date" min={values.starts_on||undefined} value={values.ends_on||''} onChange={e=>update('ends_on',e.target.value||null)}/></label></div></>}
+  <div className="pa-fields">
+  {!company?<label>Plan name<select value={values.plan} disabled={plansLoading} onChange={e=>choosePlan(e.target.value)}><option value="">{plansLoading?'Loading plans…':planOptions.length?'No plan (unassigned)':'No saved plans yet'}</option>{planOptions.map(plan=><option key={plan.id} value={plan.name} disabled={!plan.is_active}>{plan.name}{plan.is_active?'': ' · Inactive'} · {plan.currency} {plan.monthly_price}/month · {plan.currency} {plan.yearly_price}/year</option>)}</select>{plansError&&<small className="pa-error" role="alert">{plansError}</small>}</label>:<label>Plan name<input maxLength={80} placeholder="e.g. Business" value={values.plan} onChange={e=>update('plan',e.target.value)}/></label>}
+  <label>License status<select value={values.status} onChange={e=>update('status',e.target.value as LicenseStatus)}>{statuses.map(s=><option key={s} value={s}>{title(s)}</option>)}</select></label>
+  <label>Allocated seats<input type="number" min={Math.max(1,company?.employee_count??0)} max={1000000} value={values.seat_limit??''} onChange={e=>update('seat_limit',e.target.value?Number(e.target.value):null)}/><small>Includes administrators and all employees. Leave blank for unlimited.</small></label>
+  <label>Billing cycle<select value={values.billing_cycle||'monthly'} onChange={e=>changeBillingCycle(e.target.value as 'monthly'|'yearly')}><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label>
+  <label>Start date<input type="date" value={values.starts_on||''} onChange={e=>update('starts_on',e.target.value||null)}/></label>
+  <label>Start time<input type="time" value={values.starts_time?.slice(0,5)||''} onChange={e=>update('starts_time',e.target.value||null)}/></label>
+  <label>End date<input type="date" min={values.starts_on||undefined} value={values.ends_on||''} onChange={e=>update('ends_on',e.target.value||null)}/></label>
+  <label>End time<input type="time" value={values.ends_time?.slice(0,5)||''} onChange={e=>update('ends_time',e.target.value||null)}/></label>
+  <label>Company time zone<select value={values.time_zone||browserTimeZone()} onChange={e=>changeTimeZone(e.target.value)}>{supportedTimeZones.map(zone=><option key={zone} value={zone}>{zone.replace(/_/g,' ')}</option>)}</select><small>Dates and times use this time zone.</small></label>
+  </div></>}
   {(!company||tab==='modules')&&<ModuleAccessEditor value={values} disabled={busy} onChange={policy=>setValues(old=>({...old,...policy}))}/>}
   <button type="submit" className="primary-button" disabled={busy||Boolean(company&&tab==='modules'&&!modulePolicyChanged(company,values))}>{busy?'Saving…':company?(tab==='modules'?'Save module permissions':'Save changes'):'Create company & invite administrator'}</button></form>}
   {company&&tab==='renewal'&&<RenewalPanel company={company} busy={busy} onRenewed={msg=>onSaved(msg)}/>}{company&&tab==='billing'&&<BillingPanel companyId={company.id} companyName={company.name} companyEmail={company.contact_email} companyPhone={company.phone||''} defaultCurrency={defaultCurrency} onChanged={loadAudit}/>} {company&&tab==='usage'&&<CompanyUsagePanel companyId={company.id}/>} {company&&tab==='access'&&<CompanyAccessPanel company={company} onChanged={()=>{loadAudit();}}/>}{company&&tab==='audit'&&<section><h3>Recent administrative activity</h3>{auditError&&<p role="alert">{auditError}</p>}{!audit.length&&!auditError&&<p>No recorded changes yet.</p>}{audit.map((row,i)=><div className="pa-audit" key={row.created_at+i}><strong>{row.action.replace(/_/g,' ')}</strong><small>{row.actor} · {new Date(row.created_at).toLocaleString()}</small><small>Fields: {Object.keys(row.changes).join(', ')||'—'}</small></div>)}</section>}</section></div>;

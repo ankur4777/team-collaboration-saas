@@ -8,7 +8,7 @@ export interface AccountDeviceSession {
   created_at:string; last_seen_at:string; current:boolean;
 }
 export interface SubscriptionTiming {server_now?:string;expires_at?:string|null;remaining_seconds?:number|null;subscription_timezone?:string}
-export interface SubscriptionAccess extends SubscriptionTiming {status:string;allowed:boolean;plan:string;starts_on:string|null;ends_on:string|null;modules?:string[];enforce_modules?:boolean;seat_limit?:number|null;seats_used?:number;seats_remaining?:number|null}
+export interface SubscriptionAccess extends SubscriptionTiming {status:string;allowed:boolean;plan:string;starts_on:string|null;ends_on:string|null;starts_time?:string|null;ends_time?:string|null;time_zone?:string;billing_cycle?:'monthly'|'yearly';modules?:string[];enforce_modules?:boolean;seat_limit?:number|null;seats_used?:number;seats_remaining?:number|null}
 export interface Org { subscription?:SubscriptionAccess; id: string; name: string; slug: string; role: 'admin' | 'member' }
 export interface Session { user: Person; organizations: Org[]; active_organization_id: string | null }
 export interface Team { id: string; name: string; description: string; created_at: string; archived_at?: string|null }
@@ -185,7 +185,7 @@ export interface PlatformConfigurationInput {platform_name:string;issuer_name:st
 export interface PlatformConfiguration extends PlatformConfigurationInput {effective_issuer_name:string;server_timezone:string;updated_at:string|null}
 export interface SubscriptionPlanInput {name:string;description:string;currency:string;monthly_price:string;yearly_price:string;seat_limit:number|null;storage_limit_mib:number|null;modules:string[];enforce_modules:boolean;is_active:boolean}
 export interface SubscriptionPlan extends SubscriptionPlanInput {id:string;created_at:string;updated_at:string}
-export interface CompanyLicense {contact_email:string;country?:string;country_code?:string;phone?:string;website?:string;tax_number?:string;address?:string;plan:string;status:LicenseStatus;seat_limit:number|null;starts_on:string|null;ends_on:string|null;modules:string[];enforce_modules?:boolean}
+export interface CompanyLicense {contact_email:string;country?:string;country_code?:string;phone?:string;website?:string;tax_number?:string;address?:string;plan:string;status:LicenseStatus;seat_limit:number|null;starts_on:string|null;ends_on:string|null;starts_time?:string|null;ends_time?:string|null;time_zone?:string;billing_cycle?:'monthly'|'yearly';modules:string[];enforce_modules?:boolean}
 export interface PlatformCompany extends CompanyLicense, SubscriptionTiming {id:string;name:string;slug:string;created_at:string;employee_count:number;seats_remaining?:number|null;team_count:number;owner_emails:string[];owner_names?:string[];pending_owner_email:string|null;effective_status:string;active_admin_count?:number;onboarding_status?:'ready'|'invited'|'needs_admin'}
 export interface PlatformOverview {as_of:string;today:string;renewal_window_days:number;stats:{companies:number;active:number;trial:number;expired:number;scheduled:number;suspended:number;cancelled:number;unassigned:number;expiring:number;memberships:number;online_memberships:number;pending_tickets:number};recent_companies:PlatformCompany[];upcoming_renewals:{id:string;name:string;ends_on:string;days_remaining:number}[]}
 export interface PlatformCompanies {items:PlatformCompany[];total:number;page:number;page_size:number;stats:{companies:number;active:number;trial:number;expired:number;suspended:number;memberships:number;expiring?:number;scheduled?:number}}
