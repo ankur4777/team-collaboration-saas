@@ -29,7 +29,12 @@ def uuid_value(value, field):
 
 
 def member_row(member):
-    return {'id': str(member.pk), 'role': member.role, 'job_title': member.job_title,
+    # A designation is plain display text. Never expose email/credential-like values
+    # that may have been accidentally written into this field.
+    designation = str(member.job_title or '').strip()
+    if '@' in designation:
+        designation = ''
+    return {'id': str(member.pk), 'role': member.role, 'job_title': designation,
             'position_rank': member.position_rank, 'is_senior': member.is_senior,
             'department_id': str(member.department_id) if member.department_id else None,
             'suspended_until': member.suspended_until.isoformat() if member.suspended_until else None,
