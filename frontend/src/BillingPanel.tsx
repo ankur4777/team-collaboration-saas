@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {CheckCircle2,X} from 'lucide-react';
 import {api,type InvoicePage,type InvoiceInput,type BillingInvoice,type PaymentInput} from './api';
 
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Request failed';
@@ -12,7 +13,7 @@ export default function BillingPanel({companyId,companyName,companyEmail,company
   const [description,setDescription]=useState(''),[amount,setAmount]=useState(''),[currency,setCurrency]=useState(defaultCurrency),[due,setDue]=useState('');
   const [contactEmail,setContactEmail]=useState(companyEmail),[contactPhone,setContactPhone]=useState(companyPhone),[transactionId,setTransactionId]=useState('');
   const [selected,setSelected]=useState<BillingInvoice|null>(null),[payment,setPayment]=useState<PaymentInput>(blankPayment);
-  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[success,setSuccess]=useState('');
   const lock=useRef(false),pending=useRef<InvoiceInput|null>(null);
   const serverDate=rows?.today||today();
   function changeFilter(fn:()=>void){setSelected(null);setPage(1);fn();}
@@ -29,7 +30,7 @@ export default function BillingPanel({companyId,companyName,companyEmail,company
       const input=old&&old.description===values.description&&old.currency===currency&&old.amount===amount&&old.due_on===values.due_on&&old.contact_email===values.contact_email&&old.contact_phone===values.contact_phone&&old.transaction_id===values.transaction_id?old:{...values,request_id:crypto.randomUUID()};
       pending.current=input;
       const row=await api.createPlatformInvoice(companyId,input);
-      pending.current=null;setTransactionId('');setDescription('');setAmount('');setDue('');setPage(1);setStatus('');setFilterCurrency('');setSearch('');setQuery('');setNotice('Invoice issued: '+row.number+'. It is now available in the company administrator’s invoice history.');
+      pending.current=null;setTransactionId('');setDescription('');setAmount('');setDue('');setPage(1);setStatus('');setFilterCurrency('');setSearch('');setQuery('');setNotice('');setSuccess('Invoice '+row.number+' created successfully and added to the company administrator’s invoice history.');
     });
   }
   function settle(e:FormEvent){
@@ -44,7 +45,7 @@ export default function BillingPanel({companyId,companyName,companyEmail,company
   function sendInvoice(row:BillingInvoice){
     void run(async()=>{const result=await api.sendPlatformInvoice(companyId,row.id);setNotice(`${result.document==='payment receipt'?'Payment receipt':'Invoice'} sent to ${result.recipient}.`);});
   }
-  return <section className="pa-billing" aria-label="Billing and invoices"><h3>Billing &amp; invoices</h3><p className="pa-renewal-description">Manual billing only. No money is collected by this dashboard. Invoices do not automatically renew subscriptions.</p>
+  return <section className="pa-billing" aria-label="Billing and invoices">{success&&<div className="pa-success-toast" role="status"><CheckCircle2 size={19}/><span>{success}</span><button type="button" aria-label="Dismiss success message" onClick={()=>setSuccess('')}><X size={16}/></button></div>}<h3>Billing &amp; invoices</h3><p className="pa-renewal-description">Manual billing only. No money is collected by this dashboard. Invoices do not automatically renew subscriptions.</p>
   {error&&<p className="pa-error" role="alert">{error}</p>}{notice&&<p className="pa-info" role="status">{notice}</p>}
   <p className="pa-renewal-description">Company-wide balances (currencies shown separately, excluding void invoices).</p>
   {rows?.totals.map(t=><div key={t.currency} className="pa-bill-total"><strong>{t.currency}</strong><span>Paid: {t.paid} · Outstanding: {t.unpaid}</span></div>)}
