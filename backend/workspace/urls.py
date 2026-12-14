@@ -55,6 +55,7 @@ urlpatterns = [
     path('platform/deleted-groups/<uuid:history_id>/', deleted_group_history.PlatformDeletedGroupDetailView.as_view()),
     path('platform/revenue/', platform_reports.RevenueView.as_view()),
     path('platform/companies/<uuid:company_id>/usage/', platform_reports.CompanyUsageView.as_view()),
+    path('platform/companies/<uuid:company_id>/admin-dashboard/', platform_reports.CompanyAdminDashboardPreviewView.as_view()),
     path('platform/support/', support.PlatformTicketsView.as_view()),
     path('platform/support/<uuid:ticket_id>/', support.PlatformTicketView.as_view()),
     path('support/', support.CustomerTicketsView.as_view()),

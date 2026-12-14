@@ -236,6 +236,12 @@ export interface PlatformWorkspaceReports {
   totals:{workspaces:number;employees:number;active_employees:number;recently_active:number;messages_in_period:number;tasks_completed:number;deleted_conversations:number;files:number;meetings_scheduled:number;tickets:number;open_tickets:number;average_first_response_minutes:number|null};
 }
 export interface CompanyUsage {company_id:string;as_of:string;window_days:number;members:number;recent_members:number;online_members:number;teams:number;channels:number;conversations:number;channel_messages:number;chat_messages:number;recent_messages:number;meetings:number;recent_meetings:number;shared_files:number;attachments:number;storage_bytes:number;window_start?:string;timezone?:string;active_accounts?:number;inactive_accounts?:number;recent_files?:number;daily?:{date:string;channel_messages:number;chat_messages:number;meetings:number;shared_files:number;attachments:number}[]}
+export interface CompanyAdminDashboardPreview {
+  company:{id:string;name:string;plan:string;status:string};as_of:string;read_only:true;
+  administrators:{name:string;email:string;last_seen_at:string|null}[];
+  departments:{id:string;name:string;employee_count:number;team_count:number}[];
+  stats:{employees:number;active_employees:number;administrators:number;departments:number;teams:number;channels:number;direct_chats:number;group_chats:number;messages:number;tasks:number;tasks_completed:number;tasks_in_progress:number;tasks_to_do:number;upcoming_meetings:number;shared_files:number};
+}
 export interface RevenueReport {start:string;end:string;as_of:string;totals:{currency:string;billed:string;received:string;outstanding:string;overdue:string}[];monthly:{month:string;currency:string;received:string}[];customers:{company_id:string;company:string;currency:string;received:string}[];customers_limit:number;company_name?:string|null;currency?:string|null;billed_monthly?:{month:string;currency:string;billed:string}[];company_balances?:{company_id:string;company:string;currency:string;billed:string;received:string;outstanding:string;overdue:string}[];balances_truncated?:boolean}
 export type TicketStatus='open'|'in_progress'|'resolved'|'closed';
 export interface SupportTicket {id:string;company_id:string;company:string;subject:string;priority:'normal'|'high';status:TicketStatus;requester:string;created_at:string;updated_at:string}
@@ -280,6 +286,7 @@ export const api = {
   platformDeletedGroups:()=>request<{items:DeletedGroupRecord[]}>('platform/deleted-groups/'),
   deletePlatformDeletedGroup:(id:string)=>request<void>(`platform/deleted-groups/${encodeURIComponent(id)}/`,'DELETE'),
   companyUsage:(id:string,days=30)=>request<CompanyUsage>(`platform/companies/${id}/usage/?days=${days}`),
+  companyAdminDashboardPreview:(id:string)=>request<CompanyAdminDashboardPreview>(`platform/companies/${id}/admin-dashboard/`),
   platformOverview:()=>request<PlatformOverview>('platform/overview/'),
   revenueReport:(start:string,end:string,company='',currency='')=>request<RevenueReport>(`platform/revenue/?${new URLSearchParams({start,end,...(company?{company}:{}),...(currency?{currency}:{})})}`),
   supportTickets:(provider:boolean,status:string,page:number,filters:{q?:string;priority?:string;sort?:string}={})=>request<SupportPage>(`${provider?'platform/':''}support/?${new URLSearchParams({status,page:String(page),q:filters.q||'',priority:filters.priority||'',sort:filters.sort||'updated'})}`),

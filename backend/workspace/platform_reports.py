@@ -9,8 +9,9 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from .platform_admin import PlatformView, companies, company_data
 from .platform_billing import CURRENCIES
-from .models import (Organization, OrganizationMember, Team, Channel, Message, ChatConversation,
-                     ChatMessage, Meeting, WorkspaceFile, PrivateAttachment, BillingInvoice, SupportTicket)
+from .models import (Organization, OrganizationMember, Department, Team, Channel, Message, ChatConversation,
+                     ChatMessage, Meeting, EmployeeTask, WorkspaceFile, PrivateAttachment, BillingInvoice, SupportTicket,
+                     PlatformAuditEntry)
 
 
 class PlatformOverviewView(PlatformView):
@@ -98,6 +99,69 @@ class CompanyUsageView(PlatformView):
             'meetings': meetings.count(), 'recent_meetings': sum(r['meetings'] for r in daily.values()),
             'shared_files': files.count(), 'attachments': attachments.count(),
             'storage_bytes': (files.aggregate(n=Sum('size'))['n'] or 0)+(attachments.aggregate(n=Sum('size'))['n'] or 0),
+        })
+
+
+class CompanyAdminDashboardPreviewView(PlatformView):
+    """Audited, read-only company dashboard summary for platform administrators."""
+    def get(self, request, company_id):
+        org = get_object_or_404(Organization, pk=company_id, deleted_at__isnull=True)
+        now = timezone.now()
+        members = OrganizationMember.objects.filter(organization=org)
+        active_members = members.filter(user__is_active=True).filter(
+            Q(suspended_until__isnull=True) | Q(suspended_until__lte=now)
+        )
+        tasks = EmployeeTask.objects.filter(organization=org)
+        channels = Channel.objects.filter(team__organization=org)
+        channel_messages = Message.objects.filter(channel__team__organization=org, deleted_at__isnull=True)
+        chat_messages = ChatMessage.objects.filter(conversation__organization=org, deleted_at__isnull=True)
+        upcoming_meetings = Meeting.objects.filter(organization=org, cancelled=False, starts_at__gte=now)
+        departments = list(Department.objects.filter(organization=org).annotate(
+            employee_count=Count('employees', filter=Q(employees__user__is_active=True), distinct=True),
+            team_count=Count('teams', distinct=True),
+        ).values('id', 'name', 'employee_count', 'team_count'))
+        active_administrators = active_members.filter(role=OrganizationMember.Role.ADMIN)
+        administrators = list(active_administrators
+            .select_related('user').order_by('user__full_name', 'user__email')
+            .values('user__full_name', 'user__email', 'last_seen_at')[:10])
+        task_counts = tasks.aggregate(
+            total=Count('pk'),
+            completed=Count('pk', filter=Q(status=EmployeeTask.Status.DONE)),
+            in_progress=Count('pk', filter=Q(status=EmployeeTask.Status.IN_PROGRESS)),
+            to_do=Count('pk', filter=Q(status=EmployeeTask.Status.TODO)),
+        )
+        PlatformAuditEntry.objects.create(
+            organization=org,
+            actor=request.user,
+            action='superadmin_admin_dashboard_view',
+            changes={'access': 'read_only'},
+        )
+        license_row = getattr(org, 'license', None)
+        return Response({
+            'company': {'id': str(org.pk), 'name': org.name,
+                        'plan': license_row.plan if license_row else '',
+                        'status': effective_status(license_row)},
+            'as_of': now.isoformat(),
+            'read_only': True,
+            'administrators': [
+                {'name': row['user__full_name'], 'email': row['user__email'],
+                 'last_seen_at': row['last_seen_at'].isoformat() if row['last_seen_at'] else None}
+                for row in administrators
+            ],
+            'departments': departments,
+            'stats': {
+                'employees': members.count(), 'active_employees': active_members.count(),
+                'administrators': active_administrators.count(),
+                'departments': len(departments),
+                'teams': Team.objects.filter(organization=org).count(), 'channels': channels.count(),
+                'direct_chats': ChatConversation.objects.filter(organization=org, kind=ChatConversation.Kind.DIRECT).count(),
+                'group_chats': ChatConversation.objects.filter(organization=org, kind=ChatConversation.Kind.GROUP).count(),
+                'messages': channel_messages.count() + chat_messages.count(),
+                'tasks': task_counts['total'], 'tasks_completed': task_counts['completed'],
+                'tasks_in_progress': task_counts['in_progress'], 'tasks_to_do': task_counts['to_do'],
+                'upcoming_meetings': upcoming_meetings.count(),
+                'shared_files': WorkspaceFile.objects.filter(organization=org).count(),
+            },
         })
 
 

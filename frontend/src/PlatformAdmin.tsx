@@ -19,6 +19,7 @@ import CompanyAccessPanel from './CompanyAccessPanel';
 import ModuleAccessEditor,{moduleOptions,modulePolicyChanged,moduleChangeMessage} from './ModuleAccessEditor';
 import DeletedGroupsPanel from './DeletedGroupsPanel';
 import PlatformReportsHome from './PlatformReportsHome';
+import CompanyAdminDashboardPreview from './CompanyAdminDashboardPreview';
 
 const modules=moduleOptions;
 const statuses=['unassigned','trial','active','suspended','cancelled'];
@@ -77,6 +78,7 @@ const sectionTabs:Record<DirectoryMode,EditorTab>={companies:'profile',modules:'
 function Dashboard({session,onLogout}:{session:Session;onLogout:()=>void}){
   const [section,setSection]=useState<Section>('overview'),[mobile,setMobile]=useState(false),[version,setVersion]=useState(0);
   const [editor,setEditor]=useState<{company:PlatformCompany|null;tab:EditorTab}|null>(null),[notice,setNotice]=useState('');
+  const [previewCompany,setPreviewCompany]=useState<PlatformCompany|null>(null);
   const [configuration,setConfiguration]=useState<PlatformConfiguration|null>(null);
   useEffect(()=>{let active=true;api.platformSettings().then(r=>{if(active)setConfiguration(r);}).catch(()=>{});return()=>{active=false;};},[]);
   const defaultCurrency=configuration?.default_currency||'CAD';
@@ -85,9 +87,10 @@ function Dashboard({session,onLogout}:{session:Session;onLogout:()=>void}){
   const open=(company:PlatformCompany,tab:EditorTab)=>{setNotice('');setEditor({company,tab});};
   return <div className="pa-layout pa-admin-shell">
     <header className="pa-global-header"><div className="pa-global-brand"><button className="pa-mobile-menu" aria-label="Toggle navigation" onClick={()=>setMobile(v=>!v)}>{mobile?<X size={20}/>:<Menu size={20}/>}</button><strong>Admin Workspace</strong><Brand name={configuration?.platform_name}/></div><div className="pa-global-user"><span>{session.user.full_name}</span><span className="pa-avatar" aria-label="Platform administrator">{session.user.full_name.split(/\s+/).slice(0,2).map(s=>s[0]?.toUpperCase()).join('')||'SA'}</span><button type="button" className="outline-button" onClick={onLogout}><LogOut size={15}/> Sign out</button></div></header>
-    <aside className={'pa-sidebar '+(mobile?'mobile-open':'')}><nav className="pa-section-nav" aria-label="Provider navigation">{navigation.map(item=><button key={item.id} type="button" className={'pa-nav '+(section===item.id?'selected':'')} aria-current={section===item.id?'page':undefined} onClick={()=>{setSection(item.id);setNotice('');setMobile(false);}}><item.icon size={18}/>{item.label}</button>)}</nav><div className="pa-sidebar-note"><span>Powered by</span><strong className="pa-powered-brand">SHABDD <b>TECHNOLOGY</b></strong><small>{configuration?.platform_name||'TeamWorkspace'} · Provider console</small><small>Deleted group history is retained for platform audit.</small></div></aside>
-    <main className="pa-main"><section className="pa-content"><div className="pa-breadcrumb">Administration <span>›</span> {current.label}</div>{notice&&<p role="status" className="pa-info">{notice}</p>}
-    {section==='overview'?<ProviderOverview key={version} onNavigate={setSection} onNew={()=>{setSection('companies');setEditor({company:null,tab:'profile'});}} onManage={row=>open(row,'profile')} onRenewals={()=>setSection('subscriptions')}/>
+    <aside className={'pa-sidebar '+(mobile?'mobile-open':'')}><nav className="pa-section-nav" aria-label="Provider navigation">{navigation.map(item=><button key={item.id} type="button" className={'pa-nav '+(section===item.id?'selected':'')} aria-current={section===item.id?'page':undefined} onClick={()=>{setSection(item.id);setPreviewCompany(null);setNotice('');setMobile(false);}}><item.icon size={18}/>{item.label}</button>)}</nav><div className="pa-sidebar-note"><span>Powered by</span><strong className="pa-powered-brand">SHABDD <b>TECHNOLOGY</b></strong><small>{configuration?.platform_name||'TeamWorkspace'} · Provider console</small><small>Deleted group history is retained for platform audit.</small></div></aside>
+    <main className="pa-main"><section className="pa-content"><div className="pa-breadcrumb">Administration <span>›</span> {previewCompany?'Companies › Admin dashboard':current.label}</div>{notice&&<p role="status" className="pa-info">{notice}</p>}
+    {previewCompany?<CompanyAdminDashboardPreview company={previewCompany} onClose={()=>setPreviewCompany(null)}/>
+    :section==='overview'?<ProviderOverview key={version} onNavigate={setSection} onNew={()=>{setSection('companies');setEditor({company:null,tab:'profile'});}} onManage={row=>open(row,'profile')} onRenewals={()=>setSection('subscriptions')}/>
     :section==='users'?<UserDirectory key={version}/>
     :section==='reports'?<PlatformReportsHome onNavigate={setSection}/>
     :section==='support'?<SupportPanel provider/>
@@ -99,7 +102,7 @@ function Dashboard({session,onLogout}:{session:Session;onLogout:()=>void}){
     :section==='audit'?<PlatformAuditLogs/>
     :section==='backups'?<PlatformBackups/>
     :section==='deleted-groups'?<DeletedGroupsPanel platform/>
-    :<CompanyDirectory key={section+':'+version} mode={section} onNew={()=>setEditor({company:null,tab:'profile'})} onManage={row=>open(row,sectionTabs[section])}/>}
+    :<CompanyDirectory key={section+':'+version} mode={section} onNew={()=>setEditor({company:null,tab:'profile'})} onManage={row=>open(row,sectionTabs[section])} onViewDashboard={row=>setPreviewCompany(row)}/>}
     </section></main>
     {editor&&<CompanyEditor key={(editor.company?.id||'new')+editor.tab} company={editor.company} initialTab={editor.tab} defaultCurrency={defaultCurrency} onClose={()=>{setEditor(null);refresh();}} onSaved={msg=>{setNotice(msg);setEditor(null);refresh();}}/>}
   </div>;
