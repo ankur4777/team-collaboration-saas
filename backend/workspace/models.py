@@ -190,6 +190,8 @@ class BillingInvoice(models.Model):
     request_id = models.UUIDField()
     company_name = models.CharField(max_length=140)
     contact_email = models.EmailField(blank=True)
+    contact_phone = models.CharField(max_length=32, blank=True, default='')
+    transaction_id = models.CharField(max_length=120, blank=True, default='')
     issuer_name = models.CharField(max_length=140)
     description = models.CharField(max_length=300)
     currency = models.CharField(max_length=3)
