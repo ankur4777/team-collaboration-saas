@@ -333,6 +333,13 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.meeting-select-all {
+  margin: 6px 0 2px;
+  padding: 9px 10px;
+  border: 1px solid #ecdbdc;
+  border-radius: 8px;
+  background: #fbf5f5;
+}
 .meeting-check .done {
   text-decoration: line-through;
   color: #80968b;
