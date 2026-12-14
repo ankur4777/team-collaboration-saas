@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {ArrowLeft,Clock3,Download,MessageCircle,Search,ShieldAlert,Trash2,Users} from 'lucide-react';
+import {ArrowLeft,Clock3,Download,MessageCircle,Search,ShieldAlert,Trash2,Users,X} from 'lucide-react';
 import {api,type DeletedGroupRecord} from './api';
 
 type Filter='all'|'direct'|'group';
@@ -12,6 +12,7 @@ export default function DeletedGroupsPanel({platform=false,onBack,initialId}:{pl
   const [query,setQuery]=useState('');
   const [filter,setFilter]=useState<Filter>('all');
   const [actionError,setActionError]=useState('');
+  const [actionSuccess,setActionSuccess]=useState('');
   const [working,setWorking]=useState(false);
 
   useEffect(()=>{
@@ -24,6 +25,12 @@ export default function DeletedGroupsPanel({platform=false,onBack,initialId}:{pl
       .finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
   },[platform,initialId]);
+
+  useEffect(()=>{
+    if(!actionSuccess)return;
+    const timer=window.setTimeout(()=>setActionSuccess(''),4500);
+    return()=>window.clearTimeout(timer);
+  },[actionSuccess]);
 
   const directCount=items.filter(row=>row.kind==='direct').length;
   const groupCount=items.length-directCount;
@@ -161,12 +168,14 @@ export default function DeletedGroupsPanel({platform=false,onBack,initialId}:{pl
     if(!window.confirm(message))return;
     setWorking(true);
     setActionError('');
+    setActionSuccess('');
     try{
       if(platform)await api.deletePlatformDeletedGroup(record.id);
       else await api.deleteDeletedGroup(record.id);
       const nextItems=items.filter(item=>item.id!==record.id);
       setItems(nextItems);
       setSelected(nextItems[0]?.id||null);
+      setActionSuccess(platform?'Conversation history permanently deleted successfully.':'Conversation removed from workspace history successfully.');
     }catch(reason){
       setActionError(reason instanceof Error?reason.message:'Could not delete this history record');
     }finally{
@@ -186,6 +195,7 @@ export default function DeletedGroupsPanel({platform=false,onBack,initialId}:{pl
       <span className="dg-count"><Trash2 size={14}/>{items.length} records</span>
     </div>
 
+    {actionSuccess&&<div role="status" aria-live="polite" className="pa-success-toast"><span>{actionSuccess}</span><button type="button" aria-label="Dismiss confirmation" onClick={()=>setActionSuccess('')}><X size={16}/></button></div>}
     {error&&<p className="dg-error" role="alert">{error}</p>}
     {loading
       ? <div className="dg-empty"><span className="dg-loading-dot"/><strong>Loading deleted history…</strong></div>

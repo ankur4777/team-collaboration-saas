@@ -134,7 +134,7 @@ export default function ChatPanel({
   }, [workspaceId]);
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(""), 2200);
+    const timer = setTimeout(() => setNotice(""), 4000);
     return () => clearTimeout(timer);
   }, [notice]);
   const [section, setSection] = useState<"chats" | "tasks">("chats");
@@ -1116,6 +1116,7 @@ export default function ChatPanel({
     try {
       await api.deleteDirectChatForMe(id);
       if (scopeRef.current.workspaceId !== org) return;
+      setNotice('Chat deleted successfully.');
       setThreads((rows) => rows.filter((row) => row.id !== id));
       setMessages([]);
       setSelected(null);
@@ -1233,6 +1234,7 @@ export default function ChatPanel({
     try {
       await api.deleteProjectGroup(id);
       if (scopeRef.current.workspaceId !== org) return;
+      setNotice('Group deleted successfully.');
       setSelected(null);
       setMessages([]);
       setManagingGroup(false);
@@ -1253,9 +1255,7 @@ export default function ChatPanel({
       className={`private-chat-page simple-chats${active ? " has-chat" : ""}${threadKind === "department" && !showArchived ? " department-group-mode" : ""}`}
     >
       {notice && (
-        <div className="chat-copy-notice" role="status">
-          {notice}
-        </div>
+        <div className="pa-success-toast" role="status" aria-live="polite"><span>{notice}</span><button type="button" aria-label="Dismiss confirmation" onClick={() => setNotice("")}><X size={16}/></button></div>
       )}
       {selected && forwardTarget && (
         <ForwardMessageDialog
