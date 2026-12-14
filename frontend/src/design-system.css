@@ -118,7 +118,7 @@ textarea:focus-visible,
 
 .app-layout .sidebar,
 .app-layout .sidebar-bottom {
-  background: var(--tw-navy);
+  background: linear-gradient(155deg, #171b29, #242737);
   border-color: rgb(255 255 255 / 10%);
   color: #fff;
 }
@@ -136,6 +136,55 @@ textarea:focus-visible,
 
 .app-layout .sidebar .brand-accent {
   color: var(--workspace-accent);
+}
+
+/* Keep the workspace navigation and subscription panel on the exact Super
+   Admin dark palette, including overrides from the tenant accent theme. */
+.app-layout .sidebar .nav-item.active,
+.app-layout .sidebar .nav-item.active:hover {
+  background: #3d293d !important;
+  color: #f48b9b !important;
+  box-shadow: inset 4px 0 #e34b5a !important;
+}
+
+.app-layout .sidebar .nav-item.active svg {
+  color: #f48b9b !important;
+}
+
+.app-layout .subscription-summary,
+.app-layout .subscription-summary.active,
+.app-layout .subscription-summary.warning,
+.app-layout .subscription-summary.urgent {
+  border-color: rgb(255 255 255 / 14%) !important;
+  background: linear-gradient(155deg, #171b29, #242737) !important;
+  color: #fff !important;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+}
+
+.app-layout .subscription-summary .subscription-heading > svg,
+.app-layout .subscription-summary .subscription-countdown,
+.app-layout .subscription-summary .subscription-link {
+  color: #ff777a !important;
+}
+
+.app-layout .subscription-summary .subscription-heading strong {
+  color: #fff !important;
+}
+
+.app-layout .subscription-summary .subscription-heading small {
+  color: #c5ccda !important;
+}
+
+.app-layout .subscription-summary.active .subscription-heading small {
+  color: #a8dfbd !important;
+}
+
+.app-layout .subscription-summary .subscription-warning {
+  color: #ffd49a !important;
+}
+
+.app-layout .subscription-summary .subscription-link {
+  text-decoration-color: rgb(255 119 122 / 55%);
 }
 
 .app-layout .sidebar .brand-mark {
