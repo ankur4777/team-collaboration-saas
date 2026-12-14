@@ -1093,3 +1093,42 @@ textarea:focus-visible,
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Super Admin sidebar: match Company Admin's viewport, tokens and account footer. */
+.pa-layout.pa-admin-shell{grid-template-columns:var(--admin-sidebar-width) minmax(0,1fr)}
+.pa-layout.pa-admin-shell .pa-sidebar{position:sticky;top:60px;height:calc(100vh - 60px);height:calc(100dvh - 60px);min-height:0;min-width:0;box-sizing:border-box;align-self:start;display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:0;overflow:hidden;padding:18px 10px 12px}
+.pa-admin-shell .pa-sidebar-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none}
+.pa-admin-shell .pa-sidebar-scroll::-webkit-scrollbar{display:none}
+.pa-admin-shell .pa-sidebar-context,.pa-admin-shell .pa-sidebar-account{display:flex;align-items:center;gap:10px;min-width:0}
+.pa-admin-shell .pa-sidebar-context{margin:0 0 18px;padding:11px;border:1px solid rgb(255 255 255 / 14%);border-radius:10px;background:rgb(255 255 255 / 4%)}
+.pa-admin-shell .pa-sidebar-context-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:9px;background:var(--admin-sidebar-hover);color:var(--admin-sidebar-muted)}
+.pa-admin-shell :is(.pa-sidebar-context,.pa-sidebar-account)>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.pa-admin-shell :is(.pa-sidebar-context,.pa-sidebar-account) strong{color:#fff;font-size:13px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pa-admin-shell :is(.pa-sidebar-context,.pa-sidebar-account) small{color:var(--admin-sidebar-muted);font-size:11px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pa-admin-shell .pa-sidebar-label{color:var(--admin-sidebar-muted);font-size:var(--tw-text-xs);font-weight:800;letter-spacing:.08em;padding:0 12px;margin-bottom:10px}
+.pa-layout.pa-admin-shell .pa-section-nav{display:flex;flex-direction:column;flex-wrap:nowrap;gap:7px}
+.pa-layout.pa-admin-shell .pa-section-nav .pa-nav{width:100%;min-width:0;white-space:normal;font-size:var(--tw-text-base);font-weight:600}
+.pa-layout.pa-admin-shell .pa-section-nav .pa-nav.selected{font-weight:800}
+.pa-admin-shell .pa-section-nav .pa-nav>svg{flex:0 0 18px}
+.pa-admin-shell .pa-section-nav .pa-nav>span{min-width:0;flex:1}
+.pa-layout.pa-admin-shell .pa-section-nav .pa-nav.selected:hover{background:var(--admin-sidebar-selected)!important;color:var(--admin-sidebar-selected-text)!important}
+.pa-admin-shell .pa-sidebar-note{margin:16px 0 0;padding:12px}
+.pa-admin-shell .pa-sidebar-account{flex:0 0 auto;padding:12px 4px 0;margin-top:10px;border-top:1px solid rgb(255 255 255 / 12%)}
+.pa-admin-shell .pa-sidebar-signout{flex:0 0 32px;width:32px;height:32px;display:grid;place-items:center;padding:0;border:1px solid rgb(255 255 255 / 14%);border-radius:8px;background:var(--admin-sidebar-hover);color:var(--admin-sidebar-muted);cursor:pointer}
+.pa-admin-shell .pa-sidebar-signout:hover{background:var(--admin-sidebar-selected);color:var(--admin-sidebar-selected-text)}
+.pa-admin-shell :is(.pa-nav,.pa-sidebar-signout):focus-visible{outline:2px solid var(--admin-sidebar-selected-text);outline-offset:-2px}
+.pa-admin-shell .pa-sidebar-shade{display:none}
+@media(max-width:860px){
+  .pa-layout.pa-admin-shell{display:block}
+  .pa-layout.pa-admin-shell .pa-global-header{min-height:60px;height:60px;padding:0 12px}
+  .pa-admin-shell .pa-mobile-menu{display:inline-flex}
+  .pa-layout.pa-admin-shell .pa-sidebar{position:fixed;inset:60px auto 0 0;width:min(260px,90vw);z-index:19;transform:translateX(-105%);visibility:hidden;transition:transform .2s ease,visibility .2s;box-shadow:12px 0 30px #17203333}
+  .pa-layout.pa-admin-shell .pa-sidebar.mobile-open{display:flex;transform:translateX(0);visibility:visible}
+  .pa-admin-shell .pa-sidebar-shade{display:block;position:fixed;inset:60px 0 0;z-index:18;border:0;background:#17203379;cursor:default}
+  .pa-admin-shell .pa-sidebar-note{display:flex}
+}
+@media(max-width:640px){
+  .pa-admin-shell .pa-global-brand>strong,.pa-admin-shell .pa-global-user>span:first-child{display:none}
+  .pa-admin-shell .pa-global-brand .brand{font-size:14px}
+}
