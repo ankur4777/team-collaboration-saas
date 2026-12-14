@@ -1,10 +1,11 @@
 """Workspace-scoped reports with aggregate and non-content activity details."""
-import csv
 import re
 from datetime import datetime, time, timedelta
+from html import escape
+from io import BytesIO
 
 from django.db.models import Count, Q, Sum
-from django.http import StreamingHttpResponse
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.db.models.functions import TruncDate
 from django.utils import timezone
@@ -12,6 +13,11 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from .models import (
     Channel, ChatConversation, ChatMessage, ChatParticipant, Department,
@@ -357,39 +363,132 @@ class WorkspaceAdminConversationView(APIView):
 
 
 class WorkspaceAdminConversationDownloadView(APIView):
-    """Stream the complete active transcript as a CSV file."""
+    """Download a complete active chat or group transcript as a formatted PDF."""
     def get(self, request, conversation_id):
         membership, conversation = _admin_active_conversation(request, conversation_id)
-        class Echo:
-            def write(self, value):
-                return value
+        buffer = BytesIO()
+        doc = SimpleDocTemplate(
+            buffer, pagesize=A4, rightMargin=17 * mm, leftMargin=17 * mm,
+            topMargin=17 * mm, bottomMargin=18 * mm,
+            title=f'{conversation.title or "Conversation"} - Chat transcript',
+            author=membership.organization.name,
+        )
+        base = getSampleStyleSheet()
+        title_style = ParagraphStyle(
+            'TranscriptTitle', parent=base['Title'], fontName='Helvetica-Bold',
+            fontSize=18, leading=22, alignment=TA_LEFT, textColor=colors.HexColor('#172033'),
+            spaceAfter=4,
+        )
+        subtitle_style = ParagraphStyle(
+            'TranscriptSubtitle', parent=base['Normal'], fontSize=9, leading=13,
+            textColor=colors.HexColor('#64748B'), spaceAfter=10,
+        )
+        label_style = ParagraphStyle(
+            'TranscriptLabel', parent=base['Normal'], fontName='Helvetica-Bold',
+            fontSize=9, leading=12, textColor=colors.HexColor('#172033'),
+        )
+        value_style = ParagraphStyle(
+            'TranscriptValue', parent=base['Normal'], fontSize=9, leading=12,
+            textColor=colors.HexColor('#526174'),
+        )
+        message_head_style = ParagraphStyle(
+            'TranscriptMessageHead', parent=base['Normal'], fontName='Helvetica-Bold',
+            fontSize=9, leading=12, textColor=colors.HexColor('#172033'), spaceAfter=3,
+        )
+        message_body_style = ParagraphStyle(
+            'TranscriptMessageBody', parent=base['BodyText'], fontSize=9, leading=13,
+            textColor=colors.HexColor('#273449'), wordWrap='CJK', splitLongWords=True,
+        )
+        attachment_style = ParagraphStyle(
+            'TranscriptAttachment', parent=base['Normal'], fontSize=8, leading=11,
+            textColor=colors.HexColor('#64748B'), spaceBefore=3,
+        )
+        muted_body_style = ParagraphStyle(
+            'TranscriptDeleted', parent=message_body_style, textColor=colors.HexColor('#64748B'),
+            fontName='Helvetica-Oblique',
+        )
 
-        writer = csv.writer(Echo())
-        def rows():
-            yield '\ufeff'
-            yield writer.writerow(['Workspace', membership.organization.name])
-            yield writer.writerow(['Conversation', conversation.title or 'Direct conversation'])
-            yield writer.writerow(['Type', 'Direct chat' if conversation.kind == ChatConversation.Kind.DIRECT else 'Group'])
-            yield writer.writerow(['Created', conversation.created_at.isoformat()])
-            yield writer.writerow([])
-            yield writer.writerow(['Time', 'Sender', 'Email', 'Message', 'Attachment'])
-            query = ChatMessage.objects.filter(conversation=conversation).select_related(
-                'sender', 'file_attachment',
-            ).order_by('created_at', 'pk')
-            for message in query.iterator(chunk_size=500):
-                attachment_name = ''
-                if not message.deleted_at:
-                    try:
-                        attachment_name = message.file_attachment.original_name
-                    except PrivateAttachment.DoesNotExist:
-                        pass
-                body = '[Message deleted]' if message.deleted_at else message.body
-                yield writer.writerow([
-                    message.created_at.isoformat(), message.sender.full_name,
-                    message.sender.email, body, attachment_name,
-                ])
+        def clean_text(value):
+            text = str(value or '')
+            text = ''.join(char for char in text if char in (chr(9), chr(10), chr(13)) or ord(char) >= 32)
+            text = text.encode('latin-1', errors='replace').decode('latin-1')
+            return escape(text).replace(chr(13) + chr(10), '<br/>').replace(chr(10), '<br/>').replace(chr(13), '<br/>')
 
-        safe_title = re.sub(r'[^A-Za-z0-9._-]+', '-', conversation.title or 'conversation').strip('-')[:80] or 'conversation'
-        response = StreamingHttpResponse(rows(), content_type='text/csv; charset=utf-8')
-        response['Content-Disposition'] = f'attachment; filename="{safe_title}-chat.csv"'
+        title = conversation.title or 'Direct conversation'
+        participants = list(
+            conversation.participants.filter(deleted_at__isnull=True)
+            .select_related('user').order_by('user__full_name')
+        )
+        kind_label = 'Direct chat' if conversation.kind == ChatConversation.Kind.DIRECT else 'Group'
+        metadata = [
+            [Paragraph('Workspace', label_style), Paragraph(clean_text(membership.organization.name), value_style)],
+            [Paragraph('Conversation', label_style), Paragraph(clean_text(title), value_style)],
+            [Paragraph('Type', label_style), Paragraph(kind_label, value_style)],
+            [Paragraph('Created', label_style), Paragraph(clean_text(conversation.created_at.isoformat()), value_style)],
+            [Paragraph('Participants', label_style), Paragraph(
+                clean_text(', '.join(f'{row.user.full_name} ({row.user.email})' for row in participants) or 'No active participants'),
+                value_style,
+            )],
+        ]
+        metadata_table = Table(metadata, colWidths=[30 * mm, 145 * mm], hAlign='LEFT')
+        metadata_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#F5F7FA')),
+            ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#DFE4EB')),
+            ('INNERGRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#DFE4EB')),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 7),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 7),
+            ('TOPPADDING', (0, 0), (-1, -1), 6),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ]))
+        story = [
+            Paragraph('Chat transcript', title_style),
+            Paragraph(f'{clean_text(membership.organization.name)} · {kind_label} · Exported {clean_text(timezone.now().strftime("%Y-%m-%d %H:%M UTC"))}', subtitle_style),
+            metadata_table, Spacer(1, 10 * mm),
+        ]
+        query = ChatMessage.objects.filter(conversation=conversation).select_related(
+            'sender', 'file_attachment',
+        ).order_by('created_at', 'pk')
+        message_count = query.count()
+        story.append(Paragraph(f'Messages ({message_count})', ParagraphStyle(
+            'MessagesHeading', parent=base['Heading2'], fontName='Helvetica-Bold',
+            fontSize=12, leading=15, textColor=colors.HexColor('#172033'), spaceAfter=7,
+        )))
+        for message in query.iterator(chunk_size=500):
+            deleted = bool(message.deleted_at)
+            sender = clean_text(message.sender.full_name)
+            if message.sender.email:
+                sender += f' · {clean_text(message.sender.email)}'
+            timestamp = clean_text(message.created_at.isoformat())
+            block = [
+                Paragraph(f'{sender} <font color="#64748B">· {timestamp}</font>', message_head_style),
+                Paragraph('[Message deleted]' if deleted else (clean_text(message.body) or '[Attachment]'),
+                          muted_body_style if deleted else message_body_style),
+            ]
+            if not deleted:
+                try:
+                    attachment_name = message.file_attachment.original_name
+                except PrivateAttachment.DoesNotExist:
+                    attachment_name = ''
+                if attachment_name:
+                    block.append(Paragraph(f'Attachment: {clean_text(attachment_name)}', attachment_style))
+            story.extend(block)
+            story.append(Spacer(1, 4 * mm))
+
+        def draw_footer(canvas, document):
+            canvas.saveState()
+            canvas.setStrokeColor(colors.HexColor('#DFE4EB'))
+            canvas.setLineWidth(0.5)
+            canvas.line(17 * mm, 13 * mm, A4[0] - 17 * mm, 13 * mm)
+            canvas.setFont('Helvetica', 8)
+            canvas.setFillColor(colors.HexColor('#64748B'))
+            canvas.drawString(17 * mm, 8 * mm, membership.organization.name[:80])
+            canvas.drawRightString(A4[0] - 17 * mm, 8 * mm, f'Page {document.page}')
+            canvas.restoreState()
+
+        doc.build(story, onFirstPage=draw_footer, onLaterPages=draw_footer)
+        safe_title = re.sub(r'[^A-Za-z0-9._-]+', '-', title).strip('-')[:80] or 'conversation'
+        response = HttpResponse(buffer.getvalue(), content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="{safe_title}-chat.pdf"'
+        response['Content-Length'] = str(buffer.tell())
         return response

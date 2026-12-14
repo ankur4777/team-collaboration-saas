@@ -272,7 +272,7 @@ export const api = {
     const response=await fetch(`/api/reports/workspace/conversations/${encodeURIComponent(id)}/download/`,{credentials:'same-origin',cache:'no-store'});
     if(!response.ok){const payload=await response.json().catch(()=>null);throw new Error(typeof payload?.detail==='string'?payload.detail:'Could not download chat transcript');}
     const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
-    link.href=url;link.download='workspace-chat.csv';document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+    link.href=url;link.download=response.headers.get('Content-Disposition')?.match(/filename=\"?([^\";]+)\"?/i)?.[1]||'workspace-chat.pdf';document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
   },
   platformWorkspaceReports:(start:string,end:string)=>request<PlatformWorkspaceReports>(`platform/reports/workspaces/?${new URLSearchParams({start,end})}`),
   createDepartment:(name:string,member_ids:string[]=[])=>post<{id:string;name:string;member_ids:string[]}>('departments/',{name,member_ids}),

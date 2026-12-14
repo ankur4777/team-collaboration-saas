@@ -33,7 +33,7 @@ export default function WorkspaceChatTranscriptDialog({conversation,onClose}:{co
       {error&&<p className="wr-chat-error" role="alert">{error}</p>}
       <div className="wr-chat-transcript" aria-live="polite">
         {loading?<div className="wr-empty">Loading messages…</div>:data?.items.length?<>
-          {data.has_more&&<p className="wr-chat-truncated">Showing the latest 200 messages. Download the CSV for the complete transcript.</p>}
+          {data.has_more&&<p className="wr-chat-truncated">Showing the latest 200 messages. Download the PDF for the complete transcript.</p>}
           {data.items.map(message=><article className={'wr-chat-message'+(message.deleted_at?' deleted':'')} key={message.id}>
             <header><strong>{message.sender.full_name}{message.sender.job_title?' · '+message.sender.job_title:''}</strong><time>{new Date(message.created_at).toLocaleString()}</time></header>
             <p>{message.deleted_at?'[Message deleted]':message.body||message.attachment?.name||'[Attachment]'}</p>
