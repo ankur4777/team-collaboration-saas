@@ -27,7 +27,7 @@ export default function BillingPanel({companyId,onChanged,defaultCurrency='CAD'}
       const input=old&&old.description===values.description&&old.currency===currency&&old.amount===amount&&old.due_on===values.due_on?old:{...values,request_id:crypto.randomUUID()};
       pending.current=input;
       const row=await api.createPlatformInvoice(companyId,input);
-      pending.current=null;setDescription('');setAmount('');setDue('');setPage(1);setStatus('');setFilterCurrency('');setSearch('');setQuery('');setNotice('Invoice issued: '+row.number);
+      pending.current=null;setDescription('');setAmount('');setDue('');setPage(1);setStatus('');setFilterCurrency('');setSearch('');setQuery('');setNotice('Invoice issued: '+row.number+'. It is now available in the company administrator’s invoice history.');
     });
   }
   function settle(e:FormEvent){
@@ -46,9 +46,9 @@ export default function BillingPanel({companyId,onChanged,defaultCurrency='CAD'}
   {error&&<p className="pa-error" role="alert">{error}</p>}{notice&&<p className="pa-info" role="status">{notice}</p>}
   <p className="pa-renewal-description">Company-wide balances (currencies shown separately, excluding void invoices).</p>
   {rows?.totals.map(t=><div key={t.currency} className="pa-bill-total"><strong>{t.currency}</strong><span>Paid: {t.paid} · Outstanding: {t.unpaid}</span></div>)}
-  <form onSubmit={issue}><label>Description<input value={description} maxLength={300} required onChange={e=>setDescription(e.target.value)} placeholder="Subscription service / renewal"/></label>
+  <h3>Create invoice</h3><p className="pa-renewal-description">Issued invoices appear in the selected company’s Billing &amp; Invoices history. Email delivery is optional and separate.</p><form onSubmit={issue}><label>Description<input value={description} maxLength={300} required onChange={e=>setDescription(e.target.value)} placeholder="Subscription service / renewal"/></label>
   <div className="pa-fields"><label>Currency<select value={currency} onChange={e=>setCurrency(e.target.value)}>{currencyOptions.map(c=><option key={c}>{c}</option>)}</select></label><label>Invoice amount<input type="number" min="0.01" max="9999999999.99" step="0.01" required value={amount} onChange={e=>setAmount(e.target.value)}/></label><label>Due date (optional)<input type="date" min={serverDate} value={due} onChange={e=>setDue(e.target.value)}/></label></div>
-  <button type="submit" className="primary-button" disabled={busy}>Issue invoice</button></form>
+  <button type="submit" className="primary-button" disabled={busy}>{busy?'Please wait…':'Create invoice'}</button></form>
   <h3>Invoice &amp; payment history</h3>
   <div className="pa-metric-grid" aria-label="Company invoice totals">{([['','All invoices','all'],['unpaid','Unpaid','unpaid'],['paid','Paid','paid'],['overdue','Overdue','overdue'],['void','Void','void']] as const).map(([key,label,stat])=><button type="button" key={stat} className="pa-stat pa-stat-link" disabled={busy} aria-pressed={status===key} onClick={()=>changeFilter(()=>setStatus(key))}><span>{label}</span><strong>{rows?.counts?.[stat]??'—'}</strong></button>)}</div>
   <form onSubmit={e=>{e.preventDefault();changeFilter(()=>setSearch(query.trim()));}}>
