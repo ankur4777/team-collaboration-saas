@@ -1,4 +1,61 @@
 .private-chat-page.simple-chats{padding:24px;gap:0;background:#fff;overflow:hidden}
+/* Conversation creation dialog. Keep actions visible while long lists scroll. */
+.app-layout .chat-create-backdrop{z-index:80;background:rgb(23 32 51 / 50%);padding:20px;backdrop-filter:blur(3px)}
+.app-layout .chat-create-modal{display:flex;flex-direction:column;width:min(100%,610px);max-height:calc(100dvh - 40px);overflow:hidden;border:1px solid #ffffff70;border-radius:20px;background:#fff;box-shadow:0 28px 90px #10182740}
+.app-layout .chat-create-modal .modal-head{flex-shrink:0;align-items:flex-start;padding:24px;border-bottom:1px solid var(--tw-border);background:linear-gradient(110deg,#fff 45%,var(--workspace-accent-soft))}
+.app-layout .chat-create-heading{display:flex;align-items:flex-start;gap:14px;min-width:0;padding-right:12px}
+.app-layout .chat-create-icon{display:grid;place-items:center;flex:0 0 48px;height:48px;border:1px solid var(--workspace-accent-border);border-radius:14px;background:#fff;color:var(--workspace-accent);box-shadow:0 3px 10px #17203305}
+.app-layout .chat-create-heading .eyebrow{font-size:10px;letter-spacing:.1em;color:var(--workspace-accent)}
+.app-layout .chat-create-modal h2{margin:4px 0 6px;font-size:23px;letter-spacing:-.035em;color:var(--tw-navy);line-height:1.25}
+.app-layout .chat-create-heading p{font-size:12px;line-height:1.6;color:var(--tw-muted);margin:0}
+.app-layout .chat-create-modal .modal-head>.icon-button{width:30px;height:30px;flex-shrink:0;border:1px solid var(--tw-border);background:#fff;color:var(--tw-muted)}
+.app-layout .chat-create-modal .modal-body{display:flex;flex-direction:column;min-height:0;padding:0;gap:0;overflow:hidden}
+.app-layout .chat-create-fields{padding:22px 24px;overflow:auto;min-height:0;overscroll-behavior:contain}
+.app-layout .chat-create-fields>label{display:flex;flex-direction:column;gap:9px;color:var(--tw-navy);font-weight:600;font-size:13px}
+.app-layout .chat-create-fields>label input,.app-layout .chat-create-fields>label select{width:100%;min-height:45px;padding:11px 13px;border:1px solid var(--tw-border);border-radius:10px;background:#fff;font-size:13px;font-weight:400;color:var(--tw-navy)}
+.app-layout .chat-create-fields>.chat-create-name{display:grid;grid-template-columns:1fr auto;gap:9px}
+.app-layout .chat-create-name input{grid-column:1/-1}
+.app-layout .chat-field-required{color:var(--tw-muted);font-size:11px;font-weight:400;align-self:center}
+.app-layout .chat-create-modal .chat-field-hint{margin:7px 0 0;font-size:11px;color:var(--tw-muted)}
+.app-layout .chat-create-modal .chat-create-error{margin:8px 0 0;color:var(--tw-red);font-size:12px;line-height:1.6}
+.app-layout .chat-create-fields input[aria-invalid=true]{border-color:var(--tw-red)!important;box-shadow:0 0 0 3px var(--tw-red-soft)}
+.app-layout .chat-create-member-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 13px}
+.app-layout .chat-create-member-heading strong{font-size:13px;color:var(--tw-navy)}
+.app-layout .chat-create-member-heading p{font-size:11px;color:var(--tw-muted);margin:3px 0 0}
+.app-layout .chat-selected-count{flex-shrink:0;padding:5px 9px;border:1px solid var(--workspace-accent-border);border-radius:7px;background:var(--workspace-accent-soft);color:var(--workspace-accent);font-size:11px;font-weight:600}
+.app-layout .chat-create-modal .chat-member-search{display:flex;align-items:center;gap:9px;min-height:42px;padding:0 12px;border:1px solid var(--tw-border);border-radius:9px;background:#f7f9fc;color:var(--tw-muted)}
+.app-layout .chat-create-modal .chat-member-search input{width:100%;min-width:0;padding:10px 0;border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important;outline:0;color:var(--tw-navy);font-size:12px}
+.app-layout .chat-create-modal .chat-member-search:focus-within{border-color:var(--workspace-accent);box-shadow:0 0 0 3px var(--workspace-accent-soft)}
+.app-layout .chat-member-search>.icon-button{background:transparent;padding:3px}
+.app-layout .chat-selected-people{display:flex;flex-wrap:wrap;gap:6px;max-height:76px;overflow:auto;margin-top:12px}
+.app-layout .chat-selected-people button{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;padding:4px 7px 4px 4px;border:1px solid var(--workspace-accent-border);border-radius:8px;background:var(--workspace-accent-soft);color:var(--workspace-accent);font-size:11px;overflow-wrap:anywhere}
+.app-layout .chat-selected-people button>span{display:grid;place-items:center;flex:0 0 22px;height:22px;background:#fff;border-radius:5px;font-size:9px;font-weight:700}
+.app-layout .chat-selected-people button>svg{flex-shrink:0}
+.app-layout .chat-member-list-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 0 9px;font-size:11px;color:var(--tw-muted)}
+.app-layout .chat-member-list-toolbar button{border:0;padding:3px 0;background:transparent;color:var(--workspace-accent);font-weight:600;font-size:11px}
+.app-layout .chat-member-list-toolbar button:hover{text-decoration:underline;text-underline-offset:3px}
+.app-layout .chat-create-modal .group-people-picker{max-height:min(29dvh,270px);min-height:110px;margin:0;padding:6px;border:1px solid var(--tw-border);border-radius:12px;overflow:auto;background:#fff}
+.app-layout .chat-create-modal .group-department-section{border-color:#edf0f4;padding-top:0;margin-top:0}
+.app-layout .chat-create-modal .group-department-heading{top:-6px;z-index:1;padding:9px 10px;background:#f5f7fa;border-radius:6px;color:var(--tw-muted);font-size:11px;letter-spacing:.015em}
+.app-layout .chat-create-modal .group-department-heading small{background:#fff;color:var(--tw-muted)}
+.app-layout .chat-create-modal .group-people-picker .group-person-row{display:flex;align-items:center;gap:11px;margin:3px 0 0;padding:11px 10px;min-height:66px;border:1px solid transparent;border-radius:9px;cursor:pointer;transition:background .15s,border-color .15s}
+.app-layout .chat-create-modal .group-people-picker .group-person-row:hover{background:#f5f7fa}
+.app-layout .chat-create-modal .group-people-picker .group-person-row.selected{background:var(--workspace-accent-soft);border-color:var(--workspace-accent-border)}
+.app-layout .chat-create-modal .group-person-row input[type=checkbox]{appearance:auto;width:16px;height:16px;flex:0 0 16px;margin:0;accent-color:var(--workspace-accent)}
+.app-layout .chat-create-modal .group-person-avatar{flex:0 0 36px;width:36px;height:36px;border-radius:10px;background:#edf1f7;color:#526174;font-size:11px}
+.app-layout .chat-create-modal .selected .group-person-avatar{background:#fff;color:var(--workspace-accent)}
+.app-layout .chat-create-modal .group-person-details{min-width:0;gap:3px}
+.app-layout .chat-create-modal .group-person-details strong{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;font-size:12px;color:var(--tw-navy);line-height:1.5}
+.app-layout .chat-create-modal .group-person-details small{font-size:11px;font-weight:400;line-height:1.5;color:var(--tw-muted);overflow-wrap:anywhere}
+.app-layout .chat-create-modal .group-person-details .employee-designation-inline{display:inline;margin:0;color:var(--tw-muted);font-size:10px}
+.app-layout .chat-member-empty{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px;padding:28px 14px;text-align:center;color:var(--tw-muted);font-size:12px}
+.app-layout .chat-member-empty strong{color:var(--tw-navy);font-size:12px}
+.app-layout .chat-member-empty p{font-size:11px;margin:0}
+.app-layout .chat-create-modal .modal-actions{display:flex;align-items:center;gap:9px;flex-shrink:0;margin:0;padding:16px 24px;border-top:1px solid var(--tw-border);background:#fafbfd}
+.app-layout .chat-create-modal .modal-actions button{min-height:40px;padding:9px 16px;border-radius:9px;font-size:12px}
+.app-layout .chat-create-footer-note{display:flex;align-items:center;gap:7px;flex:1;color:var(--tw-muted);font-size:11px;line-height:1.5}
+.app-layout .chat-create-footer-note svg{flex-shrink:0}
+@media(max-width:560px){.app-layout .chat-create-backdrop{padding:10px}.app-layout .chat-create-modal{max-height:calc(100dvh - 20px);border-radius:16px}.app-layout .chat-create-modal .modal-head{padding:18px}.app-layout .chat-create-heading{gap:10px}.app-layout .chat-create-icon{width:38px;height:38px;flex-basis:38px;border-radius:11px}.app-layout .chat-create-modal h2{font-size:20px}.app-layout .chat-create-fields{padding:18px}.app-layout .chat-create-modal .modal-actions{padding:14px 18px;flex-wrap:wrap}.app-layout .chat-create-footer-note{flex-basis:100%}.app-layout .chat-create-modal .modal-actions button:first-of-type{margin-left:auto}.app-layout .chat-create-member-heading{margin-top:20px}.app-layout .chat-create-modal .group-person-details strong{display:block}.app-layout .chat-create-modal .group-person-details .employee-designation-inline{display:block}}
 /* Chats workspace: clear hierarchy and generous, responsive conversation space. */
 .app-layout .simple-chats .chat-page-title{display:flex;align-items:center;gap:14px;min-width:0}
 .app-layout .simple-chats .chat-page-icon{display:grid;place-items:center;flex:0 0 48px;height:48px;border:1px solid var(--workspace-accent-border);border-radius:14px;background:var(--workspace-accent-soft);color:var(--workspace-accent)}

@@ -219,6 +219,19 @@ export default function ChatPanel({
   const [directEmail, setDirectEmail] = useState("");
   const [groupTitle, setGroupTitle] = useState("");
   const [groupEmails, setGroupEmails] = useState<string[]>([]);
+  const [groupSearch, setGroupSearch] = useState("");
+  const [groupNameTouched, setGroupNameTouched] = useState(false);
+  const [createError, setCreateError] = useState("");
+  const createDialogRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!mode) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    setGroupSearch("");
+    setGroupNameTouched(false);
+    setCreateError("");
+    createDialogRef.current?.querySelector<HTMLElement>("input, select")?.focus();
+    return () => previousFocus?.focus();
+  }, [mode]);
   const [working, setWorking] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
@@ -654,6 +667,19 @@ export default function ChatPanel({
   const unassignedColleagues = colleagues.filter(
     (member) => !assignedDepartmentMembers.has(member.user.id),
   );
+  const matchesGroupSearch = (member: (typeof colleagues)[number]) =>
+    [member.user.full_name, member.user.email, member.job_title, member.user.job_title]
+      .filter(Boolean).join(" ").toLowerCase().includes(groupSearch.trim().toLowerCase());
+  const filteredGroupDepartments = departmentGroups.map(department => ({
+    ...department,
+    people: department.name.toLowerCase().includes(groupSearch.trim().toLowerCase())
+      ? department.people : department.people.filter(matchesGroupSearch),
+  })).filter(department => department.people.length > 0);
+  const filteredUnassigned = unassignedColleagues.filter(matchesGroupSearch);
+  const visibleGroupPeople = [...filteredGroupDepartments.flatMap(department => department.people), ...filteredUnassigned];
+  const allVisibleGroupSelected = visibleGroupPeople.length > 0 && visibleGroupPeople.every(member => groupEmails.includes(member.user.email));
+  const groupNameError = groupNameTouched && groupTitle.trim().length < 2
+    ? "Enter a group name with at least 2 characters." : "";
   const departmentMemberByEmail = new Map(
     departmentGroups.flatMap((department) =>
       department.people.map((member) => [member.user.email, member] as const),
@@ -838,13 +864,16 @@ export default function ChatPanel({
 
   async function create(e: FormEvent) {
     e.preventDefault();
-    setError("");
+    if (working) return;
+    setGroupNameTouched(true);
+    setCreateError("");
+    if (mode === "group" && (groupTitle.trim().length < 2 || groupEmails.length < 2)) return;
     setWorking(true);
     try {
       const thread =
         mode === "direct"
           ? await api.startDirectChat(directEmail)
-          : await api.startGroupChat(groupTitle, groupEmails);
+          : await api.startGroupChat(groupTitle.trim(), groupEmails);
       setMode(null);
       setDirectEmail("");
       setGroupTitle("");
@@ -855,7 +884,7 @@ export default function ChatPanel({
       setFilter("");
       setSelected(thread.id);
     } catch (e) {
-      setError(
+      setCreateError(
         e instanceof Error ? e.message : "Could not create conversation",
       );
     } finally {
@@ -2488,135 +2517,61 @@ export default function ChatPanel({
           </div>
         )}
       {mode && (
-        <div
-          className="modal-backdrop"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setMode(null);
-          }}
-        >
-          <div
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label={
-              mode === "direct" ? "New direct chat" : "New group chat"
-            }
-          >
+        <div className="modal-backdrop chat-create-backdrop" onMouseDown={e=>{
+          if(e.target===e.currentTarget&&!working)setMode(null);
+        }}>
+          <div className="modal chat-create-modal" ref={createDialogRef} role="dialog" aria-modal="true"
+            aria-label={mode==="direct"?"New direct chat":"New group chat"}
+            onKeyDown={e=>{
+              if(e.key==="Escape"&&!working){e.stopPropagation();setMode(null);}
+              if(e.key==="Tab"){
+                const items=Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]'));
+                const first=items[0],last=items[items.length-1];
+                if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}
+                else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
+              }
+            }}>
             <div className="modal-head">
-              <div>
-                <div className="eyebrow">TEAMWORKSPACE</div>
-                <h2>
-                  {mode === "direct" ? "New direct chat" : "Create group chat"}
-                </h2>
+              <div className="chat-create-heading">
+                <span className="chat-create-icon" aria-hidden="true">{mode==="group"?<Users size={24}/>:<MessageCircle size={24}/>}</span>
+                <div><div className="eyebrow">TEAMWORKSPACE</div><h2>{mode==="direct"?"New direct chat":"Create group chat"}</h2>
+                  <p>{mode==="group"?"Bring the right people together in one conversation.":"Start a conversation with someone in your workspace."}</p>
+                </div>
               </div>
-              <button
-                className="icon-button"
-                aria-label="Close"
-                onClick={() => setMode(null)}
-              >
-                <X size={19} />
-              </button>
+              <button type="button" className="icon-button" aria-label="Close" disabled={working} onClick={()=>setMode(null)}><X size={19}/></button>
             </div>
-            <form className="modal-body" onSubmit={create}>
-              {mode === "direct" ? (
-                <>
-                  <p className="muted">
-                    Choose an employee in the current company workspace.
-                  </p>
-                  <label>
-                    Teammate
-                    <select
-                      required
-                      value={directEmail}
-                      onChange={(e) => setDirectEmail(e.target.value)}
-                    >
-                      <option value="">Select teammate</option>
-                      {colleagues.map((m) => (
-                        <option key={m.id} value={m.user.email}>
-                          {m.user.full_name}
-                          {m.job_title || m.user.job_title
-                            ? " · " + (m.job_title || m.user.job_title)
-                            : ""}{" "}
-                          ({m.user.email})
-                        </option>
-                      ))}
-                    </select>
+            <form className="modal-body" onSubmit={create} noValidate>
+              <div className="chat-create-fields">
+                {mode==="direct" ? <label>Teammate
+                  <select required value={directEmail} onChange={e=>setDirectEmail(e.target.value)}>
+                    <option value="">Select teammate</option>
+                    {colleagues.map(m=><option key={m.id} value={m.user.email}>{m.user.full_name}{m.job_title||m.user.job_title?" · "+(m.job_title||m.user.job_title):""} ({m.user.email})</option>)}
+                  </select>
+                </label> : <>
+                  <label className="chat-create-name">Group name <span className="chat-field-required">Required</span>
+                    <input required minLength={2} maxLength={100} value={groupTitle}
+                      onChange={e=>setGroupTitle(e.target.value)} onBlur={()=>setGroupNameTouched(true)}
+                      aria-invalid={Boolean(groupNameError)} aria-describedby={groupNameError?"chat-group-name-error":"chat-group-name-hint"}
+                      placeholder="e.g. Design discussion"/>
                   </label>
-                </>
-              ) : (
-                <>
-                  <label>
-                    Group name
-                    <input                      required
-                      minLength={2}
-                      maxLength={100}
-                      value={groupTitle}
-                      onChange={(e) => setGroupTitle(e.target.value)}
-                      placeholder="e.g. Design discussion"
-                    />
-                  </label>
-                  <p className="muted">Select at least two teammates.</p>
-                  <div
-                    className="group-people-picker"
-                    role="group"
-                    aria-label="Select teammates"
-                  >
-                    {departmentGroups.map((department) => (
-                      <section
-                        className="group-department-section"
-                        key={department.id}
-                      >
-                        <div className="group-department-heading">
-                          <Building2 size={14} />
-                          <span>{department.name}</span>
-                          <small>{department.people.length}</small>
-                        </div>
-                        {department.people.length ? (
-                          department.people.map(renderGroupMember)
-                        ) : (
-                          <p className="group-department-empty">
-                            No team members assigned yet.
-                          </p>
-                        )}
-                      </section>
-                    ))}
-                    {unassignedColleagues.length > 0 && (
-                      <section className="group-department-section">
-                        <div className="group-department-heading">
-                          <Users size={14} />
-                          <span>Other teammates</span>
-                          <small>{unassignedColleagues.length}</small>
-                        </div>
-                        {unassignedColleagues.map(renderGroupMember)}
-                      </section>
-                    )}
+                  {groupNameError?<p className="chat-create-error" id="chat-group-name-error" role="alert">{groupNameError}</p>:<p className="chat-field-hint" id="chat-group-name-hint">Choose a name your teammates will recognize.</p>}
+                  <div className="chat-create-member-heading"><div><strong>Add teammates</strong><p>Select at least two people from your workspace.</p></div><span className="chat-selected-count" role="status">{groupEmails.length} selected</span></div>
+                  <div className="chat-member-search"><Search size={17} aria-hidden="true"/><input aria-label="Search teammates" placeholder="Search name, email or department" value={groupSearch} onChange={e=>setGroupSearch(e.target.value)}/>{groupSearch&&<button type="button" className="icon-button" aria-label="Clear teammate search" onClick={()=>setGroupSearch("")}><X size={15}/></button>}</div>
+                  {groupEmails.length>0&&<div className="chat-selected-people" aria-label="Selected teammates">{colleagues.filter(m=>groupEmails.includes(m.user.email)).map(m=><button key={m.id} type="button" onClick={()=>setGroupEmails(old=>old.filter(email=>email!==m.user.email))} aria-label={"Remove "+m.user.full_name}><span>{initials(m.user.full_name)}</span>{m.user.full_name}<X size={12}/></button>)}</div>}
+                  <div className="chat-member-list-toolbar"><span>{visibleGroupPeople.length} {visibleGroupPeople.length===1?"teammate":"teammates"}{groupSearch?" found":" available"}</span><button type="button" disabled={!visibleGroupPeople.length} onClick={()=>setGroupEmails(old=>allVisibleGroupSelected?old.filter(email=>!visibleGroupPeople.some(m=>m.user.email===email)):[...new Set([...old,...visibleGroupPeople.map(m=>m.user.email)])])}>{allVisibleGroupSelected?"Deselect all":"Select all"}{groupSearch?" results":""}</button></div>
+                  <div className="group-people-picker" role="group" aria-label="Select teammates">
+                    {filteredGroupDepartments.map(department=><section className="group-department-section" key={department.id}><div className="group-department-heading"><Building2 size={14}/><span>{department.name}</span><small>{department.people.length}</small></div>{department.people.map(renderGroupMember)}</section>)}
+                    {filteredUnassigned.length>0&&<section className="group-department-section"><div className="group-department-heading"><Users size={14}/><span>Other teammates</span><small>{filteredUnassigned.length}</small></div>{filteredUnassigned.map(renderGroupMember)}</section>}
+                    {visibleGroupPeople.length===0&&<div className="chat-member-empty"><Search size={22}/><strong>{groupSearch?"No teammates found":"No teammates available"}</strong><p>{groupSearch?"Try a different name, email or department.":"Invite employees to your company to create a group."}</p></div>}
                   </div>
-                </>
-              )}
-              {colleagues.length === 0 && (
-                <p className="muted">
-                  Invite employees to your company before starting chats.
-                </p>
-              )}
+                </>}
+                {mode==="direct"&&colleagues.length===0&&<p className="muted">Invite employees to your company before starting chats.</p>}
+                {createError&&<p className="chat-create-error" role="alert">{createError}</p>}
+              </div>
               <div className="modal-actions">
-                <button
-                  type="button"
-                  className="outline-button"
-                  onClick={() => setMode(null)}
-                >
-                  Cancel
-                </button>
-                <button
-                  className="primary-button"
-                  disabled={
-                    working ||
-                    (mode === "direct"
-                      ? !directEmail
-                      : !groupTitle.trim() || groupEmails.length < 2)
-                  }
-                >
-                  Create <ArrowRight size={16} />
-                </button>
+                {mode==="group"&&<span className="chat-create-footer-note"><Users size={15}/>{groupEmails.length<2?"Choose at least 2 teammates":`${groupEmails.length} teammates ready to join`}</span>}
+                <button type="button" className="outline-button" disabled={working} onClick={()=>setMode(null)}>Cancel</button>
+                <button type="submit" className="primary-button" disabled={working||(mode==="direct"?!directEmail:!groupTitle.trim()||groupEmails.length<2)}>{working?"Creating…":"Create"}{!working&&<ArrowRight size={16}/>}</button>
               </div>
             </form>
           </div>
