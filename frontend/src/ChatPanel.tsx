@@ -1282,9 +1282,10 @@ export default function ChatPanel({
         />
       )}
       <div className="private-chat-heading">
-        <div>
-          <h1>Chats &amp; Groups</h1>
-          <p>Conversations and project work, in one place.</p>
+        <div className="chat-page-title">
+          <span className="chat-page-icon" aria-hidden="true"><MessageCircle size={24}/></span>
+          <div><h1>Chats &amp; Groups</h1>
+          <p>Stay connected with your team. Keep every conversation in one place.</p></div>
         </div>
         {section === "chats" && (
           <div className="org-chat-heading-actions">
@@ -1362,6 +1363,7 @@ export default function ChatPanel({
                   <strong>
                     {showArchived ? "Archived conversations" : "Conversations"}
                   </strong>
+                  {threadKind !== "department" && <span className="conversation-result-count" aria-label={`${visibleThreads.length} conversations`}>{visibleThreads.length}</span>}
                   <button
                     type="button"
                     className="icon-button"
@@ -2346,10 +2348,21 @@ export default function ChatPanel({
                 </section>
               </div>
             ) : (
-              <div className="private-chat-welcome">
-                <MessageCircle size={32} />
+              <div className="private-chat-welcome chat-start-panel">
+                <div className="chat-welcome-art" aria-hidden="true">
+                  <span className="chat-welcome-orbit"/>
+                  <span className="chat-welcome-bubble"><MessageCircle size={38}/></span>
+                  <span className="chat-welcome-team"><Users size={21}/></span>
+                  <span className="chat-welcome-dot"/>
+                </div>
+                <span className="chat-welcome-eyebrow">YOUR TEAM WORKSPACE</span>
                 <h3>Select a conversation</h3>
-                <p>Choose a chat or group from the list to start messaging.</p>
+                <p>Pick a conversation on the left, or start a new chat to share ideas and keep work moving.</p>
+                <div className="chat-welcome-actions">
+                  <button type="button" className="primary-button" onClick={()=>setMode("direct")}><Plus size={16}/>Start a chat</button>
+                  {directory?.can_create_groups && <button type="button" className="outline-button" onClick={()=>setMode("group")}><Users size={16}/>Create a group</button>}
+                </div>
+                <div className="chat-welcome-hint"><Search size={14} aria-hidden="true"/>Find people and groups using the search on the left.</div>
               </div>
             )}
           </div>
