@@ -21,6 +21,38 @@ beforeEach(()=>{
 });
 afterEach(()=>{cleanup();vi.restoreAllMocks();});
 
+describe('Tasks board presentation',()=>{
+  const assignment=(id:string,name:string,status:EmployeeTask['status']):EmployeeTask=>({...task,id,assignee:{...task.assignee,id,full_name:name},status,assignment_type:'department',assignment_batch_id:'batch',assignment_target_name:'Engineering',seen_at:null,assignment_dismissed_at:null,seen_notification_dismissed_at:null,can_manage:true,can_update_status:false});
+  it('searches employee names without hiding other members of a matching department assignment',async()=>{
+    vi.mocked(api.employeeTasks).mockResolvedValue({results:[assignment('one','Ananya','done'),assignment('two','Ankur','todo')],can_assign:true,limit:200});
+    const user=userEvent.setup();
+    render(<TasksPanel workspaceId="workspace" currentUserId="manager"/>);
+    await screen.findByRole('heading',{name:'Build release'});
+    await user.type(screen.getByRole('textbox',{name:'Search shown tasks'}),'Ananya');
+    expect(screen.getByText('Ankur')).toBeTruthy();
+    expect(screen.getByRole('progressbar',{name:'Build release completion'}).getAttribute('aria-valuenow')).toBe('1');
+    expect(within(screen.getByRole('article')).getByText('In progress')).toBeTruthy();
+    await user.clear(screen.getByRole('textbox',{name:'Search shown tasks'}));
+    await user.type(screen.getByRole('textbox',{name:'Search shown tasks'}),'No such project');
+    expect(screen.getByRole('heading',{name:'No matching tasks'})).toBeTruthy();
+    expect(screen.queryByRole('heading',{name:'Build release'})).toBeNull();
+    await user.click(within(screen.getByRole('heading',{name:'No matching tasks'}).parentElement!).getByRole('button',{name:'Clear filters'}));
+    expect(screen.getByRole('heading',{name:'Build release'})).toBeTruthy();
+  });
+  it('offers the first assignment action only to users allowed to assign tasks',async()=>{
+    vi.mocked(api.employeeTasks).mockResolvedValue({results:[],can_assign:false,limit:200});
+    const view=render(<TasksPanel workspaceId="workspace" currentUserId="manager"/>);
+    await screen.findByRole('heading',{name:'Your next project starts here'});
+    expect(screen.queryByRole('button',{name:'Assign your first task'})).toBeNull();
+    vi.mocked(api.employeeTasks).mockResolvedValue({results:[],can_assign:true,limit:200});
+    const user=userEvent.setup();
+    await user.click(screen.getByRole('button',{name:'Refresh'}));
+    await user.click(await screen.findByRole('button',{name:'Assign your first task'}));
+    expect(screen.getByRole('dialog',{name:'Assign task'})).toBeTruthy();
+    view.unmount();
+  });
+});
+
 describe('Department employee directory',()=>{
   it('opens department then team and starts only the selected employee chat',async()=>{
     const user=userEvent.setup(),onStartChat=vi.fn();
