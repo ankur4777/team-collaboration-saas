@@ -204,6 +204,7 @@ export interface WorkspaceReportTask {id:string;title:string;assignee:string;ass
 export interface WorkspaceReportFile {id:string;name:string;kind:string;uploaded_by:string;department:string;uploaded_at:string;size:number;content_type:string}
 export interface WorkspaceReportMeeting {id:string;title:string;starts_at:string;ends_at:string;organizer:string;attendees:number;accepted:number;tentative:number;declined:number;pending:number;attendee_responses:{name:string;email:string;response:string}[]}
 export interface WorkspaceReportConversation {id:string;kind:'direct'|'group';title:string;created_at:string;updated_at:string;participants:number}
+export interface WorkspaceAdminChatTranscript {conversation:{id:string;kind:'direct'|'group';title:string;created_at:string;updated_at:string;participants:{name:string;email:string}[]};items:ChatMessage[];has_more:boolean}
 export interface WorkspaceDeletedReportRow {id:string;kind:'direct'|'group';title:string;deleted_at:string;deleted_by:string;deleted_by_email:string;participants:number;messages:number}
 export interface WorkspaceReports {
   workspace_id:string;workspace:string;as_of:string;start:string;end:string;timezone:string;selected_department:string;
@@ -266,6 +267,13 @@ export const api = {
   },
   chatDirectory:()=>request<ChatDirectoryData>('chat-directory/'),
   workspaceReports:(start:string,end:string,department='')=>request<WorkspaceReports>(`reports/workspace/?${new URLSearchParams({start,end,...(department?{department}:{})})}`),
+  workspaceChatTranscript:(id:string)=>request<WorkspaceAdminChatTranscript>(`reports/workspace/conversations/${encodeURIComponent(id)}/`),
+  downloadWorkspaceChat:async(id:string):Promise<void>=>{
+    const response=await fetch(`/api/reports/workspace/conversations/${encodeURIComponent(id)}/download/`,{credentials:'same-origin',cache:'no-store'});
+    if(!response.ok){const payload=await response.json().catch(()=>null);throw new Error(typeof payload?.detail==='string'?payload.detail:'Could not download chat transcript');}
+    const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
+    link.href=url;link.download='workspace-chat.csv';document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+  },
   platformWorkspaceReports:(start:string,end:string)=>request<PlatformWorkspaceReports>(`platform/reports/workspaces/?${new URLSearchParams({start,end})}`),
   createDepartment:(name:string,member_ids:string[]=[])=>post<{id:string;name:string;member_ids:string[]}>('departments/',{name,member_ids}),
   addDepartmentEmployees:(id:string,member_ids:string[])=>post<{department_id:string;member_ids:string[]}>(`departments/${id}/employees/`,{member_ids}),

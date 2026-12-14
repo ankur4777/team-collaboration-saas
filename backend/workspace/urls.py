@@ -22,6 +22,8 @@ urlpatterns = [
     path('chats/<uuid:chat_id>/profiles/<uuid:user_id>/avatar/', profile_views.ChatProfileAvatarView.as_view()),
     path('chat-directory/', directory.ChatDirectoryView.as_view()),
     path('reports/workspace/', workspace_reports.WorkspaceReportsView.as_view()),
+    path('reports/workspace/conversations/<uuid:conversation_id>/', workspace_reports.WorkspaceAdminConversationView.as_view()),
+    path('reports/workspace/conversations/<uuid:conversation_id>/download/', workspace_reports.WorkspaceAdminConversationDownloadView.as_view()),
     path('departments/', directory.DepartmentsView.as_view()),
     path('departments/<uuid:department_id>/', directory.DepartmentDetailView.as_view()),
     path('departments/<uuid:department_id>/employees/', directory.DepartmentEmployeesView.as_view()),

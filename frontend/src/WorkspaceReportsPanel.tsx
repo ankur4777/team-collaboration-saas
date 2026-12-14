@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useState} from 'react';
-import {Activity,ArrowRight,Building2,CalendarDays,ChartNoAxesCombined,Download,FileText,FolderOpen,MessageCircle,RefreshCw,ShieldCheck,Trash2,Users} from 'lucide-react';
-import {api,type WorkspaceReports} from './api';
+import {Activity,ArrowRight,Building2,CalendarDays,ChartNoAxesCombined,Download,Eye,FileText,FolderOpen,MessageCircle,RefreshCw,ShieldCheck,Trash2,Users} from 'lucide-react';
+import {api,type WorkspaceReports,type WorkspaceReportConversation} from './api';
+import WorkspaceChatTranscriptDialog from './WorkspaceChatTranscriptDialog';
 import './WorkspaceReports.css';
 
 type ReportTab='overview'|'employees'|'chats'|'tasks'|'files'|'meetings'|'deleted';
@@ -26,6 +27,9 @@ export default function WorkspaceReportsPanel({workspaceId,onOpenDeletedHistory}
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
   const [version,setVersion]=useState(0);
+  const [selectedConversation,setSelectedConversation]=useState<WorkspaceReportConversation|null>(null);
+  const [chatDownloadBusy,setChatDownloadBusy]=useState('');
+  const [chatDownloadError,setChatDownloadError]=useState('');
   useEffect(()=>{
     let active=true;
     if(start>end){setError('Start date must be on or before end date.');setLoading(false);return()=>{active=false;};}
@@ -147,7 +151,7 @@ export default function WorkspaceReportsPanel({workspaceId,onOpenDeletedHistory}
           <section className="wr-card"><div className="wr-card-head"><div><h2>Chat and group activity</h2><p>Conversation counts and deletion audit metadata for the selected period</p></div><MessageCircle size={18}/></div>
             <div className="wr-structure-list"><div><span>Groups created</span><strong>{data.conversations.created_groups_in_period}</strong></div><div><span>Deleted groups</span><strong>{data.conversations.deleted_groups}</strong></div><div><span>Deleted direct chats</span><strong>{data.conversations.deleted_direct}</strong></div></div>
           </section>
-          <section className="wr-card"><div className="wr-card-head"><div><h2>Active chats</h2><p>Creation time, latest activity, and participant counts for active chats and groups</p></div><span className="wr-count">{conversationRows.length}</span></div><div className="wr-table-wrap"><table><thead><tr><th>Conversation</th><th>Type</th><th>Created</th><th>Last activity</th><th>Participants</th></tr></thead><tbody>{conversationRows.map(row=><tr key={row.id}><td><strong>{row.title}</strong></td><td>{row.kind==='direct'?'Direct chat':'Group'}</td><td>{formatDate(row.created_at)}</td><td>{formatDate(row.updated_at)}</td><td>{row.participants}</td></tr>)}</tbody></table>{!conversationRows.length&&<div className="wr-empty">No active chats or groups match this filter.</div>}</div></section>
+          <section className="wr-card"><div className="wr-card-head"><div><h2>Active chats</h2><p>Creation time, latest activity, and participant counts for active chats and groups</p></div><span className="wr-count">{conversationRows.length}</span></div><div className="wr-table-wrap"><table><thead><tr><th>Conversation</th><th>Type</th><th>Created</th><th>Last activity</th><th>Participants</th><th>Actions</th></tr></thead><tbody>{conversationRows.map(row=><tr key={row.id}><td><strong>{row.title}</strong></td><td>{row.kind==='direct'?'Direct chat':'Group'}</td><td>{formatDate(row.created_at)}</td><td>{formatDate(row.updated_at)}</td><td>{row.participants}</td><td><div className="wr-chat-row-actions"><button type="button" className="outline-button" onClick={()=>setSelectedConversation(row)}><Eye size={14}/> View</button><button type="button" className="outline-button" disabled={chatDownloadBusy===row.id} onClick={()=>{setChatDownloadError('');setChatDownloadBusy(row.id);void api.downloadWorkspaceChat(row.id).catch(reason=>setChatDownloadError(errorText(reason))).finally(()=>setChatDownloadBusy(''));}}><Download size={14}/>{chatDownloadBusy===row.id?'Preparing…':'Download'}</button></div></td></tr>)}</tbody></table>{!conversationRows.length&&<div className="wr-empty">No active chats or groups match this filter.</div>}</div></section>
           <section className="wr-card"><div className="wr-card-head"><div><h2>Deleted conversation events</h2><p>Who deleted it, when, and the retained transcript size</p></div><button type="button" className="text-link" onClick={onOpenDeletedHistory}>Open full history <ArrowRight size={14}/></button></div><DeletedTable rows={deletedRows}/>{data.deleted_history_truncated&&<p className="wr-truncated">Showing the newest 500 events. Open full history for the complete list.</p>}</section>
         </div>}
         {tab==='tasks'&&<div className="wr-content">
@@ -168,6 +172,7 @@ export default function WorkspaceReportsPanel({workspaceId,onOpenDeletedHistory}
           <section className="wr-card"><div className="wr-card-head"><div><h2>Deleted chat and group audit</h2><p>Deletion actor, time, participants, and transcript message count</p></div><button type="button" className="text-link" onClick={onOpenDeletedHistory}>Open full history <ArrowRight size={14}/></button></div><DeletedTable rows={deletedRows}/>{data.deleted_history_truncated&&<p className="wr-truncated">Showing up to 500 recent deletion records. Open full history for more.</p>}</section>
         </div>}
       </>:<div className="wr-state"><strong>Reports are unavailable right now.</strong><span>Refresh to try again.</span></div>}
+  {selectedConversation&&<WorkspaceChatTranscriptDialog conversation={selectedConversation} onClose={()=>setSelectedConversation(null)}/>}
   </section>;
 }
 

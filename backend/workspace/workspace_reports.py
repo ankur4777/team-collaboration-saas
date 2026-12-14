@@ -1,7 +1,11 @@
 """Workspace-scoped reports with aggregate and non-content activity details."""
+import csv
+import re
 from datetime import datetime, time, timedelta
 
 from django.db.models import Count, Q, Sum
+from django.http import StreamingHttpResponse
+from django.shortcuts import get_object_or_404
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 from rest_framework import serializers
@@ -15,6 +19,7 @@ from .models import (
     OrganizationMember, PrivateAttachment, Team, WorkspaceFile,
 )
 from .permissions import get_active_membership
+from .serializers import ChatMessageSerializer
 
 
 class WorkspaceReportFilters(serializers.Serializer):
@@ -180,7 +185,8 @@ class WorkspaceReportsView(APIView):
             conversation__in=group_conversations,deleted_at__isnull=True,
         ).count()
         conversation_report=[]
-        for conversation in conversations.prefetch_related('participants__user').order_by('-updated_at','-pk')[:500]:
+        active_conversations=conversations.filter(participants__deleted_at__isnull=True).distinct()
+        for conversation in active_conversations.prefetch_related('participants__user').order_by('-updated_at','-pk')[:500]:
             people=[participant.user.full_name for participant in conversation.participants.all() if participant.deleted_at is None]
             conversation_report.append({
                 'id':str(conversation.pk),'kind':conversation.kind,
@@ -299,3 +305,91 @@ class WorkspaceReportsView(APIView):
             'deleted_history':deleted_rows,'deleted_history_truncated':deleted_queryset.count()>len(deleted_rows),
             'daily':list(daily.values()),
         })
+
+
+def _admin_active_conversation(request, conversation_id):
+    membership = get_active_membership(request)
+    if membership.role != OrganizationMember.Role.ADMIN:
+        raise PermissionDenied('Only workspace admins can review active chat transcripts.')
+    conversation = get_object_or_404(
+        ChatConversation.objects.filter(
+            organization_id=membership.organization_id,
+            participants__deleted_at__isnull=True,
+        ).distinct(),
+        pk=conversation_id,
+    )
+    return membership, conversation
+
+
+class WorkspaceAdminConversationView(APIView):
+    """Workspace admins can review active chat and group transcripts."""
+    def get(self, request, conversation_id):
+        membership, conversation = _admin_active_conversation(request, conversation_id)
+        participants = list(
+            conversation.participants.filter(deleted_at__isnull=True)
+            .select_related('user').order_by('user__full_name')
+        )
+        messages = list(
+            ChatMessage.objects.filter(conversation=conversation)
+            .select_related('sender').order_by('-created_at', '-pk')[:201]
+        )
+        has_more = len(messages) > 200
+        messages = list(reversed(messages[:200]))
+        return Response({
+            'conversation': {
+                'id': str(conversation.pk),
+                'kind': conversation.kind,
+                'title': conversation.title or 'Direct conversation',
+                'created_at': conversation.created_at.isoformat(),
+                'updated_at': conversation.updated_at.isoformat(),
+                'participants': [
+                    {'name': row.user.full_name, 'email': row.user.email}
+                    for row in participants
+                ],
+            },
+            'items': ChatMessageSerializer(
+                messages, many=True, context={
+                    'request': request, 'organization_id': membership.organization_id,
+                },
+            ).data,
+            'has_more': has_more,
+        })
+
+
+class WorkspaceAdminConversationDownloadView(APIView):
+    """Stream the complete active transcript as a CSV file."""
+    def get(self, request, conversation_id):
+        membership, conversation = _admin_active_conversation(request, conversation_id)
+        class Echo:
+            def write(self, value):
+                return value
+
+        writer = csv.writer(Echo())
+        def rows():
+            yield '\ufeff'
+            yield writer.writerow(['Workspace', membership.organization.name])
+            yield writer.writerow(['Conversation', conversation.title or 'Direct conversation'])
+            yield writer.writerow(['Type', 'Direct chat' if conversation.kind == ChatConversation.Kind.DIRECT else 'Group'])
+            yield writer.writerow(['Created', conversation.created_at.isoformat()])
+            yield writer.writerow([])
+            yield writer.writerow(['Time', 'Sender', 'Email', 'Message', 'Attachment'])
+            query = ChatMessage.objects.filter(conversation=conversation).select_related(
+                'sender', 'file_attachment',
+            ).order_by('created_at', 'pk')
+            for message in query.iterator(chunk_size=500):
+                attachment_name = ''
+                if not message.deleted_at:
+                    try:
+                        attachment_name = message.file_attachment.original_name
+                    except PrivateAttachment.DoesNotExist:
+                        pass
+                body = '[Message deleted]' if message.deleted_at else message.body
+                yield writer.writerow([
+                    message.created_at.isoformat(), message.sender.full_name,
+                    message.sender.email, body, attachment_name,
+                ])
+
+        safe_title = re.sub(r'[^A-Za-z0-9._-]+', '-', conversation.title or 'conversation').strip('-')[:80] or 'conversation'
+        response = StreamingHttpResponse(rows(), content_type='text/csv; charset=utf-8')
+        response['Content-Disposition'] = f'attachment; filename="{safe_title}-chat.csv"'
+        return response
