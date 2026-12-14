@@ -299,6 +299,7 @@ export const api = {
   platformUserInvitations:(q='',role='',page=1,pageSize=10,company='')=>request<ProviderInvitationPage>(`platform/user-invitations/?${new URLSearchParams({q,role,page:String(page),page_size:String(pageSize),company})}`),
   revokePlatformUserInvitation:(id:string)=>request<void>(`platform/user-invitations/${id}/`,'DELETE'),
   platformUserRole:(id:string,role:'admin'|'member',contact_phone:string)=>request<ProviderMember>(`platform/users/${id}/`,'PATCH',{role,contact_phone}),
+  deletePlatformUser:(id:string)=>request<void>(`platform/users/${id}/`,'DELETE'),
   invitePlatformUser:(id:string,email:string,role:'admin'|'member')=>post<{id:string;invitation_sent:boolean}>(`platform/companies/${id}/invite-user/`,{email,role}),
   platformBackups:(page=1)=>request<BackupDirectory>(`platform/backups/?page=${page}`),
   platformAudit:(filters:PlatformAuditFilters,page=1)=>request<PlatformAuditPage>(`platform/audit/?${new URLSearchParams({q:filters.q,scope:filters.scope,action:filters.action,days:String(filters.days),page:String(page),...(filters.company?{company:filters.company}:{})})}`),

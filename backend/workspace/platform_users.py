@@ -11,9 +11,11 @@ from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
-from .models import Organization, OrganizationMember, Invitation
+from .models import Organization, OrganizationMember, Invitation, TeamMember, ChatConversation, ChatParticipant
 from .platform_admin import PlatformView, audit
 from .seat_limits import seat_available, SEAT_LIMIT_MESSAGE
+from .chat_views import publish_chat_participants
+from .notification_events import publish_notification_refresh
 from .license_access import access_allowed
 
 logger = logging.getLogger(__name__)
@@ -92,6 +94,71 @@ class UserMembershipView(PlatformView):
             audit(org,request.user,'membership_updated',{'member_id':str(row.pk),**changes})
         return Response(member_data(row))
 
+
+
+    @transaction.atomic
+    def delete(self, request, member_id):
+        initial = get_object_or_404(OrganizationMember, pk=member_id)
+        organization = get_object_or_404(
+            Organization.objects.select_for_update(), pk=initial.organization_id,
+        )
+        row = get_object_or_404(
+            OrganizationMember.objects.select_for_update().select_related('user'),
+            pk=member_id, organization=organization,
+        )
+        if row.user.is_superuser or row.user.is_staff:
+            raise ValidationError({'detail': 'Protected platform accounts cannot be removed here.'})
+        if row.role == OrganizationMember.Role.ADMIN and not OrganizationMember.objects.filter(
+            organization=organization, role=OrganizationMember.Role.ADMIN,
+            user__is_active=True,
+        ).exclude(pk=row.pk).exists():
+            return Response(
+                {'detail': 'The company must retain at least one active administrator.'},
+                status=409,
+            )
+        if TeamMember.objects.filter(
+            team__organization=organization, user_id=row.user_id, role=TeamMember.Role.OWNER,
+        ).exists():
+            return Response(
+                {'detail': 'Transfer this employee’s team ownership before removing them.'},
+                status=409,
+            )
+
+        group_ids = list(ChatParticipant.objects.filter(
+            conversation__organization=organization,
+            conversation__kind=ChatConversation.Kind.GROUP,
+            user_id=row.user_id,
+        ).values_list('conversation_id', flat=True))
+        groups = list(ChatConversation.objects.select_for_update().filter(
+            organization=organization, pk__in=group_ids,
+        ).order_by('pk'))
+        if any(group.created_by_id == row.user_id for group in groups):
+            return Response(
+                {'detail': 'Transfer this employee’s group chat ownership before removing them.'},
+                status=409,
+            )
+
+        affected_chats = list(ChatParticipant.objects.filter(
+            conversation__organization=organization, user_id=row.user_id,
+        ).values_list('conversation_id', flat=True))
+        user_id = row.user_id
+        email = row.user.email
+        TeamMember.objects.filter(team__organization=organization, user_id=user_id).delete()
+        ChatConversation.objects.filter(
+            organization=organization, kind=ChatConversation.Kind.DIRECT,
+            participants__user_id=user_id,
+        ).update(direct_key=None)
+        ChatParticipant.objects.filter(
+            conversation__organization=organization, user_id=user_id,
+        ).delete()
+        row.delete()
+        audit(organization, request.user, 'user_membership_removed', {
+            'member_id': str(member_id), 'user_id': str(user_id), 'email': email,
+        })
+        for chat_id in affected_chats:
+            transaction.on_commit(lambda chat_id=chat_id: publish_chat_participants(chat_id))
+        transaction.on_commit(lambda: publish_notification_refresh(organization.pk, [user_id]))
+        return Response(status=204)
 
 class InviteInput(serializers.Serializer):
     email=serializers.EmailField(max_length=254)

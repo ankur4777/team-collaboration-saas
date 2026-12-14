@@ -318,3 +318,6 @@
 @media(max-width:420px){.pa-audit-metrics{grid-template-columns:1fr}.pa-audit-page .pa-audit-filter-grid{grid-template-columns:1fr}}
 
 .pa-company-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;width:100%;white-space:nowrap}.pa-company-actions .pa-edit-link{flex:0 0 auto}.pa-delete-link{box-sizing:border-box;display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:#bc1630;cursor:pointer}.pa-delete-link:hover:not(:disabled){background:#fce6e9;color:#a90f28}.pa-delete-link:disabled{opacity:.55;cursor:wait}
+
+.pa-delete-link{color:#bc1630}.pa-delete-link:hover{color:#94102a}.pa-delete-link:disabled{opacity:.55;cursor:wait}
+.pa-directory-table td:last-child{white-space:nowrap}
