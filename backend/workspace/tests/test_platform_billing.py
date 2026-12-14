@@ -87,3 +87,37 @@ class BillingTests(TestCase):
         self.assertEqual(self.client.get(self.url).status_code,403)
         self.assertEqual(self.client.get(path+'pdf/').status_code,403)
         self.assertEqual(self.issue().status_code,403)
+
+    def test_invoice_contact_snapshot_and_transaction_reference(self):
+        key=str(uuid.uuid4())
+        details={'request_id':key,'contact_email':'accounts@example.test',
+                 'contact_phone':'+1 403 555 0100','transaction_id':'TX-REFERENCE-123'}
+        response=self.issue(**details)
+        self.assertEqual(response.status_code,201,response.content)
+        row=response.json()
+        self.assertEqual(row['company_name'],self.org.name)
+        self.assertEqual(row['contact_email'],details['contact_email'])
+        self.assertEqual(row['contact_phone'],details['contact_phone'])
+        self.assertEqual(row['transaction_id'],details['transaction_id'])
+        self.assertEqual(row['status'],'unpaid')
+        self.assertIsNone(row['payment'])
+        self.assertEqual(BillingPayment.objects.count(),0)
+        self.assertEqual(self.issue(**details).status_code,200)
+        self.assertEqual(self.issue(**{**details,'transaction_id':'OTHER'}).status_code,400)
+        self.assertEqual(self.issue(contact_email='invalid').status_code,400)
+        self.assertEqual(self.issue(contact_phone='not a number').status_code,400)
+        self.assertEqual(self.client.get(self.url,{'q':'TX-REFERENCE-123'}).json()['total'],1)
+        self.org.name='Renamed company'
+        self.org.save(update_fields=['name'])
+        self.client.force_login(self.owner)
+        session=self.client.session
+        session['active_organization_id']=str(self.org.pk)
+        session.save()
+        history=self.client.get('/api/workspace/invoices/')
+        self.assertEqual(history.status_code,200,history.content)
+        saved=history.json()['items'][0]
+        for field in ('company_name','contact_email','contact_phone','transaction_id','status'):
+            self.assertEqual(saved[field],row[field])
+        self.assertEqual(self.client.get('/api/workspace/invoices/'+row['id']+'/pdf/').status_code,200)
+        OrganizationMember.objects.filter(organization=self.org,user=self.owner).update(role='member')
+        self.assertEqual(self.client.get('/api/workspace/invoices/').status_code,403)
