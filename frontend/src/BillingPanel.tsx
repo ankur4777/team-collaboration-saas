@@ -6,10 +6,11 @@ const today=()=>new Date().toISOString().slice(0,10);
 const blankPayment=(date=today()):PaymentInput=>({paid_on:date,method:'bank_transfer',reference:'',note:''});
 const currencyOptions=['INR','CAD','AUD','USD','GBP','EUR'];
 
-export default function BillingPanel({companyId,onChanged,defaultCurrency='CAD'}:{companyId:string;onChanged:()=>void;defaultCurrency?:string}){
+export default function BillingPanel({companyId,companyName,companyEmail,companyPhone,onChanged,defaultCurrency='CAD'}:{companyId:string;companyName:string;companyEmail:string;companyPhone:string;onChanged:()=>void;defaultCurrency?:string}){
   const [page,setPage]=useState(1),[version,setVersion]=useState(0),[rows,setRows]=useState<InvoicePage|null>(null),[loading,setLoading]=useState(true);
   const [query,setQuery]=useState(''),[search,setSearch]=useState(''),[status,setStatus]=useState(''),[filterCurrency,setFilterCurrency]=useState('');
   const [description,setDescription]=useState(''),[amount,setAmount]=useState(''),[currency,setCurrency]=useState(defaultCurrency),[due,setDue]=useState('');
+  const [contactEmail,setContactEmail]=useState(companyEmail),[contactPhone,setContactPhone]=useState(companyPhone),[transactionId,setTransactionId]=useState('');
   const [selected,setSelected]=useState<BillingInvoice|null>(null),[payment,setPayment]=useState<PaymentInput>(blankPayment);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const lock=useRef(false),pending=useRef<InvoiceInput|null>(null);
@@ -20,14 +21,15 @@ export default function BillingPanel({companyId,onChanged,defaultCurrency='CAD'}
   function issue(e:FormEvent){
     e.preventDefault();
     if(!description.trim()||!/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(amount)||Number(amount)<=0){setError('Enter a description and a positive amount with up to two decimal places.');return;}
-    if(!window.confirm('Issue an invoice with this amount? Issued amounts cannot be edited.'))return;
+    if(!contactEmail.trim()||!contactPhone.trim()){setError('Enter the billing email and contact number.');return;}
+    if(!window.confirm('Issue an invoice for '+companyName+'? Issued amounts cannot be edited. Payment must be confirmed separately.'))return;
     void run(async()=>{
-      const values={description:description.trim(),currency,amount,due_on:due||null};
+      const values={description:description.trim(),currency,amount,due_on:due||null,contact_email:contactEmail.trim(),contact_phone:contactPhone.trim(),transaction_id:transactionId.trim()};
       const old=pending.current;
-      const input=old&&old.description===values.description&&old.currency===currency&&old.amount===amount&&old.due_on===values.due_on?old:{...values,request_id:crypto.randomUUID()};
+      const input=old&&old.description===values.description&&old.currency===currency&&old.amount===amount&&old.due_on===values.due_on&&old.contact_email===values.contact_email&&old.contact_phone===values.contact_phone&&old.transaction_id===values.transaction_id?old:{...values,request_id:crypto.randomUUID()};
       pending.current=input;
       const row=await api.createPlatformInvoice(companyId,input);
-      pending.current=null;setDescription('');setAmount('');setDue('');setPage(1);setStatus('');setFilterCurrency('');setSearch('');setQuery('');setNotice('Invoice issued: '+row.number+'. It is now available in the company administrator’s invoice history.');
+      pending.current=null;setTransactionId('');setDescription('');setAmount('');setDue('');setPage(1);setStatus('');setFilterCurrency('');setSearch('');setQuery('');setNotice('Invoice issued: '+row.number+'. It is now available in the company administrator’s invoice history.');
     });
   }
   function settle(e:FormEvent){
@@ -46,7 +48,7 @@ export default function BillingPanel({companyId,onChanged,defaultCurrency='CAD'}
   {error&&<p className="pa-error" role="alert">{error}</p>}{notice&&<p className="pa-info" role="status">{notice}</p>}
   <p className="pa-renewal-description">Company-wide balances (currencies shown separately, excluding void invoices).</p>
   {rows?.totals.map(t=><div key={t.currency} className="pa-bill-total"><strong>{t.currency}</strong><span>Paid: {t.paid} · Outstanding: {t.unpaid}</span></div>)}
-  <h3>Create invoice</h3><p className="pa-renewal-description">Issued invoices appear in the selected company’s Billing &amp; Invoices history. Email delivery is optional and separate.</p><form onSubmit={issue}><label>Description<input value={description} maxLength={300} required onChange={e=>setDescription(e.target.value)} placeholder="Subscription service / renewal"/></label>
+  <h3>Create invoice</h3><p className="pa-renewal-description">Issued invoices appear in the selected company’s Billing &amp; Invoices history. Email delivery is optional and separate.</p><form onSubmit={issue}><label>Company name<input value={companyName} readOnly aria-readonly="true"/></label><div className="pa-fields"><label>Contact number *<input type="tel" autoComplete="tel" maxLength={32} required disabled={busy} value={contactPhone} onChange={e=>setContactPhone(e.target.value)} placeholder="Company contact number"/></label><label>Email *<input type="email" autoComplete="email" maxLength={254} required disabled={busy} value={contactEmail} onChange={e=>setContactEmail(e.target.value)} placeholder="Billing email"/></label></div><label>Transaction ID (if available)<input maxLength={120} disabled={busy} value={transactionId} onChange={e=>setTransactionId(e.target.value)} placeholder="Bank / UPI / payment reference"/><small>Leave blank if payment is pending. Entering a reference does not confirm payment.</small></label><label>Description<input value={description} maxLength={300} required onChange={e=>setDescription(e.target.value)} placeholder="Subscription service / renewal"/></label>
   <div className="pa-fields"><label>Currency<select value={currency} onChange={e=>setCurrency(e.target.value)}>{currencyOptions.map(c=><option key={c}>{c}</option>)}</select></label><label>Invoice amount<input type="number" min="0.01" max="9999999999.99" step="0.01" required value={amount} onChange={e=>setAmount(e.target.value)}/></label><label>Due date (optional)<input type="date" min={serverDate} value={due} onChange={e=>setDue(e.target.value)}/></label></div>
   <button type="submit" className="primary-button" disabled={busy}>{busy?'Please wait…':'Create invoice'}</button></form>
   <h3>Invoice &amp; payment history</h3>
@@ -57,9 +59,9 @@ export default function BillingPanel({companyId,onChanged,defaultCurrency='CAD'}
     <div className="pa-bill-actions"><button type="submit" className="outline-button" disabled={busy}>Search</button><button type="button" className="outline-button" disabled={busy} onClick={()=>changeFilter(()=>{setQuery('');setSearch('');setStatus('');setFilterCurrency('');})}>Clear filters</button><button type="button" className="outline-button" disabled={busy||loading} onClick={()=>setVersion(v=>v+1)}>Refresh</button></div>
   </form>
   {!loading&&rows&&<p className="pa-renewal-description">{rows.total} matching invoice(s). Overdue invoices are also included in unpaid totals.</p>}{loading&&<p role="status">Loading invoices…</p>}{!loading&&rows?.items.length===0&&<p>{status||filterCurrency||search?'No matching invoices.':'No invoices yet.'}</p>}
-  {!loading&&rows?.items.map(row=><article className="pa-bill-row" key={row.id}><strong>{row.description}</strong><small>{row.number}</small><div className="pa-bill-status">{row.currency} {row.amount} · {row.overdue?'OVERDUE':row.status.toUpperCase()}</div><small>Issued {row.issued_on}{row.due_on?' · Due '+row.due_on:''}</small>
+  {!loading&&rows?.items.map(row=><article className="pa-bill-row" key={row.id}><strong>{row.description}</strong><small>{row.number}</small><small>{row.company_name} · {row.contact_email||'Email not specified'}{row.contact_phone?' · '+row.contact_phone:''}</small>{row.transaction_id&&<small>Invoice transaction reference: {row.transaction_id}</small>}<div className="pa-bill-status">{row.currency} {row.amount} · {row.overdue?'OVERDUE':row.status.toUpperCase()}</div><small>Issued {row.issued_on}{row.due_on?' · Due '+row.due_on:''}</small>
   {row.payment&&<small>Paid {row.payment.paid_on} · {row.payment.method.replace(/_/g,' ')} · Ref: {row.payment.reference}{row.payment.note?' · '+row.payment.note:''}</small>}
-  <div className="pa-bill-actions"><a className="outline-button" href={'/api/platform/companies/'+companyId+'/invoices/'+row.id+'/pdf/'} download>Download PDF</a>{row.status!=='void'&&<button type="button" className="outline-button" disabled={busy} onClick={()=>sendInvoice(row)}>{row.status==='paid'?'Send receipt':'Send invoice'}</button>}{row.status==='unpaid'&&<><button type="button" className="outline-button" disabled={busy} onClick={()=>{setSelected(row);setPayment(blankPayment(serverDate));}}>Record payment</button><button type="button" className="outline-button" disabled={busy} onClick={()=>voidInvoice(row)}>Void</button></>}</div>
+  <div className="pa-bill-actions"><a className="outline-button" href={'/api/platform/companies/'+companyId+'/invoices/'+row.id+'/pdf/'} download>Download PDF</a>{row.status!=='void'&&<button type="button" className="outline-button" disabled={busy} onClick={()=>sendInvoice(row)}>{row.status==='paid'?'Send receipt':'Send invoice'}</button>}{row.status==='unpaid'&&<><button type="button" className="outline-button" disabled={busy} onClick={()=>{setSelected(row);setPayment({...blankPayment(serverDate),reference:row.transaction_id||''});}}>Record payment</button><button type="button" className="outline-button" disabled={busy} onClick={()=>voidInvoice(row)}>Void</button></>}</div>
   {selected?.id===row.id&&row.status==='unpaid'&&<form onSubmit={settle}><p className="pa-renewal-description">Record full payment: {row.currency} {row.amount}</p><label>Payment date<input type="date" required min={row.issued_on} max={serverDate} value={payment.paid_on} onChange={e=>setPayment(p=>({...p,paid_on:e.target.value}))}/></label>
   <label>Payment method<select value={payment.method} onChange={e=>setPayment(p=>({...p,method:e.target.value}))}>{[['bank_transfer','Bank transfer'],['card','Card (external)'],['upi','UPI'],['cash','Cash'],['other','Other']].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
   <label>Transaction / receipt reference<input required maxLength={120} value={payment.reference} onChange={e=>setPayment(p=>({...p,reference:e.target.value}))}/></label><label>Payment note (optional)<input maxLength={300} value={payment.note} onChange={e=>setPayment(p=>({...p,note:e.target.value}))}/></label>
