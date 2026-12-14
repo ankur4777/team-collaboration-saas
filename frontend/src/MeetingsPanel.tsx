@@ -508,18 +508,34 @@ export default function MeetingsPanel({
   const [callMeeting, setCallMeeting] = useState<MeetingRecord | null>(null);
   const [startedMeetings, setStartedMeetings] = useState<MeetingRecord[]>([]);
   const [dismissedStarts, setDismissedStarts] = useState<string[]>([]);
+  const [dismissedReminders, setDismissedReminders] = useState<string[]>([]);
   const dismissedKey = `meeting-start-dismissed:${workspaceId}:${userId}`;
+  const reminderKey = `meeting-reminder-dismissed:${workspaceId}:${userId}`;
   useEffect(() => {
     try { setDismissedStarts(JSON.parse(sessionStorage.getItem(dismissedKey) || '[]')); }
     catch { setDismissedStarts([]); }
   }, [dismissedKey]);
   useEffect(() => {
-    if (calendar || !callsEnabled || !workspaceId) return;
+    try { setDismissedReminders(JSON.parse(sessionStorage.getItem(reminderKey) || '[]')); }
+    catch { setDismissedReminders([]); }
+  }, [reminderKey]);
+  useEffect(() => {
+    if (!callsEnabled || !workspaceId) return;
     let active = true;
     const refresh = () => {
       const now = new Date();
-      meetingsApi.list(new Date(now.getTime() - 86400000).toISOString(), new Date(now.getTime() + 365 * 86400000).toISOString())
-        .then((data) => { if (active) setStartedMeetings(data.results.filter((m) => !isChatCall(m) && m.organizer_in_call && m.organizer.id !== userId && !m.cancelled && !m.call_ended)); })
+      const nowMs = now.getTime();
+      meetingsApi.list(new Date(nowMs - 86400000).toISOString(), new Date(nowMs + 365 * 86400000).toISOString())
+        .then((data) => {
+          if (!active) return;
+          setStartedMeetings(data.results.filter((m) => {
+            if (isChatCall(m) || m.cancelled || m.call_ended) return false;
+            const startsAt = new Date(m.starts_at).getTime();
+            const startsSoon = !m.organizer_in_call && startsAt > nowMs && startsAt <= nowMs + 5 * 60 * 1000;
+            const hasStarted = m.organizer_in_call && m.organizer.id !== userId;
+            return startsSoon || hasStarted;
+          }));
+        })
         .catch(() => {});
     };
     refresh();
@@ -534,7 +550,18 @@ export default function MeetingsPanel({
       return next;
     });
   }
-  const startedMeeting = !calendar && !callMeeting && !editor ? startedMeetings.find((m) => !dismissedStarts.includes(m.id)) : undefined;
+  function dismissMeetingReminder(id: string) {
+    setDismissedReminders((previous) => {
+      const next = [...new Set([...previous, id])];
+      try { sessionStorage.setItem(reminderKey, JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
+      return next;
+    });
+  }
+  const meetingAlert = !callMeeting && !editor
+    ? startedMeetings.find((m) => m.organizer_in_call && !dismissedStarts.includes(m.id))
+      || startedMeetings.find((m) => !m.organizer_in_call && !dismissedReminders.includes(m.id))
+    : undefined;
+  const meetingStartsSoon = Boolean(meetingAlert && !meetingAlert.organizer_in_call);
   const [query, setQuery] = useState('');
   const [date, setDate] = useState(dayStart(new Date()));
   const [calendarMode, setCalendarMode] = useState<CalendarMode>('Month');
@@ -1150,13 +1177,15 @@ export default function MeetingsPanel({
           )}
         </aside>
       </div>
-      {startedMeeting && (
+      {meetingAlert && (
         <div className="meeting-start-popup" role="status" aria-live="polite">
-          <button className="meeting-start-close" aria-label="Close meeting notification" onClick={() => dismissMeetingStart(startedMeeting.id)}><X size={16} /></button>
-          <strong>Meeting started</strong>
-          <p>{startedMeeting.title}</p>
-          <span>{startedMeeting.organizer.full_name} has started the meeting.</span>
-          <button className="primary-button" onClick={() => { dismissMeetingStart(startedMeeting.id); setCallMeeting(startedMeeting); }}>Join meeting</button>
+          <button className="meeting-start-close" aria-label="Close meeting notification" onClick={() => meetingStartsSoon ? dismissMeetingReminder(meetingAlert.id) : dismissMeetingStart(meetingAlert.id)}><X size={16} /></button>
+          <strong>{meetingStartsSoon ? 'Meeting starting soon' : 'Meeting started'}</strong>
+          <p>{meetingAlert.title}</p>
+          <span>{meetingStartsSoon ? 'Your meeting begins within 5 minutes.' : meetingAlert.organizer.full_name + ' has started the meeting.'}</span>
+          {meetingStartsSoon
+            ? <button className="primary-button" onClick={() => { dismissMeetingReminder(meetingAlert.id); setSelectedId(meetingAlert.id); }}>View meeting</button>
+            : <button className="primary-button" onClick={() => { dismissMeetingStart(meetingAlert.id); setCallMeeting(meetingAlert); }}>Join meeting</button>}
         </div>
       )}
       {editor && (
