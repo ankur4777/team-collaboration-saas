@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type CSSProperties } from 'react';
-import { Bell, CheckCircle2, KeyRound, LockKeyhole, MailCheck, ShieldCheck, Laptop, RefreshCw, Palette, Trash2, ArrowRight } from 'lucide-react';
+import { Bell, CheckCircle2, KeyRound, LockKeyhole, MailCheck, ShieldCheck, Laptop, RefreshCw, Palette, Trash2, ArrowRight, Receipt } from 'lucide-react';
 import { api, type AccountDeviceSession, type NotificationPreferences, type Person, type SubscriptionAccess } from './api';
 
 import {SubscriptionSummary} from './SubscriptionSummary';
@@ -24,6 +24,7 @@ interface Props{
   onPreferencesSaved:()=>void;
   canManageTheme:boolean;
   onOpenDeletedGroupHistory:()=>void;
+  onOpenInvoiceHistory?:()=>void;
 }
 function errorText(err:unknown) {return err instanceof Error?err.message:'Something went wrong';}
 const workspaceAccentStorageKey=(workspaceId:string)=>`teamworkspace:workspace-accent:${workspaceId}`;
@@ -35,7 +36,7 @@ function deviceName(agent:string){
 }
 function dateTime(value:string){return new Date(value).toLocaleString();}
 
-export default function SettingsPanel({workspaceId,workspaceName,subscription,user,onPreferencesSaved,canManageTheme,onOpenDeletedGroupHistory}:Props){
+export default function SettingsPanel({workspaceId,workspaceName,subscription,user,onPreferencesSaved,canManageTheme,onOpenDeletedGroupHistory,onOpenInvoiceHistory}:Props){
   const [prefs,setPrefs]=useState<NotificationPreferences>(initialPrefs);
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
@@ -156,6 +157,10 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
     <div className="settings-title"><div className="eyebrow">WORKSPACE / SETTINGS</div><h1>Account & notifications</h1>
       <p>Manage your personal security and notification choices for {workspaceName}.</p></div>
     {subscription&&<SubscriptionSummary subscription={subscription}/>}
+    {canManageTheme&&onOpenInvoiceHistory&&<section className="settings-card">
+      <div className="settings-card-head"><Receipt size={19}/><div><h2>Billing &amp; invoice history</h2><p>View invoices issued to this company, payment status and downloadable receipts.</p></div></div>
+      <button type="button" className="outline-button" onClick={onOpenInvoiceHistory}>Open invoice history <ArrowRight size={16}/></button>
+    </section>}
     {canManageTheme&&<section className="settings-card theme-settings">
       <div className="settings-card-head"><Palette size={19}/><div><h2>Company color palette</h2><p>Choose the main accent color for {workspaceName}. It will appear across this workspace for all members.</p></div></div>
       <form onSubmit={saveTheme}>
