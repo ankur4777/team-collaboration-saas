@@ -35,6 +35,9 @@ class InvoiceInput(serializers.Serializer):
     currency = serializers.ChoiceField(choices=CURRENCIES)
     amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal('0.01'))
     due_on = serializers.DateField(required=False, allow_null=True, default=None)
+    contact_email = serializers.EmailField(required=False, allow_blank=True)
+    contact_phone = serializers.RegexField(regex=r'^[+0-9(). -]+$', max_length=32, required=False, allow_blank=True)
+    transaction_id = serializers.CharField(max_length=120, required=False, allow_blank=True)
 
 
 class PaymentInput(serializers.Serializer):
@@ -53,6 +56,7 @@ def invoice_data(row):
     payment = getattr(row, 'payment', None)
     return {'id': str(row.pk), 'number': row.number, 'company_name': row.company_name,
             'issuer_name': row.issuer_name, 'contact_email': row.contact_email,
+            'contact_phone': row.contact_phone, 'transaction_id': row.transaction_id,
             'description': row.description, 'amount': str(row.amount), 'currency': row.currency,
             'issued_on': row.issued_on.isoformat(), 'due_on': row.due_on.isoformat() if row.due_on else None,
             'status': row.status, 'overdue': row.status == 'unpaid' and bool(row.due_on and row.due_on < timezone.localdate()),
@@ -100,7 +104,7 @@ class InvoiceListView(PlatformView):
             rows = rows.annotate(display_number=Concat(Value('TW-'),
                 Upper(Replace(Cast('pk',output_field=CharField()),Value('-'),Value(''))),
                 output_field=CharField())).filter(
-                    Q(display_number__icontains=q)|Q(description__icontains=q)|Q(payment__reference__icontains=q))
+                    Q(display_number__icontains=q)|Q(description__icontains=q)|Q(payment__reference__icontains=q)|Q(transaction_id__icontains=q))
         offset = (page-1)*PAGE_SIZE
         summary = {}
         for item in org.billing_invoices.exclude(status='void').values('currency','status').annotate(total=Sum('amount')):
@@ -125,9 +129,10 @@ class InvoiceListView(PlatformView):
         if data['due_on'] and data['due_on'] < today:
             raise ValidationError({'due_on':'Due date cannot precede the issue date'})
         license_row = getattr(org,'license',None)
+        data.setdefault('contact_email', (license_row.contact_email if license_row else '') or '')
+        data.setdefault('contact_phone', (getattr(license_row, 'phone', '') if license_row else '') or '')
         row = BillingInvoice.objects.create(organization=org, actor=request.user,
             company_name=org.name, issuer_name=billing_issuer(),
-            contact_email=(license_row.contact_email if license_row else '') or '',
             issued_on=today, **data)
         audit(org,request.user,'invoice_issued',{'invoice':row.number,'amount':str(row.amount),'currency':row.currency})
         return Response(invoice_data(row),status=201)
@@ -215,12 +220,14 @@ def invoice_pdf_response(row):
         return Paragraph(escape(str(value)).replace('\n','<br/>'),styles[style])
     document_title='PAYMENT RECEIPT' if row.status=='paid' else 'INVOICE'
     elements=[para(row.issuer_name,'InvoiceBrand'),para(document_title,'Heading1'),para(row.number),Spacer(1,12)]
-    details=[['Billed to',row.company_name],['Contact',row.contact_email or 'Not specified'],
+    details=[['Billed to',row.company_name],['Email',row.contact_email or 'Not specified'],
+        ['Contact number',row.contact_phone or 'Not specified'],
+        ['Transaction ID (invoice reference)',row.transaction_id or 'Not provided'],
         ['Issued on',row.issued_on],['Due on',row.due_on or 'Not specified'],['Status',row.status.upper()],
         ['Description',row.description],['Total',f'{row.currency} {row.amount:.2f}']]
     if row.status=='paid':
         details += [['Receipt number',f'RC-{row.number}']]
-        details += [['Paid on',row.payment.paid_on],['Payment method',row.payment.method.replace('_',' ')],['Reference',row.payment.reference]]
+        details += [['Paid on',row.payment.paid_on],['Payment method',row.payment.method.replace('_',' ')],['Payment transaction ID',row.payment.reference]]
     table=Table([[para(key),para(value)] for key,value in details],colWidths=[130,350])
     table.setStyle(TableStyle([('BACKGROUND',(0,0),(0,-1),colors.HexColor('#fff0f1')),
         ('VALIGN',(0,0),(-1,-1),'TOP'),('BOTTOMPADDING',(0,0),(-1,-1),10),

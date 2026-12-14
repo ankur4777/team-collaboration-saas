@@ -36,7 +36,7 @@ export default function CompanyInvoiceHistory(){
     {loading&&<p role="status">Loading invoice history…</p>}
     {!loading&&!error&&data?.items.length===0&&<p className="company-invoice-empty">{status?'No invoices match the selected status.':'No invoices have been issued for this workspace.'}</p>}
     {!loading&&!error&&data?.items.map(invoice=><article className="company-invoice-row" key={invoice.id}>
-      <div className="company-invoice-main"><strong>{invoice.description}</strong><small>{invoice.number} · Issued {invoice.issued_on}{invoice.due_on?` · Due ${invoice.due_on}`:''}</small></div>
+      <div className="company-invoice-main"><strong>{invoice.description}</strong><small>{invoice.number} · Issued {invoice.issued_on}{invoice.due_on?` · Due ${invoice.due_on}`:''}</small><small>{invoice.company_name} · {invoice.contact_email||'Email not specified'}{invoice.contact_phone?' · '+invoice.contact_phone:''}</small>{invoice.transaction_id&&<small>Invoice transaction reference: {invoice.transaction_id}</small>}</div>
       <div className="company-invoice-amount"><strong>{invoice.currency} {invoice.amount}</strong><span className={`company-invoice-status ${invoice.overdue?'overdue':invoice.status}`}>{invoice.overdue?'Overdue':invoice.status}</span></div>
       {invoice.payment&&<small className="company-invoice-payment">Paid {invoice.payment.paid_on} · {invoice.payment.method.replace(/_/g,' ')} · Ref: {invoice.payment.reference}</small>}
       <a className="outline-button" href={`/api/workspace/invoices/${invoice.id}/pdf/`} download aria-label={`Download ${invoice.status==='paid'?'receipt':'invoice'} ${invoice.number}`}><Download size={15}/> {invoice.status==='paid'?'Receipt PDF':'Invoice PDF'}</a>
