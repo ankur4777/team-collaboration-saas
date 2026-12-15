@@ -184,9 +184,22 @@ class WorkspaceAPITests(TestCase):
         rows = {row['user_id']:row for row in self.post(path,{}).json()['members']}
         self.assertFalse(rows[str(staff.pk)]['online'])
         self.assertIsNotNone(rows[str(staff.pk)]['last_seen_at'])
+        # A recent historical timestamp alone must not mark a signed-out user online.
         OrganizationMember.objects.filter(pk=employee.pk).update(last_seen_at=timezone.now()-timedelta(seconds=10))
         rows = {row['user_id']:row for row in self.post(path,{}).json()['members']}
+        self.assertFalse(rows[str(staff.pk)]['online'])
+        staff_client = Client()
+        staff_client.force_login(staff)
+        staff_session = staff_client.session
+        staff_session['active_organization_id'] = str(org.pk)
+        staff_session.save()
+        self.assertEqual(staff_client.post(path).status_code,200)
+        rows = {row['user_id']:row for row in self.post(path,{}).json()['members']}
         self.assertTrue(rows[str(staff.pk)]['online'])
+        self.assertEqual(staff_client.post('/api/auth/logout/').status_code,200)
+        rows = {row['user_id']:row for row in self.post(path,{}).json()['members']}
+        self.assertFalse(rows[str(staff.pk)]['online'])
+        self.assertIsNotNone(rows[str(staff.pk)]['last_seen_at'])
         self.assertEqual(self.post(f'/api/organizations/{other.pk}/presence/',{}).status_code,403)
         other_membership.refresh_from_db()
         self.assertIsNone(other_membership.last_seen_at)

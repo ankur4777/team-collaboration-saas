@@ -59,6 +59,7 @@ import ChatOptionsMenu from "./ChatOptionsMenu";
 import ChatDetails from "./ChatDetails";
 import ChatAvatar from "./ChatAvatar";
 import ChatCallControls from "./ChatCallControls";
+import ChatCallHistory from "./ChatCallHistory";
 // @ts-expect-error CSS imports are handled by the bundler.
 import "./ChatPanel.css";
 // @ts-expect-error CSS imports are handled by the bundler.
@@ -1611,6 +1612,7 @@ export default function ChatPanel({
                               person={contactFor(thread, currentUser.id)}
                             />
                           )}
+                          {thread.kind === "direct" && presence[contactFor(thread, currentUser.id)?.id || ""]?.online && <span className="chat-online-dot" aria-label="Online" />}
                         </span>
                         <span className="chat-thread-details">
                           <strong>
@@ -1740,6 +1742,7 @@ export default function ChatPanel({
                         }
                       />
                     )}
+                    {active.kind === "direct" && presence[peerId || ""]?.online && <span className="chat-online-dot" aria-label="Online" />}
                   </button>
                   <div className="chat-conversation-title">
                     <button
@@ -1942,6 +1945,7 @@ export default function ChatPanel({
                       </button>
                     </div>
                   )}
+                  <ChatCallHistory key={active.id} chatId={active.id} userId={currentUser.id} />
                   {messages.length === 0 && (
                     <div className="private-chat-welcome">
                       <MessageCircle size={30} />

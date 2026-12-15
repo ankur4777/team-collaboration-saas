@@ -451,6 +451,7 @@ export const api = {
 
 export interface MeetingActionItem {id:string;title:string;assignee_id:string|null;due_date:string|null;done:boolean}
 export interface MeetingRecord {
+  is_chat_call?:boolean;
   id:string;title:string;agenda:string;starts_at:string;ends_at:string;time_zone:string;meeting_url:string;
   notes:string;call_ended:boolean;organizer_in_call:boolean;cancelled:boolean;revision:number;organizer:Pick<Person,'id'|'full_name'|'email'|'job_title'>;
   channel:{id:string;name:string;team_id:string;team_name:string}|null;
@@ -463,6 +464,18 @@ export interface MeetingPayload {
   attendee_ids:string[];channel_id:string|null;invite_channel:boolean;notes?:string;revision?:number;
 }
 export interface MeetingNotice {id:string;title:string;starts_at:string;kind:string}
+export interface ChatVideoCall {
+  id:string;chat_id:string;caller:string;caller_id:string;title:string;started_at:string;ended_at:string|null;
+  state:'ringing'|'connected'|'completed'|'declined'|'missed';response:'pending'|'accepted'|'declined'|'tentative';
+  meeting?:MeetingRecord;
+}
+export const chatCallsApi = {
+  start:(chatId:string)=>post<ChatVideoCall>(`chats/${chatId}/calls/`,{}),
+  history:(chatId:string)=>request<{results:ChatVideoCall[]}>(`chats/${chatId}/calls/`),
+  incoming:()=>request<{results:ChatVideoCall[]}>('chats/calls/incoming/'),
+  detail:(id:string)=>request<ChatVideoCall>(`chats/calls/${id}/`),
+  respond:(id:string,action:'accept'|'decline'|'end')=>post<ChatVideoCall>(`chats/calls/${id}/`,{action}),
+};
 export const meetingsApi = {
   list:(from:string,to:string,channelId?:string)=>request<{results:MeetingRecord[];limit:number}>(`meetings/?${new URLSearchParams({from,to,...(channelId?{channel_id:channelId}:{})})}`),
   detail:(id:string)=>request<MeetingRecord>(`meetings/${id}/`),

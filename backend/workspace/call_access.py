@@ -17,7 +17,7 @@ TRANSLATION_LANGUAGES = ('en','hi','pa','fr','es','de','pt','ar','bn','ja')
 
 class CallTranslateView(APIView):
     def post(self,request,meeting_id):
-        row=get_meeting(request,meeting_id)
+        row=get_meeting(request,meeting_id,allow_chat_call=True)
         if row.cancelled or row.call_ended_at or row.ends_at<=timezone.now():
             raise PermissionDenied('This call has ended.')
         if not MeetingCallPeer.objects.filter(meeting=row,user=request.user,session_key=request.session.session_key,

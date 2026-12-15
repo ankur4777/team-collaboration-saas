@@ -20,7 +20,7 @@ export function useWorkspacePresence(workspaceId:string|null){
     const trigger=()=>{void refresh();};
     const offline=()=>{if(active)setSnapshot(null);};
     trigger();
-    const timer=window.setInterval(trigger,30000);
+    const timer=window.setInterval(trigger,5000);
     document.addEventListener('visibilitychange',trigger);
     window.addEventListener('focus',trigger);
     window.addEventListener('online',trigger);

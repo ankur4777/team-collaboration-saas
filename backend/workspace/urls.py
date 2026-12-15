@@ -2,7 +2,7 @@ from django.urls import path
 from . import profile_views, platform_backups
 from . import directory, employee_tasks
 from .call_access import CallTranslateView
-from . import meeting_calls
+from . import meeting_calls, chat_calls
 from . import meetings
 from . import private_attachments
 from . import shared_files
@@ -115,6 +115,9 @@ urlpatterns = [
     path('messages/forward/', message_forwarding.ForwardMessageView.as_view()),
     path('messages/forward/destinations/', message_forwarding.ForwardDestinationsView.as_view()),
     path('chats/', chat_views.ChatsView.as_view()),
+    path('chats/calls/incoming/', chat_calls.IncomingChatCallsView.as_view()),
+    path('chats/calls/<uuid:call_id>/', chat_calls.ChatCallDetailView.as_view()),
+    path('chats/<uuid:chat_id>/calls/', chat_calls.ChatCallsView.as_view()),
     path('deleted-groups/', deleted_group_history.WorkspaceDeletedGroupsView.as_view()),
     path('deleted-groups/<uuid:history_id>/', deleted_group_history.WorkspaceDeletedGroupDetailView.as_view()),
     path('chats/<uuid:chat_id>/preferences/', conversation_tools.ChatPreferencesView.as_view()),

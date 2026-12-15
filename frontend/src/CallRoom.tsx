@@ -920,7 +920,7 @@ export default function CallRoom({
                     ? 'Presentation in progress'
                     : !people.length
                       ? 'Waiting for teammates'
-                      : 'Meeting room'}
+                      : meeting.is_chat_call ? 'Video call' : 'Meeting room'}
                 </span>
                 <label>
                   <LayoutGrid size={15} />
@@ -973,7 +973,7 @@ export default function CallRoom({
                     ? 'Participants'
                     : panel === 'chat'
                       ? 'In-call chat'
-                      : 'Meeting details'
+                      : meeting.is_chat_call ? 'Call details' : 'Meeting details'
                 }
               >
                 <div className="call-sidebar-head">
@@ -982,7 +982,7 @@ export default function CallRoom({
                       ? 'Participants'
                       : panel === 'chat'
                         ? 'In-call chat'
-                        : 'Meeting details'}
+                        : meeting.is_chat_call ? 'Call details' : 'Meeting details'}
                   </h3>
                   <button
                     aria-label="Close side panel"
@@ -1129,6 +1129,7 @@ export default function CallRoom({
                 {panel === 'info' && (
                   <div className="call-info">
                     <h4>{meeting.title}</h4>
+                    {meeting.is_chat_call ? <p>Started {new Date(meeting.starts_at).toLocaleString()}. This video call belongs to the chat conversation.</p> : <>
                     <p>
                       {new Date(meeting.starts_at).toLocaleString()} –{' '}
                       {new Date(meeting.ends_at).toLocaleTimeString([], {
@@ -1152,6 +1153,7 @@ export default function CallRoom({
                       Sharing this link does not grant access. Invite teammates
                       from the meeting details first.
                     </p>
+                    </>}
                   </div>
                 )}
               </aside>
@@ -1252,7 +1254,7 @@ export default function CallRoom({
                 )}
               </button>
               <button
-                aria-label="Meeting details"
+                aria-label={meeting.is_chat_call ? "Call details" : "Meeting details"}
                 aria-expanded={panel === 'info'}
                 onClick={() => setPanel(panel === 'info' ? null : 'info')}
               >
