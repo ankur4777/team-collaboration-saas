@@ -979,24 +979,24 @@
   }
 
   .app-layout .main-panel:has(.private-chat-page.simple-chats) > .company-admin-breadcrumb {
-    padding-top: 10px;
+    padding-top: 4px;
   }
 
   .app-layout .simple-chats.private-chat-page {
     flex: 1 1 auto;
     min-height: 0;
-    padding: 8px 24px 12px;
+    padding: 4px 24px 6px;
     overflow: hidden;
   }
 
   .app-layout .simple-chats .private-chat-heading {
-    gap: 12px;
-    padding-bottom: 8px;
+    gap: 10px;
+    padding-bottom: 4px;
   }
 
   .app-layout .simple-chats .chat-page-icon {
-    flex-basis: 38px;
-    height: 38px;
+    flex-basis: 34px;
+    height: 34px;
     border-radius: 12px;
   }
 
@@ -1013,13 +1013,13 @@
 
   .app-layout .simple-chats .org-chat-section-switch {
     gap: 2px;
-    margin-bottom: 8px;
+    margin-bottom: 4px;
     padding: 3px;
   }
 
   .app-layout .simple-chats .org-chat-section-switch button {
-    min-height: 30px;
-    padding: 6px 11px;
+    min-height: 28px;
+    padding: 5px 10px;
   }
 
   .app-layout .simple-chats .private-chat-layout {
@@ -1041,7 +1041,7 @@
   }
 
   .app-layout .simple-chats .chat-list-tabs {
-    margin: 6px 8px 3px;
+    margin: 5px 8px 2px;
     padding: 3px;
   }
 
