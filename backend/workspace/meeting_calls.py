@@ -33,12 +33,15 @@ def socket_allowed(scope, meeting_id):
     if not stored or str(stored.get_decoded().get('active_organization_id')) != str(org_id):
         return False
     member = OrganizationMember.objects.filter(organization_id=org_id, user=user, user__is_active=True).first()
-    if not member:
+    if not member or (member.suspended_until and member.suspended_until > timezone.now()):
         return False
-    return Meeting.objects.filter(pk=meeting_id, organization_id=org_id, cancelled=False, call_ended_at__isnull=True,
+    rows = Meeting.objects.filter(pk=meeting_id, organization_id=org_id, cancelled=False, call_ended_at__isnull=True,
         ends_at__gt=timezone.now(), attendees__user=user, attendees__invited_at__gte=member.joined_at).filter(
             Q(channel__isnull=True) | Q(channel__team__members__user=user, channel__team__members__joined_at__lte=F('attendees__invited_at'))
-        ).exists()
+        )
+    if rows.filter(is_chat_call=True).exists():
+        return module_allowed(org_id,'chats') and rows.filter(chat_answered_at__isnull=False, attendees__user=user, attendees__response='accepted', chat_conversation__participants__user=user, chat_conversation__participants__deleted_at__isnull=True, chat_conversation__participants__joined_at__lte=F('starts_at')).exists()
+    return rows.exists()
 
 
 def peer_data(peer):
@@ -83,7 +86,7 @@ def ice_configuration(user_id):
 
 class MeetingCallConfigView(APIView):
     def get(self,request,meeting_id):
-        row = get_meeting(request,meeting_id)
+        row = get_meeting(request,meeting_id,allow_chat_call=True)
         if row.cancelled or row.call_ended_at or row.ends_at <= timezone.now():
             raise ValidationError('This meeting is cancelled, ended or expired.')
         response = Response({'rtc':ice_configuration(request.user.pk),'websocket_path':f'/ws/meetings/{row.pk}/call/',
@@ -95,7 +98,7 @@ class MeetingCallConfigView(APIView):
 class MeetingCallEndView(APIView):
     def post(self,request,meeting_id):
         with transaction.atomic():
-            row = get_meeting(request,meeting_id,lock=True,organizer=True)
+            row = get_meeting(request,meeting_id,lock=True,organizer=True,allow_chat_call=True)
             row.call_ended_at = timezone.now()
             row.revision += 1
             row.save(update_fields=['call_ended_at','revision','updated_at'])
