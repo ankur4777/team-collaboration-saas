@@ -257,9 +257,10 @@
   .app-layout .members-dashboard .members-dashboard-eyebrow { font-size: 9px; line-height: 1.5; letter-spacing: .08em; }
   .app-layout .members-dashboard .members-dashboard-heading h1 { margin: 5px 0 0; font-size: 23px; }
   .app-layout .members-dashboard .members-dashboard-heading p { margin: 6px 0 0; font-size: 12px; line-height: 1.6; }
-  .app-layout .members-dashboard .members-dashboard-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); width: 100%; gap: 8px; }
+  .app-layout .members-dashboard .members-dashboard-actions { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; width: 100%; gap: 8px; }
   .app-layout .members-dashboard .members-dashboard-actions button { min-width: 0; min-height: 40px; padding: 8px 10px; gap: 6px; border-radius: 9px; font-size: 12px; box-shadow: none; }
   .app-layout .members-dashboard .members-dashboard-actions button svg { flex-shrink: 0; }
+  .app-layout .members-dashboard .members-dashboard-actions .members-invite-button { min-height: 38px; padding: 7px 10px; gap: 5px; font-size: 11px; border-radius: 8px; }
   .app-layout .members-dashboard .members-dashboard-error { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; margin: 0 0 12px; border-radius: 10px; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
   .app-layout .members-dashboard .members-dashboard-error button { flex: 0 0 28px; min-width: 28px; height: 28px; margin-left: auto; }
   .app-layout .members-dashboard .members-stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; }
