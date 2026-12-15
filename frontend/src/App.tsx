@@ -73,10 +73,11 @@ type AuthMode = 'login' | 'register';
 function AuthScreen({ onAuth }: {onAuth:(session:Session)=>void}) {
   const [mode,setMode] = useState<AuthMode>('login');
   const [email,setEmail] = useState(''); const [password,setPassword] = useState('');
+  const [showPassword,setShowPassword] = useState(false);
   const [fullName,setFullName] = useState(''); const [orgName,setOrgName] = useState('');
   const [error,setError] = useState(''); const [busy,setBusy] = useState(false);
   async function submit(e:FormEvent) {
-    e.preventDefault(); setError(''); setBusy(true);
+    e.preventDefault(); setError(''); setBusy(true); setShowPassword(false);
     try {
       const session = mode === 'login' ? await api.login(email,password) : await api.register({email,password,full_name:fullName,organization_name:orgName});
       onAuth(session);
@@ -88,7 +89,7 @@ function AuthScreen({ onAuth }: {onAuth:(session:Session)=>void}) {
     <p>Bring your people, projects and ideas together in a workspace designed to help everyone do their best work.</p>
     <div className="testimonial"><span className="testimonial-icon">“</span><p>Less time switching between apps. More time making things happen.</p><span>YOUR TEAM, CONNECTED</span></div>
   </div><div className="aside-foot"><span className="status-dot"/> Secure workspaces for every organization</div></section>
-  <section className="auth-main"><div className="auth-top">{mode==='login'?'New to TeamWorkspace?':'Already have an account?'} <button className="text-link" onClick={()=>{setMode(mode==='login'?'register':'login');setError('');}}>{mode==='login'?'Create workspace':'Sign in'} <ArrowRight size={15}/></button></div>
+  <section className="auth-main"><div className="auth-top">{mode==='login'?'New to TeamWorkspace?':'Already have an account?'} <button className="text-link" onClick={()=>{setMode(mode==='login'?'register':'login');setError('');setShowPassword(false);}}>{mode==='login'?'Create workspace':'Sign in'} <ArrowRight size={15}/></button></div>
     <form className="auth-card" onSubmit={submit}><div className="mini-mark"><LayoutGrid size={23}/></div>
       <div className="eyebrow">{mode==='register'?'GET STARTED — IT’S FREE':'WELCOME BACK'}</div>
       <h2>{mode==='register'?'Create your workspace':'Sign in to your workspace'}</h2>
@@ -96,11 +97,11 @@ function AuthScreen({ onAuth }: {onAuth:(session:Session)=>void}) {
       {error && <ErrorBanner message={error}/>}
       {mode==='register' && <><label>Full name<input required maxLength={150} value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="Your full name"/></label><label>Organization name<input required maxLength={140} value={orgName} onChange={e=>setOrgName(e.target.value)} placeholder="e.g. Acme Studio"/></label></>}
       <label>Work email<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com"/></label>
-      <label>Password<input type="password" autoComplete={mode==='login'?'current-password':'new-password'} minLength={mode==='register'?10:undefined} required value={password} onChange={e=>setPassword(e.target.value)} placeholder={mode==='register'?'At least 10 characters':'Enter your password'}/></label>
+      <label htmlFor="workspace-auth-password">Password<span className="invite-password-field"><input id="workspace-auth-password" type={showPassword?'text':'password'} autoComplete={mode==='login'?'current-password':'new-password'} minLength={mode==='register'?10:undefined} required value={password} onChange={e=>setPassword(e.target.value)} placeholder={mode==='register'?'At least 10 characters':'Enter your password'}/><button type="button" className="invite-password-toggle" aria-label={showPassword?'Hide password':'Show password'} title={showPassword?'Hide password':'Show password'} aria-controls="workspace-auth-password" disabled={busy} onClick={()=>setShowPassword(visible=>!visible)}>{showPassword?<EyeOff size={18} aria-hidden="true"/>:<Eye size={18} aria-hidden="true"/>}</button></span></label>
       {mode==='login'&&<div className="forgot-password-link"><a href="/forgot-password">Forgot password?</a></div>}
       <button type="submit" className="primary-button wide" disabled={busy}>{busy?<Spinner/>:mode==='register'?'Create workspace':'Sign in'} <ArrowRight size={17}/></button>
       <div className="auth-note"><LockKeyhole size={14}/> Your workspace data stays separate and protected.</div>
-      <p className="auth-switch">{mode==='register'?'Have an account already?':'New to TeamWorkspace?'} <button type="button" className="text-link" onClick={()=>{setMode(mode==='login'?'register':'login');setError('');}}>{mode==='register'?'Sign in':'Create a workspace'}</button></p>
+      <p className="auth-switch">{mode==='register'?'Have an account already?':'New to TeamWorkspace?'} <button type="button" className="text-link" onClick={()=>{setMode(mode==='login'?'register':'login');setError('');setShowPassword(false);}}>{mode==='register'?'Sign in':'Create a workspace'}</button></p>
     <p className="auth-switch"><a className="text-link" href="/platform-admin"><LockKeyhole size={14}/> Super Admin Login</a></p></form><div className="auth-footer">© 2026 TeamWorkspace · Account security preview</div>
   </section></main>;
 }
