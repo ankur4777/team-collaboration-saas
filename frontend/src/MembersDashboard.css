@@ -84,4 +84,5 @@
 
 .members-role-cell{display:flex;align-items:center;gap:8px;min-width:185px}
 .members-person-name-line{display:flex;align-items:baseline;gap:8px;min-width:0;flex-wrap:wrap}
+.members-cell-label{display:none}
 .members-designation-inline{color:#8792a1;font-size:10px;font-weight:400;white-space:nowrap}

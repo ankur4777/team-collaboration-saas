@@ -249,3 +249,67 @@
   .app-layout .org-tasks-heading { padding-block: 10px; }
   .app-layout .chat-create-heading p { display: none; }
 }
+
+/* Employees: a compact overview followed by readable employee cards. */
+@media (max-width: 680px) {
+  .app-layout .members-dashboard { padding: 14px 12px 24px; }
+  .app-layout .members-dashboard .members-dashboard-heading { align-items: stretch; gap: 12px; margin: 0 0 14px; }
+  .app-layout .members-dashboard .members-dashboard-eyebrow { font-size: 9px; line-height: 1.5; letter-spacing: .08em; }
+  .app-layout .members-dashboard .members-dashboard-heading h1 { margin: 5px 0 0; font-size: 23px; }
+  .app-layout .members-dashboard .members-dashboard-heading p { margin: 6px 0 0; font-size: 12px; line-height: 1.6; }
+  .app-layout .members-dashboard .members-dashboard-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); width: 100%; gap: 8px; }
+  .app-layout .members-dashboard .members-dashboard-actions button { min-width: 0; min-height: 40px; padding: 8px 10px; gap: 6px; border-radius: 9px; font-size: 12px; box-shadow: none; }
+  .app-layout .members-dashboard .members-dashboard-actions button svg { flex-shrink: 0; }
+  .app-layout .members-dashboard .members-dashboard-error { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; margin: 0 0 12px; border-radius: 10px; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+  .app-layout .members-dashboard .members-dashboard-error button { flex: 0 0 28px; min-width: 28px; height: 28px; margin-left: auto; }
+  .app-layout .members-dashboard .members-stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; }
+  .app-layout .members-dashboard .members-stat-card { flex-direction: column; align-items: flex-start; gap: 7px; padding: 11px 10px; border-radius: 11px; box-shadow: none; }
+  .app-layout .members-dashboard .members-stat-icon { flex: 0 0 28px; width: 28px; height: 28px; border-radius: 8px; }
+  .app-layout .members-dashboard .members-stat-icon svg { width: 16px; height: 16px; }
+  .app-layout .members-dashboard .members-stat-card > div { width: 100%; gap: 5px; }
+  .app-layout .members-dashboard .members-stat-card small { min-height: 28px; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
+  .app-layout .members-dashboard .members-stat-card strong { font-size: 22px; line-height: 1.1; }
+  .app-layout .members-dashboard .members-stat-card > div > span { display: none; }
+  .app-layout .members-dashboard .members-directory-card { border-radius: 12px; }
+  .app-layout .members-dashboard .members-directory-heading { align-items: center; gap: 8px; padding: 14px; }
+  .app-layout .members-dashboard .members-directory-heading > div { min-width: 0; }
+  .app-layout .members-dashboard .members-directory-heading h2 { font-size: 15px; }
+  .app-layout .members-dashboard .members-directory-heading p { display: none; }
+  .app-layout .members-dashboard .members-directory-heading > span { padding: 5px 7px; font-size: 10px; }
+  .app-layout .members-dashboard .members-directory-toolbar { gap: 9px; padding: 12px; }
+  .app-layout .members-dashboard .members-search { min-width: 0; height: 40px; }
+  .app-layout .members-dashboard .members-search input { min-width: 0; font-size: 13px; }
+  .app-layout .members-dashboard .members-role-filter { gap: 10px; font-size: 11px; }
+  .app-layout .members-dashboard .members-role-filter select { min-width: 0; min-height: 40px; font-size: 12px; }
+  .app-layout .members-dashboard .members-table-wrap { overflow: visible; padding: 10px; }
+  .app-layout .members-dashboard .members-table { display: block; min-width: 0; width: 100%; }
+  .app-layout .members-dashboard .members-table thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .app-layout .members-dashboard .members-table tbody { display: grid; gap: 10px; }
+  .app-layout .members-dashboard .members-table tbody tr { display: grid; min-width: 0; width: 100%; padding: 12px; border: 1px solid var(--tw-border); border-radius: 10px; background: #fff; }
+  .app-layout .members-dashboard .members-table tbody td { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: start; gap: 8px; min-width: 0; padding: 9px 0; border: 0; border-top: 1px solid #edf0f4; font-size: 12px; }
+  .app-layout .members-dashboard .members-table tbody td.members-identity-cell { display: block; padding: 0 0 12px; border: 0; }
+  .app-layout .members-dashboard .members-cell-label { display: block; padding-top: 3px; color: var(--tw-muted); font-size: 10px; font-weight: 500; }
+  .app-layout .members-dashboard .members-person { min-width: 0; gap: 9px; }
+  .app-layout .members-dashboard .members-person > span:last-child { min-width: 0; flex: 1; }
+  .app-layout .members-dashboard .members-person strong { font-size: 13px; }
+  .app-layout .members-dashboard .members-person small { min-width: 0; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+  .app-layout .members-dashboard .members-person-name-line { align-items: flex-start; flex-direction: column; gap: 2px; }
+  .app-layout .members-dashboard .members-designation-inline { white-space: normal; }
+  .app-layout .members-dashboard .members-tag-list { min-width: 0; flex-wrap: wrap; }
+  .app-layout .members-dashboard .members-tag { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .app-layout .members-dashboard .members-role-badge { width: max-content; max-width: 100%; justify-self: start; }
+  .app-layout .members-dashboard .members-action-group { min-width: 0; flex-wrap: wrap; justify-content: flex-start; gap: 7px; }
+  .app-layout .members-dashboard .members-icon-action { width: 36px; min-width: 36px; height: 36px; }
+  .app-layout .members-dashboard .members-remove-button { min-height: 36px; padding: 8px 10px; }
+  .app-layout .members-dashboard td[data-label="Actions"]:has(.members-action-group:empty) { display: none; }
+  .app-layout .members-dashboard .members-modal-backdrop { padding: 8px; }
+  .app-layout .members-dashboard .members-modal { width: 100%; max-height: calc(100dvh - 16px); border-radius: 13px; }
+  .app-layout .members-dashboard .members-modal-heading { padding: 15px 16px; gap: 12px; }
+  .app-layout .members-dashboard .members-modal-heading h2 { font-size: 18px; }
+  .app-layout .members-dashboard .members-modal-close { width: 36px; height: 36px; flex-shrink: 0; }
+  .app-layout .members-dashboard .members-modal-body { padding: 16px; }
+  .app-layout .members-dashboard .members-modal-body :is(input, select, textarea) { font-size: 16px; }
+  .app-layout .members-dashboard .members-details-body dl { grid-template-columns: minmax(0, 1fr); }
+  .app-layout .members-dashboard .members-modal-actions { flex-wrap: wrap; }
+  .app-layout .members-dashboard .members-modal-actions button { min-height: 40px; font-size: 12px; }
+}
