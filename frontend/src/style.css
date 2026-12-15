@@ -5351,3 +5351,27 @@ h4,
 .app-layout .sidebar-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--workspace-accent, #bd1728);
 }
+
+
+/* Keep the narrow sidebar scrollbar visible, including when the menu fits. */
+.app-layout .sidebar .sidebar-scroll {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #64748b #1d2a3e;
+}
+.app-layout .sidebar .sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.app-layout .sidebar .sidebar-scroll::-webkit-scrollbar-track {
+  background: #1d2a3e;
+  border-radius: 8px;
+}
+.app-layout .sidebar .sidebar-scroll::-webkit-scrollbar-thumb {
+  background: #64748b;
+  border: 1px solid #172033;
+  border-radius: 8px;
+}
+.app-layout .sidebar .sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--workspace-accent, #bd1728);
+}
