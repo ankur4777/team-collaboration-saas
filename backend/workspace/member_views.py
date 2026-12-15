@@ -126,6 +126,8 @@ class OrganizationMemberDetailView(APIView):
             target = self._authorize(request, pk, member_id)
             target = (OrganizationMember.objects.select_for_update()
                       .get(pk=target.pk))
+            if target.role == OrganizationMember.Role.ADMIN:
+                raise PermissionDenied('Only the Super Admin can remove a workspace administrator.')
             if TeamMember.objects.filter(
                 team__organization_id=pk,
                 user_id=target.user_id,
