@@ -39,6 +39,7 @@ import TaskAssignmentNotifier from './TaskAssignmentNotifier';
 import DeletedGroupsPanel from './DeletedGroupsPanel';
 import WorkspaceReportsPanel from './WorkspaceReportsPanel';
 import WorkspaceBillingPanel from './WorkspaceBillingPanel';
+import ChatCallProvider from './ChatCallProvider';
 
 function initials(name: string) { return name.split(' ').filter(Boolean).slice(0, 2).map(t => t[0].toUpperCase()).join('') || 'TW'; }
 function errorText(error: unknown) { return error instanceof Error ? error.message : 'Something went wrong'; }
@@ -536,7 +537,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   async function signOut(){try{await api.logout();onLogout();}catch(e){setError(errorText(e));}}
 
   const currentViewLabel = view==='teams'?(activeTeam?.name||'Teams'):view==='members'?'Employees':view==='deleted-groups'?'Deleted group history':navItems.find(n=>n.id===view)?.label||'Settings';
-  return <div className={`app-layout${activeOrg?.role==='admin'?' company-admin-layout':''}${view==='inbox'?' mail-view':''}`}><aside className={`sidebar ${sidebarOpen?'mobile-visible':''}`}><div className="sidebar-scroll"><div className="sidebar-header"><Brand/><button className="mobile-close icon-button" onClick={()=>setSidebarOpen(false)}><X size={20}/></button></div>
+  return <ChatCallProvider enabled={meetingsEnabled&&moduleEnabled('chats')} userId={session.user.id}><div className={`app-layout${activeOrg?.role==='admin'?' company-admin-layout':''}${view==='inbox'?' mail-view':''}`}><aside className={`sidebar ${sidebarOpen?'mobile-visible':''}`}><div className="sidebar-scroll"><div className="sidebar-header"><Brand/><button className="mobile-close icon-button" onClick={()=>setSidebarOpen(false)}><X size={20}/></button></div>
     <WorkspacePicker organizations={session.organizations} activeId={session.active_organization_id} disabled={pending} onSelect={switchOrg}/>
     {activeOrg&&<WorkspaceAnnouncements key={activeOrg.id+':'+session.user.id} companyId={activeOrg.id}/>}
     {activeOrg?.subscription&&<SubscriptionSummary subscription={activeOrg.subscription} compact onDetails={()=>{setView('settings');setSidebarOpen(false);}}/>}
@@ -641,7 +642,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
       </button>
     </div>
   </section></div>}
-  </div>;
+  </div></ChatCallProvider>;
 }
 
 export default function App() {
