@@ -1,8 +1,9 @@
 from datetime import timedelta
+from unittest.mock import patch
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
-from workspace.models import ChatConversation, ChatParticipant, Meeting, Organization, OrganizationMember, User
+from workspace.models import ChatConversation, ChatParticipant, Organization, OrganizationMember, User
 
 
 class ChatCallTests(TestCase):
@@ -63,9 +64,10 @@ class ChatCallTests(TestCase):
         self.assertEqual(self.receiver.post(detail,{'action':'decline'},format='json').status_code,200)
         self.assertEqual(self.caller.get(detail).json()['state'],'declined')
         next_id=self.start()
-        Meeting.objects.filter(pk=next_id).update(starts_at=timezone.now()-timedelta(seconds=60))
-        self.assertEqual(self.receiver.get('/api/chats/calls/incoming/').json()['results'],[])
-        self.assertEqual(self.caller.get(f'/api/chats/calls/{next_id}/').json()['state'],'missed')
+        future=timezone.now()+timedelta(seconds=60)
+        with patch('workspace.chat_calls.timezone.now',return_value=future):
+            self.assertEqual(self.receiver.get('/api/chats/calls/incoming/').json()['results'],[])
+            self.assertEqual(self.caller.get(f'/api/chats/calls/{next_id}/').json()['state'],'missed')
 
     def test_removed_participant_cannot_receive_or_join_call(self):
         call_id=self.start()
