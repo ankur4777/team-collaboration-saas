@@ -50,7 +50,7 @@ class ChatCallsView(APIView):
     def get(self, request, chat_id):
         chat = accessible_chat(request, chat_id)
         expire_calls(chat.organization_id)
-        rows = allowed_rows(request).filter(chat_conversation=chat).order_by('-starts_at')[:100]
+        rows = allowed_rows(request).filter(chat_conversation=chat).order_by('-starts_at')
         return Response({'results':[summary(row,request.user) for row in rows]}, headers={'Cache-Control':'private, no-store'})
 
     @transaction.atomic

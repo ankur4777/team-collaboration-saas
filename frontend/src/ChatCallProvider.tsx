@@ -21,7 +21,7 @@ export default function ChatCallProvider({enabled,userId,children}:{enabled:bool
   }
   useEffect(()=>{
     alive.current=true;
-    const unlock=()=>{if(audio.current?.state!=='running')void unlockSound();};
+    const unlock=()=>{if(!audio.current||audio.current.state!=='running')void unlockSound();};
     window.addEventListener('pointerdown',unlock);window.addEventListener('keydown',unlock);
     return()=>{alive.current=false;window.removeEventListener('pointerdown',unlock);window.removeEventListener('keydown',unlock);void audio.current?.close().catch(()=>{});audio.current=null;};
   },[]);
