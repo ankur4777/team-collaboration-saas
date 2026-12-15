@@ -3,13 +3,14 @@ from unittest.mock import patch
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
-from workspace.models import ChatConversation, ChatParticipant, Organization, OrganizationMember, User
+from workspace.models import ChatConversation, ChatParticipant, CompanyLicense, Organization, OrganizationMember, User
 
 
 class ChatCallTests(TestCase):
     def setUp(self):
         self.owner=User.objects.create_user('caller@call.test','SafePassword123!',full_name='Caller')
         self.org=Organization.objects.create(name='Call test',slug='call-test',created_by=self.owner)
+        CompanyLicense.objects.update_or_create(organization=self.org, defaults={'status':'active','enforce_modules':True,'modules':['chats','meetings','calendar']})
         self.member=User.objects.create_user('receiver@call.test','SafePassword123!',full_name='Receiver')
         self.stranger=User.objects.create_user('stranger@call.test','SafePassword123!',full_name='Stranger')
         for user in (self.owner,self.member,self.stranger):
