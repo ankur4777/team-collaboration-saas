@@ -5329,3 +5329,25 @@ h4,
 .invite-password-field{position:relative;display:flex;align-items:center;width:100%}.invite-password-field input{padding-right:44px!important}.invite-password-toggle{position:absolute;right:9px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:6px;background:transparent;color:#778394;cursor:pointer}.invite-password-toggle:hover{background:#f4f5f7;color:#253247}.invite-password-toggle:focus-visible{outline:2px solid var(--tw-red);outline-offset:1px}
 
 .invite-team-note{margin-top:-1px;color:#778394;font-size:10px;line-height:1.4;font-weight:500}
+
+
+/* Visible TeamWorkspace scrollbar for the sidebar navigation. */
+.app-layout .sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #64748b #172033;
+}
+.app-layout .sidebar-scroll::-webkit-scrollbar {
+  width: 7px;
+}
+.app-layout .sidebar-scroll::-webkit-scrollbar-track {
+  background: #172033;
+  border-radius: 8px;
+}
+.app-layout .sidebar-scroll::-webkit-scrollbar-thumb {
+  background: #64748b;
+  border: 2px solid #172033;
+  border-radius: 8px;
+}
+.app-layout .sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--workspace-accent, #bd1728);
+}
