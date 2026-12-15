@@ -619,6 +619,8 @@ class AccountSession(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     last_seen_at = models.DateTimeField(default=timezone.now)
     revoked_at = models.DateTimeField(null=True, blank=True)
+    presence_organization = models.ForeignKey(Organization, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    presence_seen_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['-last_seen_at', '-created_at']
@@ -637,6 +639,9 @@ class Meeting(models.Model):
     time_zone = models.CharField(max_length=64, default='UTC')
     meeting_url = models.URLField(max_length=1000, blank=True, default='')
     call_ended_at = models.DateTimeField(null=True, blank=True)
+    is_chat_call = models.BooleanField(default=False)
+    chat_conversation = models.ForeignKey(ChatConversation, null=True, blank=True, on_delete=models.SET_NULL, related_name='video_calls')
+    chat_answered_at = models.DateTimeField(null=True, blank=True)
     notes = models.TextField(max_length=20000, blank=True)
     cancelled = models.BooleanField(default=False)
     revision = models.PositiveIntegerField(default=1)
