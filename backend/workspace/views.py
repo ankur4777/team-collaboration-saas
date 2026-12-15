@@ -102,18 +102,38 @@ class OrganizationInvitationsView(APIView):
                 token_hash=hashlib.sha256(token.encode()).hexdigest(), invited_by=request.user,
             )
         invite_url = f'{settings.FRONTEND_ORIGIN}/invite?token={quote(token)}'
-        send_mail(
-            subject=f'Invitation to join {membership.organization.name}',
-            message=(f'You are invited to join {membership.organization.name}.\n\n'
-                     f'Use this private link before it expires:\n{invite_url}\n\n'
-                     'If you did not expect this invitation, ignore this email.'),
-            from_email=settings.DEFAULT_FROM_EMAIL, recipient_list=[email],
-            fail_silently=False,
-        )
-        payload = {'id': str(inv.id), 'email': email, 'role': role, 'detail': 'Invitation sent'}
-        if settings.DEBUG:
-            payload['development_invite_url'] = invite_url  # Never return tokens in production.
-        return Response(payload, status=status.HTTP_201_CREATED)
+        try:
+            sent = send_mail(
+                subject=f'Invitation to join {membership.organization.name}',
+                message=(f'You are invited to join {membership.organization.name}.\n\n'
+                         f'Use this private link before it expires:\n{invite_url}\n\n'
+                         'If you did not expect this invitation, ignore this email.'),
+                from_email=settings.DEFAULT_FROM_EMAIL, recipient_list=[email],
+                fail_silently=False,
+            )
+        except Exception:
+            logger.exception('Employee invitation email submission failed for organization %s', pk)
+            if settings.DEBUG:
+                return Response({
+                    'id': str(inv.id), 'email': email, 'role': role,
+                    'detail': 'Invitation created, but email delivery failed. Use the development invite link below.',
+                    'invitation_sent': False, 'development_invite_url': invite_url,
+                }, status=status.HTTP_201_CREATED)
+            return Response({'detail': 'Invitation saved, but email sending could not be confirmed. Check your email settings before retrying.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        if not sent or settings.EMAIL_BACKEND in (
+            'django.core.mail.backends.console.EmailBackend',
+            'django.core.mail.backends.dummy.EmailBackend',
+            'django.core.mail.backends.filebased.EmailBackend',
+        ):
+            if settings.DEBUG:
+                return Response({
+                    'id': str(inv.id), 'email': email, 'role': role,
+                    'detail': 'Invitation created. Use the development invite link below.',
+                    'invitation_sent': False, 'development_invite_url': invite_url,
+                }, status=status.HTTP_201_CREATED)
+            return Response({'detail': 'Invitation saved, but no email was sent to the employee. Check your email settings.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response({'id': str(inv.id), 'email': email, 'role': role,
+                         'detail': 'Invitation sent', 'invitation_sent': True}, status=status.HTTP_201_CREATED)
 
 
 class TeamsView(APIView):

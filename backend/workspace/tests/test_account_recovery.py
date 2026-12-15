@@ -132,10 +132,10 @@ class AccountRecoveryTests(TestCase):
             'email':'invitee@company.test',
         })
         self.assertEqual(invite.status_code, 201, invite.content)
-        link = invite.json().get('development_invite_url')
-        if not link:
-            link = next(line.strip() for line in mail.outbox[-1].body.splitlines()
-                        if line.strip().startswith('http'))
+        self.assertTrue(invite.json()['invitation_sent'])
+        self.assertNotIn('development_invite_url', invite.json())
+        link = next(line.strip() for line in mail.outbox[-1].body.splitlines()
+                    if line.strip().startswith('http'))
         token = parse_qs(urlparse(link).query)['token'][0]
         self.post('/api/auth/logout/')
         accepted = self.post(f'/api/invitations/{token}/accept/', {
@@ -145,3 +145,26 @@ class AccountRecoveryTests(TestCase):
         self.assertEqual(accepted.status_code, 200, accepted.content)
         self.assertTrue(accepted.json()['user']['email_verified'])
         self.assertIsNotNone(get_user_model().objects.get(email='invitee@company.test').email_verified_at)
+
+    @override_settings(DEBUG=True)
+    def test_invitation_token_not_returned_even_in_debug(self):
+        org_id = self.register().json()['active_organization_id']
+        response = self.post(f'/api/organizations/{org_id}/invitations/', {'email':'invitee@company.test'})
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertTrue(response.json()['invitation_sent'])
+        self.assertNotIn('development_invite_url', response.json())
+        self.assertEqual(mail.outbox[-1].to, ['invitee@company.test'])
+        self.assertIn('/invite?token=', mail.outbox[-1].body)
+
+    def test_invitation_mail_failure_is_not_success(self):
+        org_id = self.register().json()['active_organization_id']
+        url = f'/api/organizations/{org_id}/invitations/'
+        with patch('workspace.views.send_mail', return_value=0):
+            response = self.post(url, {'email':'first@company.test'})
+        self.assertEqual(response.status_code, 503, response.content)
+        self.assertNotIn('development_invite_url', response.json())
+        with patch('workspace.views.send_mail', side_effect=OSError('SMTP unavailable')):
+            response = self.post(url, {'email':'second@company.test'})
+        self.assertEqual(response.status_code, 503, response.content)
+        self.assertNotIn('development_invite_url', response.json())
+        self.assertNotIn('SMTP unavailable', response.json()['detail'])

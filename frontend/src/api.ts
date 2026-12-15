@@ -313,7 +313,7 @@ export const api = {
   platformUsers:(q='',role='',page=1,pageSize=10,company='',account='',verified='')=>request<ProviderMemberPage>(`platform/users/?${new URLSearchParams({q,role,page:String(page),page_size:String(pageSize),company,account,verified})}`),
   platformUserInvitations:(q='',role='',page=1,pageSize=10,company='')=>request<ProviderInvitationPage>(`platform/user-invitations/?${new URLSearchParams({q,role,page:String(page),page_size:String(pageSize),company})}`),
   revokePlatformUserInvitation:(id:string)=>request<void>(`platform/user-invitations/${id}/`,'DELETE'),
-  platformUserRole:(id:string,role:'admin'|'member',contact_phone:string)=>request<ProviderMember>(`platform/users/${id}/`,'PATCH',{role,contact_phone}),
+  platformUserRole:(id:string,role:'admin'|'member',contact_phone:string,email:string)=>request<ProviderMember>(`platform/users/${id}/`,'PATCH',{role,contact_phone,email}),
   deletePlatformUser:(id:string)=>request<void>(`platform/users/${id}/`,'DELETE'),
   invitePlatformUser:(id:string,email:string,role:'admin'|'member')=>post<{id:string;invitation_sent:boolean}>(`platform/companies/${id}/invite-user/`,{email,role}),
   platformBackups:(page=1)=>request<BackupDirectory>(`platform/backups/?page=${page}`),
@@ -381,7 +381,7 @@ export const api = {
   updateMemberRole: (orgId:string, memberId:string, role:'admin'|'member') => request<Member>(`organizations/${orgId}/members/${memberId}/`, 'PATCH', {role}),
   updateMember: (orgId:string, memberId:string, data:{job_title?:string;department_id?:string|null;suspended_until?:string|null;suspension_reason?:string}) => request<Member>(`organizations/${orgId}/members/${memberId}/`, 'PATCH', data),
   removeMember: (orgId:string, memberId:string) => request<void>(`organizations/${orgId}/members/${memberId}/`, 'DELETE'),
-  invite: (id:string, email:string, role: string, details?:{full_name?:string;job_title?:string;department_id?:string|null;team_id?:string|null}) => post<{detail:string; development_invite_url?:string}>(`organizations/${id}/invitations/`, {email,role,...details}),
+  invite: (id:string, email:string, role: string, details?:{full_name?:string;job_title?:string;department_id?:string|null;team_id?:string|null}) => post<{detail:string; invitation_sent:boolean; email:string; development_invite_url?:string}>(`organizations/${id}/invitations/`, {email,role,...details}),
   previewInvite: (token:string) => request<InvitePreview>(`invitations/${encodeURIComponent(token)}/`),
   acceptInvite: (token:string, full_name:string, password:string) => secureLogin(`invitations/${encodeURIComponent(token)}/accept/`, {full_name, password}),
   searchMessages: (query:string,scope:SearchScope='all',filters?:MessageSearchFilters) => {
@@ -451,6 +451,7 @@ export const api = {
 
 export interface MeetingActionItem {id:string;title:string;assignee_id:string|null;due_date:string|null;done:boolean}
 export interface MeetingRecord {
+  is_chat_call?:boolean;
   id:string;title:string;agenda:string;starts_at:string;ends_at:string;time_zone:string;meeting_url:string;
   notes:string;call_ended:boolean;organizer_in_call:boolean;cancelled:boolean;revision:number;organizer:Pick<Person,'id'|'full_name'|'email'|'job_title'>;
   channel:{id:string;name:string;team_id:string;team_name:string}|null;
@@ -463,6 +464,18 @@ export interface MeetingPayload {
   attendee_ids:string[];channel_id:string|null;invite_channel:boolean;notes?:string;revision?:number;
 }
 export interface MeetingNotice {id:string;title:string;starts_at:string;kind:string}
+export interface ChatVideoCall {
+  id:string;chat_id:string;caller:string;caller_id:string;title:string;started_at:string;ended_at:string|null;
+  state:'ringing'|'connected'|'completed'|'declined'|'missed';response:'pending'|'accepted'|'declined'|'tentative';
+  meeting?:MeetingRecord;
+}
+export const chatCallsApi = {
+  start:(chatId:string)=>post<ChatVideoCall>(`chats/${chatId}/calls/`,{}),
+  history:(chatId:string)=>request<{results:ChatVideoCall[]}>(`chats/${chatId}/calls/`),
+  incoming:()=>request<{results:ChatVideoCall[]}>('chats/calls/incoming/'),
+  detail:(id:string)=>request<ChatVideoCall>(`chats/calls/${id}/`),
+  respond:(id:string,action:'accept'|'decline'|'end')=>post<ChatVideoCall>(`chats/calls/${id}/`,{action}),
+};
 export const meetingsApi = {
   list:(from:string,to:string,channelId?:string)=>request<{results:MeetingRecord[];limit:number}>(`meetings/?${new URLSearchParams({from,to,...(channelId?{channel_id:channelId}:{})})}`),
   detail:(id:string)=>request<MeetingRecord>(`meetings/${id}/`),

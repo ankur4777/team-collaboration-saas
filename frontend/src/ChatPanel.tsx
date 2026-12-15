@@ -59,9 +59,8 @@ import ChatOptionsMenu from "./ChatOptionsMenu";
 import ChatDetails from "./ChatDetails";
 import ChatAvatar from "./ChatAvatar";
 import ChatCallControls from "./ChatCallControls";
-// @ts-expect-error CSS imports are handled by the bundler.
+import ChatCallHistory from "./ChatCallHistory";
 import "./ChatPanel.css";
-// @ts-expect-error CSS imports are handled by the bundler.
 import "./WhatsAppChat.css";
 
 function contactFor(chat: ChatThread, userId: string) {
@@ -229,7 +228,9 @@ export default function ChatPanel({
     setGroupSearch("");
     setGroupNameTouched(false);
     setCreateError("");
-    createDialogRef.current?.querySelector<HTMLElement>("input, select")?.focus();
+    createDialogRef.current
+      ?.querySelector<HTMLElement>("input, select")
+      ?.focus();
     return () => previousFocus?.focus();
   }, [mode]);
   const [working, setWorking] = useState(false);
@@ -510,7 +511,8 @@ export default function ChatPanel({
                     }
                   : t,
               ),
-            );          } else if (payload.type === "message" && payload.message) {
+            );
+          } else if (payload.type === "message" && payload.message) {
             setMessages((current) =>
               current.some((row) => row.id === payload.message.id)
                 ? current
@@ -668,18 +670,40 @@ export default function ChatPanel({
     (member) => !assignedDepartmentMembers.has(member.user.id),
   );
   const matchesGroupSearch = (member: (typeof colleagues)[number]) =>
-    [member.user.full_name, member.user.email, member.job_title, member.user.job_title]
-      .filter(Boolean).join(" ").toLowerCase().includes(groupSearch.trim().toLowerCase());
-  const filteredGroupDepartments = departmentGroups.map(department => ({
-    ...department,
-    people: department.name.toLowerCase().includes(groupSearch.trim().toLowerCase())
-      ? department.people : department.people.filter(matchesGroupSearch),
-  })).filter(department => department.people.length > 0);
+    [
+      member.user.full_name,
+      member.user.email,
+      member.job_title,
+      member.user.job_title,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase()
+      .includes(groupSearch.trim().toLowerCase());
+  const filteredGroupDepartments = departmentGroups
+    .map((department) => ({
+      ...department,
+      people: department.name
+        .toLowerCase()
+        .includes(groupSearch.trim().toLowerCase())
+        ? department.people
+        : department.people.filter(matchesGroupSearch),
+    }))
+    .filter((department) => department.people.length > 0);
   const filteredUnassigned = unassignedColleagues.filter(matchesGroupSearch);
-  const visibleGroupPeople = [...filteredGroupDepartments.flatMap(department => department.people), ...filteredUnassigned];
-  const allVisibleGroupSelected = visibleGroupPeople.length > 0 && visibleGroupPeople.every(member => groupEmails.includes(member.user.email));
-  const groupNameError = groupNameTouched && groupTitle.trim().length < 2
-    ? "Enter a group name with at least 2 characters." : "";
+  const visibleGroupPeople = [
+    ...filteredGroupDepartments.flatMap((department) => department.people),
+    ...filteredUnassigned,
+  ];
+  const allVisibleGroupSelected =
+    visibleGroupPeople.length > 0 &&
+    visibleGroupPeople.every((member) =>
+      groupEmails.includes(member.user.email),
+    );
+  const groupNameError =
+    groupNameTouched && groupTitle.trim().length < 2
+      ? "Enter a group name with at least 2 characters."
+      : "";
   const departmentMemberByEmail = new Map(
     departmentGroups.flatMap((department) =>
       department.people.map((member) => [member.user.email, member] as const),
@@ -754,14 +778,19 @@ export default function ChatPanel({
     const generatedTitle =
       `${draggedMember?.user.full_name || "Department"} Group`.slice(0, 100);
     const title = departmentGroupTitle.trim() || generatedTitle;
-    const currentMembership = members.find((member) => member.user.id === currentUser.id);
-    const assignedGroupAdminId = currentMembership?.role === "admin"
-      ? draggedMember?.user.id
-      : undefined;
+    const currentMembership = members.find(
+      (member) => member.user.id === currentUser.id,
+    );
+    const assignedGroupAdminId =
+      currentMembership?.role === "admin" ? draggedMember?.user.id : undefined;
     setWorking(true);
     setError("");
     try {
-      const thread = await api.startGroupChat(title, emails, assignedGroupAdminId);
+      const thread = await api.startGroupChat(
+        title,
+        emails,
+        assignedGroupAdminId,
+      );
       setDepartmentGroupTitle("");
       setDepartmentGroupMembers([]);
       setDepartmentTargetGroupId(thread.id);
@@ -778,12 +807,7 @@ export default function ChatPanel({
   }
   async function addEmployeesToDepartmentGroup(emails: string[]) {
     const target = departmentTargetGroup;
-    if (
-      !target ||
-      !target.can_manage_group ||
-      !emails.length ||
-      working
-    )
+    if (!target || !target.can_manage_group || !emails.length || working)
       return;
     const alreadyInGroup = new Set(
       target.participants.map((participant) =>
@@ -867,7 +891,11 @@ export default function ChatPanel({
     if (working) return;
     setGroupNameTouched(true);
     setCreateError("");
-    if (mode === "group" && (groupTitle.trim().length < 2 || groupEmails.length < 2)) return;
+    if (
+      mode === "group" &&
+      (groupTitle.trim().length < 2 || groupEmails.length < 2)
+    )
+      return;
     setWorking(true);
     try {
       const thread =
@@ -1025,7 +1053,8 @@ export default function ChatPanel({
 
   async function addParticipant(e: FormEvent) {
     e.preventDefault();
-    if (!selected || !addEmail || working) return;    setWorking(true);
+    if (!selected || !addEmail || working) return;
+    setWorking(true);
     setError("");
     try {
       await api.addGroupParticipant(selected, addEmail);
@@ -1145,7 +1174,7 @@ export default function ChatPanel({
     try {
       await api.deleteDirectChatForMe(id);
       if (scopeRef.current.workspaceId !== org) return;
-      setNotice('Chat deleted successfully.');
+      setNotice("Chat deleted successfully.");
       setThreads((rows) => rows.filter((row) => row.id !== id));
       setMessages([]);
       setSelected(null);
@@ -1263,7 +1292,7 @@ export default function ChatPanel({
     try {
       await api.deleteProjectGroup(id);
       if (scopeRef.current.workspaceId !== org) return;
-      setNotice('Group deleted successfully.');
+      setNotice("Group deleted successfully.");
       setSelected(null);
       setMessages([]);
       setManagingGroup(false);
@@ -1284,7 +1313,16 @@ export default function ChatPanel({
       className={`private-chat-page simple-chats${active ? " has-chat" : ""}${threadKind === "department" && !showArchived ? " department-group-mode" : ""}`}
     >
       {notice && (
-        <div className="pa-success-toast" role="status" aria-live="polite"><span>{notice}</span><button type="button" aria-label="Dismiss confirmation" onClick={() => setNotice("")}><X size={16}/></button></div>
+        <div className="pa-success-toast" role="status" aria-live="polite">
+          <span>{notice}</span>
+          <button
+            type="button"
+            aria-label="Dismiss confirmation"
+            onClick={() => setNotice("")}
+          >
+            <X size={16} />
+          </button>
+        </div>
       )}
       {selected && forwardTarget && (
         <ForwardMessageDialog
@@ -1312,9 +1350,16 @@ export default function ChatPanel({
       )}
       <div className="private-chat-heading">
         <div className="chat-page-title">
-          <span className="chat-page-icon" aria-hidden="true"><MessageCircle size={24}/></span>
-          <div><h1>Chats &amp; Groups</h1>
-          <p>Stay connected with your team. Keep every conversation in one place.</p></div>
+          <span className="chat-page-icon" aria-hidden="true">
+            <MessageCircle size={24} />
+          </span>
+          <div>
+            <h1>Chats &amp; Groups</h1>
+            <p>
+              Stay connected with your team. Keep every conversation in one
+              place.
+            </p>
+          </div>
         </div>
         {section === "chats" && (
           <div className="org-chat-heading-actions">
@@ -1392,7 +1437,14 @@ export default function ChatPanel({
                   <strong>
                     {showArchived ? "Archived conversations" : "Conversations"}
                   </strong>
-                  {threadKind !== "department" && <span className="conversation-result-count" aria-label={`${visibleThreads.length} conversations`}>{visibleThreads.length}</span>}
+                  {threadKind !== "department" && (
+                    <span
+                      className="conversation-result-count"
+                      aria-label={`${visibleThreads.length} conversations`}
+                    >
+                      {visibleThreads.length}
+                    </span>
+                  )}
                   <button
                     type="button"
                     className="icon-button"
@@ -1444,9 +1496,7 @@ export default function ChatPanel({
                         if (value === "department") {
                           if (active?.kind === "group")
                             setDepartmentTargetGroupId(
-                                active.can_manage_group
-                                ? active.id
-                                : null,
+                              active.can_manage_group ? active.id : null,
                             );
                           setSelected(null);
                         }
@@ -1557,7 +1607,9 @@ export default function ChatPanel({
                                     <span
                                       className="department-browser-grip"
                                       aria-hidden="true"
-                                    >                                      ⠿
+                                    >
+                                      {" "}
+                                      ⠿
                                     </span>
                                   </button>
                                   <button
@@ -1611,6 +1663,15 @@ export default function ChatPanel({
                               person={contactFor(thread, currentUser.id)}
                             />
                           )}
+                          {thread.kind === "direct" &&
+                            presence[
+                              contactFor(thread, currentUser.id)?.id || ""
+                            ]?.online && (
+                              <span
+                                className="chat-online-dot"
+                                aria-label="Online"
+                              />
+                            )}
                         </span>
                         <span className="chat-thread-details">
                           <strong>
@@ -1740,6 +1801,10 @@ export default function ChatPanel({
                         }
                       />
                     )}
+                    {active.kind === "direct" &&
+                      presence[peerId || ""]?.online && (
+                        <span className="chat-online-dot" aria-label="Online" />
+                      )}
                   </button>
                   <div className="chat-conversation-title">
                     <button
@@ -1793,19 +1858,18 @@ export default function ChatPanel({
                     >
                       <Search size={17} />
                     </button>
-                    {active.kind === "group" &&
-                      active.can_manage_group && (
-                        <button
-                          type="button"
-                          className="conversation-icon-button chat-manage-button"
-                          aria-label="Manage group"
-                          title="Manage group"
-                          disabled={working}
-                          onClick={() => setManagingGroup(true)}
-                        >
-                          <Users size={17} />
-                        </button>
-                      )}
+                    {active.kind === "group" && active.can_manage_group && (
+                      <button
+                        type="button"
+                        className="conversation-icon-button chat-manage-button"
+                        aria-label="Manage group"
+                        title="Manage group"
+                        disabled={working}
+                        onClick={() => setManagingGroup(true)}
+                      >
+                        <Users size={17} />
+                      </button>
+                    )}
                     <PinnedMessages
                       key={"chat-pins:" + selected}
                       kind="chat"
@@ -1875,8 +1939,7 @@ export default function ChatPanel({
                               },
                             ]
                           : []),
-                        ...(active.kind === "group" &&
-                        !active.can_manage_group
+                        ...(active.kind === "group" && !active.can_manage_group
                           ? [
                               {
                                 label: "Leave group",
@@ -1942,6 +2005,11 @@ export default function ChatPanel({
                       </button>
                     </div>
                   )}
+                  <ChatCallHistory
+                    key={active.id}
+                    chatId={active.id}
+                    userId={currentUser.id}
+                  />
                   {messages.length === 0 && (
                     <div className="private-chat-welcome">
                       <MessageCircle size={30} />
@@ -2066,7 +2134,8 @@ export default function ChatPanel({
                           >
                             {message.deleted_at ? (
                               "Message deleted"
-                            ) : message.attachment ? (                              <>
+                            ) : message.attachment ? (
+                              <>
                                 <ChatFileMessage file={message.attachment} />
                                 {message.body !== message.attachment.name && (
                                   <div className="chat-file-caption">
@@ -2338,9 +2407,7 @@ export default function ChatPanel({
                           className="department-created-group"
                           onClick={() => {
                             setDepartmentTargetGroupId(
-                              thread.can_manage_group
-                                ? thread.id
-                                : null,
+                              thread.can_manage_group ? thread.id : null,
                             );
                             setThreadKind("group");
                             setSelected(thread.id);
@@ -2379,121 +2446,257 @@ export default function ChatPanel({
             ) : (
               <div className="private-chat-welcome chat-start-panel">
                 <div className="chat-welcome-art" aria-hidden="true">
-                  <span className="chat-welcome-orbit"/>
-                  <span className="chat-welcome-bubble"><MessageCircle size={38}/></span>
-                  <span className="chat-welcome-team"><Users size={21}/></span>
-                  <span className="chat-welcome-dot"/>
+                  <span className="chat-welcome-orbit" />
+                  <span className="chat-welcome-bubble">
+                    <MessageCircle size={38} />
+                  </span>
+                  <span className="chat-welcome-team">
+                    <Users size={21} />
+                  </span>
+                  <span className="chat-welcome-dot" />
                 </div>
-                <span className="chat-welcome-eyebrow">YOUR TEAM WORKSPACE</span>
+                <span className="chat-welcome-eyebrow">
+                  YOUR TEAM WORKSPACE
+                </span>
                 <h3>Select a conversation</h3>
-                <p>Pick a conversation on the left, or start a new chat to share ideas and keep work moving.</p>
+                <p>
+                  Pick a conversation on the left, or start a new chat to share
+                  ideas and keep work moving.
+                </p>
                 <div className="chat-welcome-actions">
-                  <button type="button" className="primary-button" onClick={()=>setMode("direct")}><Plus size={16}/>Start a chat</button>
-                  {directory?.can_create_groups && <button type="button" className="outline-button" onClick={()=>setMode("group")}><Users size={16}/>Create a group</button>}
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => setMode("direct")}
+                  >
+                    <Plus size={16} />
+                    Start a chat
+                  </button>
+                  {directory?.can_create_groups && (
+                    <button
+                      type="button"
+                      className="outline-button"
+                      onClick={() => setMode("group")}
+                    >
+                      <Users size={16} />
+                      Create a group
+                    </button>
+                  )}
                 </div>
-                <div className="chat-welcome-hint"><Search size={14} aria-hidden="true"/>Find people and groups using the search on the left.</div>
+                <div className="chat-welcome-hint">
+                  <Search size={14} aria-hidden="true" />
+                  Find people and groups using the search on the left.
+                </div>
               </div>
             )}
           </div>
         </div>
       )}
-      {managingGroup &&
-        active?.kind === "group" &&
-        active.can_manage_group && (
+      {managingGroup && active?.kind === "group" && active.can_manage_group && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setManagingGroup(false);
+          }}
+        >
           <div
-            className="modal-backdrop"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) setManagingGroup(false);
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Manage group participants"
+          >
+            <div className="modal-head">
+              <div>
+                <div className="eyebrow">GROUP CHAT</div>
+                <h2>Manage group</h2>
+              </div>
+              <button
+                className="icon-button"
+                onClick={() => setManagingGroup(false)}
+                aria-label="Close"
+              >
+                <X size={19} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <p className="muted">
+                New participants see messages from the time they join, not
+                earlier chat history. Transfer ownership before leaving this
+                group.
+              </p>
+              <button
+                type="button"
+                className="outline-button"
+                disabled={working}
+                onClick={() => void renameGroup()}
+              >
+                Rename group
+              </button>
+              <div className="member-list">
+                {active.participants.map((p) => (
+                  <div className="member-row" key={p.user.id}>
+                    <div className="avatar small-avatar">
+                      {initials(p.user.full_name)}
+                    </div>
+                    <div>
+                      <strong>
+                        {p.user.full_name}
+                        {p.user.job_title && (
+                          <small className="employee-designation-inline">
+                            {" "}
+                            · {p.user.job_title}
+                          </small>
+                        )}
+                      </strong>
+                      <small>{p.user.email}</small>
+                      <PresenceStatus row={presence[p.user.id]} />
+                    </div>
+                    {p.user.id === active.created_by.id ||
+                    p.is_workspace_admin ? (
+                      <span className="role-pill">
+                        {p.user.id === active.created_by.id
+                          ? "Group admin"
+                          : "Workspace admin · Group admin"}
+                      </span>
+                    ) : (
+                      <div>
+                        <button
+                          type="button"
+                          className="member-remove"
+                          disabled={working}
+                          onClick={() => void transferOwnership(p.user)}
+                        >
+                          Transfer ownership
+                        </button>
+                        <button
+                          type="button"
+                          className="member-remove"
+                          disabled={working}
+                          onClick={() => void removeParticipant(p.user)}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <form className="group-manage-add" onSubmit={addParticipant}>
+                <label>
+                  Add teammate
+                  <select
+                    aria-label="Select teammate to add"
+                    value={addEmail}
+                    onChange={(e) => setAddEmail(e.target.value)}
+                    required
+                  >
+                    <option value="">Choose a member</option>
+                    {groupCandidates.map((m) => (
+                      <option key={m.id} value={m.user.email}>
+                        {m.user.full_name}
+                        {m.job_title || m.user.job_title
+                          ? " · " + (m.job_title || m.user.job_title)
+                          : ""}{" "}
+                        ({m.user.email})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="submit"
+                  className="primary-button"
+                  disabled={!addEmail || working}
+                >
+                  <Plus size={15} /> Add to group
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+      {mode && (
+        <div
+          className="modal-backdrop chat-create-backdrop"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !working) setMode(null);
+          }}
+        >
+          <div
+            className="modal chat-create-modal"
+            ref={createDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={
+              mode === "direct" ? "New direct chat" : "New group chat"
+            }
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && !working) {
+                e.stopPropagation();
+                setMode(null);
+              }
+              if (e.key === "Tab") {
+                const items = Array.from(
+                  e.currentTarget.querySelectorAll<HTMLElement>(
+                    'button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]',
+                  ),
+                );
+                const first = items[0],
+                  last = items[items.length - 1];
+                if (e.shiftKey && document.activeElement === first) {
+                  e.preventDefault();
+                  last?.focus();
+                } else if (!e.shiftKey && document.activeElement === last) {
+                  e.preventDefault();
+                  first?.focus();
+                }
+              }
             }}
           >
-            <div
-              className="modal"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Manage group participants"
-            >
-              <div className="modal-head">
+            <div className="modal-head">
+              <div className="chat-create-heading">
+                <span className="chat-create-icon" aria-hidden="true">
+                  {mode === "group" ? (
+                    <Users size={24} />
+                  ) : (
+                    <MessageCircle size={24} />
+                  )}
+                </span>
                 <div>
-                  <div className="eyebrow">GROUP CHAT</div>
-                  <h2>Manage group</h2>
+                  <div className="eyebrow">TEAMWORKSPACE</div>
+                  <h2>
+                    {mode === "direct"
+                      ? "New direct chat"
+                      : "Create group chat"}
+                  </h2>
+                  <p>
+                    {mode === "group"
+                      ? "Bring the right people together in one conversation."
+                      : "Start a conversation with someone in your workspace."}
+                  </p>
                 </div>
-                <button
-                  className="icon-button"
-                  onClick={() => setManagingGroup(false)}
-                  aria-label="Close"
-                >
-                  <X size={19} />
-                </button>
               </div>
-              <div className="modal-body">
-                <p className="muted">
-                  New participants see messages from the time they join, not
-                  earlier chat history. Transfer ownership before leaving this
-                  group.
-                </p>
-                <button
-                  type="button"
-                  className="outline-button"
-                  disabled={working}
-                  onClick={() => void renameGroup()}
-                >
-                  Rename group
-                </button>
-                <div className="member-list">
-                  {active.participants.map((p) => (
-                    <div className="member-row" key={p.user.id}>
-                      <div className="avatar small-avatar">
-                        {initials(p.user.full_name)}
-                      </div>
-                      <div>
-                        <strong>
-                          {p.user.full_name}
-                          {p.user.job_title && (
-                            <small className="employee-designation-inline">
-                              {" "}
-                              · {p.user.job_title}
-                            </small>
-                          )}
-                        </strong>
-                        <small>{p.user.email}</small>
-                        <PresenceStatus row={presence[p.user.id]} />
-                      </div>
-                      {p.user.id === active.created_by.id || p.is_workspace_admin ? (
-                        <span className="role-pill">{p.user.id === active.created_by.id ? "Group admin" : "Workspace admin · Group admin"}</span>
-                      ) : (
-                        <div>
-                          <button
-                            type="button"
-                            className="member-remove"
-                            disabled={working}
-                            onClick={() => void transferOwnership(p.user)}
-                          >
-                            Transfer ownership
-                          </button>
-                          <button
-                            type="button"
-                            className="member-remove"
-                            disabled={working}
-                            onClick={() => void removeParticipant(p.user)}
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                <form className="group-manage-add" onSubmit={addParticipant}>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Close"
+                disabled={working}
+                onClick={() => setMode(null)}
+              >
+                <X size={19} />
+              </button>
+            </div>
+            <form className="modal-body" onSubmit={create} noValidate>
+              <div className="chat-create-fields">
+                {mode === "direct" ? (
                   <label>
-                    Add teammate
+                    Teammate
                     <select
-                      aria-label="Select teammate to add"
-                      value={addEmail}
-                      onChange={(e) => setAddEmail(e.target.value)}
                       required
+                      value={directEmail}
+                      onChange={(e) => setDirectEmail(e.target.value)}
                     >
-                      <option value="">Choose a member</option>
-                      {groupCandidates.map((m) => (
+                      <option value="">Select teammate</option>
+                      {colleagues.map((m) => (
                         <option key={m.id} value={m.user.email}>
                           {m.user.full_name}
                           {m.job_title || m.user.job_title
@@ -2504,74 +2707,217 @@ export default function ChatPanel({
                       ))}
                     </select>
                   </label>
-                  <button
-                    type="submit"
-                    className="primary-button"
-                    disabled={!addEmail || working}
-                  >
-                    <Plus size={15} /> Add to group
-                  </button>
-                </form>
-              </div>
-            </div>
-          </div>
-        )}
-      {mode && (
-        <div className="modal-backdrop chat-create-backdrop" onMouseDown={e=>{
-          if(e.target===e.currentTarget&&!working)setMode(null);
-        }}>
-          <div className="modal chat-create-modal" ref={createDialogRef} role="dialog" aria-modal="true"
-            aria-label={mode==="direct"?"New direct chat":"New group chat"}
-            onKeyDown={e=>{
-              if(e.key==="Escape"&&!working){e.stopPropagation();setMode(null);}
-              if(e.key==="Tab"){
-                const items=Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]'));
-                const first=items[0],last=items[items.length-1];
-                if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}
-                else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
-              }
-            }}>
-            <div className="modal-head">
-              <div className="chat-create-heading">
-                <span className="chat-create-icon" aria-hidden="true">{mode==="group"?<Users size={24}/>:<MessageCircle size={24}/>}</span>
-                <div><div className="eyebrow">TEAMWORKSPACE</div><h2>{mode==="direct"?"New direct chat":"Create group chat"}</h2>
-                  <p>{mode==="group"?"Bring the right people together in one conversation.":"Start a conversation with someone in your workspace."}</p>
-                </div>
-              </div>
-              <button type="button" className="icon-button" aria-label="Close" disabled={working} onClick={()=>setMode(null)}><X size={19}/></button>
-            </div>
-            <form className="modal-body" onSubmit={create} noValidate>
-              <div className="chat-create-fields">
-                {mode==="direct" ? <label>Teammate
-                  <select required value={directEmail} onChange={e=>setDirectEmail(e.target.value)}>
-                    <option value="">Select teammate</option>
-                    {colleagues.map(m=><option key={m.id} value={m.user.email}>{m.user.full_name}{m.job_title||m.user.job_title?" · "+(m.job_title||m.user.job_title):""} ({m.user.email})</option>)}
-                  </select>
-                </label> : <>
-                  <label className="chat-create-name">Group name <span className="chat-field-required">Required</span>
-                    <input required minLength={2} maxLength={100} value={groupTitle}
-                      onChange={e=>setGroupTitle(e.target.value)} onBlur={()=>setGroupNameTouched(true)}
-                      aria-invalid={Boolean(groupNameError)} aria-describedby={groupNameError?"chat-group-name-error":"chat-group-name-hint"}
-                      placeholder="e.g. Design discussion"/>
-                  </label>
-                  {groupNameError?<p className="chat-create-error" id="chat-group-name-error" role="alert">{groupNameError}</p>:<p className="chat-field-hint" id="chat-group-name-hint">Choose a name your teammates will recognize.</p>}
-                  <div className="chat-create-member-heading"><div><strong>Add teammates</strong><p>Select at least two people from your workspace.</p></div><span className="chat-selected-count" role="status">{groupEmails.length} selected</span></div>
-                  <div className="chat-member-search"><Search size={17} aria-hidden="true"/><input aria-label="Search teammates" placeholder="Search name, email or department" value={groupSearch} onChange={e=>setGroupSearch(e.target.value)}/>{groupSearch&&<button type="button" className="icon-button" aria-label="Clear teammate search" onClick={()=>setGroupSearch("")}><X size={15}/></button>}</div>
-                  {groupEmails.length>0&&<div className="chat-selected-people" aria-label="Selected teammates">{colleagues.filter(m=>groupEmails.includes(m.user.email)).map(m=><button key={m.id} type="button" onClick={()=>setGroupEmails(old=>old.filter(email=>email!==m.user.email))} aria-label={"Remove "+m.user.full_name}><span>{initials(m.user.full_name)}</span>{m.user.full_name}<X size={12}/></button>)}</div>}
-                  <div className="chat-member-list-toolbar"><span>{visibleGroupPeople.length} {visibleGroupPeople.length===1?"teammate":"teammates"}{groupSearch?" found":" available"}</span><button type="button" disabled={!visibleGroupPeople.length} onClick={()=>setGroupEmails(old=>allVisibleGroupSelected?old.filter(email=>!visibleGroupPeople.some(m=>m.user.email===email)):[...new Set([...old,...visibleGroupPeople.map(m=>m.user.email)])])}>{allVisibleGroupSelected?"Deselect all":"Select all"}{groupSearch?" results":""}</button></div>
-                  <div className="group-people-picker" role="group" aria-label="Select teammates">
-                    {filteredGroupDepartments.map(department=><section className="group-department-section" key={department.id}><div className="group-department-heading"><Building2 size={14}/><span>{department.name}</span><small>{department.people.length}</small></div>{department.people.map(renderGroupMember)}</section>)}
-                    {filteredUnassigned.length>0&&<section className="group-department-section"><div className="group-department-heading"><Users size={14}/><span>Other teammates</span><small>{filteredUnassigned.length}</small></div>{filteredUnassigned.map(renderGroupMember)}</section>}
-                    {visibleGroupPeople.length===0&&<div className="chat-member-empty"><Search size={22}/><strong>{groupSearch?"No teammates found":"No teammates available"}</strong><p>{groupSearch?"Try a different name, email or department.":"Invite employees to your company to create a group."}</p></div>}
-                  </div>
-                </>}
-                {mode==="direct"&&colleagues.length===0&&<p className="muted">Invite employees to your company before starting chats.</p>}
-                {createError&&<p className="chat-create-error" role="alert">{createError}</p>}
+                ) : (
+                  <>
+                    <label className="chat-create-name">
+                      Group name{" "}
+                      <span className="chat-field-required">Required</span>
+                      <input
+                        required
+                        minLength={2}
+                        maxLength={100}
+                        value={groupTitle}
+                        onChange={(e) => setGroupTitle(e.target.value)}
+                        onBlur={() => setGroupNameTouched(true)}
+                        aria-invalid={Boolean(groupNameError)}
+                        aria-describedby={
+                          groupNameError
+                            ? "chat-group-name-error"
+                            : "chat-group-name-hint"
+                        }
+                        placeholder="e.g. Design discussion"
+                      />
+                    </label>
+                    {groupNameError ? (
+                      <p
+                        className="chat-create-error"
+                        id="chat-group-name-error"
+                        role="alert"
+                      >
+                        {groupNameError}
+                      </p>
+                    ) : (
+                      <p className="chat-field-hint" id="chat-group-name-hint">
+                        Choose a name your teammates will recognize.
+                      </p>
+                    )}
+                    <div className="chat-create-member-heading">
+                      <div>
+                        <strong>Add teammates</strong>
+                        <p>Select at least two people from your workspace.</p>
+                      </div>
+                      <span className="chat-selected-count" role="status">
+                        {groupEmails.length} selected
+                      </span>
+                    </div>
+                    <div className="chat-member-search">
+                      <Search size={17} aria-hidden="true" />
+                      <input
+                        aria-label="Search teammates"
+                        placeholder="Search name, email or department"
+                        value={groupSearch}
+                        onChange={(e) => setGroupSearch(e.target.value)}
+                      />
+                      {groupSearch && (
+                        <button
+                          type="button"
+                          className="icon-button"
+                          aria-label="Clear teammate search"
+                          onClick={() => setGroupSearch("")}
+                        >
+                          <X size={15} />
+                        </button>
+                      )}
+                    </div>
+                    {groupEmails.length > 0 && (
+                      <div
+                        className="chat-selected-people"
+                        aria-label="Selected teammates"
+                      >
+                        {colleagues
+                          .filter((m) => groupEmails.includes(m.user.email))
+                          .map((m) => (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() =>
+                                setGroupEmails((old) =>
+                                  old.filter((email) => email !== m.user.email),
+                                )
+                              }
+                              aria-label={"Remove " + m.user.full_name}
+                            >
+                              <span>{initials(m.user.full_name)}</span>
+                              {m.user.full_name}
+                              <X size={12} />
+                            </button>
+                          ))}
+                      </div>
+                    )}
+                    <div className="chat-member-list-toolbar">
+                      <span>
+                        {visibleGroupPeople.length}{" "}
+                        {visibleGroupPeople.length === 1
+                          ? "teammate"
+                          : "teammates"}
+                        {groupSearch ? " found" : " available"}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={!visibleGroupPeople.length}
+                        onClick={() =>
+                          setGroupEmails((old) =>
+                            allVisibleGroupSelected
+                              ? old.filter(
+                                  (email) =>
+                                    !visibleGroupPeople.some(
+                                      (m) => m.user.email === email,
+                                    ),
+                                )
+                              : [
+                                  ...new Set([
+                                    ...old,
+                                    ...visibleGroupPeople.map(
+                                      (m) => m.user.email,
+                                    ),
+                                  ]),
+                                ],
+                          )
+                        }
+                      >
+                        {allVisibleGroupSelected
+                          ? "Deselect all"
+                          : "Select all"}
+                        {groupSearch ? " results" : ""}
+                      </button>
+                    </div>
+                    <div
+                      className="group-people-picker"
+                      role="group"
+                      aria-label="Select teammates"
+                    >
+                      {filteredGroupDepartments.map((department) => (
+                        <section
+                          className="group-department-section"
+                          key={department.id}
+                        >
+                          <div className="group-department-heading">
+                            <Building2 size={14} />
+                            <span>{department.name}</span>
+                            <small>{department.people.length}</small>
+                          </div>
+                          {department.people.map(renderGroupMember)}
+                        </section>
+                      ))}
+                      {filteredUnassigned.length > 0 && (
+                        <section className="group-department-section">
+                          <div className="group-department-heading">
+                            <Users size={14} />
+                            <span>Other teammates</span>
+                            <small>{filteredUnassigned.length}</small>
+                          </div>
+                          {filteredUnassigned.map(renderGroupMember)}
+                        </section>
+                      )}
+                      {visibleGroupPeople.length === 0 && (
+                        <div className="chat-member-empty">
+                          <Search size={22} />
+                          <strong>
+                            {groupSearch
+                              ? "No teammates found"
+                              : "No teammates available"}
+                          </strong>
+                          <p>
+                            {groupSearch
+                              ? "Try a different name, email or department."
+                              : "Invite employees to your company to create a group."}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+                {mode === "direct" && colleagues.length === 0 && (
+                  <p className="muted">
+                    Invite employees to your company before starting chats.
+                  </p>
+                )}
+                {createError && (
+                  <p className="chat-create-error" role="alert">
+                    {createError}
+                  </p>
+                )}
               </div>
               <div className="modal-actions">
-                {mode==="group"&&<span className="chat-create-footer-note"><Users size={15}/>{groupEmails.length<2?"Choose at least 2 teammates":`${groupEmails.length} teammates ready to join`}</span>}
-                <button type="button" className="outline-button" disabled={working} onClick={()=>setMode(null)}>Cancel</button>
-                <button type="submit" className="primary-button" disabled={working||(mode==="direct"?!directEmail:!groupTitle.trim()||groupEmails.length<2)}>{working?"Creating…":"Create"}{!working&&<ArrowRight size={16}/>}</button>
+                {mode === "group" && (
+                  <span className="chat-create-footer-note">
+                    <Users size={15} />
+                    {groupEmails.length < 2
+                      ? "Choose at least 2 teammates"
+                      : `${groupEmails.length} teammates ready to join`}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className="outline-button"
+                  disabled={working}
+                  onClick={() => setMode(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="primary-button"
+                  disabled={
+                    working ||
+                    (mode === "direct"
+                      ? !directEmail
+                      : !groupTitle.trim() || groupEmails.length < 2)
+                  }
+                >
+                  {working ? "Creating…" : "Create"}
+                  {!working && <ArrowRight size={16} />}
+                </button>
               </div>
             </form>
           </div>

@@ -17,7 +17,6 @@ import {
   type MeetingPayload,
   type Member,
   type Team,
-  type Channel,
 } from './api';
 import './MeetingsPanel.css';
 import CallRoom from './CallRoom';
@@ -30,7 +29,7 @@ type Props = {
   workspaceId: string | null;
   userId: string;
   members: Member[];
-  teams: Team[];
+  teams?: Team[];
   calendar?: boolean;
   callsEnabled?: boolean;
   requestedMeeting?: { id: string; nonce: number } | null;
@@ -66,14 +65,13 @@ function when(value: string) {
 
 // Chat calls use meeting records for their call rooms, but are not scheduled meetings.
 function isChatCall(meeting: MeetingRecord) {
-  return /^(?:voice|video) call\s+·/i.test(meeting.title);
+  return !!meeting.is_chat_call || /^(?:voice|video) call\s+·/i.test(meeting.title);
 }
 
 function MeetingEditor({
   meeting,
   now,
   initialStart,
-  teams,
   members,
   userId,
   onClose,
@@ -82,7 +80,6 @@ function MeetingEditor({
   meeting: MeetingRecord | null;
   now: boolean;
   initialStart?: Date;
-  teams: Team[];
   members: Member[];
   userId: string;
   onClose: () => void;
@@ -104,9 +101,8 @@ function MeetingEditor({
     ),
   );
   const [notes, setNotes] = useState(meeting?.notes || '');
-  const [teamId, setTeamId] = useState(meeting?.channel?.team_id || '');
-  const [channelId, setChannelId] = useState(meeting?.channel?.id || '');
-  const [channels, setChannels] = useState<Channel[]>([]);
+  const [teamId] = useState(meeting?.channel?.team_id || '');
+  const [channelId] = useState(meeting?.channel?.id || '');
   const [departments, setDepartments] = useState<Array<{id:string;name:string}>>([]);
   const [departmentId, setDepartmentId] = useState(() => {
     const selectedIds = new Set(meeting?.attendees.map((a) => a.user.id) || []);
@@ -121,7 +117,7 @@ function MeetingEditor({
   const [attendees, setAttendees] = useState<string[]>(
     meeting?.attendees.map((a) => a.user.id) || [],
   );
-  const [inviteChannel, setInviteChannel] = useState(false);
+  const [inviteChannel] = useState(false);
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -145,7 +141,6 @@ function MeetingEditor({
   }, []);
   useEffect(() => {
     if (!teamId) {
-      setChannels([]);
       setTeamUsers(null);
       setTeamLoading(false);
       return;
@@ -154,9 +149,8 @@ function MeetingEditor({
     setTeamLoading(true);
     setTeamUsers(null);
     Promise.all([api.channels(teamId), api.teamMembers(teamId)])
-      .then(([c, m]) => {
+      .then(([, m]) => {
         if (active) {
-          setChannels(c.filter(row=>!row.is_private));
           setTeamUsers(m.map((v) => v.user.id));
         }
       })
@@ -322,54 +316,6 @@ function MeetingEditor({
                 placeholder="What will you discuss?"
               />
             </label>
-            <div className="meeting-form-grid">
-              <label>
-                Team (optional)
-                <select
-                  value={teamId}
-                  onChange={(e) => {
-                    setTeamId(e.target.value);
-                    setChannelId('');
-                    setInviteChannel(false);
-                  }}
-                >
-                  <option value="">Workspace meeting</option>
-                  {teams.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Channel
-                <select
-                  disabled={!teamId || teamLoading}
-                  value={channelId}
-                  onChange={(e) => {
-                    setChannelId(e.target.value);
-                    setInviteChannel(false);
-                  }}
-                >
-                  <option value="">No channel</option>
-                  {channels.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            {channelId && (
-              <label className="meeting-check">
-                <input
-                  type="checkbox"
-                  checked={inviteChannel}
-                  onChange={(e) => setInviteChannel(e.target.checked)}
-                />
-                Invite all current employees of this channel’s team
-              </label>
-            )}
             <label>
               Department
               <select
@@ -485,7 +431,6 @@ export default function MeetingsPanel({
   workspaceId,
   userId,
   members,
-  teams,
   calendar = false,
   callsEnabled = true,
   requestedMeeting,
@@ -1193,7 +1138,6 @@ export default function MeetingsPanel({
           meeting={editor.meeting}
           now={editor.now}
           initialStart={editor.startAt}
-          teams={teams}
           members={members}
           userId={userId}
           onClose={() => setEditor(null)}

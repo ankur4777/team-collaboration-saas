@@ -970,6 +970,87 @@
   color: #7b8794;
 }
 
-.simple-chats .chat-thread-details small.employee-designation-inline {
-  color: #7b8794;
+.simple-chats .chat-thread-details small.employee-designation-inline{color:#7b8794}
+
+/* Shared chat list sizing and row polish for workspace admins and employees. */
+@media (min-width: 761px) {
+  .app-layout .main-panel:has(.private-chat-page.simple-chats) {
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+
+  .app-layout .main-panel:has(.private-chat-page.simple-chats) > .top-bar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: #fff;
+  }
+
+  .app-layout .simple-chats.private-chat-page {
+    flex: 0 0 auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .app-layout .simple-chats .private-chat-layout {
+    grid-template-columns: clamp(270px, 28vw, 380px) minmax(0, 1fr);
+    flex: none;
+    height: 640px;
+    min-height: 640px;
+  }
+
+  .app-layout .simple-chats .private-chat-list {
+    min-height: 0;
+  }
+
+  .app-layout .simple-chats .chat-list-controls {
+    padding: 8px 14px 10px;
+  }
+
+  .app-layout .simple-chats .private-chat-list-heading {
+    padding: 10px 0 12px;
+  }
+
+  .app-layout .simple-chats .chat-list-tabs {
+    margin: 12px 14px 6px;
+  }
+
+  .app-layout .simple-chats .chat-thread-scroll {
+    padding: 8px 10px 12px;
+  }
+
+  .app-layout .simple-chats .chat-thread {
+    min-height: 64px;
+    margin-bottom: 4px;
+    padding: 10px 12px;
+    border: 1px solid transparent;
+    transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  .app-layout .simple-chats .chat-thread:hover {
+    background: #f8fafc;
+    border-color: var(--tw-border);
+  }
+
+  .app-layout .simple-chats .chat-thread.selected {
+    background: var(--workspace-accent-soft);
+    border-color: color-mix(in srgb, var(--workspace-accent) 18%, #fff);
+    box-shadow: inset 3px 0 var(--workspace-accent);
+  }
+
+  .app-layout .simple-chats .chat-thread-avatar {
+    width: 42px;
+    height: 42px;
+  }
+
+  .app-layout .simple-chats .chat-thread-details {
+    min-width: 0;
+  }
+
+  .app-layout .simple-chats .chat-thread-details strong,
+  .app-layout .simple-chats .chat-thread-details small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
