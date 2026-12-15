@@ -163,7 +163,8 @@ class UserMembershipView(PlatformView):
             conversation__organization=organization, user_id=row.user_id,
         ).values_list('conversation_id', flat=True))
         user_id = row.user_id
-        email = row.user.email
+        user = User.objects.select_for_update().get(pk=user_id)
+        email = user.email
         TeamMember.objects.filter(team__organization=organization, user_id=user_id).delete()
         ChatConversation.objects.filter(
             organization=organization, kind=ChatConversation.Kind.DIRECT,
@@ -173,8 +174,12 @@ class UserMembershipView(PlatformView):
             conversation__organization=organization, user_id=user_id,
         ).delete()
         row.delete()
+        user.is_active = False
+        user.session_generation += 1
+        user.save(update_fields=['is_active', 'session_generation'])
         audit(organization, request.user, 'user_membership_removed', {
             'member_id': str(member_id), 'user_id': str(user_id), 'email': email,
+            'account_deactivated': True,
         })
         for chat_id in affected_chats:
             transaction.on_commit(lambda chat_id=chat_id: publish_chat_participants(chat_id))

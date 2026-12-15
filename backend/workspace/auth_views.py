@@ -121,6 +121,8 @@ def sign_in(request):
     if user is None:
         record_login_failure(request, email)
         record_platform_login(request,email)
+        if User.objects.filter(email__iexact=email, is_active=False).exists():
+            return bad('User does not exist', 401)
         return bad('Invalid email or password', 401)
     login(request, user)
     record_platform_login(request,email,user)
