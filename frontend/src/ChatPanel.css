@@ -985,3 +985,17 @@
     min-height: 620px;
   }
 }
+
+/* Hide only the Chats & Groups page scrollbar; keep wheel/touch scrolling enabled. */
+@media (min-width: 761px) {
+  .app-layout .simple-chats.private-chat-page {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .app-layout .simple-chats.private-chat-page::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
