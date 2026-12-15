@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
-from .models import Organization, OrganizationMember, Invitation, TeamMember, ChatConversation, ChatParticipant
+from .models import Organization, OrganizationMember, Invitation, TeamMember, ChatConversation, ChatParticipant, User
 from .platform_admin import PlatformView, audit
 from .seat_limits import seat_available, SEAT_LIMIT_MESSAGE
 from .chat_views import publish_chat_participants
@@ -67,6 +67,10 @@ class UserDirectoryView(PlatformView):
 class MembershipUpdateInput(serializers.Serializer):
     role=serializers.ChoiceField(choices=('member','admin'),required=False)
     contact_phone=serializers.RegexField(r'^\+[1-9][0-9]{3,14}$',required=False,allow_blank=True,max_length=16)
+    email=serializers.EmailField(required=False,max_length=254)
+
+    def validate_email(self,value):
+        return value.strip().lower()
 
 
 class UserMembershipView(PlatformView):
@@ -84,6 +88,7 @@ class UserMembershipView(PlatformView):
         if row.role=='admin' and form.validated_data.get('role')=='member' and not org.members.filter(role='admin',user__is_active=True).exclude(pk=row.pk).exists():
             raise ValidationError({'role':'The company must retain at least one active administrator'})
         changes={}
+        new_email=form.validated_data.pop('email',None)
         for key,value in form.validated_data.items():
             old=getattr(row,key)
             if old!=value:
@@ -91,6 +96,22 @@ class UserMembershipView(PlatformView):
                 changes[key]={'from':old,'to':value}
         if changes:
             row.save(update_fields=list(changes))
+        if new_email is not None:
+            user=User.objects.select_for_update().get(pk=row.user_id)
+            if User.objects.filter(email__iexact=new_email).exclude(pk=user.pk).exists():
+                raise ValidationError({'email':'This email address is already in use.'})
+            if user.email!=new_email:
+                old_email=user.email
+                was_verified=bool(user.email_verified_at)
+                user.email=new_email
+                user.email_verified_at=None
+                user.session_generation+=1
+                user.save(update_fields=['email','email_verified_at','session_generation'])
+                row.user=user
+                changes['email']={'from':old_email,'to':new_email}
+                changes['email_verification']={'from':'verified' if was_verified else 'unverified','to':'unverified'}
+                changes['sessions']='Existing sessions were invalidated.'
+        if changes:
             audit(org,request.user,'membership_updated',{'member_id':str(row.pk),**changes})
         return Response(member_data(row))
 
