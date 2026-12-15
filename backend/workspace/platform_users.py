@@ -173,8 +173,14 @@ class UserMembershipView(PlatformView):
             conversation__organization=organization, user_id=user_id,
         ).delete()
         row.delete()
+        account_deactivated = not OrganizationMember.objects.filter(user_id=user_id).exists()
+        if account_deactivated and row.user.is_active:
+            row.user.is_active = False
+            row.user.session_generation += 1
+            row.user.save(update_fields=['is_active', 'session_generation'])
         audit(organization, request.user, 'user_membership_removed', {
             'member_id': str(member_id), 'user_id': str(user_id), 'email': email,
+            'account_deactivated': account_deactivated,
         })
         for chat_id in affected_chats:
             transaction.on_commit(lambda chat_id=chat_id: publish_chat_participants(chat_id))
