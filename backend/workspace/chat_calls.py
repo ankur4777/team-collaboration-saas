@@ -21,6 +21,7 @@ def expire_calls(org):
         call_ended_at__isnull=True).filter(
         Q(ends_at__lte=now) | Q(chat_answered_at__isnull=True, starts_at__lte=now-timedelta(seconds=RING_SECONDS))
     ).update(call_ended_at=now)
+    Meeting.objects.filter(organization_id=org,is_chat_call=True,call_ended_at__isnull=True,chat_answered_at__lte=now-timedelta(minutes=2)).exclude(call_peers__updated_at__gte=now-timedelta(seconds=90)).update(call_ended_at=now)
 
 
 def allowed_rows(request):
@@ -90,6 +91,8 @@ class IncomingChatCallsView(APIView):
 class ChatCallDetailView(APIView):
     def get(self,request,call_id):
         member=get_active_membership(request)
+        require_module(member.organization_id,'chats')
+        require_module(member.organization_id,'meetings')
         expire_calls(member.organization_id)
         row=allowed_rows(request).filter(pk=call_id).first()
         if not row: raise NotFound('Call not found')
@@ -101,6 +104,7 @@ class ChatCallDetailView(APIView):
     @transaction.atomic
     def post(self,request,call_id):
         member=get_active_membership(request)
+        require_module(member.organization_id,'chats')
         require_module(member.organization_id,'meetings')
         expire_calls(member.organization_id)
         row=allowed_rows(request).filter(pk=call_id).first()
