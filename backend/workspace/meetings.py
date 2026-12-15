@@ -30,20 +30,32 @@ def visible(request):
     # A channel-linked meeting also requires current membership of that team.
     return Meeting.objects.filter(organization_id=org, attendees__user=request.user, attendees__invited_at__gte=membership.joined_at).filter(
         Q(channel__isnull=True) | Q(channel__team__members__user=request.user, channel__team__members__joined_at__lte=F('attendees__invited_at'))
-    ).distinct().annotate(organizer_in_call=Exists(MeetingCallPeer.objects.filter(meeting_id=OuterRef('pk'), user_id=OuterRef('organizer_id'), updated_at__gte=timezone.now()-timedelta(seconds=90)))).select_related('organizer', 'channel__team').prefetch_related(
+    ).filter(Q(is_chat_call=False) | Q(is_chat_call=True, chat_conversation__participants__user=request.user, chat_conversation__participants__deleted_at__isnull=True, chat_conversation__participants__joined_at__lte=F('starts_at'))).distinct().annotate(organizer_in_call=Exists(MeetingCallPeer.objects.filter(meeting_id=OuterRef('pk'), user_id=OuterRef('organizer_id'), updated_at__gte=timezone.now()-timedelta(seconds=90)))).select_related('organizer', 'channel__team').prefetch_related(
         Prefetch('attendees', queryset=MeetingAttendee.objects.filter(user_id__in=active_users(org)).select_related('user')),
         'action_items',
     )
 
 
-def get_meeting(request, meeting_id, *, lock=False, organizer=False):
-    row = visible(request).filter(pk=meeting_id).first()
+def scheduled_rows(request):
+    return visible(request).filter(is_chat_call=False).exclude(Q(title__istartswith='Video call ·') | Q(title__istartswith='Voice call ·'))
+
+
+def get_meeting(request, meeting_id, *, lock=False, organizer=False, allow_chat_call=False):
+    def permitted():
+        if not allow_chat_call:
+            return scheduled_rows(request)
+        return visible(request).filter(Q(is_chat_call=False) | Q(is_chat_call=True, chat_answered_at__isnull=False, attendees__user=request.user, attendees__response='accepted'))
+    row = permitted().filter(pk=meeting_id).first()
+    if row and row.is_chat_call:
+        from .license_access import require_module
+        require_module(row.organization_id, 'chats')
+        require_module(row.organization_id, 'meetings')
     if row is None:
         raise NotFound('Meeting not found')
     if lock:
         Meeting.objects.select_for_update().get(pk=row.pk)
         # Re-read after the lock so revisions and cancellation status are current.
-        row = visible(request).filter(pk=meeting_id).first()
+        row = permitted().filter(pk=meeting_id).first()
         if row is None:
             raise NotFound('Meeting not found')
     if organizer and row.organizer_id != request.user.pk:
@@ -61,7 +73,7 @@ def serialize(row, user):
     attendees = list(row.attendees.all())
     allowed = {a.user_id for a in attendees}
     return {
-        'id': str(row.pk), 'title': row.title, 'agenda': row.agenda,
+        'id': str(row.pk), 'title': row.title, 'agenda': row.agenda, 'is_chat_call':row.is_chat_call,
         'starts_at': row.starts_at.isoformat(), 'ends_at': row.ends_at.isoformat(),
         'time_zone': row.time_zone, 'meeting_url': settings.FRONTEND_ORIGIN+'/?meeting='+str(row.pk), 'notes': row.notes, 'call_ended': bool(row.call_ended_at),
         'cancelled': row.cancelled, 'revision': row.revision, 'organizer': person(row.organizer, row.organization_id),
@@ -190,7 +202,7 @@ def revision_error(row, data):
 
 class MeetingsView(APIView):
     def get(self, request):
-        rows = visible(request)
+        rows = scheduled_rows(request)
         channel_id = request.query_params.get('channel_id')
         if channel_id:
             channel_id = serializers.UUIDField().run_validation(channel_id)
@@ -289,7 +301,7 @@ def reminder_due(row, attendee, now):
 class MeetingNotificationsView(APIView):
     def get(self, request):
         now, result = timezone.now(), []
-        rows = visible(request).filter(Q(attendees__user=request.user, attendees__notice_read=False) | Q(starts_at__gte=now, starts_at__lte=now+timedelta(minutes=15))).order_by('-updated_at')
+        rows = scheduled_rows(request).filter(Q(attendees__user=request.user, attendees__notice_read=False) | Q(starts_at__gte=now, starts_at__lte=now+timedelta(minutes=15))).order_by('-updated_at')
         for row in rows[:500]:
             attendee = next(a for a in row.attendees.all() if a.user_id == request.user.pk)
             due = reminder_due(row, attendee, now)
