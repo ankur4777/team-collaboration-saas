@@ -33,7 +33,8 @@
   .app-layout .top-bar .brand { font-size: 14px; gap: 7px; }
   .app-layout .top-bar .brand-mark { width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0; }
   .app-layout .top-bar .mobile-menu { display: inline-flex; flex: 0 0 36px; width: 36px; height: 40px; padding: 7px; }
-  .app-layout .top-bar .company-admin-signout { width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 8px; gap: 0; font-size: 0; }
+  .app-layout .top-bar .company-admin-signout { display: inline-grid; place-items: center; flex: 0 0 40px; width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 10px; gap: 0; overflow: hidden; }
+  .app-layout .top-bar .company-admin-signout-label { display: none; }
   .app-layout .top-bar .company-admin-signout svg { width: 17px; height: 17px; }
   .app-layout .sidebar,
   .app-layout.company-admin-layout .sidebar {
@@ -58,6 +59,52 @@
   .app-layout .sidebar .nav-item { min-height: 44px; }
   .app-layout .mobile-shade { position: fixed; inset: 0; z-index: 60; background: rgb(15 23 42 / 55%); }
   .app-layout .company-admin-breadcrumb { padding: 10px 12px 0; gap: 7px; font-size: 10px; line-height: 1.4; }
+  .app-layout .top-bar-right > .profile-menu { flex: 0 0 36px; width: 36px; }
+  .app-layout .top-bar-right > .profile-menu .profile-trigger { width: 36px; height: 36px; border-radius: 50%; }
+  .app-layout .top-bar-right { display: flex; align-items: center; gap: 8px; }
+  .app-layout .workspace-billing-page {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    padding: 16px 12px max(20px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+  }
+  .app-layout .workspace-billing-page > * { min-width: 0; max-width: 100%; flex-shrink: 0; }
+  .app-layout .workspace-billing-page > .settings-title { display: block; margin: 0 0 2px; }
+  .app-layout .workspace-billing-page .settings-title .eyebrow { font-size: 10px; letter-spacing: .08em; }
+  .app-layout .workspace-billing-page .settings-title h1 { font-size: 23px; line-height: 1.25; margin: 6px 0 7px; }
+  .app-layout .workspace-billing-page .settings-title p { font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+  .app-layout .workspace-billing-page > .subscription-summary,
+  .app-layout .workspace-billing-page > .company-invoice-history { margin: 0; padding: 16px; border-radius: 13px; }
+  .app-layout .workspace-billing-page .subscription-heading { gap: 9px; align-items: flex-start; }
+  .app-layout .workspace-billing-page .subscription-heading > div { min-width: 0; }
+  .app-layout .workspace-billing-page .subscription-heading strong { font-size: 14px; }
+  .app-layout .workspace-billing-page .subscription-heading small { font-size: 11px; line-height: 1.5; }
+  .app-layout .workspace-billing-page .subscription-countdown { padding-block: 10px; margin-top: 9px; font-size: 12px; border-bottom: 1px solid var(--tw-border); }
+  .app-layout .workspace-billing-page .subscription-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  .app-layout .workspace-billing-page .subscription-details > div { min-width: 0; padding: 10px; border-radius: 8px; background: #f5f7fa; }
+  .app-layout .workspace-billing-page .subscription-details dt { font-size: 10px; color: var(--tw-muted); }
+  .app-layout .workspace-billing-page .subscription-details dd { margin-top: 4px; font-size: 12px; line-height: 1.5; color: var(--tw-navy); overflow-wrap: anywhere; }
+  .app-layout .workspace-billing-page .company-invoice-history > .settings-card-head { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 8px 10px; padding-bottom: 12px; }
+  .app-layout .workspace-billing-page .company-invoice-history > .settings-card-head > div { min-width: 0; }
+  .app-layout .workspace-billing-page .company-invoice-history > .settings-card-head h2 { margin: 0; font-size: 16px; line-height: 1.4; }
+  .app-layout .workspace-billing-page .company-invoice-history > .settings-card-head p { margin: 5px 0 0; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+  .app-layout .workspace-billing-page .company-invoice-history > .settings-card-head > button { grid-column: 1 / -1; justify-self: start; min-height: 36px; margin: 4px 0 0; padding: 8px 12px; font-size: 12px; }
+  .app-layout .workspace-billing-page .company-invoice-filters { gap: 8px; margin: 14px 0; }
+  .app-layout .workspace-billing-page .company-invoice-filters select { flex: 1; min-width: 0; min-height: 40px; }
+  .app-layout .workspace-billing-page .company-invoice-empty { margin: 0; padding: 12px 0 4px; font-size: 12px; line-height: 1.7; }
+  .app-layout .workspace-billing-page .company-invoice-row { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+  .app-layout .workspace-billing-page .company-invoice-main { grid-column: 1 / -1; }
+  .app-layout .workspace-billing-page .company-invoice-main small { overflow-wrap: anywhere; }
+  .app-layout .workspace-billing-page .company-invoice-amount { align-items: flex-start; white-space: normal; overflow-wrap: anywhere; }
+  .app-layout .workspace-billing-page .company-invoice-row > .outline-button { grid-column: 2; grid-row: 2; min-height: 38px; font-size: 11px; padding: 8px; }
+  .app-layout .workspace-billing-page .company-invoice-pagination { flex-direction: column; align-items: flex-start; gap: 10px; }
   .app-layout .top-bar .notification-popover {
     position: fixed;
     top: calc(var(--mobile-header-height) + 6px);
