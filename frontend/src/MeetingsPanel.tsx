@@ -322,54 +322,6 @@ function MeetingEditor({
                 placeholder="What will you discuss?"
               />
             </label>
-            <div className="meeting-form-grid">
-              <label>
-                Team (optional)
-                <select
-                  value={teamId}
-                  onChange={(e) => {
-                    setTeamId(e.target.value);
-                    setChannelId('');
-                    setInviteChannel(false);
-                  }}
-                >
-                  <option value="">Workspace meeting</option>
-                  {teams.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Channel
-                <select
-                  disabled={!teamId || teamLoading}
-                  value={channelId}
-                  onChange={(e) => {
-                    setChannelId(e.target.value);
-                    setInviteChannel(false);
-                  }}
-                >
-                  <option value="">No channel</option>
-                  {channels.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            {channelId && (
-              <label className="meeting-check">
-                <input
-                  type="checkbox"
-                  checked={inviteChannel}
-                  onChange={(e) => setInviteChannel(e.target.checked)}
-                />
-                Invite all current employees of this channel’s team
-              </label>
-            )}
             <label>
               Department
               <select
