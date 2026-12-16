@@ -27,7 +27,7 @@ export default function CompanyInvoiceHistory(){
     return()=>{active=false;window.clearInterval(timer);window.removeEventListener('focus',refreshVisible);document.removeEventListener('visibilitychange',refreshVisible);};
   },[page,status,version]);
   return <section className="settings-card company-invoice-history" aria-labelledby="company-invoices-heading">
-    <div className="settings-card-head"><FileText size={19}/><div><h2 id="company-invoices-heading">Invoice history</h2><p>View and download invoices issued by Super Admin for this workspace. History refreshes automatically while this page is open.</p></div>
+    <div className="settings-card-head"><FileText size={19}/><div><h2 id="company-invoices-heading">Invoice history</h2><p>View invoices and download payment receipts.</p></div>
       <button type="button" className="outline-button" disabled={loading} onClick={()=>setVersion(v=>v+1)}><RefreshCw size={15}/> Refresh</button>
     </div>
     {data?.totals.map(total=><div className="company-invoice-total" key={total.currency}><strong>{total.currency}</strong><span>Paid {total.paid} <i>·</i> Outstanding {total.unpaid}</span></div>)}

@@ -1,0 +1,76 @@
+# TeamWorkspace Android client
+
+Native Android WebView client for **https://chat.shabddtechnology.in/**.
+Application ID: `com.shabdd.teamworkspace`. Minimum Android: 8.0 (API 26).
+
+The APK opens the live application, so the Django/ASGI backend, database, mail
+and meeting services continue running on the VPS. Sign in using an existing
+company admin or employee account. Super Admin is available at the same web
+route used on the site; this app never creates privileged sessions.
+
+## Included
+
+- Same live website, roles, workspace permissions and responsive UI.
+- Persisted first-party login cookies; no embedded username/password.
+- Native Back navigation, Reload and Open in Browser controls.
+- File selection with Android's document picker.
+- Camera/microphone access requested at runtime for the trusted site only.
+- Full-screen HTML video, HTTPS downloads and document saving for web-generated
+  blob downloads up to 20 MB. Larger downloads can use Browser.
+- Connection-error screen with Retry and Android system-bar/keyboard insets.
+
+## Build a testing APK
+
+Install Android Studio or SDK command-line tools, JDK 17+, Android platform 35
+and build tools 35.0.0. Set `ANDROID_HOME` or create an untracked local.properties:
+
+```properties
+sdk.dir=/absolute/path/to/Android/sdk
+```
+
+On Windows, open the `android` folder in Android Studio, wait for Gradle Sync,
+and install SDK components if prompted. Choose the bundled JDK in
+Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle JDK.
+
+From Android Studio's PowerShell terminal in the android folder:
+
+```powershell
+.\gradlew.bat assembleDebug
+```
+
+On macOS/Linux:
+
+```sh
+./gradlew assembleDebug
+```
+
+Output: `app/build/outputs/apk/debug/app-debug.apk`.
+The Gradle wrapper and distribution checksum are included in the repository.
+
+The debug APK is installable for testing. For public distribution, configure
+an owned release keystore and build a signed release. Keep the signing key
+secure and reuse it for future versions; never commit it or its passwords.
+Use Android Studio's **Generate Signed App Bundle / APK** for a store release,
+and review the current target SDK and store requirements before submission.
+
+## Validation and limitations
+
+Initial validation: manifest/resource XML and wrapper generation passed. APK
+compilation was blocked on the authoring machine because the JDK compiler was
+unavailable. No installable APK has been produced or device-tested yet.
+
+A successful assembleDebug verifies compilation and packaging, not mobile
+hardware behavior. Before distribution, test login/logout, roles, workspace
+switching, chats/WebSockets, attachments, task assignment, meetings/audio/video,
+permission denial, back navigation, rotation, keyboard resizing, offline retry,
+and company subscription restrictions on real Android devices.
+
+This version requires internet access. Camera capture from a file chooser,
+background call handling, native push while the app is closed, and Android
+screen sharing are not implemented. Browser is available for web features the
+installed Android System WebView does not support. Meeting behavior also
+depends on server configuration and the installed WebView version. Browser
+sessions are separate from app sessions, so browser fallback may require login.
+
+Normal website updates appear after VPS deployment, without rebuilding this APK.
+Change HOME and the trusted host in MainActivity.java if moving the service.
