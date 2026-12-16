@@ -55,7 +55,7 @@ class ChatDirectoryView(APIView):
                           'members': [rows[member.user_id] for member in members if member.user_id in ids]})
         return Response({'departments': list(Department.objects.filter(organization_id=actor.organization_id).values('id', 'name', 'head_name')),
                          'teams': teams, 'members': list(rows.values()),
-                         'can_manage': is_manager(actor), 'can_create_groups': is_senior(actor), 'can_assign_tasks': is_senior(actor)})
+                         'can_manage': is_manager(actor), 'can_create_groups': is_senior(actor), 'can_assign_tasks': is_senior(actor)}, headers={'Cache-Control': 'private, no-store'})
 
 
 def department_head_name(value):
