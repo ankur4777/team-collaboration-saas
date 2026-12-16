@@ -3,8 +3,18 @@ import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {useCallRingtone} from './useCallRingtone';
 
 const sources:{start:ReturnType<typeof vi.fn>;stop:ReturnType<typeof vi.fn>;loop:boolean}[]=[];
+const mediaPlayers:TestMedia[]=[];
+class TestMedia{
+  preload='';loop=false;currentTime=0;
+  play=vi.fn(async()=>{});
+  pause=vi.fn();
+  removeAttribute=vi.fn();
+  load=vi.fn();
+  constructor(){mediaPlayers.push(this);}
+}
 class TestAudioContext{
   sampleRate=8000;
+  currentTime=0;
   state='suspended';
   destination={};
   onstatechange:(()=>void)|null=null;
@@ -16,7 +26,7 @@ class TestAudioContext{
     sources.push(source);return source;
   }
 }
-beforeEach(()=>{sources.length=0;vi.stubGlobal('AudioContext',TestAudioContext);});
+beforeEach(()=>{sources.length=0;mediaPlayers.length=0;vi.stubGlobal('Audio',TestMedia);vi.stubGlobal('AudioContext',TestAudioContext);});
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 describe('call ringtone',()=>{
   it('rings after a gesture and stops when the call ends',async()=>{
@@ -27,6 +37,16 @@ describe('call ringtone',()=>{
     expect(sources[0].loop).toBe(true);
     rerender({id:undefined});
     expect(sources[0].stop).toHaveBeenCalledOnce();
+  });
+  it('uses the media player when Web Audio cannot resume',async()=>{
+    class SuspendedContext extends TestAudioContext{async resume(){throw Error('blocked');}}
+    vi.stubGlobal('AudioContext',SuspendedContext);
+    const {rerender}=renderHook(({id})=>useCallRingtone(id,'user',true),{initialProps:{id:'call-1' as string|undefined}});
+    await act(async()=>{fireEvent.pointerDown(window);});
+    await waitFor(()=>expect(mediaPlayers[0]?.play).toHaveBeenCalledTimes(2));
+    expect(mediaPlayers[0].loop).toBe(true);
+    rerender({id:undefined});
+    expect(mediaPlayers[0].pause).toHaveBeenCalled();
   });
   it('does not ring when disabled',async()=>{
     renderHook(()=>useCallRingtone('call-1','user',false));

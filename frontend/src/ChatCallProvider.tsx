@@ -3,9 +3,10 @@ import {Video,PhoneOff,Volume2,X} from 'lucide-react';
 import {chatCallsApi,type ChatVideoCall,type MeetingRecord} from './api';
 import CallRoom from './CallRoom';
 import {useCallRingtone} from './useCallRingtone';
+import {useLocalCallAlerts} from './useLocalCallAlerts';
 import './ChatCalls.css';
 
-type Controls={start:(id:string)=>Promise<void>;busy:boolean;version:number};
+type Controls={start:(id:string)=>Promise<void>;busy:boolean;version:number;testSound:()=>Promise<void>};
 const Context=createContext<Controls|null>(null);
 export function useChatCalls(){return useContext(Context);}
 const ringExpired=(call:ChatVideoCall)=>Date.now()-Date.parse(call.started_at)>=45000;
@@ -19,7 +20,8 @@ export default function ChatCallProvider({enabled,userId,refreshVersion=0,childr
   const activeId=active?.id;
   const outgoingRinging=active?.state==='ringing';
   const ringingId=outgoingRinging?'outgoing:'+active.id:!activeId?incoming?.id:undefined;
-  const {soundReady,unlockSound}=useCallRingtone(ringingId,userId,enabled,outgoingRinging);
+  const {soundReady,unlockSound,testSound}=useCallRingtone(ringingId,userId,enabled,outgoingRinging);
+  useLocalCallAlerts(!activeId?incoming?.id:undefined,userId,enabled);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   useEffect(()=>{
     if(!enabled||activeId)return;
@@ -82,7 +84,7 @@ export default function ChatCallProvider({enabled,userId,refreshVersion=0,childr
     try{await chatCallsApi.respond(id,'end');}catch(e){if(alive.current)setError(errorText(e));}
     finally{lock.current=false;if(alive.current){setBusy(false);setVersion(v=>v+1);}}
   }
-  return <Context.Provider value={{start,busy:busy||!!active||!!incoming||!enabled,version}}>
+  return <Context.Provider value={{start,busy:busy||!!active||!!incoming||!enabled,version,testSound}}>
     {children}
     {enabled&&incoming&&!active&&<section className="chat-call-popup" role="dialog" aria-label="Incoming video call">
       <span className="chat-call-popup-icon"><Video size={25}/></span>
