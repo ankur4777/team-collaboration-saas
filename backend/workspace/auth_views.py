@@ -47,6 +47,7 @@ def set_active_org(request, user):
 def auth_payload(request):
     from pathlib import Path
     from .license_access import access_summary
+    from .department_hod import hod_info
     memberships = list(OrganizationMember.objects.filter(user=request.user,organization__deleted_at__isnull=True).select_related('organization', 'organization__license').order_by('joined_at'))
     active_id = request.session.get('active_organization_id')
     if active_id and not any(str(m.organization_id) == str(active_id) for m in memberships):
@@ -57,7 +58,7 @@ def auth_payload(request):
                  'avatar_url': f'/api/auth/profile/avatar/?v={Path(request.user.avatar.name).stem}' if request.user.avatar else None,
                  'is_platform_admin': bool(request.user.is_active and request.user.is_staff and request.user.is_superuser)},
         'organizations': [{'id': str(m.organization_id), 'name': m.organization.name,
-                           'slug': m.organization.slug, 'role': m.role,
+                           'slug': m.organization.slug, 'role': m.role, 'hod': hod_info(m),
                            'subscription': {**access_summary(getattr(m.organization, 'license', None)),
                                             **seat_usage(m.organization_id, getattr(m.organization, 'license', None))}} for m in memberships],
         'active_organization_id': request.session.get('active_organization_id'),
