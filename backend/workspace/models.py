@@ -772,3 +772,12 @@ class PendingPasswordChange(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=['user', 'expires_at'], name='idx_pending_pwd_user_exp')]
+
+
+class CallPushSubscription(models.Model):
+    id = models.UUIDField(primary_key=True, default=make_id, editable=False)
+    endpoint_hash = models.CharField(max_length=64, unique=True)
+    subscription = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE)
+    session = models.ForeignKey(AccountSession, on_delete=models.CASCADE)

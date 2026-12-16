@@ -154,3 +154,8 @@ CALL_TRANSLATE_API_KEY = os.getenv('CALL_TRANSLATE_API_KEY', '')
 
 # Commercial billing document issuer; configure the real legal business name before use.
 BILLING_ISSUER_NAME = os.getenv('BILLING_ISSUER_NAME', 'TeamWorkspace')[:140]
+
+# Optional Web Push credentials for background incoming-call alerts.
+CALL_PUSH_PUBLIC_KEY = os.getenv('CALL_PUSH_PUBLIC_KEY', '')
+CALL_PUSH_PRIVATE_KEY = os.getenv('CALL_PUSH_PRIVATE_KEY', '')
+CALL_PUSH_SUBJECT = os.getenv('CALL_PUSH_SUBJECT', '')
