@@ -8,9 +8,9 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import MeetingsPanel from './MeetingsPanel';
-import { meetingsApi, type MeetingRecord } from './api';
+import { api, meetingsApi, type MeetingRecord } from './api';
 vi.mock('./api', () => ({
-  api: { channels: vi.fn(), teamMembers: vi.fn() },
+  api: { channels: vi.fn(), teamMembers: vi.fn(), chatDirectory: vi.fn() },
   callsApi: { config: vi.fn(), end: vi.fn() },
   meetingsApi: {
     list: vi.fn(),
@@ -65,6 +65,7 @@ const members = [
   },
 ];
 beforeEach(() => {
+  vi.mocked(api.chatDirectory).mockResolvedValue({departments:[],teams:[],members:[],can_manage:true,can_create_groups:true,can_assign_tasks:true});
   vi.mocked(meetingsApi.list).mockResolvedValue({
     results: [meeting],
     limit: 500,
@@ -146,7 +147,7 @@ describe('Meetings dashboard', () => {
     expect(await screen.findByText('Discuss the release')).toBeTruthy();
     expect(
       screen
-        .getByRole('link', { name: 'Add to calendar' })
+        .getByRole('link', { name: 'Download calendar file' })
         .getAttribute('href'),
     ).toBe('/api/meetings/meeting-1/calendar.ics');
   });
@@ -275,3 +276,14 @@ describe('Ended meeting deletion', () => {
   });
 });
 
+
+describe('Calendar meeting history',()=>{
+  it('includes cancelled scheduled meetings and excludes chat calls',async()=>{
+    const cancelled={...meeting,id:'cancelled-meeting',title:'Cancelled review',cancelled:true};
+    vi.mocked(meetingsApi.list).mockResolvedValue({results:[meeting,cancelled,{...meeting,id:'chat-call',title:'Video call · Private conversation',is_chat_call:true}],limit:500});
+    mount('member',true);
+    expect((await screen.findAllByRole('button',{name:/Cancelled: Cancelled review/})).length).toBeGreaterThan(0);
+    expect(screen.getByText('2 meetings in this view')).toBeTruthy();
+    expect(screen.queryByRole('button',{name:/Private conversation/})).toBeNull();
+  });
+});

@@ -682,7 +682,7 @@ export default function MeetingsPanel({
     .filter((m) => !isChatCall(m))
     .filter((m) =>
       calendar
-        ? !m.cancelled
+        ? true
         : tab === 'Cancelled'
           ? m.cancelled
           : !m.cancelled &&
@@ -921,7 +921,7 @@ export default function MeetingsPanel({
                 Organized by {selected.organizer.full_name}{selected.organizer.job_title&&` · ${selected.organizer.job_title}`}
               </p>
               <div className="meeting-detail-actions">
-                {!calendar && !selected.cancelled && onOpenCalendar && <button type="button" className="outline-button" onClick={() => onOpenCalendar(selected)}><CalendarDays size={15}/> View in calendar</button>}
+                {!calendar && onOpenCalendar && <button type="button" className="outline-button" onClick={() => onOpenCalendar(selected)}><CalendarDays size={15}/> View in calendar</button>}
                 {callsEnabled && active && !selected.call_ended && (
                   <button
                     className="primary-button"

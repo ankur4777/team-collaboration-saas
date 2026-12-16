@@ -197,3 +197,75 @@ describe('Meetings to Calendar synchronization', () => {
     }
   });
 });
+
+describe('Cancelled meetings in Calendar', () => {
+  it.each(['Month', 'Week', 'Work week', 'Day'] as CalendarMode[])('shows cancelled meetings with their status in %s view', async mode => {
+    const p = props(mode);
+    const cancelled = {...record('cancelled', new Date(2026,10,20,12), new Date(2026,10,20,13)), cancelled:true};
+    const user = userEvent.setup();
+    render(<WorkspaceCalendar {...p} events={[meeting,cancelled]}/>);
+    const calendar = document.querySelector('.wc-main') as HTMLElement;
+    const event = within(calendar).getByRole('button', {name:/Cancelled: Planning cancelled/});
+    expect(event.classList.contains('cancelled')).toBe(true);
+    expect(within(event).getByText('Cancelled')).toBeTruthy();
+    expect(screen.getByText('2 meetings in this view')).toBeTruthy();
+    await user.click(event);
+    expect(p.onOpen).toHaveBeenCalledWith('cancelled');
+  });
+
+  it('filters cancelled meetings separately from ended meetings', async () => {
+    const p = props();
+    const cancelled = {...meeting,id:'cancelled',title:'Cancelled planning',cancelled:true};
+    vi.spyOn(Date,'now').mockReturnValue(new Date(2026,11,1).getTime());
+    const user = userEvent.setup();
+    render(<WorkspaceCalendar {...p} events={[meeting,cancelled]}/>);
+    try {
+      await user.click(screen.getByRole('button',{name:'Filter calendar'}));
+      expect((screen.getByRole('checkbox',{name:'Cancelled meetings'}) as HTMLInputElement).checked).toBe(true);
+      await user.click(screen.getByRole('checkbox',{name:'Ended meetings'}));
+      expect(screen.queryByRole('button',{name:/Planning A/})).toBeNull();
+      expect(screen.getAllByRole('button',{name:/Cancelled: Cancelled planning/}).length).toBeGreaterThan(0);
+      await user.click(screen.getByRole('checkbox',{name:'Cancelled meetings'}));
+      expect(screen.queryByRole('button',{name:/Cancelled: Cancelled planning/})).toBeNull();
+      expect(screen.getByText('0 meetings in this view')).toBeTruthy();
+    } finally { vi.restoreAllMocks(); }
+  });
+
+  it('keeps a meeting visible when created and cancelled in Meetings before switching to Calendar', async () => {
+    const future = new Date();future.setDate(future.getDate()+2);future.setHours(10,0,0,0);
+    const end = new Date(future.getTime()+3600000);
+    const scheduled=record('cancel-flow',future,end);
+    let current:MeetingRecord|null=null;
+    vi.spyOn(meetingsApi,'list').mockImplementation(async(from,to)=>({results:current&&future<new Date(to)&&end>new Date(from)?[current,{...scheduled,id:'private-call',title:'Private chat call',is_chat_call:true}]:[],limit:500}));
+    vi.spyOn(meetingsApi,'create').mockImplementation(async()=>{current=scheduled;return current;});
+    vi.spyOn(meetingsApi,'detail').mockImplementation(async()=>current||scheduled);
+    vi.spyOn(window,'confirm').mockReturnValue(true);
+    const cancel=vi.spyOn(meetingsApi,'cancel').mockImplementation(async()=>{current={...scheduled,cancelled:true,revision:2};return current;});
+    vi.spyOn(meetingsApi,'read').mockResolvedValue({status:'read'});
+    vi.spyOn(api,'chatDirectory').mockResolvedValue({departments:[],teams:[],members:[],can_manage:true,can_create_groups:true,can_assign_tasks:true});
+    const panelProps={workspaceId:'workspace',userId:'owner',members:[],teams:[],callsEnabled:false,onChanged:vi.fn(),onOpenCalendar:vi.fn()};
+    const user=userEvent.setup();
+    const view=render(<MeetingsPanel {...panelProps}/>);
+    try {
+      await user.click(screen.getByRole('button',{name:'Schedule meeting'}));
+      const dialog=within(screen.getByRole('dialog',{name:'Schedule meeting'}));
+      await user.type(dialog.getByLabelText('Meeting title'),scheduled.title);
+      const local=(value:Date)=>new Date(value.getTime()-value.getTimezoneOffset()*60000).toISOString().slice(0,16);
+      fireEvent.change(dialog.getByLabelText('Starts'),{target:{value:local(future)}});
+      fireEvent.change(dialog.getByLabelText('Ends'),{target:{value:local(end)}});
+      await user.click(dialog.getByRole('button',{name:'Create meeting'}));
+      await user.click(await screen.findByRole('button',{name:/Planning cancel-flow/}));
+      await user.click(screen.getByRole('button',{name:'Cancel meeting'}));
+      await waitFor(()=>expect(cancel).toHaveBeenCalledWith(scheduled.id,1));
+      await screen.findByText('Meeting cancelled.');
+      await user.click(screen.getByRole('button',{name:'View in calendar'}));
+      expect(panelProps.onOpenCalendar).toHaveBeenCalledWith(expect.objectContaining({id:scheduled.id,cancelled:true}));
+      view.rerender(<MeetingsPanel {...panelProps} calendar calendarDate={scheduled.starts_at}/>);
+      const calendar=document.querySelector('.wc-main') as HTMLElement;
+      expect(await within(calendar).findByRole('button',{name:/Cancelled: Planning cancel-flow/})).toBeTruthy();
+      expect(screen.getByText('1 meeting in this view')).toBeTruthy();
+      expect(screen.queryByRole('button',{name:/Private chat call/})).toBeNull();
+      expect(screen.queryByRole('button',{name:'Join meeting'})).toBeNull();
+    } finally { cleanup();vi.restoreAllMocks(); }
+  });
+});

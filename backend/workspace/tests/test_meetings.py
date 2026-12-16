@@ -3,7 +3,7 @@ from unittest.mock import patch
 from django.test import TestCase, Client
 from django.utils import timezone
 from rest_framework.test import APIClient
-from workspace.models import Organization, OrganizationMember, User, Team, TeamMember, Channel, Meeting
+from workspace.models import Organization, OrganizationMember, User, Team, TeamMember, Channel, Meeting, CompanyLicense
 
 class MeetingTests(TestCase):
     def setUp(self):
@@ -17,6 +17,8 @@ class MeetingTests(TestCase):
         self.other=User.objects.create_user('owner@b.test','SafePassword123!',full_name='Other')
         self.org_b=Organization.objects.create(name='B',slug='b',created_by=self.other)
         OrganizationMember.objects.create(organization=self.org_b,user=self.other,role='admin')
+        for organization in (self.org,self.org_b):
+            CompanyLicense.objects.create(organization=organization,status='active')
         self.client=APIClient();self.login(self.owner)
         self.payload={'title':'Review','agenda':'Discuss work','starts_at':(timezone.now()+timedelta(hours=2)).isoformat(),
           'ends_at':(timezone.now()+timedelta(hours=3)).isoformat(),'time_zone':'Asia/Kolkata',
@@ -105,6 +107,23 @@ class MeetingTests(TestCase):
         self.login(self.member);done=self.client.patch(path+item['id']+'/',{'done':True},format='json')
         self.assertTrue(done.json()['action_items'][0]['done'])
         self.assertEqual(self.client.post(path,{'title':'Cannot add'},format='json').status_code,403)
+    def test_cancelled_scheduled_meeting_remains_in_calendar_for_invited_users(self):
+        row=self.create(title='Cancelled planning')
+        response=self.client.post(f"/api/meetings/{row['id']}/cancel/",{'revision':row['revision']},format='json')
+        self.assertEqual(response.status_code,200,response.content)
+        query={'from':(timezone.now()-timedelta(days=1)).isoformat(),'to':(timezone.now()+timedelta(days=1)).isoformat()}
+        for user in [self.owner,self.member]:
+            self.login(user)
+            calendar=self.client.get('/api/meetings/',query)
+            self.assertEqual(calendar.status_code,200,calendar.content)
+            records={r['id']:r for r in calendar.json()['results']}
+            self.assertIn(row['id'],records)
+            self.assertTrue(records[row['id']]['cancelled'])
+        self.login(self.stranger)
+        self.assertEqual(self.client.get('/api/meetings/',query).json()['results'],[])
+        self.login(self.other,self.org_b)
+        self.assertEqual(self.client.get('/api/meetings/',query).json()['results'],[])
+
     def test_shared_calendar_range_and_ics(self):
         row=self.create(title='Review, planning; next\\steps\nMore')
         q={'from':(timezone.now()-timedelta(days=1)).isoformat(),'to':(timezone.now()+timedelta(days=1)).isoformat()}

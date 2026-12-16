@@ -900,3 +900,30 @@
 .wc-mini-days .today,.wc-mini-days .chosen,.wc-month-day.today,.wc-month-day.chosen{background:#fff0f2;color:#a90014}
 .wc-month-day.today .wc-day-heading>button:first-child{background:#f00018;color:#fff}
 .wc-event{background:#fde8ec;color:#9b0010;border-color:#f6c4cb}
+
+/* Cancelled appointments remain readable in every calendar view. */
+.workspace-calendar :is(.wc-event, .wc-timed-event, .wc-agenda > button).cancelled {
+  background: #FCE6E9;
+  color: #9e2638;
+  border-left-color: #BD1728;
+  border-left-style: dashed;
+}
+.workspace-calendar :is(.wc-event, .wc-agenda > button).cancelled strong,
+.workspace-calendar .wc-timed-event.cancelled .wc-event-title {
+  color: inherit;
+  text-decoration: line-through;
+}
+.workspace-calendar .wc-event-status {
+  display: inline-block;
+  margin-left: 5px;
+  color: #9e2638;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-decoration: none;
+}
+.workspace-calendar :is(.wc-timed-event, .wc-agenda) .wc-event-status { margin-left: 0; }
+
+.workspace-calendar .wc-timed-heading { display: flex; align-items: baseline; gap: 5px; min-width: 0; width: 100%; }
+.workspace-calendar .wc-timed-heading .wc-event-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: inherit; }
+.workspace-calendar .wc-timed-heading .wc-event-status { flex-shrink: 0; }
