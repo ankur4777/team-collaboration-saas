@@ -1,6 +1,8 @@
+from datetime import timedelta
+from django.utils import timezone
 from django.test import TestCase
 from rest_framework.test import APIClient
-from workspace.models import CompanyLicense, Department, EmployeeTask, Organization, OrganizationMember, User
+from workspace.models import CompanyLicense, Department, EmployeeTask, Meeting, Organization, OrganizationMember, User
 
 
 class DepartmentHodTests(TestCase):
@@ -9,7 +11,7 @@ class DepartmentHodTests(TestCase):
         self.org=Organization.objects.create(name='HOD test',slug='hod-test',created_by=self.admin)
         self.sales=Department.objects.create(organization=self.org,name='Sales',head_name='Legacy name')
         self.engineering=Department.objects.create(organization=self.org,name='Engineering')
-        CompanyLicense.objects.update_or_create(organization=self.org,defaults={'status':'active','enforce_modules':True,'modules':['chats','reports']})
+        CompanyLicense.objects.update_or_create(organization=self.org,defaults={'status':'active','enforce_modules':True,'modules':['chats','reports','meetings','calendar']})
         OrganizationMember.objects.create(organization=self.org,user=self.admin,role='admin')
         self.head=self.employee('head',self.sales)
         self.staff=self.employee('staff',self.sales)
@@ -75,3 +77,38 @@ class DepartmentHodTests(TestCase):
         self.head.save(update_fields=['department'])
         self.assertEqual(self.hod_client.get('/api/hod/overview/').status_code,403)
         self.assertIsNone(self.hod_client.get('/api/auth/me/').json()['organizations'][0]['hod'])
+
+    def test_department_meetings_calendar_and_revocation(self):
+        self.configure(['meetings','calendar'])
+        starts=timezone.now()+timedelta(hours=1)
+        ends=starts+timedelta(hours=1)
+        data={'title':'Sales planning','starts_at':starts.isoformat(),'ends_at':ends.isoformat(),
+              'time_zone':'UTC','attendee_ids':[str(self.other.user_id)]}
+        self.assertEqual(self.hod_client.post('/api/hod/meetings/',data,format='json').status_code,400)
+        data['attendee_ids']=[str(self.staff.user_id)]
+        result=self.hod_client.post('/api/hod/meetings/',data,format='json')
+        self.assertEqual(result.status_code,201,result.content)
+        row=result.json()
+        foreign=Meeting.objects.create(organization=self.org,department=self.engineering,
+            organizer=self.other.user,title='Engineering only',starts_at=starts,ends_at=ends)
+        self.assertEqual([m['id'] for m in self.hod_client.get('/api/hod/calendar/').json()['results']],[row['id']])
+        self.assertEqual(self.hod_client.patch(f'/api/hod/meetings/{foreign.pk}/',{'cancelled':True,'revision':1},format='json').status_code,404)
+        self.assertEqual(self.hod_client.patch(f"/api/meetings/{row['id']}/",{**data,'revision':row['revision']},format='json').status_code,403)
+        staff_client=self.client_for(self.staff.user)
+        self.assertIn(row['id'],[m['id'] for m in staff_client.get('/api/meetings/').json()['results']])
+        self.configure(['calendar'])
+        self.assertEqual(self.hod_client.get('/api/hod/meetings/').status_code,403)
+        self.assertEqual(self.hod_client.patch(f"/api/hod/meetings/{row['id']}/",{'cancelled':True,'revision':row['revision']},format='json').status_code,403)
+        self.assertEqual(self.hod_client.get('/api/hod/calendar/').status_code,200)
+        self.staff.department=self.engineering
+        self.staff.save(update_fields=['department'])
+        self.assertNotIn(row['id'],[m['id'] for m in staff_client.get('/api/meetings/').json()['results']])
+
+    def test_employee_order_is_scoped(self):
+        self.configure(['employees'])
+        url=f'/api/hod/employees/{self.staff.pk}/'
+        self.assertEqual(self.hod_client.patch(url,{'position_rank':0},format='json').status_code,400)
+        self.assertEqual(self.hod_client.patch(url,{'position_rank':2},format='json').status_code,200)
+        self.staff.refresh_from_db()
+        self.assertEqual(self.staff.position_rank,2)
+        self.assertEqual(self.hod_client.patch(url,{'department_id':str(self.engineering.pk)},format='json').status_code,400)
