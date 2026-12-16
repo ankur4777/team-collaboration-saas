@@ -318,6 +318,7 @@ class Department(models.Model):
     id = models.UUIDField(primary_key=True, default=make_id, editable=False)
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='departments')
     name = models.CharField(max_length=120)
+    head_name = models.CharField(max_length=150, blank=True, default='')
 
     class Meta:
         ordering = ['name', 'id']
