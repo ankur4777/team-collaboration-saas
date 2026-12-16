@@ -73,7 +73,6 @@ function MeetingEditor({
   meeting,
   now,
   initialStart,
-  teams,
   members,
   userId,
   onClose,
@@ -104,8 +103,8 @@ function MeetingEditor({
     ),
   );
   const [notes, setNotes] = useState(meeting?.notes || '');
-  const [teamId, setTeamId] = useState(meeting?.channel?.team_id || '');
-  const [channelId, setChannelId] = useState(meeting?.channel?.id || '');
+  const teamId = meeting?.channel?.team_id || '';
+  const channelId = meeting?.channel?.id || '';
   const [, setChannels] = useState<Channel[]>([]);
   const [departments, setDepartments] = useState<Array<{id:string;name:string}>>([]);
   const [departmentId, setDepartmentId] = useState(() => {
