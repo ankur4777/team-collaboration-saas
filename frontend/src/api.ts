@@ -9,7 +9,12 @@ export interface AccountDeviceSession {
 }
 export interface SubscriptionTiming {server_now?:string;expires_at?:string|null;remaining_seconds?:number|null;subscription_timezone?:string}
 export interface SubscriptionAccess extends SubscriptionTiming {status:string;allowed:boolean;plan:string;starts_on:string|null;ends_on:string|null;starts_time?:string|null;ends_time?:string|null;time_zone?:string;billing_cycle?:'monthly'|'yearly';modules?:string[];enforce_modules?:boolean;seat_limit?:number|null;seats_used?:number;seats_remaining?:number|null}
-export interface Org { subscription?:SubscriptionAccess; id: string; name: string; slug: string; role: 'admin' | 'member' }
+export type HodModule='employees'|'tasks'|'reports';
+export interface HodInfo {department_id:string;department_name:string;modules:HodModule[]}
+export interface HodEmployee {id:string;user_id:string;name:string;email:string;job_title:string}
+export interface HodTask {id:string;title:string;description:string;assignee_id:string;assignee_name:string;priority:'low'|'normal'|'high';status:'todo'|'in_progress'|'done';due_date:string|null}
+export interface HodAccess {department_id:string;member_id:string|null;modules:HodModule[];effective_modules:HodModule[];available_modules:HodModule[];employees:HodEmployee[]}
+export interface Org { hod?:HodInfo|null; subscription?:SubscriptionAccess; id: string; name: string; slug: string; role: 'admin' | 'member' }
 export interface Session { user: Person; organizations: Org[]; active_organization_id: string | null }
 export interface Team { id: string; name: string; description: string; created_at: string; archived_at?: string|null }
 export interface Channel { id: string; name: string; description: string; created_at: string; archived_at?: string|null; is_private?:boolean }
@@ -521,3 +526,16 @@ export const callsApi = {
   end:(id:string)=>post<{status:string}>(`meetings/${id}/call/end/`,{}),
 };
 
+
+export const hodApi={
+  access:(id:string)=>request<HodAccess>(`departments/${id}/hod/`,'GET',undefined,'no-store'),
+  configure:(id:string,member_id:string|null,modules:HodModule[])=>request<HodAccess>(`departments/${id}/hod/`,'PATCH',{member_id,modules}),
+  overview:()=>request<HodInfo>('hod/overview/','GET',undefined,'no-store'),
+  employees:()=>request<{results:HodEmployee[]}>('hod/employees/','GET',undefined,'no-store'),
+  updateEmployee:(id:string,job_title:string)=>request<HodEmployee>(`hod/employees/${id}/`,'PATCH',{job_title}),
+  tasks:()=>request<{results:HodTask[];employees:HodEmployee[]}>('hod/tasks/','GET',undefined,'no-store'),
+  createTask:(data:{title:string;description?:string;assignee_id:string;priority?:HodTask['priority'];due_date?:string|null})=>post<HodTask>('hod/tasks/',data),
+  updateTask:(id:string,data:Partial<Pick<HodTask,'title'|'description'|'assignee_id'|'priority'|'status'|'due_date'>>)=>request<HodTask>(`hod/tasks/${id}/`,'PATCH',data),
+  deleteTask:(id:string)=>request<void>(`hod/tasks/${id}/`,'DELETE'),
+  reports:()=>request<{employees:number;tasks:number;completed:number;in_progress:number;to_do:number}>('hod/reports/','GET',undefined,'no-store'),
+};
