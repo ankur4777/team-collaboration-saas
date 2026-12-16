@@ -9,7 +9,8 @@ export interface AccountDeviceSession {
 }
 export interface SubscriptionTiming {server_now?:string;expires_at?:string|null;remaining_seconds?:number|null;subscription_timezone?:string}
 export interface SubscriptionAccess extends SubscriptionTiming {status:string;allowed:boolean;plan:string;starts_on:string|null;ends_on:string|null;starts_time?:string|null;ends_time?:string|null;time_zone?:string;billing_cycle?:'monthly'|'yearly';modules?:string[];enforce_modules?:boolean;seat_limit?:number|null;seats_used?:number;seats_remaining?:number|null}
-export type HodModule='employees'|'tasks'|'reports'|'meetings'|'calendar';
+export type HodModule='employees'|'tasks'|'reports'|'meetings'|'calendar'|'files'|'invitations';
+export interface HodFile {id:string;name:string;size:number;created_at:string;uploaded_by:{full_name:string}}
 export interface HodMeeting {id:string;title:string;agenda:string;starts_at:string;ends_at:string;time_zone:string;cancelled:boolean;revision:number;organizer_id:string;attendee_ids:string[]}
 export type HodMeetingInput=Pick<HodMeeting,'title'|'agenda'|'starts_at'|'ends_at'|'time_zone'|'attendee_ids'>;
 export interface HodInfo {department_id:string;department_name:string;modules:HodModule[]}
@@ -546,4 +547,8 @@ export const hodApi={
   updateMeeting:(id:string,data:HodMeetingInput&{revision:number})=>request<HodMeeting>(`hod/meetings/${id}/`,'PATCH',data),
   cancelMeeting:(id:string,revision:number)=>request<HodMeeting>(`hod/meetings/${id}/`,'PATCH',{revision,cancelled:true}),
   deleteMeeting:(id:string)=>request<void>(`hod/meetings/${id}/`,'DELETE'),
+  files:()=>request<{results:HodFile[]}>('hod/files/','GET',undefined,'no-store'),
+  uploadFile:(file:File)=>{const data=new FormData();data.append('file',file);return request<HodFile>('hod/files/','POST',data);},
+  deleteFile:(id:string)=>request<void>(`hod/files/${id}/`,'DELETE'),
+  invite:(data:{email:string;full_name:string;job_title:string})=>post<{invitation_sent:boolean;detail:string}>('hod/invitations/',data),
 };
