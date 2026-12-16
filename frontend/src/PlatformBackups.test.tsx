@@ -13,6 +13,7 @@ describe('Backup controls',()=>{
  it('disables job actions while the server agent is offline',async()=>{
   vi.mocked(api.backupControl).mockResolvedValue({...state,worker:{online:false}});render(<PlatformBackups/>);
   await screen.findByText(/Backup agent is offline/);
+  expect(screen.queryByRole('columnheader',{name:'Off-site'})).toBeNull();
   expect((screen.getByRole('button',{name:'Create backup'}) as HTMLButtonElement).disabled).toBe(true);
   expect((screen.getByRole('button',{name:'Test recovery'}) as HTMLButtonElement).disabled).toBe(true);
  });
