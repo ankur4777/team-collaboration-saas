@@ -8,6 +8,8 @@ const MODULES:{id:HodModule;label:string}[]=[
   {id:'reports',label:'Department reports'},
   {id:'meetings',label:'Department meetings'},
   {id:'calendar',label:'Department calendar'},
+  {id:'files',label:'Department shared files'},
+  {id:'invitations',label:'Employee invitations'},
 ];
 
 export default function HodAccessDialog({departmentId,departmentName,onClose,onSaved}:{departmentId:string;departmentName:string;onClose:()=>void;onSaved:()=>void}){
