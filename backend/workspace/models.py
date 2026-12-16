@@ -721,6 +721,7 @@ class WorkspaceFile(models.Model):
     """A private file shared with every member of one workspace."""
     id = models.UUIDField(primary_key=True, default=make_id, editable=False)
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='workspace_files')
+    department = models.ForeignKey(Department, null=True, blank=True, on_delete=models.PROTECT, related_name='shared_files')
     uploaded_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name='workspace_files_uploaded')
     file = models.FileField(upload_to=workspace_file_path)
     original_name = models.CharField(max_length=120)
