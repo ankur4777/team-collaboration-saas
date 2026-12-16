@@ -10,7 +10,7 @@ export default function HodMeetingsPanel({calendar,departmentId}:{calendar:boole
   useEffect(()=>{
     let active=true;
     async function refresh(){
-      try{const data=calendar?await hodApi.calendar():await hodApi.meetings();if(active){setRows(data.results);if('employees' in data)setEmployees(data.employees);setError('');}}
+      try{if(calendar){const data=await hodApi.calendar();if(active){setRows(data.results);setEmployees([]);setError('');}}else{const data=await hodApi.meetings();if(active){setRows(data.results);setEmployees(data.employees);setError('');}}}
       catch(e){if(active){setRows([]);setEmployees([]);setError(e instanceof Error?e.message:'Could not load meetings.');}}
       finally{if(active)setLoading(false);}
     }
