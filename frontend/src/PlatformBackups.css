@@ -71,3 +71,10 @@
 .bk-info,.bk-notice{font-size:11px;padding:10px 12px}.bk-activity article{padding:14px 12px;gap:8px}.bk-activity article>.bk-status{max-width:70px;white-space:normal}.bk-activity article strong{font-size:12px}
 .bk-dialog-shade{padding:8px}.bk-dialog{max-height:calc(100dvh - 16px);padding:18px;border-radius:13px}.bk-dialog h2{font-size:20px}.bk-dialog footer{flex-wrap:wrap}.bk-dialog footer button{min-height:40px;font-size:12px}
 }
+
+.bk-bulk-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid #DFE4EB}
+.bk-bulk-actions label,.bk-row-select{display:flex;align-items:center;gap:8px;min-width:0}
+.bk-bulk-actions label,.bk-bulk-actions span{font-size:12px}
+.bk-bulk-actions input,.bk-row-select input{width:16px;height:16px;flex-shrink:0;accent-color:var(--workspace-primary,#BD1728)}
+.bk-bulk-actions .bk-bulk-delete{margin-left:auto;color:#BD1728;display:inline-flex;align-items:center;gap:6px}
+.bk-selected-list{display:grid;gap:6px;max-height:140px;overflow:auto;overflow-wrap:anywhere;font-size:12px}

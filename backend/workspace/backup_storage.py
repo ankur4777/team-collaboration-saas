@@ -182,3 +182,36 @@ def delete_backup(backup_id):
     directory = deletable_backup(backup_id)
     shutil.rmtree(directory)
     return {'backup_id': backup_id, 'message': 'Backup permanently deleted from server storage'}
+
+
+def deletable_backups(backup_ids):
+    """Validate the entire selection before removing any snapshot."""
+    if not isinstance(backup_ids, list) or not 1 <= len(backup_ids) <= 100:
+        raise ValueError('Select between 1 and 100 backups.')
+    if any(not isinstance(item, str) or not ID_PATTERN.fullmatch(item) for item in backup_ids):
+        raise ValueError('Invalid backup ID')
+    if len(set(backup_ids)) != len(backup_ids):
+        raise ValueError('Duplicate backup IDs')
+    directories = [backup_directory(item) for item in backup_ids]
+    manifests = [read_manifest(directory) for directory in directories]
+    if any(row['status'] == 'complete' for row in manifests) and not any(
+        row['status'] == 'complete' and row['id'] not in backup_ids for row in backup_records()
+    ):
+        raise ValueError('Keep at least one completed backup. Deselect a completed backup and try again.')
+    return directories
+
+
+def delete_backups(backup_ids):
+    """Remove only validated local snapshots, reporting any filesystem failure."""
+    directories = deletable_backups(backup_ids)
+    deleted, failed = [], []
+    for directory in directories:
+        try:
+            delete_backup(directory.name)
+            deleted.append(directory.name)
+        except (OSError, ValueError, KeyError, TypeError):
+            failed.append(directory.name)
+    message = f'{len(deleted)} of {len(backup_ids)} backups permanently deleted from server storage.'
+    if failed:
+        message += f' {len(failed)} could not be deleted; inspect the backup agent logs.'
+    return {'deleted_ids': deleted, 'failed_ids': failed, 'message': message}

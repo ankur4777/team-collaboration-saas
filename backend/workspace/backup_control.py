@@ -12,7 +12,7 @@ from django.conf import settings
 
 DEFAULT_POLICY = {'enabled': False, 'frequency': 'daily', 'time': '02:00',
                   'timezone': 'Asia/Kolkata', 'weekday': 6, 'retention_days': 14, 'keep_count': 3}
-KINDS = ('create', 'verify', 'drill', 'restore', 'upload', 'fetch', 'delete')
+KINDS = ('create', 'verify', 'drill', 'restore', 'upload', 'fetch', 'delete', 'delete_many')
 
 
 def root_path():
@@ -128,10 +128,17 @@ def heartbeat():
     return value
 
 
-def enqueue(kind, backup_id=None, actor='server', require_worker=True):
+def enqueue(kind, backup_id=None, actor='server', require_worker=True, *, backup_ids=None):
     if kind not in KINDS:
         raise ValueError('Invalid backup operation')
-    if kind != 'create' and (not backup_id or len(backup_id) != 32 or any(c not in '0123456789abcdef' for c in backup_id)):
+    if kind == 'delete_many':
+        if backup_id is not None:
+            raise ValueError('Use backup_ids for bulk deletion')
+        from .backup_storage import deletable_backups
+        deletable_backups(backup_ids)
+    elif backup_ids is not None:
+        raise ValueError('Unexpected backup IDs')
+    if kind not in ('create', 'delete_many') and (not backup_id or len(backup_id) != 32 or any(c not in '0123456789abcdef' for c in backup_id)):
         raise ValueError('Invalid backup ID')
     with locked() as root:
         if require_worker and not heartbeat()['online']:
@@ -141,6 +148,8 @@ def enqueue(kind, backup_id=None, actor='server', require_worker=True):
         row = {'id': uuid.uuid4().hex, 'kind': kind, 'backup_id': backup_id, 'actor': str(actor),
                'status': 'queued', 'created_at': now().isoformat(), 'started_at': None,
                'finished_at': None, 'message': '', 'result': None}
+        if kind == 'delete_many':
+            row['backup_ids'] = list(backup_ids)
         write_json(job_path(row['id']), row)
         # Bounded queue history; never delete active operations.
         for old in jobs()[99:]:

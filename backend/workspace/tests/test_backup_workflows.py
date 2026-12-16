@@ -104,6 +104,22 @@ class SnapshotFixture(PrivatePaths):
 
 
 class RecoveryTests(SnapshotFixture, SimpleTestCase):
+    def test_bulk_delete_preserves_live_data_and_last_copy(self):
+        second = storage.create_backup()
+        third = storage.create_backup()
+        ids = [self.backup['id'], second['id']]
+        with self.assertRaisesRegex(ValueError, 'at least one'):
+            storage.deletable_backups(ids + [third['id']])
+        self.assertEqual(len(storage.backup_records()), 3)
+        self.online()
+        job = control.enqueue('delete_many', backup_ids=ids)
+        control.claim()
+        self.assertTrue(execute(job['id'], False)['ok'])
+        self.assertEqual(control.jobs()[0]['result']['deleted_ids'], ids)
+        self.assertEqual([row['id'] for row in storage.backup_records()], [third['id']])
+        self.assertEqual(self.value(), 'original')
+        self.assertEqual((self.media / 'original.txt').read_text(), 'original upload')
+
     def test_delete_worker_removes_only_selected_snapshot(self):
         other = storage.create_backup()
         self.online()
