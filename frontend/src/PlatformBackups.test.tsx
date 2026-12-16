@@ -34,6 +34,27 @@ describe('Backup controls',()=>{
   await waitFor(()=>expect(api.requestBackup).toHaveBeenCalledWith('restore',id,'Password123!','RESTORE '+id));
   expect(document.querySelector('input[type=password]')).toBeNull();
  });
+ it('disables all other actions while backups are selected and restores them after deselection',async()=>{
+  const user=userEvent.setup(),second={...record,id:'b'.repeat(32)};
+  vi.mocked(api.platformBackups).mockResolvedValue({items:[record,second],total:2,page:1,page_size:25});
+  render(<PlatformBackups/>);await screen.findByRole('link',{name:'Download backup '+id});
+  const first=screen.getByRole('checkbox',{name:'Select backup '+id});
+  const all=screen.getByRole('checkbox',{name:'Select all backups on this page'});
+  await user.click(first);
+  expect((screen.getByRole('button',{name:'Delete Selected (1)'}) as HTMLButtonElement).disabled).toBe(false);
+  await user.click(all);
+  expect((screen.getByRole('button',{name:'Delete Selected (2)'}) as HTMLButtonElement).disabled).toBe(false);
+  for(const name of ['Download backup '+id,'Download backup '+second.id,'Verify','Test recovery','Restore','Delete','Create backup','Refresh','Activity','Schedule & retention']){
+   for(const button of screen.getAllByRole('button',{name,exact:true}))expect((button as HTMLButtonElement).disabled).toBe(true);
+  }
+  expect(screen.queryByRole('link',{name:'Download backup '+id})).toBeNull();
+  await user.click(all);
+  expect((screen.getByRole('button',{name:'Delete Selected (0)'}) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByRole('link',{name:'Download backup '+id})).toBeTruthy();
+  for(const name of ['Verify','Test recovery','Restore','Delete','Create backup','Refresh','Activity','Schedule & retention']){
+   for(const button of screen.getAllByRole('button',{name,exact:true}))expect((button as HTMLButtonElement).disabled).toBe(false);
+  }
+ });
  it('selects multiple backups and confirms bulk deletion',async()=>{
   const user=userEvent.setup(),second={...record,id:'b'.repeat(32)};
   vi.mocked(api.platformBackups).mockResolvedValue({items:[record,second],total:2,page:1,page_size:25});
