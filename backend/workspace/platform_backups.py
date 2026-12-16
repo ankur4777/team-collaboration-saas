@@ -97,7 +97,10 @@ class BackupControlView(PlatformView):
 class BackupOperationInput(serializers.Serializer):
     kind = serializers.ChoiceField(choices=('create', 'verify', 'drill', 'restore', 'upload', 'fetch', 'delete', 'delete_many'))
     backup_id = serializers.RegexField(r'^[0-9a-f]{32}$', required=False)
-    backup_ids = serializers.ListField(child=serializers.RegexField(r'^[0-9a-f]{32}, write_only=True, trim_whitespace=False, max_length=1024)
+    backup_ids = serializers.ListField(
+        child=serializers.RegexField(r'^[0-9a-f]{32}$', trim_whitespace=False, max_length=32),
+        required=False, write_only=True, max_length=1024,
+    )
     confirmation = serializers.CharField(required=False, max_length=80)
 
 
