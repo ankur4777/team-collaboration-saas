@@ -106,7 +106,7 @@ function MeetingEditor({
   const [notes, setNotes] = useState(meeting?.notes || '');
   const [teamId, setTeamId] = useState(meeting?.channel?.team_id || '');
   const [channelId, setChannelId] = useState(meeting?.channel?.id || '');
-  const [channels, setChannels] = useState<Channel[]>([]);
+  const [, setChannels] = useState<Channel[]>([]);
   const [departments, setDepartments] = useState<Array<{id:string;name:string}>>([]);
   const [departmentId, setDepartmentId] = useState(() => {
     const selectedIds = new Set(meeting?.attendees.map((a) => a.user.id) || []);
@@ -121,7 +121,7 @@ function MeetingEditor({
   const [attendees, setAttendees] = useState<string[]>(
     meeting?.attendees.map((a) => a.user.id) || [],
   );
-  const [inviteChannel, setInviteChannel] = useState(false);
+  const [inviteChannel] = useState(false);
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
