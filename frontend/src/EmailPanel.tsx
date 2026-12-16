@@ -29,7 +29,7 @@ function Button({label,icon:Icon,onClick,disabled=false}:{label:string;icon:type
   return <button type="button" className="mail-tool" title={label} aria-label={label} disabled={disabled} onClick={onClick}><Icon size={18}/></button>;
 }
 
-export default function EmailPanel({workspaceId,user}:{workspaceId:string|null;user:{email:string;email_verified:boolean}}){
+export default function EmailPanel({workspaceId,user,composeRequest}:{workspaceId:string|null;user:{email:string;email_verified:boolean};composeRequest?:{nonce:number}|null}){
   const [accounts,setAccounts]=useState<MailAccount[]>([]);
   const [accountId,setAccountId]=useState('');
   const [config,setConfig]=useState<MailConfig|null>(null);
@@ -52,6 +52,12 @@ export default function EmailPanel({workspaceId,user}:{workspaceId:string|null;u
   const fileInput=useRef<HTMLInputElement>(null);const dialog=useRef<HTMLDivElement>(null);
   const account=accounts.find(a=>a.id===accountId);
   const currentAccount=useRef(accountId);currentAccount.current=accountId;
+  const handledCompose=useRef<number|null>(null);
+  useEffect(()=>{
+    if(!composeRequest||initializing||!account||handledCompose.current===composeRequest.nonce)return;
+    handledCompose.current=composeRequest.nonce;
+    setEditor(fresh());setComposeError('');setComposeNotice('');
+  },[composeRequest,initializing,account]);
   const folderLabel=FOLDERS.find(f=>f.id===folder)?.label||'Inbox';
   const refresh=()=>{setError('');setVersion(v=>v+1);};
 
@@ -416,4 +422,5 @@ export default function EmailPanel({workspaceId,user}:{workspaceId:string|null;u
 function historyReplace(params:URLSearchParams){
   const query=params.toString();window.history.replaceState({},'',location.pathname+(query?'?'+query:'')+location.hash);
 }
+
 
