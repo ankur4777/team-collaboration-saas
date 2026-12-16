@@ -18,6 +18,7 @@ function EmployeePosition({member,busy,onSave}:{member:DirectoryMember;busy:bool
 export default function ChatDirectory({data,loading,onReload,onStartChat,busy=false,currentUserId,workspaceId}:{data:ChatDirectoryData|null;loading:boolean;onReload:()=>void;onStartChat:(email:string)=>void;busy?:boolean;currentUserId:string;workspaceId?:string|null}) {
   const [department,setDepartment]=useState<string|null>(null),[team,setTeam]=useState<string|null>(null),[editing,setEditing]=useState(false),[createDialog,setCreateDialog]=useState<null|'department'|'team'|'delete-department'|'delete-team'>(null),[createMenuOpen,setCreateMenuOpen]=useState(false),[addEmployeeTeamId,setAddEmployeeTeamId]=useState<string|null>(null),[addEmployeeId,setAddEmployeeId]=useState(''),[addPositionTitle,setAddPositionTitle]=useState(''),[addPositionRank,setAddPositionRank]=useState(100),[addEmployeeRole,setAddEmployeeRole]=useState<'admin'|'senior'|'employee'>('employee');
   const createMenuRef=useRef<HTMLDivElement>(null);
+  const [headName,setHeadName]=useState('');
   const [name,setName]=useState(''),[teamId,setTeamId]=useState(''),[departmentId,setDepartmentId]=useState(''),[departmentDeleteId,setDepartmentDeleteId]=useState(''),[deleteConfirmName,setDeleteConfirmName]=useState(''),[memberId,setMemberId]=useState('');
   const [teamName,setTeamName]=useState(''),[personId,setPersonId]=useState(''),[saving,setSaving]=useState(false),[error,setError]=useState('');
   async function save(action:()=>Promise<unknown>) {setSaving(true);setError('');try{await action();onReload();}catch(e){setError(e instanceof Error?e.message:'Could not save directory');}finally{setSaving(false);}}
@@ -39,7 +40,7 @@ export default function ChatDirectory({data,loading,onReload,onStartChat,busy=fa
       {data?.can_manage&&<div className="org-directory-create-control" ref={createMenuRef}>
         <button className="icon-button" type="button" aria-label="Create department or team" title="Create department or team" aria-expanded={createMenuOpen} onClick={()=>setCreateMenuOpen(value=>!value)}><Plus size={17}/></button>
         {createMenuOpen&&<div className="org-directory-create-menu" role="menu">
-          <button type="button" role="menuitem" onClick={()=>{setName('');setError('');setCreateMenuOpen(false);setCreateDialog('department');}}><Building2 size={15}/>Create department</button>
+          <button type="button" role="menuitem" onClick={()=>{setName('');setHeadName('');setError('');setCreateMenuOpen(false);setCreateDialog('department');}}><Building2 size={15}/>Create department</button>
           <div className="org-directory-create-divider"/>
           <button type="button" role="menuitem" onClick={()=>{setDepartmentDeleteId('');setDeleteConfirmName('');setError('');setCreateMenuOpen(false);setCreateDialog('delete-department');}}><Trash2 size={15}/>Delete department</button>
           <div className="org-directory-create-divider"/>
@@ -100,9 +101,10 @@ export default function ChatDirectory({data,loading,onReload,onStartChat,busy=fa
     </WorkspaceDialog>}
     {createDialog==='department'&&data&&<WorkspaceDialog title="Create department" busy={saving} onClose={()=>setCreateDialog(null)}>
       {error&&<p className="org-work-error" role="alert">{error}</p>}
-      <form className="org-work-form" onSubmit={(e:FormEvent)=>{e.preventDefault();void save(async()=>{await api.createDepartment(name);setName('');setCreateDialog(null);});}}>
+      <form className="org-work-form" onSubmit={(e:FormEvent)=>{e.preventDefault();void save(async()=>{await api.createDepartment(name,[],headName.trim());setName('');setHeadName('');setCreateDialog(null);});}}>
         <label>Department name<input autoFocus aria-label="Department name" placeholder="e.g. Engineering" required maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label>
-        <div className="org-work-actions"><button type="button" className="outline-button" onClick={()=>setCreateDialog(null)}>Cancel</button><button className="primary-button" disabled={saving||!name.trim()}>Create department</button></div>
+        <label>Head of Department (HOD) name<input required maxLength={150} value={headName} onChange={e=>setHeadName(e.target.value)} placeholder="Enter full name"/></label>
+        <div className="org-work-actions"><button type="button" className="outline-button" onClick={()=>setCreateDialog(null)}>Cancel</button><button className="primary-button" disabled={saving||!name.trim()||!headName.trim()}>Create department</button></div>
       </form>
     </WorkspaceDialog>}
     {createDialog==='team'&&data&&<WorkspaceDialog title="Create team" busy={saving} onClose={()=>setCreateDialog(null)}>
