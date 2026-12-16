@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import WorkspaceCalendar, {
   calendarRange,
   positionEvents,
   type CalendarMode,
 } from './WorkspaceCalendar';
-import type { MeetingRecord } from './api';
+import { api, meetingsApi, type MeetingRecord } from './api';
+import MeetingsPanel from './MeetingsPanel';
 const date = new Date(2026, 10, 20);
 const record = (id: string, start: Date, end: Date): MeetingRecord => ({
   id,
@@ -151,3 +152,48 @@ describe('Workspace calendar controls', () => {
   });
 });
 
+
+describe('Meetings to Calendar synchronization', () => {
+  it('opens the date of a meeting created in Meetings and loads it in Calendar', async () => {
+    const future = new Date();
+    future.setMonth(future.getMonth() + 2, 15);
+    future.setHours(10, 0, 0, 0);
+    const end = new Date(future.getTime() + 60 * 60000);
+    const scheduled = record('future', future, end);
+    const chatCall = {...record('chat', future, end), title: 'Private chat call', is_chat_call: true};
+    let created = false;
+    const list = vi.spyOn(meetingsApi, 'list').mockImplementation(async (from, to) => ({
+      results: created && future < new Date(to) && end > new Date(from) ? [scheduled, chatCall] : [],
+      limit: 500,
+    }));
+    const create = vi.spyOn(meetingsApi, 'create').mockImplementation(async () => { created = true; return scheduled; });
+    vi.spyOn(meetingsApi, 'detail').mockResolvedValue(scheduled);
+    vi.spyOn(api, 'chatDirectory').mockResolvedValue({departments: [], teams: [], members: [], can_manage: true, can_create_groups: true, can_assign_tasks: true});
+    const saved = vi.fn(), open = vi.fn(), changed = vi.fn();
+    const panelProps = {workspaceId: 'workspace', userId: 'owner', members: [], teams: [], callsEnabled: false, onChanged: changed};
+    const user = userEvent.setup();
+    const view = render(<MeetingsPanel {...panelProps} onMeetingSaved={saved} onOpenCalendar={open}/>);
+    try {
+      await user.click(screen.getByRole('button', {name:'Schedule meeting'}));
+      const dialog = within(screen.getByRole('dialog', {name:'Schedule meeting'}));
+      await user.type(dialog.getByLabelText('Meeting title'), scheduled.title);
+      const inputValue = (value:Date) => new Date(value.getTime()-value.getTimezoneOffset()*60000).toISOString().slice(0,16);
+      fireEvent.change(dialog.getByLabelText('Starts'), {target:{value:inputValue(future)}});
+      fireEvent.change(dialog.getByLabelText('Ends'), {target:{value:inputValue(end)}});
+      await user.click(dialog.getByRole('button', {name:'Create meeting'}));
+      await waitFor(() => expect(saved).toHaveBeenCalledWith(scheduled));
+      expect(create).toHaveBeenCalledOnce();
+      await user.click(await screen.findByRole('button', {name:'View in calendar'}));
+      expect(open).toHaveBeenCalledWith(scheduled);
+      view.unmount();
+      list.mockClear();
+      render(<MeetingsPanel {...panelProps} calendar calendarDate={scheduled.starts_at}/>);
+      await waitFor(() => expect(list).toHaveBeenCalledWith(calendarRange(future,'Month').from.toISOString(),calendarRange(future,'Month').to.toISOString()));
+      expect((await screen.findAllByRole('button', {name:/Planning future/})).length).toBeGreaterThan(0);
+      expect(screen.queryByRole('button', {name:/Private chat call/})).toBeNull();
+    } finally {
+      cleanup();
+      vi.restoreAllMocks();
+    }
+  });
+});
