@@ -11,13 +11,14 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Department, EmployeeTask, Organization, OrganizationMember
+from .models import Department, EmployeeTask, Meeting, MeetingAttendee, Organization, OrganizationMember
 from .permissions import get_active_membership
 from .license_access import enabled_modules, workspace_license, access_allowed
 from .directory import uuid_value
 from .employee_tasks import TaskInput
+from .meetings import MeetingInput, broadcast
 
-MODULES = {'employees': 'chats', 'tasks': 'chats', 'reports': 'reports'}
+MODULES = {'employees': 'chats', 'tasks': 'chats', 'reports': 'reports', 'meetings': 'meetings', 'calendar': 'calendar'}
 
 
 def head_department(member):
@@ -227,3 +228,104 @@ class HodReportsView(APIView):
         return Response({'employees':employees(department).count(),'tasks':rows.count(),
             'completed':rows.filter(status='done').count(),'in_progress':rows.filter(status='in_progress').count(),
             'to_do':rows.filter(status='todo').count()},headers={'Cache-Control':'private, no-store'})
+
+
+def department_meetings(department):
+    # Explicitly tagged scheduled records only; legacy meetings have no reliable department owner.
+    return Meeting.objects.filter(organization_id=department.organization_id, department=department,
+        is_chat_call=False, channel__isnull=True)
+
+
+def meeting_row(row):
+    return {'id':str(row.pk), 'title':row.title, 'agenda':row.agenda,
+            'starts_at':row.starts_at.isoformat(), 'ends_at':row.ends_at.isoformat(),
+            'time_zone':row.time_zone,'cancelled':row.cancelled,'revision':row.revision,
+            'organizer_id':str(row.organizer_id),
+            'attendee_ids':[str(uid) for uid in row.attendees.values_list('user_id',flat=True)]}
+
+
+def meeting_data(request,department,row=None):
+    if set(request.data)-{'title','agenda','starts_at','ends_at','time_zone','attendee_ids','revision'}:
+        raise ValidationError('Unsupported meeting field.')
+    form=MeetingInput(data=request.data,context={'request':request,'meeting':row})
+    form.is_valid(raise_exception=True)
+    data=form.validated_data
+    ids=set(data.pop('_ids'))
+    if row:
+        ids.add(row.organizer_id)
+    allowed=set(employees(department).filter(Q(suspended_until__isnull=True)|Q(suspended_until__lte=timezone.now())).values_list('user_id',flat=True))
+    if not ids.issubset(allowed):
+        raise ValidationError({'attendee_ids':'Invite active employees from your department only.'})
+    return {k:v for k,v in data.items() if k in {'title','agenda','starts_at','ends_at','time_zone'}},ids
+
+
+def update_attendees(row,ids,actor):
+    row.attendees.exclude(user_id__in=ids).delete()
+    row.action_items.exclude(assignee_id__in=ids).update(assignee=None)
+    for uid in ids:
+        attendee,created=MeetingAttendee.objects.get_or_create(meeting=row,user_id=uid)
+        attendee.invited_at=timezone.now()
+        attendee.notice_kind='invited' if created else 'updated'
+        attendee.notice_read=uid==actor.user_id
+        attendee.response='accepted' if uid==row.organizer_id else 'pending'
+        attendee.save()
+    broadcast(row)
+
+
+class HodMeetingsView(APIView):
+    def get(self,request):
+        actor,department,_=scope(request,'meetings')
+        rows=department_meetings(department).order_by('-starts_at')[:200]
+        return Response({'results':[meeting_row(row) for row in rows],
+            'employees':[employee_row(row) for row in employees(department).select_related('user')]},
+            headers={'Cache-Control':'private, no-store'})
+
+    @transaction.atomic
+    def post(self,request):
+        actor,department,_=scope(request,'meetings',lock=True)
+        data,ids=meeting_data(request,department)
+        row=Meeting.objects.create(organization_id=department.organization_id,department=department,organizer=request.user,**data)
+        update_attendees(row,ids,actor)
+        return Response(meeting_row(row),status=201)
+
+
+class HodCalendarView(APIView):
+    def get(self,request):
+        actor,department,_=scope(request,'calendar')
+        rows=department_meetings(department).order_by('-starts_at')[:200]
+        return Response({'results':[meeting_row(row) for row in rows]},headers={'Cache-Control':'private, no-store'})
+
+
+class HodMeetingDetailView(APIView):
+    @transaction.atomic
+    def patch(self,request,meeting_id):
+        actor,department,_=scope(request,'meetings',lock=True)
+        row=get_object_or_404(department_meetings(department).select_for_update(),pk=meeting_id)
+        if request.data.get('revision')!=row.revision:
+            return Response({'detail':'Meeting changed. Refresh before editing.'},status=409)
+        if row.cancelled or row.call_ended_at or row.ends_at<=timezone.now():
+            raise ValidationError('Ended or cancelled meetings cannot be edited.')
+        if set(request.data)=={'cancelled','revision'} and request.data['cancelled'] is True:
+            row.cancelled=True
+            row.revision+=1
+            row.save(update_fields=['cancelled','revision','updated_at'])
+            row.attendees.exclude(user=request.user).update(notice_kind='cancelled',notice_read=False)
+            broadcast(row)
+        else:
+            data,ids=meeting_data(request,department,row)
+            for key,value in data.items():
+                setattr(row,key,value)
+            row.revision+=1
+            row.save()
+            update_attendees(row,ids,actor)
+        return Response(meeting_row(row))
+
+    @transaction.atomic
+    def delete(self,request,meeting_id):
+        actor,department,_=scope(request,'meetings',lock=True)
+        row=get_object_or_404(department_meetings(department).select_for_update(),pk=meeting_id)
+        if not (row.cancelled or row.call_ended_at or row.ends_at<=timezone.now()):
+            raise ValidationError('Cancel an upcoming meeting before deleting it.')
+        broadcast(row)
+        row.delete()
+        return Response(status=204)
