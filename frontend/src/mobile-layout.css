@@ -42,8 +42,8 @@
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 70;
-    width: min(320px, calc(100vw - 40px));
-    max-width: calc(100vw - 40px);
+    width: min(280px, calc(100vw - 56px));
+    max-width: calc(100vw - 56px);
     height: 100vh;
     height: 100dvh;
     padding: max(8px, env(safe-area-inset-top)) 12px max(8px, env(safe-area-inset-bottom));
