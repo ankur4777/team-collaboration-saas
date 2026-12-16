@@ -10,6 +10,7 @@ from .chat_views import accessible_chat
 from .license_access import require_module
 from .meetings import active_users, serialize, visible
 from .notification_events import publish_notification_refresh
+from .call_push import queue_call_push
 from .models import ChatConversation, ChatParticipant, Meeting, MeetingAttendee
 from .permissions import get_active_membership
 
@@ -76,6 +77,7 @@ class ChatCallsView(APIView):
             response='accepted' if uid==request.user.pk else 'pending',notice_read=True) for uid in ids])
         row = allowed_rows(request).get(pk=row.pk)
         transaction.on_commit(lambda: publish_notification_refresh(chat.organization_id, ids))
+        queue_call_push(chat.organization_id, ids - {request.user.pk}, row.pk)
         return Response(summary(row,request.user),status=201)
 
 
