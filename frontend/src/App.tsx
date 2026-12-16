@@ -33,6 +33,7 @@ import SettingsPanel from './SettingsPanel';
 import AccountRecoveryScreen from './AccountRecoveryScreen';
 import SharedFilesPanel from './SharedFilesPanel';
 import DepartmentDirectoryPanel from './DepartmentDirectoryPanel';
+import HodWorkspace from './HodWorkspace';
 import MembersDashboard from './MembersDashboard';
 import ProfileMenu from './ProfileMenu';
 import TaskAssignmentNotifier from './TaskAssignmentNotifier';
@@ -687,6 +688,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
 export default function App() {
   const [session,setSession] = useState<Session|null|undefined>(undefined);
   const [bootError,setBootError] = useState('');
+  const [employeeMode,setEmployeeMode] = useState(false);
   const inviteMode = location.pathname === '/invite';
   const recoveryMode = location.pathname === '/forgot-password' ? 'forgot'
     : location.pathname === '/reset-password' ? 'reset'
@@ -715,9 +717,12 @@ export default function App() {
   if(inviteMode)return <InviteScreen session={session} onDone={s=>{setSession(s);history.replaceState({},'','/');}} onBack={()=>{location.href='/';}}/>;
   if(platformMode)return <PlatformAdmin session={session} onSession={setSession}/>;
   if(!session)return <>{bootError&&<div className="boot-error"><ErrorBanner message={bootError}/></div>}<AuthScreen onAuth={setSession}/></>;
-  const activeSubscription=session.organizations.find(org=>org.id===session.active_organization_id)?.subscription;
+  const activeOrganization=session.organizations.find(org=>org.id===session.active_organization_id);
+  const activeSubscription=activeOrganization?.subscription;
+  if(activeOrganization?.hod&&!employeeMode)return <HodWorkspace key={session.user.id+':'+activeOrganization.id} session={session} onEmployeeWorkspace={()=>setEmployeeMode(true)} onLogout={()=>{void api.logout().then(()=>{setEmployeeMode(false);setSession(null);}).catch(e=>setBootError(errorText(e)));}}/>;
   return <DraftProvider key={session.user.id+':'+(session.active_organization_id||'none')}>
-  <Workspace key={(session.active_organization_id||'none')+':'+(activeSubscription?.modules?.join(',')|| (activeSubscription?.modules?'none':'all'))} session={session} onSession={setSession} onLogout={()=>setSession(null)}/>
+  <Workspace key={(session.active_organization_id||'none')+':'+(activeSubscription?.modules?.join(',')|| (activeSubscription?.modules?'none':'all'))} session={session} onSession={setSession} onLogout={()=>{setEmployeeMode(false);setSession(null);}}/>
+  {activeOrganization?.hod&&employeeMode&&<button type="button" className="primary-button" style={{position:'fixed',bottom:14,right:14,zIndex:1000}} onClick={()=>setEmployeeMode(false)}>HOD workspace</button>}
   </DraftProvider>;
 }
 
