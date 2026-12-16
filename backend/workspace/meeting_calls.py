@@ -38,7 +38,7 @@ def socket_allowed(scope, meeting_id):
     rows = Meeting.objects.filter(pk=meeting_id, organization_id=org_id, cancelled=False, call_ended_at__isnull=True,
         ends_at__gt=timezone.now(), attendees__user=user, attendees__invited_at__gte=member.joined_at).filter(
             Q(channel__isnull=True) | Q(channel__team__members__user=user, channel__team__members__joined_at__lte=F('attendees__invited_at'))
-        )
+        ).filter(Q(department__isnull=True)|Q(department_id=member.department_id))
     if rows.filter(is_chat_call=True).exists():
         return module_allowed(org_id,'chats') and rows.filter(chat_answered_at__isnull=False, attendees__user=user, attendees__response='accepted', chat_conversation__participants__user=user, chat_conversation__participants__deleted_at__isnull=True, chat_conversation__participants__joined_at__lte=F('starts_at')).exists()
     return rows.exists()
