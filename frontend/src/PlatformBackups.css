@@ -1,7 +1,7 @@
 .pa-backups{min-width:0;color:var(--tw-navy,#172033)}
 .bk-heading-actions,.bk-row-actions,.bk-tabs,.bk-notice,.bk-info,.bk-switch,.bk-agent-state{display:flex;align-items:center;gap:8px}
 .bk-heading-actions{flex-wrap:wrap}
-.bk-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}
+.bk-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:22px 0}
 .bk-summary section{display:flex;align-items:flex-start;gap:12px;min-width:0;padding:20px;background:#fff;border:1px solid #DFE4EB;border-radius:12px}
 .bk-summary section>div{min-width:0}
 .bk-summary-icon{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;color:#BD1728;background:#FFF0F2;border-radius:11px}
