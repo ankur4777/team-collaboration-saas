@@ -170,7 +170,12 @@ async function downloadWorkspaceFile(row:WorkspaceFile): Promise<void> {
 }
 
 export type LicenseStatus='unassigned'|'trial'|'active'|'suspended'|'cancelled';
-export interface BackupRecord {id:string;created_at:string;engine:string;status:'complete'|'failed';size_bytes:number;verified_at:string|null}
+export interface BackupRecord {id:string;created_at:string;engine:string;status:'complete'|'failed';size_bytes:number;verified_at:string|null;format_version?:number;offsite?:{status:string;uploaded_at:string;encrypted:boolean}|null;recovery_test?:{status:string;tested_at:string;tables_checked:number;rows_checked:number;uploads_checked:number}|null}
+export interface BackupPolicy {enabled:boolean;frequency:'daily'|'weekly';time:string;timezone:string;weekday:number;retention_days:number;keep_count:number}
+export type BackupOperation='create'|'verify'|'drill'|'restore'|'upload'|'fetch';
+export interface BackupJob {id:string;kind:BackupOperation;backup_id:string|null;actor:string;status:'queued'|'running'|'complete'|'failed';created_at:string;started_at:string|null;finished_at:string|null;message:string;result:Record<string,unknown>|null}
+export interface BackupControl {policy:BackupPolicy;worker:{online:boolean;heartbeat?:string;blocked?:boolean};next_run:string|null;jobs:BackupJob[];offsite:{configured:boolean;ready:boolean;encryption_ready:boolean;provider:string;destination:string;configuration_error?:boolean}}
+
 export interface BackupDirectory {items:BackupRecord[];total:number;page:number;page_size:number}
 export interface PlatformAuditRow extends PlatformAudit {id:string;company_id:string|null;company:string}
 export interface PlatformAuditPage {items:PlatformAuditRow[];total:number;page:number;page_size:number;actions:string[]}
@@ -317,6 +322,9 @@ export const api = {
   deletePlatformUser:(id:string)=>request<void>(`platform/users/${id}/`,'DELETE'),
   invitePlatformUser:(id:string,email:string,role:'admin'|'member')=>post<{id:string;invitation_sent:boolean}>(`platform/companies/${id}/invite-user/`,{email,role}),
   platformBackups:(page=1)=>request<BackupDirectory>(`platform/backups/?page=${page}`),
+  backupControl:()=>request<BackupControl>('platform/backups/control/'),
+  saveBackupPolicy:(policy:BackupPolicy)=>request<BackupPolicy>('platform/backups/control/','PATCH',policy),
+  requestBackup:(kind:BackupOperation,backup_id?:string,password?:string,confirmation?:string)=>post<BackupJob>('platform/backups/requests/',{kind,...(backup_id?{backup_id}:{}),...(password?{password}:{}),...(confirmation?{confirmation}:{})}),
   platformAudit:(filters:PlatformAuditFilters,page=1)=>request<PlatformAuditPage>(`platform/audit/?${new URLSearchParams({q:filters.q,scope:filters.scope,action:filters.action,days:String(filters.days),page:String(page),...(filters.company?{company:filters.company}:{})})}`),
   exportPlatformAudit:(filters:PlatformAuditFilters)=>request<{items:PlatformAuditRow[];total:number;limit:number}>(`platform/audit/?${new URLSearchParams({q:filters.q,scope:filters.scope,action:filters.action,days:String(filters.days),export:'true',...(filters.company?{company:filters.company}:{})})}`),
   platformSecurity:(days=30,outcome='',page=1)=>request<PlatformSecurityPage>(`platform/security/?${new URLSearchParams({days:String(days),outcome,page:String(page)})}`),

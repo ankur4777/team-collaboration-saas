@@ -1,0 +1,17 @@
+[Unit]
+Description=TeamWorkspace backup and recovery agent
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=simple
+# Replace /srv/teamworkspace with this deployment's absolute repository path.
+WorkingDirectory=/srv/teamworkspace
+ExecStart=/usr/bin/python3 /srv/teamworkspace/tools/backup_agent.py --project-dir /srv/teamworkspace
+Restart=on-failure
+RestartSec=20
+TimeoutStopSec=7800
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

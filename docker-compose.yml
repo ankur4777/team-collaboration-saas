@@ -27,6 +27,7 @@ services:
     volumes:
       - attachment_data:/app/private_uploads
       - backup_data:/app/platform_backups:ro
+      - backup_control:/app/platform_backup_control
     restart: unless-stopped
     env_file: .env
     ports:
@@ -40,11 +41,27 @@ services:
     build: ./backend
     env_file: .env
     volumes:
-      - attachment_data:/app/private_uploads:ro
+      - attachment_data:/app/private_uploads
       - backup_data:/app/platform_backups
+      - backup_control:/app/platform_backup_control
     depends_on:
       mysql: {condition: service_healthy}
+    networks: [default, recovery]
     command: ["python", "manage.py", "platform_backup", "--help"]
+  recovery-mysql:
+    profiles: ["backup"]
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: teamworkspace_recovery
+      MYSQL_USER: recovery
+      MYSQL_PASSWORD: ${BACKUP_DRILL_PASSWORD:-disabled-until-agent-starts}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    networks: [recovery]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 3s
+      timeout: 3s
+      retries: 50
   frontend:
     build: ./frontend
     restart: unless-stopped
@@ -55,3 +72,8 @@ volumes:
   attachment_data:
   mysql_data:
   backup_data:
+  backup_control:
+
+networks:
+  recovery:
+    internal: true

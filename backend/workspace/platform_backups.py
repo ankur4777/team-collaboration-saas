@@ -58,3 +58,98 @@ class BackupDownloadView(PlatformView):
         except Exception:
             archive.close()
             raise
+
+
+class BackupPolicyInput(serializers.Serializer):
+    enabled = serializers.BooleanField()
+    frequency = serializers.ChoiceField(choices=('daily', 'weekly'))
+    time = serializers.RegexField(r'^\d{2}:\d{2}$')
+    timezone = serializers.CharField(max_length=100)
+    weekday = serializers.IntegerField(min_value=0, max_value=6)
+    retention_days = serializers.IntegerField(min_value=1, max_value=365)
+    keep_count = serializers.IntegerField(min_value=2, max_value=100)
+
+
+class BackupControlView(PlatformView):
+    def get(self, request):
+        from . import backup_control as control, backup_offsite as offsite
+        result = control.status()
+        try:
+            result['offsite'] = offsite.state()
+        except ValueError:
+            result['offsite'] = {'configured': False, 'ready': False, 'encryption_ready': False,
+                                 'provider': 'S3-compatible', 'destination': '', 'configuration_error': True}
+        return Response(result)
+
+    def patch(self, request):
+        from . import backup_control as control
+        from .models import PlatformAuditEntry
+        form = BackupPolicyInput(data=request.data)
+        form.is_valid(raise_exception=True)
+        try:
+            saved = control.save_policy(form.validated_data)
+        except ValueError as exc:
+            raise serializers.ValidationError({'detail': str(exc)}) from None
+        PlatformAuditEntry.objects.create(actor=request.user, action='backup.policy.updated', changes=saved)
+        return Response(saved)
+
+
+class BackupOperationInput(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=('create', 'verify', 'drill', 'restore', 'upload', 'fetch'))
+    backup_id = serializers.RegexField(r'^[0-9a-f]{32}$', required=False)
+    password = serializers.CharField(required=False, write_only=True, trim_whitespace=False, max_length=1024)
+    confirmation = serializers.CharField(required=False, max_length=80)
+
+
+class BackupOperationView(PlatformView):
+    def post(self, request):
+        from . import backup_control as control, backup_offsite as offsite
+        from .models import PlatformAuditEntry
+        form = BackupOperationInput(data=request.data)
+        form.is_valid(raise_exception=True)
+        data = form.validated_data
+        kind, backup_id = data['kind'], data.get('backup_id')
+        if kind != 'create' and not backup_id:
+            raise serializers.ValidationError({'backup_id': 'Select a backup'})
+        if kind not in ('create', 'fetch'):
+            try:
+                manifest = read_manifest(backup_directory(backup_id))
+            except (ValueError, OSError, KeyError, TypeError):
+                raise NotFound('Backup not found.') from None
+            if manifest['status'] != 'complete':
+                raise BackupUnavailable('Select a completed backup')
+        if kind in ('upload', 'fetch'):
+            try:
+                offsite_ready = offsite.state()['ready']
+            except ValueError:
+                raise BackupUnavailable('Correct the off-site storage configuration on the server first') from None
+            if not offsite_ready:
+                raise BackupUnavailable('Configure off-site storage and its encryption key on the server first')
+        if kind == 'restore':
+            from datetime import datetime, timedelta, timezone
+            from django.core.cache import cache
+            key = f'backup-restore-auth:{request.user.pk}'
+            attempts = cache.get(key, 0)
+            if attempts >= 5:
+                raise BackupUnavailable('Too many restore password attempts. Try again in one hour.')
+            if not request.user.check_password(data.get('password', '')):
+                cache.set(key, attempts + 1, 3600)
+                raise serializers.ValidationError({'password': 'Your current Super Admin password is incorrect'})
+            if data.get('confirmation') != f'RESTORE {backup_id}':
+                raise serializers.ValidationError({'confirmation': 'Type RESTORE followed by the complete backup ID'})
+            test = manifest.get('recovery_test') or {}
+            stamp = test.get('tested_at')
+            try:
+                recent = stamp and datetime.fromisoformat(stamp) >= datetime.now(timezone.utc) - timedelta(days=7)
+            except (ValueError, TypeError):
+                recent = False
+            if test.get('status') != 'passed' or not recent or not manifest.get('inventory'):
+                raise BackupUnavailable('Run a successful recovery test within the last seven days before restoring')
+            cache.delete(key)
+        try:
+            job = control.enqueue(kind, backup_id, actor=str(request.user.pk))
+        except ValueError as exc:
+            raise BackupUnavailable(str(exc)) from None
+        PlatformAuditEntry.objects.create(actor=request.user, action='backup.' + kind + '.requested',
+                                           changes={'backup_id': backup_id, 'job_id': job['id']})
+        return Response(job, status=202)

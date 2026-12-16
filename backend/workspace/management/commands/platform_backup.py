@@ -1,26 +1,94 @@
+import json
+import logging
 from django.core.management.base import BaseCommand, CommandError
-from workspace.backup_storage import create_backup, verify_backup
+from workspace import backup_control as control, backup_storage as storage
+from workspace import backup_offsite as offsite, backup_recovery as recovery
+
+
+def complete_snapshot():
+    result = storage.create_backup()
+    storage.verify_backup(result['id'])
+    if offsite.configuration()['bucket']:
+        offsite.upload(result['id'])
+    protected = [row['backup_id'] for row in control.jobs() if row['status'] in ('queued', 'running') and row['backup_id']]
+    protected.append(result['id'])
+    if offsite.configuration()['bucket']:
+        offsite.prune(control.policy(), protected)
+    recovery.prune(control.policy(), protected)
+    return {'backup_id': result['id'], 'message': 'Backup created and verified'}
+
+
+def execute(job_id, writers_stopped):
+    row = control.read_json(control.job_path(job_id))
+    if not row or row['status'] != 'running':
+        raise ValueError('Claim this queued operation before executing it')
+    kind, backup_id = row['kind'], row['backup_id']
+    if kind in ('create', 'restore') and not writers_stopped:
+        raise ValueError('Stop all application writers before creating or restoring a backup')
+    try:
+        if kind == 'create':
+            result = complete_snapshot()
+        elif kind == 'verify':
+            storage.verify_backup(backup_id)
+            result = {'backup_id': backup_id, 'message': 'Backup checksums verified'}
+        elif kind == 'upload':
+            result = {'backup_id': backup_id, 'offsite': offsite.upload(backup_id), 'message': 'Encrypted off-site copy verified'}
+        elif kind == 'fetch':
+            offsite.fetch(backup_id)
+            result = {'backup_id': backup_id, 'message': 'Off-site backup downloaded and verified'}
+        elif kind == 'drill':
+            result = {'backup_id': backup_id, **recovery.drill(backup_id), 'message': 'Isolated database and upload recovery test passed'}
+        else:
+            result = {**recovery.restore(backup_id), 'message': 'Backup restored; all existing sessions were signed out'}
+        control.update_job(job_id, status='complete', finished_at=control.now().isoformat(), result=result, message=result['message'])
+        return {'ok': True, 'keep_stopped': False, 'result': result}
+    except Exception as exc:
+        logging.getLogger('workspace.backups').exception('Backup operation failed; job %s', job_id)
+        # Never persist database errors, dump output, credentials or request passwords.
+        message = str(exc)[:500] if isinstance(exc, (ValueError, RuntimeError)) else 'Operation failed. Check the backup agent logs.'
+        keep_stopped = message.startswith('RESTORE AND ROLLBACK FAILED')
+        control.update_job(job_id, status='failed', finished_at=control.now().isoformat(), message=message,
+                           result={'keep_stopped': keep_stopped})
+        return {'ok': False, 'keep_stopped': keep_stopped, 'message': message}
 
 
 class Command(BaseCommand):
-    help = 'Create or verify private platform backups. Creation requires all application writers stopped.'
+    help = 'Create, verify, schedule, test and restore private platform backups.'
 
     def add_arguments(self, parser):
-        parser.add_argument('action',choices=('create','verify'))
-        parser.add_argument('backup_id',nargs='?')
-        parser.add_argument('--writers-stopped',action='store_true',help='Confirm all application writers are stopped')
+        parser.add_argument('action', choices=('create', 'verify', 'claim', 'execute', 'drill', 'restore', 'fetch', 'abandon', 'heartbeat'))
+        parser.add_argument('backup_id', nargs='?')
+        parser.add_argument('--writers-stopped', action='store_true')
+        parser.add_argument('--confirm', default='')
 
-    def handle(self,*args,**options):
+    def handle(self, *args, **options):
+        action, identifier = options['action'], options['backup_id']
         try:
-            if options['action']=='create':
-                if not options['writers_stopped'] or options['backup_id']:
-                    raise CommandError('Stop all application writers and pass --writers-stopped')
-                result=create_backup()
-                self.stdout.write(self.style.SUCCESS('Backup created: '+result['id']))
+            if action == 'heartbeat':
+                result = control.ping()
+            elif action == 'claim':
+                result = control.claim()
+            elif action == 'execute':
+                result = execute(identifier, options['writers_stopped'])
+            elif action == 'create':
+                if not options['writers_stopped'] or identifier:
+                    raise ValueError('Stop all application writers and pass --writers-stopped')
+                result = complete_snapshot()
+            elif action == 'verify':
+                result = {'backup_id': storage.verify_backup(identifier)['id'], 'message': 'Backup checksums verified'}
+            elif action == 'drill':
+                result = recovery.drill(identifier)
+            elif action == 'fetch':
+                result = {'backup_id': offsite.fetch(identifier)['id']}
+            elif action == 'restore':
+                if not options['writers_stopped'] or options['confirm'] != identifier:
+                    raise ValueError('Stop all application writers and confirm the complete backup ID with --confirm')
+                result = recovery.restore(identifier)
             else:
-                if not options['backup_id']:
-                    raise CommandError('Provide a backup ID')
-                result=verify_backup(options['backup_id'])
-                self.stdout.write(self.style.SUCCESS('Checksums verified: '+result['id']))
-        except (ValueError,RuntimeError,OSError,KeyError) as exc:
+                if not identifier or options['confirm'] != identifier:
+                    raise ValueError('Inspect the interrupted operation, then confirm its job ID with --confirm')
+                result = control.update_job(identifier, status='failed', finished_at=control.now().isoformat(),
+                                            message='Operator acknowledged an interrupted operation; inspect server data before continuing')
+            self.stdout.write(json.dumps(result))
+        except (ValueError, RuntimeError, OSError, KeyError, TypeError) as exc:
             raise CommandError(str(exc)) from None

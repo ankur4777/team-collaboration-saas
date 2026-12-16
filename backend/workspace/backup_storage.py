@@ -17,7 +17,7 @@ FILES = {'mysql': ('database.sql','uploads.tar.gz'), 'sqlite': ('database.sqlite
 
 
 def root_path():
-    return Path(settings.BASE_DIR) / 'platform_backups'
+    return Path(os.environ.get('BACKUP_ROOT', Path(settings.BASE_DIR) / 'platform_backups'))
 
 
 def checksum(path):
@@ -33,8 +33,15 @@ def manifest_write(directory, metadata):
     with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=directory, delete=False) as f:
         tmp = Path(f.name)
         json.dump(metadata,f)
+        f.flush()
+        os.fsync(f.fileno())
     try:
         os.replace(tmp,directory/'manifest.json')
+        handle=os.open(directory,os.O_RDONLY|os.O_DIRECTORY)
+        try:
+            os.fsync(handle)
+        finally:
+            os.close(handle)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -102,6 +109,9 @@ def create_backup():
     try:
         db_file, uploads_file=FILES[engine]
         dump_database(engine,directory/db_file,db)
+        from .backup_recovery import inventory
+        meta['inventory']=inventory(db)
+        meta['format_version']=2
         if not (directory/db_file).stat().st_size:
             raise ValueError('Empty database backup')
         archive_uploads(directory/uploads_file)
@@ -149,7 +159,7 @@ def backup_records():
             continue
         try:
             row=read_manifest(directory)
-            rows.append({key:row[key] for key in ('id','created_at','engine','status','size_bytes','verified_at')})
+            rows.append({**{key:row[key] for key in ('id','created_at','engine','status','size_bytes','verified_at')}, 'offsite': row.get('offsite'), 'recovery_test': row.get('recovery_test'), 'format_version': row.get('format_version', 1)})
         except (OSError,ValueError,KeyError,TypeError):
             continue
     return sorted(rows,key=lambda r:r['created_at'],reverse=True)

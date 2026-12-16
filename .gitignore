@@ -24,3 +24,6 @@ backend/private_uploads/
 
 # Private backup artifacts
 platform_backups/
+.backup-agent.lock
+backend/platform_backup_control/
+.backup-agent-error.log
