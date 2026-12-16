@@ -53,9 +53,15 @@ class ChatDirectoryView(APIView):
             teams.append({'id': str(team.pk), 'name': team.name,
                           'department_id': str(team.department_id) if team.department_id else None,
                           'members': [rows[member.user_id] for member in members if member.user_id in ids]})
-        return Response({'departments': list(Department.objects.filter(organization_id=actor.organization_id).values('id', 'name')),
+        return Response({'departments': list(Department.objects.filter(organization_id=actor.organization_id).values('id', 'name', 'head_name')),
                          'teams': teams, 'members': list(rows.values()),
                          'can_manage': is_manager(actor), 'can_create_groups': is_senior(actor), 'can_assign_tasks': is_senior(actor)})
+
+
+def department_head_name(value):
+    if not isinstance(value, str) or len(value.strip()) > 150:
+        raise ValidationError({'head_name': 'Enter a head of department name up to 150 characters.'})
+    return value.strip()
 
 
 class DepartmentsView(APIView):
@@ -66,6 +72,7 @@ class DepartmentsView(APIView):
         name = request.data.get('name')
         if not isinstance(name, str) or not 1 <= len(name.strip()) <= 120:
             raise ValidationError({'name': 'Enter a department name up to 120 characters.'})
+        head_name = department_head_name(request.data.get('head_name', ''))
         member_ids = request.data.get('member_ids', [])
         if not isinstance(member_ids, list):
             raise ValidationError({'member_ids': 'Choose a list of unassigned workspace members.'})
@@ -74,7 +81,7 @@ class DepartmentsView(APIView):
             with transaction.atomic():
                 if Department.objects.filter(organization_id=actor.organization_id, name__iexact=name.strip()).exists():
                     raise ValidationError({'name': 'This department already exists.'})
-                row = Department.objects.create(organization_id=actor.organization_id, name=name.strip())
+                row = Department.objects.create(organization_id=actor.organization_id, name=name.strip(), head_name=head_name)
                 candidates = list(OrganizationMember.objects.select_for_update().filter(
                     organization_id=actor.organization_id,
                     user_id__in=member_ids,
@@ -93,10 +100,22 @@ class DepartmentsView(APIView):
                 OrganizationMember.objects.bulk_update(candidates, ['department'])
         except IntegrityError:
             raise ValidationError({'name': 'This department already exists.'})
-        return Response({'id': str(row.pk), 'name': row.name, 'member_ids': member_ids}, status=201)
+        return Response({'id': str(row.pk), 'name': row.name, 'head_name': row.head_name, 'member_ids': member_ids}, status=201)
 
 
 class DepartmentDetailView(APIView):
+    @transaction.atomic
+    def patch(self, request, department_id):
+        actor = get_active_membership(request)
+        if not is_manager(actor):
+            raise PermissionDenied('Only company admins can change a department head.')
+        department = get_object_or_404(Department.objects.select_for_update(), pk=department_id, organization_id=actor.organization_id)
+        if 'head_name' not in request.data:
+            raise ValidationError({'head_name': 'Provide the head of department name.'})
+        department.head_name = department_head_name(request.data['head_name'])
+        department.save(update_fields=['head_name'])
+        return Response({'id': str(department.pk), 'name': department.name, 'head_name': department.head_name})
+
     @transaction.atomic
     def delete(self, request, department_id):
         actor = get_active_membership(request)
