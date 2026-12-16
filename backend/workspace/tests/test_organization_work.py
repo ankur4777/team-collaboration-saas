@@ -76,6 +76,7 @@ class OrganizationWorkTests(TestCase):
         self.assertTrue(self.client.get('/api/chat-directory/').json()['can_create_groups'])
 
     def test_department_head_name_is_saved_visible_and_admin_editable(self):
+        CompanyLicense.objects.update_or_create(organization=self.org, defaults={'status':'active','enforce_modules':True,'modules':['chats']})
         response=self.mutate('/api/departments/',{'name':'Operations','head_name':'  Alex Morgan  '})
         self.assertEqual(response.status_code,201,response.content)
         department=Department.objects.get(pk=response.json()['id'])
