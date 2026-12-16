@@ -40,8 +40,11 @@ def hod_info(member):
     return {'department_id': str(department.pk), 'department_name': department.name, 'modules': effective_modules(department)}
 
 
-def scope(request, module=None):
+def scope(request, module=None, *, lock=False):
     actor = get_active_membership(request)
+    if lock:
+        Organization.objects.select_for_update().get(pk=actor.organization_id)
+        actor = get_active_membership(request)
     department = head_department(actor)
     if not department or not access_allowed(actor.organization_id):
         raise PermissionDenied('You do not have active HOD access.')
@@ -58,7 +61,7 @@ def employees(department):
 
 def employee_row(row):
     return {'id': str(row.pk), 'user_id': str(row.user_id), 'name': row.user.full_name,
-            'email': row.user.email, 'job_title': row.job_title}
+            'email': row.user.email, 'job_title': row.job_title, 'position_rank': row.position_rank}
 
 
 def task_rows(department):
@@ -138,18 +141,27 @@ class HodEmployeesView(APIView):
 class HodEmployeeDetailView(APIView):
     @transaction.atomic
     def patch(self,request,member_id):
-        actor,department,_=scope(request,'employees')
+        actor,department,_=scope(request,'employees',lock=True)
         # No roles, account passwords, department transfers or company admins.
-        if set(request.data)!={'job_title'}:
-            raise ValidationError('Only the employee designation can be changed here.')
-        value=request.data['job_title']
-        if not isinstance(value,str) or len(value.strip())>100:
-            raise ValidationError({'job_title':'Use a title up to 100 characters.'})
+        if not request.data or set(request.data)-{'job_title','position_rank'}:
+            raise ValidationError('Only designation and position order can be changed here.')
+        changes={}
+        if 'job_title' in request.data:
+            value=request.data['job_title']
+            if not isinstance(value,str) or len(value.strip())>100:
+                raise ValidationError({'job_title':'Use a title up to 100 characters.'})
+            changes['job_title']=value.strip()
+        if 'position_rank' in request.data:
+            rank=request.data['position_rank']
+            if type(rank) is not int or not 1<=rank<=10000:
+                raise ValidationError({'position_rank':'Choose an order from 1 to 10000.'})
+            changes['position_rank']=rank
         row=get_object_or_404(employees(department).select_for_update(),pk=member_id)
         if row.pk==actor.pk:
             raise PermissionDenied('You cannot modify your own designation.')
-        row.job_title=value.strip()
-        row.save(update_fields=['job_title'])
+        for field,value in changes.items():
+            setattr(row,field,value)
+        row.save(update_fields=list(changes))
         return Response(employee_row(row))
 
 
@@ -163,7 +175,7 @@ class HodTasksView(APIView):
 
     @transaction.atomic
     def post(self,request):
-        actor,department,_=scope(request,'tasks')
+        actor,department,_=scope(request,'tasks',lock=True)
         data=task_data(request,department)
         if 'assignee_id' not in data:
             raise ValidationError({'assignee_id':'Choose a department employee.'})
@@ -188,7 +200,7 @@ def task_data(request,department,partial=False):
 class HodTaskDetailView(APIView):
     @transaction.atomic
     def patch(self,request,task_id):
-        actor,department,_=scope(request,'tasks')
+        actor,department,_=scope(request,'tasks',lock=True)
         row=get_object_or_404(task_rows(department).select_for_update(),pk=task_id)
         data=task_data(request,department,partial=True)
         if row.assignment_type!='employee' and set(data)!={'status'}:
@@ -200,7 +212,7 @@ class HodTaskDetailView(APIView):
 
     @transaction.atomic
     def delete(self,request,task_id):
-        actor,department,_=scope(request,'tasks')
+        actor,department,_=scope(request,'tasks',lock=True)
         row=get_object_or_404(task_rows(department).select_for_update(),pk=task_id)
         if row.assignment_type!='employee':
             raise PermissionDenied('Shared assignments must be removed by the company admin.')
