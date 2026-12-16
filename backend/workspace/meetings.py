@@ -30,7 +30,7 @@ def visible(request):
     # A channel-linked meeting also requires current membership of that team.
     return Meeting.objects.filter(organization_id=org, attendees__user=request.user, attendees__invited_at__gte=membership.joined_at).filter(
         Q(channel__isnull=True) | Q(channel__team__members__user=request.user, channel__team__members__joined_at__lte=F('attendees__invited_at'))
-    ).filter(Q(is_chat_call=False) | Q(is_chat_call=True, chat_conversation__participants__user=request.user, chat_conversation__participants__deleted_at__isnull=True, chat_conversation__participants__joined_at__lte=F('starts_at'))).distinct().annotate(organizer_in_call=Exists(MeetingCallPeer.objects.filter(meeting_id=OuterRef('pk'), user_id=OuterRef('organizer_id'), updated_at__gte=timezone.now()-timedelta(seconds=90)))).select_related('organizer', 'channel__team').prefetch_related(
+    ).filter(Q(department__isnull=True)|Q(department_id=membership.department_id)).filter(Q(is_chat_call=False) | Q(is_chat_call=True, chat_conversation__participants__user=request.user, chat_conversation__participants__deleted_at__isnull=True, chat_conversation__participants__joined_at__lte=F('starts_at'))).distinct().annotate(organizer_in_call=Exists(MeetingCallPeer.objects.filter(meeting_id=OuterRef('pk'), user_id=OuterRef('organizer_id'), updated_at__gte=timezone.now()-timedelta(seconds=90)))).select_related('organizer', 'channel__team').prefetch_related(
         Prefetch('attendees', queryset=MeetingAttendee.objects.filter(user_id__in=active_users(org)).select_related('user')),
         'action_items',
     )
@@ -58,6 +58,13 @@ def get_meeting(request, meeting_id, *, lock=False, organizer=False, allow_chat_
         row = permitted().filter(pk=meeting_id).first()
         if row is None:
             raise NotFound('Meeting not found')
+    if organizer and row.department_id and not allow_chat_call:
+        raise PermissionDenied('Use department meeting management for this scheduled meeting.')
+    if organizer and row.department_id and allow_chat_call:
+        from .department_hod import head_department, effective_modules
+        head = head_department(get_active_membership(request))
+        if not head or head.pk != row.department_id or 'meetings' not in effective_modules(head):
+            raise PermissionDenied('Department meeting management is disabled.')
     if organizer and row.organizer_id != request.user.pk:
         raise PermissionDenied('Only the organizer can change this meeting')
     return row
