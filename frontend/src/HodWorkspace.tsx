@@ -1,12 +1,15 @@
 import {useCallback,useEffect,useState,type FormEvent} from 'react';
-import {Building2,Users,ListChecks,ChartNoAxesCombined,LogOut,RefreshCw} from 'lucide-react';
+import {Building2,Users,ListChecks,ChartNoAxesCombined,LogOut,RefreshCw,CalendarDays,Video} from 'lucide-react';
 import {hodApi,type HodInfo,type HodModule,type HodEmployee,type HodTask,type Session} from './api';
 import './HodWorkspace.css';
+import HodMeetingsPanel from './HodMeetingsPanel';
 
 const modules:{id:HodModule;label:string;icon:typeof Users}[]=[
   {id:'employees',label:'Employees',icon:Users},
   {id:'tasks',label:'Tasks',icon:ListChecks},
   {id:'reports',label:'Reports',icon:ChartNoAxesCombined},
+  {id:'meetings',label:'Meetings',icon:Video},
+  {id:'calendar',label:'Calendar',icon:CalendarDays},
 ];
 const message=(e:unknown)=>e instanceof Error?e.message:'Request failed.';
 
@@ -48,14 +51,16 @@ export default function HodWorkspace({session,onLogout,onEmployeeWorkspace}:{ses
       {loading&&<p>Loading department access…</p>}
       {!loading&&info&&!info.modules.length&&<p>No delegated modules are enabled. Contact your Company Admin.</p>}
       {info&&tab&&info.modules.includes(tab)&&<section className="hod-card">
-      {tab==='employees'&&<><h2>Department employees</h2><div className="hod-list">{employees.map(row=><div className="hod-row" key={row.id}><div><strong>{row.name}</strong><small>{row.email}</small></div><EmployeeEditor key={row.id+':'+row.job_title} row={row} disabled={busy||row.user_id===session.user.id} save={value=>void mutate(()=>hodApi.updateEmployee(row.id,value))}/></div>)}</div>{!employees.length&&<p>No employees available.</p>}</>}
+      {tab==='employees'&&<><h2>Department employees</h2><div className="hod-list">{employees.map(row=><div className="hod-row" key={row.id}><div><strong>{row.name}</strong><small>{row.email}</small></div><EmployeeEditor key={row.id+':'+row.job_title+':'+row.position_rank} row={row} disabled={busy||row.user_id===session.user.id} save={(value,rank)=>void mutate(()=>hodApi.updateEmployee(row.id,value,rank))}/></div>)}</div>{!employees.length&&<p>No employees available.</p>}</>}
       {tab==='tasks'&&<><h2>Department tasks</h2><form className="hod-task-form" onSubmit={addTask}><label>Task title<input required maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/></label><label>Assign to<select required value={assignee} onChange={e=>setAssignee(e.target.value)}><option value="">Select employee</option>{assignees.map(row=><option key={row.id} value={row.user_id}>{row.name}</option>)}</select></label><button className="primary-button" disabled={busy||!title.trim()||!assignee}>Create task</button></form><div className="hod-list">{tasks.map(row=><div className="hod-row" key={row.id}><div><strong>{row.title}</strong><small>{row.assignee_name} · {row.priority}</small></div><select aria-label={'Status for '+row.title} value={row.status} disabled={busy} onChange={e=>void mutate(()=>hodApi.updateTask(row.id,{status:e.target.value as HodTask['status']}))}><option value="todo">To do</option><option value="in_progress">In progress</option><option value="done">Completed</option></select><button type="button" className="outline-button" disabled={busy} onClick={()=>{const value=window.prompt('Task title',row.title);if(value?.trim())void mutate(()=>hodApi.updateTask(row.id,{title:value.trim()}));}}>Edit</button><button type="button" className="outline-button" disabled={busy} onClick={()=>{if(window.confirm('Delete this task?'))void mutate(()=>hodApi.deleteTask(row.id));}}>Delete</button></div>)}</div>{!tasks.length&&<p>No department tasks.</p>}</>}
+      {(tab==='meetings'||tab==='calendar')&&<HodMeetingsPanel key={tab+':'+info.department_id} calendar={tab==='calendar'} departmentId={info.department_id}/>}
       {tab==='reports'&&<><h2>Department summary</h2>{report&&<div className="hod-stats">{Object.entries(report).map(([key,value])=><div key={key}><small>{key.replace(/_/g,' ')}</small><strong>{value}</strong></div>)}</div>}</>}
       </section>}
     </main>
   </div>;
 }
-function EmployeeEditor({row,disabled,save}:{row:HodEmployee;disabled:boolean;save:(value:string)=>void}){
+function EmployeeEditor({row,disabled,save}:{row:HodEmployee;disabled:boolean;save:(value:string,rank:number)=>void}){
   const [value,setValue]=useState(row.job_title);
-  return <form className="hod-inline-form" onSubmit={e=>{e.preventDefault();save(value);}}><input aria-label={'Designation for '+row.name} maxLength={100} value={value} disabled={disabled} onChange={e=>setValue(e.target.value)} placeholder="Designation"/><button className="outline-button" disabled={disabled||value===row.job_title}>Save</button></form>;
+  const [rank,setRank]=useState(row.position_rank);
+  return <form className="hod-inline-form" onSubmit={e=>{e.preventDefault();save(value,rank);}}><input aria-label={'Designation for '+row.name} maxLength={100} value={value} disabled={disabled} onChange={e=>setValue(e.target.value)} placeholder="Designation"/><input aria-label={'Position order for '+row.name} type="number" min={1} max={10000} required value={rank} disabled={disabled} onChange={e=>setRank(Number(e.target.value))}/><button className="outline-button" disabled={disabled||(value===row.job_title&&rank===row.position_rank)}>Save</button></form>;
 }
