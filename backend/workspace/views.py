@@ -55,17 +55,24 @@ class OrganizationMembersView(APIView):
 
 
 class OrganizationInvitationsView(APIView):
-    def post(self, request, pk):
+    def post(self, request, pk=None):
+        delegated = pk is None
+        if delegated:
+            from .department_hod import scope
+            actor, head_department, _ = scope(request, 'invitations')
+            pk = actor.organization_id
+            if set(request.data) - {'email','full_name','job_title'}:
+                raise ValidationError('Only employee invitation fields are allowed.')
         membership = get_active_membership(request)
         if str(membership.organization_id) != str(pk):
             raise PermissionDenied('Not the active organization')
-        if membership.role != OrganizationMember.Role.ADMIN:
+        if not delegated and membership.role != OrganizationMember.Role.ADMIN:
             raise PermissionDenied('Administrator access required')
         email = str(request.data.get('email', '')).lower().strip()
         role = str(request.data.get('role', 'member'))
         full_name = str(request.data.get('full_name', '')).strip()
         job_title = str(request.data.get('job_title', '')).strip()
-        department_id = request.data.get('department_id') or None
+        department_id = head_department.pk if delegated else request.data.get('department_id') or None
         team_id = request.data.get('team_id') or None
         if not email or len(email) > 254 or '@' not in email:
             raise ValidationError({'email': 'Enter a valid email address'})
@@ -89,7 +96,11 @@ class OrganizationInvitationsView(APIView):
             Organization.objects.select_for_update().get(pk=pk)
             # Reauthorize after the company lock, before issuing an invitation.
             membership = get_active_membership(request)
-            if membership.organization_id != pk or membership.role != OrganizationMember.Role.ADMIN:
+            if delegated:
+                current_actor, current_department, _ = scope(request, 'invitations')
+                if current_actor.organization_id != pk or current_department.pk != department.pk:
+                    raise PermissionDenied('HOD assignment changed.')
+            elif membership.organization_id != pk or membership.role != OrganizationMember.Role.ADMIN:
                 raise PermissionDenied('Administrator access required')
             if OrganizationMember.objects.filter(organization_id=pk, user__email__iexact=email).exists():
                 raise ValidationError({'email': 'This person is already a member'})
