@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set up TeamWorkspace Desktop</title>
+  <style>
+    body {font: 16px system-ui,sans-serif; background:#f5f7fa; color:#172033; margin:0; padding:42px}
+    main {max-width:480px; margin:auto; background:white; padding:28px; border:1px solid #dfE4eb; border-radius:14px}
+    h1 {font-size:26px; margin:0 0 12px} p {line-height:1.5; color:#526174}
+    label {display:block; margin:24px 0 8px; font-weight:600}
+    input,button {box-sizing:border-box; font:inherit; padding:12px; border-radius:8px}
+    input {width:100%; border:1px solid #b8c2cf}
+    button {background:#bd1728; color:white; border:0; margin-top:16px; cursor:pointer}
+    #error {color:#a00}
+  </style>
+</head>
+<body><main>
+  <h1>Connect TeamWorkspace</h1>
+  <p>Enter your organization's workspace address. Sign in after connecting to receive calls in the background.</p>
+  <form id="setup">
+    <label for="url">Workspace URL</label>
+    <input id="url" type="url" placeholder="https://chat.example.com" required>
+    <button type="submit">Connect workspace</button>
+    <p id="error" role="alert"></p>
+  </form>
+</main><script src="setup.js"></script></body>
+</html>

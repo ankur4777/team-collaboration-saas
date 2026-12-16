@@ -9,7 +9,7 @@ export function localCallAlertsEnabled(userId:string){
 // Web Push handles closed tabs when separately configured.
 export function useLocalCallAlerts(callId:string|undefined,userId:string,enabled:boolean){
   useEffect(()=>{
-    if(!enabled||!callId||!('Notification'in window)||Notification.permission!=='granted'||!localCallAlertsEnabled(userId))return;
+    if(window.teamWorkspaceDesktop?.isDesktop||!enabled||!callId||!('Notification'in window)||Notification.permission!=='granted'||!localCallAlertsEnabled(userId))return;
     let live=true,shown=false,notification:Notification|undefined;
     const background=()=>document.hidden||!document.hasFocus();
     async function show(){
