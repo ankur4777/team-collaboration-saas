@@ -2,5 +2,6 @@ import {defineConfig} from 'vitest/config';
 import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins:[react()],
-  test:{environment:'jsdom',include:['src/useCallRingtone.test.tsx','src/WorkspaceOverview.test.tsx','src/PlatformBackups.test.tsx','src/EmailPanel.test.tsx','src/ChatNotificationBell.test.tsx','src/MeetingsPanel.test.tsx', 'src/CallAccessibility.test.tsx', 'src/WorkspaceCalendar.test.tsx', 'src/SharedFilesPanel.test.tsx', 'src/OrganizationWork.test.tsx', 'src/ChatPanelIdentity.test.tsx', 'src/ChatGroupDialog.test.tsx', 'src/ProfileMenu.test.tsx', 'src/ChatFileMessage.test.tsx', 'src/WhatsAppChat.test.tsx'],restoreMocks:true},
+  test:{environment:'jsdom',include:['src/useLocalCallAlerts.test.tsx','src/useCallRingtone.test.tsx','src/WorkspaceOverview.test.tsx','src/PlatformBackups.test.tsx','src/EmailPanel.test.tsx','src/ChatNotificationBell.test.tsx','src/MeetingsPanel.test.tsx', 'src/CallAccessibility.test.tsx', 'src/WorkspaceCalendar.test.tsx', 'src/SharedFilesPanel.test.tsx', 'src/OrganizationWork.test.tsx', 'src/ChatPanelIdentity.test.tsx', 'src/ChatGroupDialog.test.tsx', 'src/ProfileMenu.test.tsx', 'src/ChatFileMessage.test.tsx', 'src/WhatsAppChat.test.tsx'],restoreMocks:true},
 });
+

@@ -193,7 +193,7 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
           <button type="submit" className="primary-button" disabled={loading||saving}>{saving?'Saving…':'Save notification settings'}</button>
         </form>
       </section>
-      {workspaceId&&<BackgroundCallsSettings key={workspaceId}/>}
+      {workspaceId&&<BackgroundCallsSettings key={workspaceId} userId={user.id}/>}
       <section className="settings-card">
         <div className="settings-card-head"><ShieldCheck size={19}/><div><h2>Account security</h2><p>Security settings apply across all your company workspaces.</p></div></div>
         <div className="settings-account">

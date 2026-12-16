@@ -1,6 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 
-// A looping audio buffer keeps ringing even when background timers are throttled.
 function makeRingBuffer(context:AudioContext,outgoing:boolean):AudioBuffer{
   const rate=context.sampleRate,seconds=outgoing?3:2.2;
   const buffer=context.createBuffer(1,Math.ceil(rate*seconds),rate);
@@ -23,9 +22,26 @@ function makeRingBuffer(context:AudioContext,outgoing:boolean):AudioBuffer{
 }
 
 export function useCallRingtone(callId:string|undefined,userId:string,enabled:boolean,outgoing=false){
-  const context=useRef<AudioContext|null>(null);
-  const [soundReady,setSoundReady]=useState(false);
+  const context=useRef<AudioContext|null>(null),media=useRef<HTMLAudioElement|null>(null);
+  const mediaPlaying=useRef(false),priming=useRef(false),testSource=useRef<AudioBufferSourceNode|null>(null);
+  const testTimer=useRef<number|undefined>(undefined);
+  const [webReady,setWebReady]=useState(false),[mediaReady,setMediaReady]=useState(false);
+  const stopTest=useCallback(()=>{
+    if(testTimer.current!==undefined){window.clearTimeout(testTimer.current);testTimer.current=undefined;mediaPlaying.current=false;media.current?.pause();}
+    if(testSource.current){try{testSource.current.stop();}catch{}testSource.current.disconnect();testSource.current=null;}
+  },[]);
   const unlockSound=useCallback(async()=>{
+    // Prime the same media element during the gesture for browsers that suspend Web Audio in background windows.
+    const audio=media.current;
+    if(audio&&!mediaPlaying.current&&!priming.current){
+      priming.current=true;
+      try{
+        void audio.play().then(()=>{
+          if(!mediaPlaying.current){audio.pause();audio.currentTime=0;}
+          setMediaReady(true);
+        }).catch(()=>setMediaReady(false)).finally(()=>{priming.current=false;});
+      }catch{priming.current=false;}
+    }
     try{
       const AudioContextClass=window.AudioContext||
         (window as typeof window&{webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
@@ -34,18 +50,19 @@ export function useCallRingtone(callId:string|undefined,userId:string,enabled:bo
       if(!ctx||ctx.state==='closed'){
         ctx=new AudioContextClass();context.current=ctx;
         const current=ctx;
-        ctx.onstatechange=()=>{if(context.current===current)setSoundReady(current.state==='running');};
+        ctx.onstatechange=()=>{if(context.current===current)setWebReady(current.state==='running');};
       }
       if(ctx.state!=='running')await ctx.resume();
-      if(context.current===ctx)setSoundReady(ctx.state==='running');
-    }catch{/* Browsers can require a user gesture before allowing sound. */}
+      if(context.current===ctx)setWebReady(ctx.state==='running');
+    }catch{/* Browser audio permissions can require a gesture. */}
   },[]);
 
   useEffect(()=>{
+    if(typeof Audio!=='undefined'){
+      const audio=new Audio('/call-ringtone.wav');audio.preload='auto';audio.loop=true;media.current=audio;
+    }
     const gesture=()=>{if(context.current?.state!=='running')void unlockSound();};
-    const resume=()=>{
-      if(!document.hidden&&navigator.userActivation?.hasBeenActive)gesture();
-    };
+    const resume=()=>{if(navigator.userActivation?.hasBeenActive)gesture();};
     window.addEventListener('pointerdown',gesture,true);
     window.addEventListener('keydown',gesture,true);
     window.addEventListener('touchend',gesture,true);
@@ -58,40 +75,68 @@ export function useCallRingtone(callId:string|undefined,userId:string,enabled:bo
       window.removeEventListener('touchend',gesture,true);
       window.removeEventListener('focus',resume);
       document.removeEventListener('visibilitychange',resume);
+      stopTest();
+      const audio=media.current;media.current=null;
+      if(audio){audio.pause();audio.removeAttribute('src');audio.load();}
       const ctx=context.current;context.current=null;
       if(ctx){ctx.onstatechange=null;void ctx.close().catch(()=>{});}
     };
-  },[unlockSound]);
+  },[unlockSound,stopTest]);
+
+  const testSound=useCallback(async()=>{
+    stopTest();
+    await unlockSound();
+    const ctx=context.current;
+    if(ctx?.state==='running'){
+      const source=ctx.createBufferSource();source.buffer=makeRingBuffer(ctx,false);source.loop=true;
+      source.connect(ctx.destination);testSource.current=source;
+      source.onended=()=>{source.disconnect();if(testSource.current===source)testSource.current=null;};
+      source.start();source.stop(ctx.currentTime+4.4);
+    }else if(media.current){
+      const audio=media.current;mediaPlaying.current=true;audio.currentTime=0;
+      try{
+        await audio.play();
+        testTimer.current=window.setTimeout(()=>{mediaPlaying.current=false;audio.pause();audio.currentTime=0;testTimer.current=undefined;},4400);
+      }catch{mediaPlaying.current=false;}
+    }
+  },[stopTest,unlockSound]);
 
   useEffect(()=>{
     if(!enabled||!callId)return;
-    const ctx=context.current;
-    if(!soundReady||!ctx||ctx.state!=='running'){
+    stopTest();
+    const ctx=context.current,audio=media.current;
+    const useWeb=webReady&&ctx?.state==='running';
+    const useMedia=!outgoing&&!useWeb&&mediaReady&&!!audio;
+    if(!useWeb&&!useMedia){
       if(navigator.userActivation?.hasBeenActive)void unlockSound();
       return;
     }
     let stopped=false,source:AudioBufferSourceNode|null=null,release:(()=>void)|undefined;
     const controller=new AbortController();
     const play=()=>{
-      if(stopped||ctx.state!=='running')return;
-      source=ctx.createBufferSource();source.buffer=makeRingBuffer(ctx,outgoing);source.loop=true;
-      source.connect(ctx.destination);source.start();
+      if(stopped)return;
+      if(useWeb&&ctx?.state==='running'){
+        source=ctx.createBufferSource();source.buffer=makeRingBuffer(ctx,outgoing);source.loop=true;
+        source.connect(ctx.destination);source.start();
+      }else if(useMedia&&audio){
+        mediaPlaying.current=true;audio.currentTime=0;
+        void audio.play().catch(()=>{mediaPlaying.current=false;setMediaReady(false);release?.();});
+      }
     };
     const stop=()=>{
-      if(source){try{source.stop();}catch{/* Already stopped. */}source.disconnect();source=null;}
+      if(source){try{source.stop();}catch{}source.disconnect();source=null;}
+      if(useMedia&&audio&&mediaPlaying.current){mediaPlaying.current=false;audio.pause();audio.currentTime=0;}
     };
-    // Only one same-origin tab rings for a given call. Other tabs wait in case
-    // the playing tab closes while the call is still ringing.
     if(navigator.locks){
       void navigator.locks.request('teamworkspace:ring:'+userId+':'+callId,{signal:controller.signal},async()=>{
         if(stopped)return;
         play();
         await new Promise<void>(resolve=>{release=resolve;});
         stop();
-      }).catch(()=>{if(!stopped){play();}});
+      }).catch(()=>{if(!stopped)play();});
     }else play();
     return()=>{stopped=true;controller.abort();stop();release?.();};
-  },[callId,userId,enabled,soundReady,unlockSound,outgoing]);
+  },[callId,userId,enabled,webReady,mediaReady,unlockSound,outgoing,stopTest]);
 
-  return {soundReady,unlockSound};
+  return {soundReady:webReady||(!outgoing&&mediaReady),unlockSound,testSound};
 }
