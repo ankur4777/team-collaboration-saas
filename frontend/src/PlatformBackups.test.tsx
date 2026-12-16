@@ -33,12 +33,12 @@ describe('Backup controls',()=>{
   await waitFor(()=>expect(api.requestBackup).toHaveBeenCalledWith('restore',id,'Password123!','RESTORE '+id));
   expect(document.querySelector('input[type=password]')).toBeNull();
  });
- it('saves daily and weekly settings without enabling unconfigured cloud storage',async()=>{
+ it('saves daily and weekly settings',async()=>{
   const user=userEvent.setup();render(<PlatformBackups/>);await screen.findByText('Backup history');await user.click(screen.getByRole('button',{name:'Schedule & retention'}));
   await user.click(screen.getByRole('checkbox',{name:'Enable schedule'}));await user.selectOptions(screen.getByLabelText('Frequency'),'weekly');await user.selectOptions(screen.getByLabelText('Day'),'0');
   vi.mocked(api.saveBackupPolicy).mockImplementation(async value=>value);await user.click(screen.getByRole('button',{name:'Save schedule'}));
   await waitFor(()=>expect(api.saveBackupPolicy).toHaveBeenCalledWith({...state.policy,enabled:true,frequency:'weekly',weekday:0}));
-  expect(screen.getByText('Not configured')).toBeTruthy();
+  expect(screen.queryByText('Encrypted off-site storage')).toBeNull();
  });
  it('restores focus and closes the confirmation on Escape',async()=>{
   const user=userEvent.setup();render(<PlatformBackups/>);await screen.findByText('Backup history');const trigger=screen.getByRole('button',{name:'Verify'});await user.click(trigger);await user.keyboard('{Escape}');
