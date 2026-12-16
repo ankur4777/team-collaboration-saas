@@ -101,6 +101,12 @@ class OrganizationMemberDetailView(APIView):
                 changed_member_fields.append('suspension_reason')
             if changed_member_fields:
                 target.save(update_fields=list(dict.fromkeys(changed_member_fields)))
+                # A transfer or promotion must never leave reusable delegated HOD access.
+                heads = Department.objects.filter(organization_id=pk, head_member=target)
+                if target.role == OrganizationMember.Role.ADMIN:
+                    heads.update(head_member=None, head_name='', hod_modules=[])
+                else:
+                    heads.exclude(pk=target.department_id).update(head_member=None, head_name='', hod_modules=[])
                 if 'role' in data and target.role == OrganizationMember.Role.ADMIN:
                     group_ids = list(ChatConversation.objects.filter(
                         organization_id=pk, kind=ChatConversation.Kind.GROUP,
