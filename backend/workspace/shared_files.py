@@ -1,5 +1,6 @@
 """Private, tenant-scoped workspace Shared Files library."""
 from django.db import transaction
+from django.db.models import Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -12,7 +13,16 @@ from .permissions import get_active_membership
 from .private_attachments import validate_upload
 
 
+def visible_files(membership):
+    rows = WorkspaceFile.objects.filter(organization_id=membership.organization_id)
+    if membership.role != OrganizationMember.Role.ADMIN:
+        rows = rows.filter(Q(department__isnull=True) | Q(department_id=membership.department_id))
+    return rows
+
+
 def can_delete_file(row, membership):
+    if row.department_id and membership.role != OrganizationMember.Role.ADMIN:
+        return False
     return row.uploaded_by_id == membership.user_id or membership.role in (
         OrganizationMember.Role.ADMIN,
     )
@@ -38,9 +48,7 @@ def file_row(row, membership):
 class WorkspaceFilesView(APIView):
     def get(self, request):
         membership = get_active_membership(request)
-        rows = WorkspaceFile.objects.filter(
-            organization_id=membership.organization_id,
-        ).select_related('uploaded_by')
+        rows = visible_files(membership).select_related('uploaded_by')
         query = str(request.query_params.get('q', '')).strip()
         if query:
             rows = rows.filter(original_name__icontains=query)
@@ -74,8 +82,8 @@ class WorkspaceFileDetailView(APIView):
         membership = get_active_membership(request)
         with transaction.atomic():
             row = get_object_or_404(
-                WorkspaceFile.objects.select_for_update(),
-                pk=file_id, organization_id=membership.organization_id,
+                visible_files(membership).select_for_update(),
+                pk=file_id,
             )
             if not can_delete_file(row, membership):
                 raise PermissionDenied('Only the uploader or a workspace administrator can delete this file.')
@@ -92,8 +100,8 @@ class WorkspaceFileDownloadView(APIView):
     def get(self, request, file_id):
         membership = get_active_membership(request)
         row = get_object_or_404(
-            WorkspaceFile.objects.select_related('uploaded_by'),
-            pk=file_id, organization_id=membership.organization_id,
+            visible_files(membership).select_related('uploaded_by'),
+            pk=file_id,
         )
         try:
             stream = row.file.open('rb')
