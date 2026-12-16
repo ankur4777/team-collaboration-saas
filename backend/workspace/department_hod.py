@@ -104,6 +104,8 @@ class DepartmentHeadAccessView(APIView):
         department.hod_modules=sorted(set(modules)) if member else []
         if member:
             department.head_name=member.user.full_name
+        else:
+            department.head_name=''
         department.save(update_fields=['head_member','hod_modules','head_name'])
         return self.payload(department)
 
