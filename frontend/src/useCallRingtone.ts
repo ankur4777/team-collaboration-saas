@@ -62,13 +62,13 @@ export function useCallRingtone(callId:string|undefined,userId:string,enabled:bo
       const audio=new Audio('/call-ringtone.wav');audio.preload='auto';audio.loop=true;media.current=audio;
     }
     const gesture=()=>{if(context.current?.state!=='running')void unlockSound();};
-    const resume=()=>{if(navigator.userActivation?.hasBeenActive)gesture();};
+    const resume=()=>{if(window.teamWorkspaceDesktop?.isDesktop||navigator.userActivation?.hasBeenActive)gesture();};
     window.addEventListener('pointerdown',gesture,true);
     window.addEventListener('keydown',gesture,true);
     window.addEventListener('touchend',gesture,true);
     window.addEventListener('focus',resume);
     document.addEventListener('visibilitychange',resume);
-    if(navigator.userActivation?.hasBeenActive)gesture();
+    if(window.teamWorkspaceDesktop?.isDesktop||navigator.userActivation?.hasBeenActive)gesture();
     return()=>{
       window.removeEventListener('pointerdown',gesture,true);
       window.removeEventListener('keydown',gesture,true);
@@ -108,7 +108,7 @@ export function useCallRingtone(callId:string|undefined,userId:string,enabled:bo
     const useWeb=webReady&&ctx?.state==='running';
     const useMedia=!outgoing&&!useWeb&&mediaReady&&!!audio;
     if(!useWeb&&!useMedia){
-      if(navigator.userActivation?.hasBeenActive)void unlockSound();
+      if(window.teamWorkspaceDesktop?.isDesktop||navigator.userActivation?.hasBeenActive)void unlockSound();
       return;
     }
     let stopped=false,source:AudioBufferSourceNode|null=null,release:(()=>void)|undefined;
