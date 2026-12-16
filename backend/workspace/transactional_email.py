@@ -2,7 +2,6 @@ from urllib.parse import urlsplit
 from email.utils import parseaddr
 
 from django.conf import settings
-from django.core.mail import get_connection
 
 
 NON_DELIVERY_BACKENDS = {
@@ -23,12 +22,3 @@ def validate_invitation_mail_settings():
         raise ValueError('Set FRONTEND_ORIGIN to the public HTTPS address.')
     if settings.EMAIL_USE_TLS and settings.EMAIL_USE_SSL:
         raise ValueError('Enable only one of EMAIL_USE_TLS and EMAIL_USE_SSL.')
-
-
-def check_invitation_connection():
-    validate_invitation_mail_settings()
-    connection = get_connection(fail_silently=False)
-    try:
-        connection.open()
-    finally:
-        connection.close()
