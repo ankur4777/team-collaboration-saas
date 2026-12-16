@@ -53,7 +53,15 @@ class ChatDirectoryView(APIView):
             teams.append({'id': str(team.pk), 'name': team.name,
                           'department_id': str(team.department_id) if team.department_id else None,
                           'members': [rows[member.user_id] for member in members if member.user_id in ids]})
-        return Response({'departments': list(Department.objects.filter(organization_id=actor.organization_id).values('id', 'name', 'head_name')),
+        from .department_hod import head_department
+        departments = []
+        for department in Department.objects.filter(organization_id=actor.organization_id).select_related('head_member__user'):
+            head = department.head_member
+            linked = bool(head and head_department(head))
+            departments.append({'id': str(department.pk), 'name': department.name,
+                                'head_name': head.user.full_name if linked else (department.head_name if not head else ''),
+                                'head_member_id': str(head.pk) if linked else None})
+        return Response({'departments': departments,
                          'teams': teams, 'members': list(rows.values()),
                          'can_manage': is_manager(actor), 'can_create_groups': is_senior(actor), 'can_assign_tasks': is_senior(actor)}, headers={'Cache-Control': 'private, no-store'})
 
@@ -112,6 +120,8 @@ class DepartmentDetailView(APIView):
         department = get_object_or_404(Department.objects.select_for_update(), pk=department_id, organization_id=actor.organization_id)
         if 'head_name' not in request.data:
             raise ValidationError({'head_name': 'Provide the head of department name.'})
+        if department.head_member_id:
+            raise ValidationError({'head_name': 'Use HOD access to change the assigned head account.'})
         department.head_name = department_head_name(request.data['head_name'])
         department.save(update_fields=['head_name'])
         return Response({'id': str(department.pk), 'name': department.name, 'head_name': department.head_name})
