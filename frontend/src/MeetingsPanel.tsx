@@ -745,7 +745,6 @@ export default function MeetingsPanel({
       {notice && (
         <div className="meeting-feedback success-note" role="status">
           {notice}
-          {!calendar && selected && !selected.cancelled && onOpenCalendar && <button type="button" className="outline-button" onClick={() => onOpenCalendar(selected)}><CalendarDays size={15}/> View in calendar</button>}
           <button
             className="icon-button"
             aria-label="Dismiss meeting notice"
@@ -922,6 +921,7 @@ export default function MeetingsPanel({
                 Organized by {selected.organizer.full_name}{selected.organizer.job_title&&` · ${selected.organizer.job_title}`}
               </p>
               <div className="meeting-detail-actions">
+                {!calendar && !selected.cancelled && onOpenCalendar && <button type="button" className="outline-button" onClick={() => onOpenCalendar(selected)}><CalendarDays size={15}/> View in calendar</button>}
                 {callsEnabled && active && !selected.call_ended && (
                   <button
                     className="primary-button"
@@ -939,7 +939,7 @@ export default function MeetingsPanel({
                   href={'/api/meetings/' + selected.id + '/calendar.ics'}
                   download
                 >
-                  Add to calendar
+                  Download calendar file
                 </a>
                 {organizer && !selected.cancelled && (
                   <>
@@ -1181,7 +1181,7 @@ export default function MeetingsPanel({
             setNotice(
               editor.meeting
                 ? 'Meeting updated.'
-                : 'Meeting created and added to Calendar. Invitations are available in Notifications.',
+                : 'Meeting created. Invitations are available in Notifications.' + (calendar || onOpenCalendar ? ' The meeting is available in Calendar.' : ''),
             );
             onChanged();
           }}
