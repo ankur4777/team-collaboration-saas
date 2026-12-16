@@ -557,7 +557,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     setSidebarOpen(false);
   }
   const currentViewLabel = view==='overview'?'Overview':view==='teams'?(activeTeam?.name||'Teams'):view==='members'?'Employees':view==='deleted-groups'?'Deleted group history':navItems.find(n=>n.id===view)?.label||'Settings';
-  return <ChatCallProvider enabled={meetingsEnabled&&moduleEnabled('chats')} userId={session.user.id}><div className={`app-layout workspace-shell${activeOrg?.role==='admin'?' company-admin-layout':''}${view==='inbox'?' mail-view':''}`}><nav className="workspace-rail" aria-label="Workspace shortcuts">
+  return <ChatCallProvider enabled={meetingsEnabled&&moduleEnabled('chats')} userId={session.user.id} refreshVersion={chatNotificationVersion}><div className={`app-layout workspace-shell${activeOrg?.role==='admin'?' company-admin-layout':''}${view==='inbox'?' mail-view':''}`}><nav className="workspace-rail" aria-label="Workspace shortcuts">
     <button className="rail-brand" title="Teamworkspace overview" aria-label="Teamworkspace overview" onClick={()=>navigateWorkspace('overview')}><LayoutGrid size={22}/></button>
     <button className={view==='overview'?'active':''} title="Overview" aria-label="Overview" onClick={()=>navigateWorkspace('overview')}><Home size={21}/></button>
     {moduleEnabled('chats')&&<button className={view==='chats'?'active':''} title="Chats & Groups" aria-label="Chats & Groups" onClick={()=>navigateWorkspace('chats')}><MessageCircle size={21}/></button>}
