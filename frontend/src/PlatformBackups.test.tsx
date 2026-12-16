@@ -45,14 +45,14 @@ describe('Backup controls',()=>{
   await user.click(all);
   expect((screen.getByRole('button',{name:'Delete Selected (2)'}) as HTMLButtonElement).disabled).toBe(false);
   for(const name of ['Download backup '+id,'Download backup '+second.id,'Verify','Test recovery','Restore','Delete','Create backup','Refresh','Activity','Schedule & retention']){
-   for(const button of screen.getAllByRole('button',{name,exact:true}))expect((button as HTMLButtonElement).disabled).toBe(true);
+   for(const button of screen.getAllByRole('button',{name}))expect((button as HTMLButtonElement).disabled).toBe(true);
   }
   expect(screen.queryByRole('link',{name:'Download backup '+id})).toBeNull();
   await user.click(all);
   expect((screen.getByRole('button',{name:'Delete Selected (0)'}) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByRole('link',{name:'Download backup '+id})).toBeTruthy();
   for(const name of ['Verify','Test recovery','Restore','Delete','Create backup','Refresh','Activity','Schedule & retention']){
-   for(const button of screen.getAllByRole('button',{name,exact:true}))expect((button as HTMLButtonElement).disabled).toBe(false);
+   for(const button of screen.getAllByRole('button',{name}))expect((button as HTMLButtonElement).disabled).toBe(false);
   }
  });
  it('selects multiple backups and confirms bulk deletion',async()=>{
