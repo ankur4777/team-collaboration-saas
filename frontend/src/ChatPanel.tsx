@@ -60,9 +60,7 @@ import ChatDetails from "./ChatDetails";
 import ChatAvatar from "./ChatAvatar";
 import ChatCallControls from "./ChatCallControls";
 import ChatCallHistory from "./ChatCallHistory";
-// @ts-expect-error CSS imports are handled by the bundler.
 import "./ChatPanel.css";
-// @ts-expect-error CSS imports are handled by the bundler.
 import "./WhatsAppChat.css";
 
 function contactFor(chat: ChatThread, userId: string) {
