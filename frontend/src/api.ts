@@ -81,6 +81,10 @@ export interface DirectoryTeam {id:string;name:string;department_id:string|null;
 export interface ChatDirectoryData {departments:{id:string;name:string}[];teams:DirectoryTeam[];members:DirectoryMember[];can_manage:boolean;can_create_groups:boolean;can_assign_tasks:boolean}
 export type TaskStatus='todo'|'in_progress'|'done';
 export interface EmployeeTask {id:string;title:string;description:string;assignment_batch_id:string;assignment_type:'employee'|'team'|'department';assignment_target_name:string;assignee:Person;assigned_by:Person;status:TaskStatus;priority:'low'|'normal'|'high';due_date:string|null;created_at:string;updated_at:string;seen_at:string|null;assignment_dismissed_at:string|null;seen_notification_dismissed_at:string|null;can_manage:boolean;can_update_status:boolean}
+export interface WorkspaceOverviewData {
+  open_tasks:number;tasks:EmployeeTask[];active_employees?:number;
+  departments?:{id:string;name:string;employees:number;open_tasks:number;total_tasks:number}[];
+}
 export interface TaskInput {title:string;description:string;assignee_id?:string;assignment_type?:'employee'|'team'|'department';target_id?:string;priority:EmployeeTask['priority'];due_date:string|null}
 export interface InvitePreview { email: string; organization_name: string; role: string; full_name?: string; job_title?:string }
 
@@ -287,6 +291,7 @@ export const api = {
   updateDirectoryMember:(id:string,data:{job_title:string;position_rank:number;is_senior:boolean})=>request<DirectoryMember>(`chat-directory/members/${id}/`,'PATCH',data),
   addDirectoryTeamMember:(id:string,user_id:string)=>post(`chat-directory/teams/${id}/members/`,{user_id}),
   deleteTeam:(id:string,confirm_name:string)=>request<void>('teams/'+id+'/','DELETE',{confirm_name}),
+  workspaceOverview:()=>request<WorkspaceOverviewData>('overview/'),
   employeeTasks:(status='',scope='all')=>request<{results:EmployeeTask[];can_assign:boolean;limit:number}>(`tasks/?${new URLSearchParams({status,scope})}`),
   createEmployeeTask:(data:TaskInput)=>post<{created_count:number}>('tasks/',data),
   markEmployeeTaskSeen:(id:string)=>post<{task_id:string;seen_at:string}>(`tasks/${id}/seen/`,{}),

@@ -6,7 +6,9 @@ import './workspace-theme.css';
 import './subscription-renewal.css';
 import './design-system.css';
 import './mobile-layout.css';
+import './workspace-overview.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode><App /></React.StrictMode>,
 );
+
