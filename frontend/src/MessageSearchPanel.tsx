@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Hash, MessageCircle, Search } from 'lucide-react';
 import { api, type MessageSearchResult, type SearchScope } from './api';
 import './MessageSearchPanel.css';
@@ -8,6 +8,7 @@ interface Props {
   onOpenChannel: (teamId:string,channelId:string,messageId:string)=>void;
   onOpenDeletedChat?: (historyId:string)=>void;
   canSearchDeletedHistory?: boolean;
+  initialQuery?:string;
 }
 
 function destinationName(item:MessageSearchResult) {
@@ -15,8 +16,8 @@ function destinationName(item:MessageSearchResult) {
   return item.chat_kind==='group'?item.source_name:'Direct conversation';
 }
 
-export default function MessageSearchPanel({onOpenChat,onOpenChannel,onOpenDeletedChat,canSearchDeletedHistory=false}:Props) {
-  const [phrase,setPhrase]=useState('');
+export default function MessageSearchPanel({onOpenChat,onOpenChannel,onOpenDeletedChat,canSearchDeletedHistory=false,initialQuery=''}:Props) {
+  const [phrase,setPhrase]=useState(initialQuery);
   const [scope,setScope]=useState<SearchScope>('all');
   const [sender,setSender]=useState('');
   const [start,setStart]=useState('');const [end,setEnd]=useState('');
@@ -26,6 +27,20 @@ export default function MessageSearchPanel({onOpenChat,onOpenChannel,onOpenDelet
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const callRef=useRef(0);
+
+  useEffect(()=>{
+    if(initialQuery.trim().length<2)return;
+    let active=true;
+    const call=++callRef.current;
+    setBusy(true);
+    void api.searchMessages(initialQuery.trim(),'all').then(response=>{
+      if(active&&call===callRef.current){
+        setResults(response.results);setCursor(response.next_cursor||null);setSearched(true);
+      }
+    }).catch(e=>{if(active&&call===callRef.current)setError(e instanceof Error?e.message:'Search could not be completed');})
+      .finally(()=>{if(active&&call===callRef.current)setBusy(false);});
+    return()=>{active=false;};
+  },[initialQuery]);
 
   function resetResults(){callRef.current++;setBusy(false);setSearched(false);setError('');setCursor(null);}
 
@@ -114,3 +129,4 @@ export default function MessageSearchPanel({onOpenChat,onOpenChannel,onOpenDelet
     </div>
   </div>;
 }
+

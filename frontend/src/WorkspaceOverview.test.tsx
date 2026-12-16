@@ -1,0 +1,57 @@
+import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
+import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
+import WorkspaceOverview from './WorkspaceOverview';
+import {api,meetingsApi} from './api';
+import {mailApi} from './mailApi';
+
+vi.mock('./api',()=>({
+  api:{workspaceOverview:vi.fn(),chats:vi.fn(),updateEmployeeTask:vi.fn()},
+  meetingsApi:{list:vi.fn()}
+}));
+vi.mock('./mailApi',()=>({mailApi:{accounts:vi.fn(),messages:vi.fn(),folders:vi.fn()}}));
+
+const task={id:'task-1',title:'Review roadmap',assignee:{id:'employee'},status:'todo',due_date:null,can_update_status:true};
+const props={workspaceId:'workspace',userId:'employee',admin:false,enabled:()=>true,
+  onNavigate:vi.fn(),onTasks:vi.fn(),onChat:vi.fn(),onMeeting:vi.fn(),onCompose:vi.fn()};
+
+beforeEach(()=>{
+  vi.clearAllMocks();
+  vi.mocked(api.workspaceOverview).mockResolvedValue({
+    open_tasks:1,tasks:[task],active_employees:3,
+    departments:[{id:'dept',name:'Product',employees:3,open_tasks:1,total_tasks:2}]
+  } as Awaited<ReturnType<typeof api.workspaceOverview>>);
+  vi.mocked(api.chats).mockResolvedValue([]);
+  vi.mocked(meetingsApi.list).mockResolvedValue({results:[],limit:500});
+  vi.mocked(mailApi.accounts).mockResolvedValue([]);
+});
+afterEach(cleanup);
+
+describe('workspace role dashboards',()=>{
+  it('shows employee tasks and opens the task board',async()=>{
+    render(<WorkspaceOverview {...props}/>);
+    expect(screen.getByRole('heading',{name:'My workspace'})).toBeTruthy();
+    expect(await screen.findByText('Review roadmap')).toBeTruthy();
+    fireEvent.click(screen.getByText('Review roadmap'));
+    expect(props.onTasks).toHaveBeenCalled();
+    expect(screen.queryByText('Department overview')).toBeNull();
+  });
+  it('shows admin workload and department navigation',async()=>{
+    render(<WorkspaceOverview {...props} admin/>);
+    expect(screen.getByRole('heading',{name:'Workspace overview'})).toBeTruthy();
+    expect(await screen.findByText('1 open / 2')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button',{name:/View departments/}));
+    expect(props.onNavigate).toHaveBeenCalledWith('departments');
+  });
+  it('completes an authorized task and refreshes the summary',async()=>{
+    vi.mocked(api.updateEmployeeTask).mockResolvedValue({...task,status:'done'} as Awaited<ReturnType<typeof api.updateEmployeeTask>>);
+    render(<WorkspaceOverview {...props}/>);
+    fireEvent.click(await screen.findByRole('checkbox',{name:'Complete Review roadmap'}));
+    await waitFor(()=>expect(api.updateEmployeeTask).toHaveBeenCalledWith('task-1',{status:'done'}));
+  });
+  it('hides unavailable modules',()=>{
+    render(<WorkspaceOverview {...props} enabled={()=>false}/>);
+    expect(screen.queryByRole('heading',{name:'Email inbox'})).toBeNull();
+    expect(screen.queryByRole('heading',{name:'My tasks'})).toBeNull();
+    expect(api.workspaceOverview).not.toHaveBeenCalled();
+  });
+});

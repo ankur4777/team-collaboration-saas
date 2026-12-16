@@ -8,7 +8,7 @@ import TasksPanel from './TasksPanel';
 const senior:DirectoryMember={id:'senior-membership',role:'member',job_title:'Project Manager',position_rank:1,is_senior:true,user:{id:'senior',full_name:'Senior Employee',email:'senior@example.test'}};
 const employee:DirectoryMember={id:'employee-membership',role:'member',job_title:'Developer',position_rank:10,is_senior:false,user:{id:'employee',full_name:'Junior Employee',email:'junior@example.test'}};
 const directory:ChatDirectoryData={departments:[{id:'engineering',name:'Engineering'}],teams:[{id:'platform',name:'Platform',department_id:'engineering',members:[senior,employee]}],members:[senior,employee],can_manage:true,can_create_groups:true,can_assign_tasks:true};
-const task:EmployeeTask={id:'task',title:'Build release',description:'Prepare the project release',assignment_batch_id:'batch',assignment_type:'employee',assignment_target_name:'Junior Employee',assignee:{...employee.user,email_verified:true},assigned_by:{...senior.user,email_verified:true},status:'todo',priority:'high',due_date:'2026-12-20',created_at:'2026-11-27T12:00:00Z',updated_at:'2026-11-27T12:00:00Z',seen_at:null,assignment_dismissed_at:null,seen_notification_dismissed_at:null,can_manage:true,can_update_status:true};
+const task:EmployeeTask={id:'task',assignment_batch_id:'task',assignment_type:'employee',assignment_target_name:'Junior Employee',seen_at:null,assignment_dismissed_at:null,seen_notification_dismissed_at:null,title:'Build release',description:'Prepare the project release',assignee:{...employee.user,email_verified:true},assigned_by:{...senior.user,email_verified:true},status:'todo',priority:'high',due_date:'2026-12-20',created_at:'2026-11-27T12:00:00Z',updated_at:'2026-11-27T12:00:00Z',can_manage:true,can_update_status:true};
 if(!HTMLDialogElement.prototype.showModal)HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
 if(!HTMLDialogElement.prototype.close)HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};
 beforeEach(()=>{
@@ -98,16 +98,16 @@ describe('Department employee directory',()=>{
 describe('Employee tasks',()=>{
   it('lets a Senior assign a task with employee, due date and priority',async()=>{
     const user=userEvent.setup();
-    render(<TasksPanel workspaceId="workspace" currentUserId="manager"/>);
+    render(<TasksPanel workspaceId="workspace" currentUserId="senior"/>);
     await user.click(await screen.findByRole('button',{name:'Assign task'}));
     const dialog=within(screen.getByRole('dialog'));
     await user.type(dialog.getByLabelText('Task title'),'Review release');
     await user.type(dialog.getByLabelText('Description'),'Review all checks');
-    await user.selectOptions(dialog.getByLabelText('Assign to employee'),employee.user.id);
+    await user.selectOptions(dialog.getByLabelText('Employee'),employee.user.id);
     await user.type(dialog.getByLabelText('Due date'),'2026-12-20');
     await user.selectOptions(dialog.getByLabelText('Priority'),'high');
     await user.click(dialog.getByRole('button',{name:'Assign task'}));
-    await waitFor(()=>expect(api.createEmployeeTask).toHaveBeenCalledWith({title:'Review release',description:'Review all checks',assignee_id:'employee',priority:'high',due_date:'2026-12-20'}));
+    await waitFor(()=>expect(api.createEmployeeTask).toHaveBeenCalledWith({title:'Review release',description:'Review all checks',assignment_type:'employee',assignee_id:'employee',priority:'high',due_date:'2026-12-20'}));
     await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
   });
 
@@ -126,11 +126,11 @@ describe('Employee tasks',()=>{
   it('retains the assignment form and shows server errors on failed save',async()=>{
     vi.mocked(api.createEmployeeTask).mockRejectedValue(new Error('Employee no longer belongs to this workspace'));
     const user=userEvent.setup();
-    render(<TasksPanel workspaceId="workspace" currentUserId="manager"/>);
+    render(<TasksPanel workspaceId="workspace" currentUserId="senior"/>);
     await user.click(await screen.findByRole('button',{name:'Assign task'}));
     const dialog=within(screen.getByRole('dialog'));
     await user.type(dialog.getByLabelText('Task title'),'Review');
-    await user.selectOptions(dialog.getByLabelText('Assign to employee'),employee.user.id);
+    await user.selectOptions(dialog.getByLabelText('Employee'),employee.user.id);
     await user.click(dialog.getByRole('button',{name:'Assign task'}));
     expect(await screen.findByRole('alert')).toHaveProperty('textContent','Employee no longer belongs to this workspace');
     expect(screen.getByRole('dialog')).toBeTruthy();

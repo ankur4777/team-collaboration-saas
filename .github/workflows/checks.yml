@@ -60,6 +60,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run test:mail
       - run: npm run build
+        if: ${{ !cancelled() }}
 
   mail-setup-helper:
     strategy:

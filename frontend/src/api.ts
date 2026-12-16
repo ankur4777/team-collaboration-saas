@@ -81,6 +81,10 @@ export interface DirectoryTeam {id:string;name:string;department_id:string|null;
 export interface ChatDirectoryData {departments:{id:string;name:string}[];teams:DirectoryTeam[];members:DirectoryMember[];can_manage:boolean;can_create_groups:boolean;can_assign_tasks:boolean}
 export type TaskStatus='todo'|'in_progress'|'done';
 export interface EmployeeTask {id:string;title:string;description:string;assignment_batch_id:string;assignment_type:'employee'|'team'|'department';assignment_target_name:string;assignee:Person;assigned_by:Person;status:TaskStatus;priority:'low'|'normal'|'high';due_date:string|null;created_at:string;updated_at:string;seen_at:string|null;assignment_dismissed_at:string|null;seen_notification_dismissed_at:string|null;can_manage:boolean;can_update_status:boolean}
+export interface WorkspaceOverviewData {
+  open_tasks:number;tasks:EmployeeTask[];active_employees?:number;
+  departments?:{id:string;name:string;employees:number;open_tasks:number;total_tasks:number}[];
+}
 export interface TaskInput {title:string;description:string;assignee_id?:string;assignment_type?:'employee'|'team'|'department';target_id?:string;priority:EmployeeTask['priority'];due_date:string|null}
 export interface InvitePreview { email: string; organization_name: string; role: string; full_name?: string; job_title?:string }
 
@@ -170,7 +174,12 @@ async function downloadWorkspaceFile(row:WorkspaceFile): Promise<void> {
 }
 
 export type LicenseStatus='unassigned'|'trial'|'active'|'suspended'|'cancelled';
-export interface BackupRecord {id:string;created_at:string;engine:string;status:'complete'|'failed';size_bytes:number;verified_at:string|null}
+export interface BackupRecord {id:string;created_at:string;engine:string;status:'complete'|'failed';size_bytes:number;verified_at:string|null;format_version?:number;offsite?:{status:string;uploaded_at:string;encrypted:boolean}|null;recovery_test?:{status:string;tested_at:string;tables_checked:number;rows_checked:number;uploads_checked:number}|null}
+export interface BackupPolicy {enabled:boolean;frequency:'daily'|'weekly';time:string;timezone:string;weekday:number;retention_days:number;keep_count:number}
+export type BackupOperation='create'|'verify'|'drill'|'restore'|'upload'|'fetch';
+export interface BackupJob {id:string;kind:BackupOperation;backup_id:string|null;actor:string;status:'queued'|'running'|'complete'|'failed';created_at:string;started_at:string|null;finished_at:string|null;message:string;result:Record<string,unknown>|null}
+export interface BackupControl {policy:BackupPolicy;worker:{online:boolean;heartbeat?:string;blocked?:boolean};next_run:string|null;jobs:BackupJob[];offsite:{configured:boolean;ready:boolean;encryption_ready:boolean;provider:string;destination:string;configuration_error?:boolean}}
+
 export interface BackupDirectory {items:BackupRecord[];total:number;page:number;page_size:number}
 export interface PlatformAuditRow extends PlatformAudit {id:string;company_id:string|null;company:string}
 export interface PlatformAuditPage {items:PlatformAuditRow[];total:number;page:number;page_size:number;actions:string[]}
@@ -282,6 +291,7 @@ export const api = {
   updateDirectoryMember:(id:string,data:{job_title:string;position_rank:number;is_senior:boolean})=>request<DirectoryMember>(`chat-directory/members/${id}/`,'PATCH',data),
   addDirectoryTeamMember:(id:string,user_id:string)=>post(`chat-directory/teams/${id}/members/`,{user_id}),
   deleteTeam:(id:string,confirm_name:string)=>request<void>('teams/'+id+'/','DELETE',{confirm_name}),
+  workspaceOverview:()=>request<WorkspaceOverviewData>('overview/'),
   employeeTasks:(status='',scope='all')=>request<{results:EmployeeTask[];can_assign:boolean;limit:number}>(`tasks/?${new URLSearchParams({status,scope})}`),
   createEmployeeTask:(data:TaskInput)=>post<{created_count:number}>('tasks/',data),
   markEmployeeTaskSeen:(id:string)=>post<{task_id:string;seen_at:string}>(`tasks/${id}/seen/`,{}),
@@ -317,6 +327,9 @@ export const api = {
   deletePlatformUser:(id:string)=>request<void>(`platform/users/${id}/`,'DELETE'),
   invitePlatformUser:(id:string,email:string,role:'admin'|'member')=>post<{id:string;invitation_sent:boolean}>(`platform/companies/${id}/invite-user/`,{email,role}),
   platformBackups:(page=1)=>request<BackupDirectory>(`platform/backups/?page=${page}`),
+  backupControl:()=>request<BackupControl>('platform/backups/control/'),
+  saveBackupPolicy:(policy:BackupPolicy)=>request<BackupPolicy>('platform/backups/control/','PATCH',policy),
+  requestBackup:(kind:BackupOperation,backup_id?:string,password?:string,confirmation?:string)=>post<BackupJob>('platform/backups/requests/',{kind,...(backup_id?{backup_id}:{}),...(password?{password}:{}),...(confirmation?{confirmation}:{})}),
   platformAudit:(filters:PlatformAuditFilters,page=1)=>request<PlatformAuditPage>(`platform/audit/?${new URLSearchParams({q:filters.q,scope:filters.scope,action:filters.action,days:String(filters.days),page:String(page),...(filters.company?{company:filters.company}:{})})}`),
   exportPlatformAudit:(filters:PlatformAuditFilters)=>request<{items:PlatformAuditRow[];total:number;limit:number}>(`platform/audit/?${new URLSearchParams({q:filters.q,scope:filters.scope,action:filters.action,days:String(filters.days),export:'true',...(filters.company?{company:filters.company}:{})})}`),
   platformSecurity:(days=30,outcome='',page=1)=>request<PlatformSecurityPage>(`platform/security/?${new URLSearchParams({days:String(days),outcome,page:String(page)})}`),

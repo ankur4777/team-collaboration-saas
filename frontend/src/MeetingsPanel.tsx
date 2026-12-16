@@ -17,6 +17,7 @@ import {
   type MeetingPayload,
   type Member,
   type Team,
+  type Channel,
 } from './api';
 import './MeetingsPanel.css';
 import CallRoom from './CallRoom';
@@ -29,7 +30,7 @@ type Props = {
   workspaceId: string | null;
   userId: string;
   members: Member[];
-  teams?: Team[];
+  teams: Team[];
   calendar?: boolean;
   callsEnabled?: boolean;
   requestedMeeting?: { id: string; nonce: number } | null;
@@ -80,6 +81,7 @@ function MeetingEditor({
   meeting: MeetingRecord | null;
   now: boolean;
   initialStart?: Date;
+  teams: Team[];
   members: Member[];
   userId: string;
   onClose: () => void;
@@ -101,8 +103,9 @@ function MeetingEditor({
     ),
   );
   const [notes, setNotes] = useState(meeting?.notes || '');
-  const [teamId] = useState(meeting?.channel?.team_id || '');
-  const [channelId] = useState(meeting?.channel?.id || '');
+  const teamId = meeting?.channel?.team_id || '';
+  const channelId = meeting?.channel?.id || '';
+  const [, setChannels] = useState<Channel[]>([]);
   const [departments, setDepartments] = useState<Array<{id:string;name:string}>>([]);
   const [departmentId, setDepartmentId] = useState(() => {
     const selectedIds = new Set(meeting?.attendees.map((a) => a.user.id) || []);
@@ -141,6 +144,7 @@ function MeetingEditor({
   }, []);
   useEffect(() => {
     if (!teamId) {
+      setChannels([]);
       setTeamUsers(null);
       setTeamLoading(false);
       return;
@@ -149,8 +153,9 @@ function MeetingEditor({
     setTeamLoading(true);
     setTeamUsers(null);
     Promise.all([api.channels(teamId), api.teamMembers(teamId)])
-      .then(([, m]) => {
+      .then(([c, m]) => {
         if (active) {
+          setChannels(c.filter(row=>!row.is_private));
           setTeamUsers(m.map((v) => v.user.id));
         }
       })
@@ -431,6 +436,7 @@ export default function MeetingsPanel({
   workspaceId,
   userId,
   members,
+  teams,
   calendar = false,
   callsEnabled = true,
   requestedMeeting,
@@ -1138,6 +1144,7 @@ export default function MeetingsPanel({
           meeting={editor.meeting}
           now={editor.now}
           initialStart={editor.startAt}
+          teams={teams}
           members={members}
           userId={userId}
           onClose={() => setEditor(null)}

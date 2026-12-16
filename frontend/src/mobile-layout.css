@@ -22,15 +22,16 @@
     padding: 0 10px;
     gap: 8px;
   }
-  .app-layout .top-bar-left { min-width: 0; flex: 1; gap: 8px; }
+  .app-layout .top-bar-left { min-width: 0; flex: 1; gap: 8px; overflow: hidden; }
   .app-layout .top-bar-right { min-width: 0; gap: 6px; flex-shrink: 0; }
   .app-layout .top-bar-left > .crumb,
   .app-layout .top-bar-left > .crumb-divider,
   .app-layout .company-admin-user,
   .app-layout .company-admin-brand > strong { display: none; }
   .app-layout .top-bar-left > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-  .app-layout .company-admin-brand { min-width: 0; gap: 0; }
-  .app-layout .top-bar .brand { font-size: 14px; gap: 7px; }
+  .app-layout .company-admin-brand { min-width: 0; gap: 0; overflow: hidden; }
+  .app-layout .top-bar .brand { min-width: 0; font-size: 14px; gap: 7px; white-space: nowrap; }
+  .app-layout .top-bar .brand > span:not(.brand-mark) { overflow: hidden; text-overflow: ellipsis; }
   .app-layout .top-bar .brand-mark { width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0; }
   .app-layout .top-bar .mobile-menu { display: inline-flex; flex: 0 0 36px; width: 36px; height: 40px; padding: 7px; }
   .app-layout .top-bar .company-admin-signout { display: inline-grid; place-items: center; flex: 0 0 40px; width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 10px; gap: 0; overflow: hidden; }
@@ -41,27 +42,65 @@
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 70;
-    width: min(296px, calc(100vw - 44px));
-    max-width: calc(100vw - 44px);
-    padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+    width: min(280px, calc(100vw - 56px));
+    max-width: calc(100vw - 56px);
+    height: 100vh;
+    height: 100dvh;
+    padding: max(8px, env(safe-area-inset-top)) 12px max(8px, env(safe-area-inset-bottom));
+    visibility: hidden;
+    pointer-events: none;
     box-shadow: 12px 0 40px rgb(0 0 0 / 20%);
   }
+  .app-layout .sidebar.mobile-visible { visibility: visible; pointer-events: auto; }
+  .app-layout .sidebar .sidebar-scroll { padding-right: 4px; scrollbar-width: thin; scrollbar-color: #526174 transparent; scroll-padding-top: 52px; }
+  .app-layout .sidebar .sidebar-scroll::-webkit-scrollbar { display: block; width: 3px; }
+  .app-layout .sidebar .sidebar-scroll::-webkit-scrollbar-thumb { border-radius: 4px; background: #526174; }
   .app-layout .sidebar .sidebar-header {
+    position: sticky;
+    top: 0;
+    z-index: 3;
     display: flex;
     height: 48px;
+    min-height: 48px;
     align-items: center;
     justify-content: space-between;
-    padding: 0 4px;
-    gap: 12px;
+    padding: 0 0 6px;
+    gap: 8px;
+    background: var(--admin-sidebar);
   }
   .app-layout.company-admin-layout .sidebar .sidebar-header .brand { display: flex; }
-  .app-layout .sidebar .mobile-close { display: inline-flex; width: 36px; height: 36px; flex-shrink: 0; }
-  .app-layout .sidebar .nav-item { min-height: 44px; }
+  .app-layout .sidebar .sidebar-header .brand { min-width: 0; gap: 8px; font-size: 14px; }
+  .app-layout .sidebar .sidebar-header .brand-mark { width: 30px; height: 30px; flex-shrink: 0; }
+  .app-layout .sidebar .mobile-close { display: inline-flex; width: 40px; height: 40px; flex-shrink: 0; align-items: center; justify-content: center; }
+  .app-layout .sidebar .workspace-picker { margin: 0 0 10px; }
+  .app-layout .sidebar .org-picker { min-height: 60px; margin: 0; padding: 10px; gap: 10px; }
+  .app-layout .sidebar .org-label strong { font-size: 13px; }
+  .app-layout .sidebar .org-label small { font-size: 11px; }
+  .app-layout .sidebar .workspace-announcements { margin: 0 0 10px; padding: 8px 10px; }
+  .app-layout .sidebar .workspace-announcements summary { min-height: 28px; font-size: 12px; }
+  .app-layout .sidebar .subscription-summary.compact { margin: 0 0 12px; padding: 12px; }
+  .app-layout .sidebar .subscription-heading { gap: 9px; }
+  .app-layout .sidebar .subscription-heading > div { min-width: 0; }
+  .app-layout .sidebar .subscription-heading strong { font-size: 13px; }
+  .app-layout .sidebar .subscription-heading small { font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+  .app-layout .sidebar .subscription-countdown { margin-top: 8px; padding: 0; gap: 8px; font-size: 12px; }
+  .app-layout .sidebar .subscription-link { display: inline-flex; align-items: center; min-height: 32px; margin-top: 2px; font-size: 11px; }
+  .app-layout .sidebar .sidebar-title { margin: 12px 0 8px; padding-inline: 10px; font-size: 10px; }
+  .app-layout .sidebar .nav-list { gap: 4px; }
+  .app-layout .sidebar .nav-item { min-height: 44px; padding: 10px 12px; gap: 10px; font-size: 12px; }
+  .app-layout .sidebar .nav-item svg { flex-shrink: 0; }
+  .app-layout .sidebar-bottom { padding-top: 8px; }
+  .app-layout .sidebar-bottom .profile { gap: 8px; padding: 4px 0 0; }
+  .app-layout .sidebar-bottom .profile-name strong { font-size: 11px; }
+  .app-layout .sidebar-bottom .profile-name small { font-size: 10px; }
+  .app-layout .sidebar-bottom .profile > .icon-button { width: 40px; height: 40px; flex-shrink: 0; }
   .app-layout .mobile-shade { position: fixed; inset: 0; z-index: 60; background: rgb(15 23 42 / 55%); }
   .app-layout .company-admin-breadcrumb { padding: 10px 12px 0; gap: 7px; font-size: 10px; line-height: 1.4; }
   .app-layout .top-bar-right > .profile-menu { flex: 0 0 36px; width: 36px; }
   .app-layout .top-bar-right > .profile-menu .profile-trigger { width: 36px; height: 36px; border-radius: 50%; }
   .app-layout .top-bar-right { display: flex; align-items: center; gap: 8px; }
+  .app-layout .top-bar .notification-bell > .icon-button { width: 40px; height: 40px; padding: 8px; }
+  .app-layout .top-bar .bell-badge { top: 0; right: 0; min-width: 16px; height: 16px; font-size: 9px; }
   .app-layout .workspace-billing-page {
     display: flex;
     flex-direction: column;
@@ -238,8 +277,10 @@
   .app-layout .chat-create-modal .modal-actions > button:first-of-type { margin-left: auto; }
   .pa-layout .pa-global-brand > strong { display: none; }
 }
-@media (max-width: 350px) {
+@media (max-width: 480px) {
   .app-layout .top-bar .brand > span:not(.brand-mark) { display: none; }
+}
+@media (max-width: 350px) {
   .app-layout .simple-chats .org-chat-heading-actions .primary-button { font-size: 11px; padding-inline: 8px; }
 }
 @media (max-height: 500px) and (max-width: 860px) {

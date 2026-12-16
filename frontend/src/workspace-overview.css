@@ -1,0 +1,188 @@
+/* Workspace navigation and role dashboards */
+.app-layout.workspace-shell {
+  --wo-ink:#172033; --wo-muted:#526174; --wo-line:#dce3eb; --wo-bg:#eaf0f6;
+  color:var(--wo-ink); background:var(--wo-bg); padding-top:0;
+}
+.workspace-shell .workspace-rail {
+  width:60px; flex:0 0 60px; background:#172333; display:flex; flex-direction:column;
+  align-items:center; gap:7px; padding:16px 6px; overflow-y:auto; scrollbar-width:thin;
+}
+.workspace-rail button {
+  width:42px; height:42px; flex:0 0 42px; display:grid; place-items:center; border:0;
+  border-radius:10px; background:transparent; color:#dce5ef; cursor:pointer;
+}
+.workspace-rail button:hover,.workspace-rail button:focus-visible {background:#29384b;color:white}
+.workspace-rail button.active,.workspace-rail button.rail-brand {background:var(--workspace-accent);color:white}
+.workspace-rail .rail-divider {width:34px;border-top:1px solid #415064;margin:10px 0}
+.app-layout.workspace-shell .sidebar {
+  width:226px; flex:0 0 226px; padding:0 12px 12px; background:#fff;
+  border-right:1px solid var(--wo-line); color:var(--wo-ink);
+}
+.workspace-shell .sidebar-header,.workspace-shell.company-admin-layout .sidebar-header {
+  display:flex; height:62px; align-items:center; padding:0 5px; border-bottom:1px solid var(--wo-line);
+}
+.workspace-shell .sidebar-header .brand {font-size:17px;gap:0;color:var(--wo-ink)}
+.workspace-shell .sidebar-header .brand-mark {display:none}
+.workspace-shell .sidebar-scroll {padding:0 0 12px}
+.workspace-shell .workspace-picker .org-picker {
+  margin:14px 0 8px; padding:8px; width:100%; background:#fff; border:1px solid var(--wo-line);
+  border-radius:9px; box-shadow:none;
+}
+.workspace-shell .org-label strong,.workspace-shell .org-label small {color:var(--wo-ink)}
+.workspace-shell .org-label small {color:var(--wo-muted)}
+.workspace-shell .org-icon {width:30px;height:30px;border-radius:7px}
+.wo-sidebar-role {display:flex;align-items:center;gap:8px;border:1px solid var(--wo-line);border-radius:9px;
+  padding:9px 10px;margin:8px 0 15px;color:var(--wo-ink);font-size:13px;font-weight:600}
+.wo-sidebar-caption {font-size:10px;letter-spacing:.08em;font-weight:700;color:var(--wo-muted);margin:12px 2px 0}
+.workspace-shell .sidebar .nav-item {
+  min-height:38px; width:100%; border-radius:8px; padding:8px 10px; gap:11px;
+  font-size:14px; font-weight:550; color:var(--wo-ink); text-align:left;
+}
+.workspace-shell .sidebar .nav-item.active {box-shadow:none!important}
+.workspace-shell .sidebar .nav-item svg {flex-shrink:0}
+.workspace-shell .sidebar .nav-list {gap:3px}
+.workspace-shell .sidebar-bottom {background:white;border-top:1px solid var(--wo-line)}
+.app-layout.workspace-shell .main-panel {background:var(--wo-bg)}
+.app-layout.workspace-shell .top-bar {
+  position:relative;inset:auto;flex:0 0 62px; height:62px;min-height:62px;
+  padding:0 24px;background:#fff;border-bottom:1px solid var(--wo-line);z-index:10;
+}
+.workspace-shell.company-admin-layout .top-bar-left > :is(.crumb-divider,strong) {display:inline}
+.workspace-shell .top-bar-left {font-size:13px;gap:10px;color:var(--wo-muted)}
+.workspace-shell .top-bar-left strong {color:var(--wo-ink)}
+.workspace-shell .company-admin-breadcrumb {padding:10px 24px 0}
+.workspace-shell .company-admin-signout {display:none}
+.wo-top-search {display:flex;align-items:center;gap:9px;background:#f4f7fa;border:1px solid var(--wo-line);
+  border-radius:9px;padding:0 11px;height:38px;color:var(--wo-muted);width:clamp(170px,24vw,315px)}
+.wo-top-search input {border:0;background:transparent;outline:0;min-width:0;width:100%;font:inherit;font-size:13px;color:var(--wo-ink)}
+.wo-top-search:focus-within {outline:2px solid var(--workspace-accent);outline-offset:1px}
+.workspace-overview {overflow-y:auto;min-height:0;flex:1;padding:25px clamp(18px,2.3vw,36px) 34px;
+  color:var(--wo-ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+.wo-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 20px}
+.wo-heading h1 {font-size:clamp(25px,2.5vw,36px);line-height:1.15;font-weight:750;letter-spacing:-.045em;margin:0 0 5px;color:var(--wo-ink)}
+.wo-heading p {font-size:15px;color:var(--wo-muted);margin:0;line-height:1.5}
+.wo-refresh,.wo-outline {display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#fff;
+  border:1px solid var(--wo-line);border-radius:8px;color:var(--wo-muted);cursor:pointer}
+.wo-refresh {width:36px;height:36px;flex-shrink:0}
+.wo-outline {padding:7px 10px;border-color:var(--workspace-accent);color:var(--workspace-accent);font-size:13px;font-weight:650;white-space:nowrap}
+.wo-outline:hover,.wo-refresh:hover {background:var(--workspace-accent-soft)}
+.wo-metrics,.wo-card {background:#fff;border:1px solid var(--wo-line);border-radius:12px;box-shadow:0 1px 2px #17233308}
+.wo-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:15px 6px;margin-bottom:16px}
+.wo-metrics button {display:flex;align-items:center;justify-content:center;gap:13px;border:0;border-right:1px solid var(--wo-line);
+  background:transparent;cursor:pointer;color:var(--wo-ink);text-align:left;padding:2px 8px;min-width:0}
+.wo-metrics button:last-child {border-right:0}
+.wo-metrics button:hover {color:var(--workspace-accent)}
+.wo-metrics button svg {flex-shrink:0}
+.wo-metrics strong,.wo-metrics small {display:block}
+.wo-metrics strong {font-size:27px;line-height:1.1;font-weight:750;letter-spacing:-.04em}
+.wo-metrics small {font-size:13px;color:var(--wo-muted);margin-top:3px;line-height:1.3}
+.wo-grid {display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px}
+.wo-card {padding:17px 19px;min-width:0;margin-bottom:16px}
+.wo-card-head {display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--wo-line);padding-bottom:12px;min-height:38px}
+.wo-card h2 {font-size:20px;font-weight:720;letter-spacing:-.035em;margin:0;color:var(--wo-ink);display:flex;align-items:center;gap:9px;line-height:1.25}
+.wo-link,.wo-row-title {border:0;background:none;padding:0;cursor:pointer;text-align:left}
+.wo-link {display:inline-flex;align-items:center;gap:4px;color:var(--workspace-accent);font-size:13px;font-weight:650;white-space:nowrap}
+.wo-link:hover,.wo-row-title:hover {text-decoration:underline}
+.wo-task {display:flex;align-items:center;gap:11px;border-bottom:1px solid #edf0f4;min-height:45px;padding:8px 0}
+.wo-task:last-child,.wo-meeting:last-child,.wo-email-row:last-child,.wo-chat-row:last-child {border-bottom:0}
+.wo-task input {width:17px;height:17px;flex-shrink:0}
+.wo-row-title {flex:1;color:var(--wo-ink);font-size:14px;font-weight:620;min-width:0;overflow-wrap:anywhere}
+.wo-date {font-size:12px;color:var(--wo-muted);white-space:nowrap;border:1px solid var(--wo-line);border-radius:6px;padding:4px 7px}
+.wo-meeting {display:flex;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid #edf0f4}
+.wo-timeline-dot {width:10px;height:10px;border:1.5px solid var(--wo-muted);border-radius:50%;flex-shrink:0;align-self:flex-start;margin-top:5px}
+.wo-meeting > div {flex:1;min-width:0;display:grid;gap:3px}
+.wo-meeting small {color:var(--workspace-accent);font-size:12px;font-weight:600}
+.wo-meeting strong {font-size:15px;overflow-wrap:anywhere}
+.wo-meeting span:not(.wo-timeline-dot),.wo-chat-row small,.wo-email-copy small {font-size:13px;color:var(--wo-muted)}
+.wo-workload {padding:12px 0 4px}
+.wo-workload > div:first-child {display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.wo-workload > div:first-child span {color:var(--wo-muted);font-size:12px}
+.wo-progress {background:#e2e8f0;height:7px;border-radius:8px;overflow:hidden;margin-top:7px}
+.wo-progress span {height:100%;display:block;background:var(--workspace-accent);border-radius:8px}
+.wo-mail-head {justify-content:flex-start;flex-wrap:wrap}
+.wo-tabs,.wo-mail-actions {display:flex;align-items:center;gap:13px}
+.wo-tabs button {border:0;background:none;color:var(--wo-muted);padding:6px 3px;font-size:13px;cursor:pointer}
+.wo-tabs button[aria-selected=true] {color:var(--workspace-accent);box-shadow:0 2px var(--workspace-accent);font-weight:650}
+.wo-mail-actions {margin-left:auto}
+.wo-email-row,.wo-chat-row {display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;
+  border-bottom:1px solid #edf0f4;background:transparent;padding:10px 0;color:var(--wo-ink);cursor:pointer}
+.wo-email-row:hover,.wo-chat-row:hover {background:#f7f9fb}
+.wo-unread-dot {width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.wo-unread-dot.unread {background:var(--workspace-accent)}
+.wo-email-row > strong {flex:0 0 19%;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-right:1px solid var(--wo-line)}
+.wo-email-copy,.wo-chat-row > span:nth-child(2) {flex:1;min-width:0;display:grid;gap:2px}
+.wo-email-copy b,.wo-email-copy small,.wo-chat-row small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wo-email-copy b,.wo-chat-row strong {font-size:14px}
+.wo-email-row time,.wo-chat-row time {font-size:12px;color:var(--wo-muted);white-space:nowrap}
+.wo-avatar {width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#e2eaf3;color:var(--wo-ink);font-size:12px;font-weight:700;flex-shrink:0}
+.wo-departments {display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;padding-top:14px}
+.wo-departments button {display:grid;justify-items:start;gap:5px;padding:13px;border:1px solid var(--wo-line);
+  border-radius:9px;background:#fff;color:var(--wo-ink);cursor:pointer;text-align:left}
+.wo-departments button b {font-size:25px;line-height:1.1}
+.wo-departments button small,.wo-empty {font-size:13px;color:var(--wo-muted)}
+.wo-empty {padding:10px 0;margin:0;line-height:1.5}
+@media(max-width:1100px) and (min-width:861px) {
+  .app-layout.workspace-shell .sidebar {width:190px;flex-basis:190px}
+  .workspace-shell .workspace-rail {width:50px;flex-basis:50px}
+  .wo-grid {grid-template-columns:minmax(0,1fr)}
+  .wo-metrics button {gap:6px}
+}
+@media(max-width:860px) {
+  .workspace-shell .workspace-rail {display:none}
+  .app-layout.workspace-shell {padding-top:var(--mobile-header-height,56px)}
+  .app-layout.workspace-shell .sidebar,.app-layout.workspace-shell.company-admin-layout .sidebar {width:min(280px,calc(100vw - 56px));flex-basis:auto}
+  .app-layout.workspace-shell .top-bar {position:fixed;inset:0 0 auto;height:var(--mobile-header-height,56px);min-height:var(--mobile-header-height,56px);padding:0 10px}
+  .wo-top-search {display:none}
+  .workspace-overview {padding:18px 14px 28px}
+  .wo-grid {grid-template-columns:1fr;gap:0}
+  .wo-metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px}
+  .wo-metrics button:nth-child(2) {border-right:0}
+  .wo-card {padding:14px}
+}
+@media(max-width:480px) {
+  .wo-email-row > strong {flex-basis:28%}
+  .wo-email-copy small,.wo-email-row time {display:none}
+  .wo-date {font-size:10px;padding:3px}
+  .wo-mail-actions {margin-left:0}
+}
+/* Keep navigation legible against the light sidebar in both role layouts. */
+.app-layout.workspace-shell .sidebar :is(.brand,.sidebar-header,.profile-name strong,.nav-item) {color:var(--wo-ink)}
+.app-layout.workspace-shell .sidebar :is(.sidebar-title,.profile-name small,.sidebar-empty) {color:var(--wo-muted)}
+.app-layout.workspace-shell .sidebar .nav-item svg {color:var(--wo-ink)!important}
+.app-layout.workspace-shell .sidebar .nav-item:hover:not(:disabled),
+.app-layout.workspace-shell .sidebar .nav-item.active {
+  background:var(--workspace-accent-soft)!important;color:var(--workspace-accent)!important;
+  box-shadow:none!important;
+}
+.app-layout.workspace-shell .sidebar .nav-item:hover:not(:disabled) svg,
+.app-layout.workspace-shell .sidebar .nav-item.active svg {color:var(--workspace-accent)!important}
+.app-layout.workspace-shell .sidebar .nav-item:disabled {opacity:.55}
+.app-layout.workspace-shell .sidebar-bottom {color:var(--wo-ink)}
+.workspace-shell .workspace-picker .org-label small {display:none}
+.workspace-shell .sidebar-header .brand {font-weight:750;letter-spacing:-.045em}
+.workspace-shell .sidebar .workspace-announcements {margin:8px 0;color:var(--wo-ink);background:#fff}
+.workspace-shell .sidebar .sidebar-title {margin:8px 3px 7px}
+.workspace-shell .sidebar .nav-item .nav-item-label {white-space:normal}
+.workspace-shell .sidebar .sidebar-bottom .profile-name {min-width:0}
+.app-layout.workspace-shell .sidebar {background:#fff!important;border-color:var(--wo-line)}
+.app-layout.workspace-shell .sidebar-header .brand {color:var(--wo-ink)!important}
+.app-layout.workspace-shell .sidebar .wo-sidebar-role {background:#fff;color:var(--wo-ink)}
+.app-layout.workspace-shell .wo-top-search input {background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important}
+.app-layout.workspace-shell .sidebar .workspace-picker .org-picker {
+  background:#fff!important;border:1px solid var(--wo-line)!important;color:var(--wo-ink)!important;
+}
+.app-layout.workspace-shell .sidebar .org-label strong {color:var(--wo-ink)!important}
+.app-layout.workspace-shell .sidebar .org-icon {
+  background:#e8edf3!important;color:var(--wo-ink)!important;
+}
+.app-layout.workspace-shell .sidebar .workspace-chevron {color:var(--wo-muted)!important}
+.app-layout.workspace-shell .sidebar .workspace-announcements,
+.app-layout.workspace-shell .sidebar .subscription-summary {
+  background:#fff!important;border:1px solid var(--wo-line)!important;color:var(--wo-ink)!important;
+}
+.app-layout.workspace-shell .sidebar .subscription-heading strong {color:var(--wo-ink)!important}
+.app-layout.workspace-shell .sidebar :is(.subscription-heading small,.workspace-announcement-body p,.workspace-announcement-body small) {color:var(--wo-muted)!important}
+.app-layout.workspace-shell .sidebar :is(.subscription-countdown,.subscription-link,.subscription-heading > svg) {color:var(--workspace-accent)!important}
+.app-layout.workspace-shell .sidebar .workspace-announcements summary {color:var(--wo-ink)}
+.app-layout.workspace-shell .sidebar .workspace-announcements summary:hover {background:var(--workspace-accent-soft)}
+.app-layout.workspace-shell .sidebar :is(.profile-trigger,.profile > .icon-button) {background:#e8edf3!important;color:var(--wo-ink)!important}

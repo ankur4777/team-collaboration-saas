@@ -14,3 +14,6 @@ tzdata>=2025.2
 
 reportlab>=4.2,<5
 Pillow>=10.4,<14
+
+# Optional encrypted S3-compatible off-site backups.
+boto3>=1.35,<2
