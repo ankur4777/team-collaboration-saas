@@ -177,7 +177,7 @@ async function downloadWorkspaceFile(row:WorkspaceFile): Promise<void> {
 export type LicenseStatus='unassigned'|'trial'|'active'|'suspended'|'cancelled';
 export interface BackupRecord {id:string;created_at:string;engine:string;status:'complete'|'failed';size_bytes:number;verified_at:string|null;format_version?:number;offsite?:{status:string;uploaded_at:string;encrypted:boolean}|null;recovery_test?:{status:string;tested_at:string;tables_checked:number;rows_checked:number;uploads_checked:number}|null}
 export interface BackupPolicy {enabled:boolean;frequency:'daily'|'weekly';time:string;timezone:string;weekday:number;retention_days:number;keep_count:number}
-export type BackupOperation='create'|'verify'|'drill'|'restore'|'upload'|'fetch';
+export type BackupOperation='create'|'verify'|'drill'|'restore'|'upload'|'fetch'|'delete';
 export interface BackupJob {id:string;kind:BackupOperation;backup_id:string|null;actor:string;status:'queued'|'running'|'complete'|'failed';created_at:string;started_at:string|null;finished_at:string|null;message:string;result:Record<string,unknown>|null}
 export interface BackupControl {policy:BackupPolicy;worker:{online:boolean;heartbeat?:string;blocked?:boolean};next_run:string|null;jobs:BackupJob[];offsite:{configured:boolean;ready:boolean;encryption_ready:boolean;provider:string;destination:string;configuration_error?:boolean}}
 

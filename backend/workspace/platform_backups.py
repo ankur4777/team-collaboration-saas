@@ -5,7 +5,7 @@ from django.http import FileResponse
 from rest_framework import serializers
 from rest_framework.exceptions import APIException, NotFound
 from rest_framework.response import Response
-from .backup_storage import backup_records, backup_directory, read_manifest, verify_backup, FILES
+from .backup_storage import backup_records, backup_directory, read_manifest, verify_backup, deletable_backup, FILES
 from .platform_admin import PlatformView, PAGE_SIZE
 
 
@@ -95,7 +95,7 @@ class BackupControlView(PlatformView):
 
 
 class BackupOperationInput(serializers.Serializer):
-    kind = serializers.ChoiceField(choices=('create', 'verify', 'drill', 'restore', 'upload', 'fetch'))
+    kind = serializers.ChoiceField(choices=('create', 'verify', 'drill', 'restore', 'upload', 'fetch', 'delete'))
     backup_id = serializers.RegexField(r'^[0-9a-f]{32}$', required=False)
     password = serializers.CharField(required=False, write_only=True, trim_whitespace=False, max_length=1024)
     confirmation = serializers.CharField(required=False, max_length=80)
@@ -116,8 +116,15 @@ class BackupOperationView(PlatformView):
                 manifest = read_manifest(backup_directory(backup_id))
             except (ValueError, OSError, KeyError, TypeError):
                 raise NotFound('Backup not found.') from None
-            if manifest['status'] != 'complete':
+            if kind != 'delete' and manifest['status'] != 'complete':
                 raise BackupUnavailable('Select a completed backup')
+        if kind == 'delete':
+            if data.get('confirmation') != f'DELETE {backup_id}':
+                raise serializers.ValidationError({'confirmation': 'Confirm deletion of the selected backup'})
+            try:
+                deletable_backup(backup_id)
+            except (ValueError, OSError, KeyError, TypeError):
+                raise BackupUnavailable('Cannot delete this backup. Keep at least one completed backup and try again.') from None
         if kind in ('upload', 'fetch'):
             try:
                 offsite_ready = offsite.state()['ready']

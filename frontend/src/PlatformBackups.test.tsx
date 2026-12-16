@@ -34,6 +34,15 @@ describe('Backup controls',()=>{
   await waitFor(()=>expect(api.requestBackup).toHaveBeenCalledWith('restore',id,'Password123!','RESTORE '+id));
   expect(document.querySelector('input[type=password]')).toBeNull();
  });
+ it('requires confirmation before queueing permanent deletion',async()=>{
+  const user=userEvent.setup();render(<PlatformBackups/>);await screen.findByText('Backup history');
+  await user.click(screen.getByRole('button',{name:'Delete'}));
+  const dialog=screen.getByRole('dialog'),submit=within(dialog).getByRole('button',{name:'Delete backup'});
+  expect((submit as HTMLButtonElement).disabled).toBe(true);
+  await user.click(within(dialog).getByRole('checkbox'));await user.click(submit);
+  await waitFor(()=>expect(api.requestBackup).toHaveBeenCalledWith('delete',id,'','DELETE '+id));
+  expect(screen.queryByRole('dialog')).toBeNull();
+ });
  it('saves daily and weekly settings',async()=>{
   const user=userEvent.setup();render(<PlatformBackups/>);await screen.findByText('Backup history');await user.click(screen.getByRole('button',{name:'Schedule & retention'}));
   await user.click(screen.getByRole('checkbox',{name:'Enable schedule'}));await user.selectOptions(screen.getByLabelText('Frequency'),'weekly');await user.selectOptions(screen.getByLabelText('Day'),'0');

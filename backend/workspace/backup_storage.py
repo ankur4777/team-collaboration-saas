@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import tarfile
@@ -163,3 +164,21 @@ def backup_records():
         except (OSError,ValueError,KeyError,TypeError):
             continue
     return sorted(rows,key=lambda r:r['created_at'],reverse=True)
+
+
+def deletable_backup(backup_id):
+    """Resolve only a recorded local snapshot; retain the last completed copy."""
+    directory = backup_directory(backup_id)
+    manifest = read_manifest(directory)
+    if manifest['status'] == 'complete' and not any(
+        row['status'] == 'complete' and row['id'] != backup_id for row in backup_records()
+    ):
+        raise ValueError('Keep at least one completed backup. Create another backup before deleting this one.')
+    return directory
+
+
+def delete_backup(backup_id):
+    """Called by the serialized backup worker, never the read-only API."""
+    directory = deletable_backup(backup_id)
+    shutil.rmtree(directory)
+    return {'backup_id': backup_id, 'message': 'Backup permanently deleted from server storage'}
