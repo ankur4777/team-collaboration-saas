@@ -319,6 +319,9 @@ class Department(models.Model):
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='departments')
     name = models.CharField(max_length=120)
     head_name = models.CharField(max_length=150, blank=True, default='')
+    head_member = models.OneToOneField(OrganizationMember, null=True, blank=True, on_delete=models.SET_NULL, related_name='headed_department')
+    hod_modules = models.JSONField(default=list, blank=True)
+
 
     class Meta:
         ordering = ['name', 'id']
