@@ -99,11 +99,12 @@ export async function csrf(): Promise<void> {
   if (!response.ok) throw new Error('Could not initialize browser security');
   csrfToken = (await response.json() as { csrf_token: string }).csrf_token;
 }
-async function request<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
+async function request<T>(path: string, method = 'GET', data?: unknown, cache?: RequestCache): Promise<T> {
   if (method !== 'GET' && !csrfToken) await csrf();
   const multipart = data instanceof FormData;
   const response = await fetch(`/api/${path}`, {
     method,
+    ...(cache ? { cache } : {}),
     credentials: 'same-origin',
     headers: { ...(data === undefined || multipart ? {} : { 'Content-Type': 'application/json' }),
       ...(method === 'GET' ? {} : { 'X-CSRFToken': csrfToken }) },
@@ -274,7 +275,7 @@ export const api = {
     if(removeAvatar)data.append('remove_avatar','true');
     return request<Person>('auth/profile/','PATCH',data);
   },
-  chatDirectory:()=>request<ChatDirectoryData>('chat-directory/'),
+  chatDirectory:()=>request<ChatDirectoryData>('chat-directory/','GET',undefined,'no-store'),
   workspaceReports:(start:string,end:string,department='')=>request<WorkspaceReports>(`reports/workspace/?${new URLSearchParams({start,end,...(department?{department}:{})})}`),
   workspaceChatTranscript:(id:string)=>request<WorkspaceAdminChatTranscript>(`reports/workspace/conversations/${encodeURIComponent(id)}/`),
   downloadWorkspaceChat:async(id:string):Promise<void>=>{
@@ -284,8 +285,16 @@ export const api = {
     link.href=url;link.download=response.headers.get('Content-Disposition')?.match(/filename=\"?([^\";]+)\"?/i)?.[1]||'workspace-chat.pdf';document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
   },
   platformWorkspaceReports:(start:string,end:string)=>request<PlatformWorkspaceReports>(`platform/reports/workspaces/?${new URLSearchParams({start,end})}`),
-  createDepartment:(name:string,member_ids:string[]=[],head_name='')=>post<{id:string;name:string;head_name:string;member_ids:string[]}>('departments/',{name,member_ids,head_name}),
-  updateDepartmentHead:(id:string,head_name:string)=>request<{id:string;name:string;head_name:string}>(`departments/${id}/`,'PATCH',{head_name}),
+  createDepartment:async(name:string,member_ids:string[]=[],head_name='')=>{
+    const row=await post<{id:string;name:string;head_name:string;member_ids:string[]}>('departments/',{name,member_ids,head_name:head_name.trim()});
+    if(head_name.trim() && row.head_name!==head_name.trim())throw new Error('The department may have been created, but its HOD was not confirmed. Refresh the department list and use Edit HOD; check that the backend is updated.');
+    return row;
+  },
+  updateDepartmentHead:async(id:string,head_name:string)=>{
+    const row=await request<{id:string;name:string;head_name:string}>(`departments/${id}/`,'PATCH',{head_name:head_name.trim()});
+    if(row.head_name!==head_name.trim())throw new Error('The server did not confirm the HOD update. Check the backend version and try again.');
+    return row;
+  },
   addDepartmentEmployees:(id:string,member_ids:string[])=>post<{department_id:string;member_ids:string[]}>(`departments/${id}/employees/`,{member_ids}),
   deleteDepartment:(id:string)=>request<{status:string;teams_unassigned:number}>('departments/'+id+'/','DELETE'),
   moveDirectoryTeam:(id:string,department_id:string|null)=>request(`chat-directory/teams/${id}/`,'PATCH',{department_id}),
