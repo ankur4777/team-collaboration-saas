@@ -7,6 +7,7 @@ import secrets
 from urllib.parse import quote
 from django.conf import settings
 from django.core.mail import send_mail
+from .transactional_email import validate_invitation_mail_settings
 from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
@@ -162,6 +163,7 @@ def invite_owner(org, actor, email):
 
 def deliver_owner_invite(org, email, token):
     try:
+        validate_invitation_mail_settings()
         count = send_mail(
             subject='Set up your TeamWorkspace company',
             message=f'You have been invited to manage {org.name} as its company administrator.\n\n'
