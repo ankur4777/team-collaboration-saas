@@ -97,7 +97,11 @@ class BackupControlView(PlatformView):
 class BackupOperationInput(serializers.Serializer):
     kind = serializers.ChoiceField(choices=('create', 'verify', 'drill', 'restore', 'upload', 'fetch', 'delete', 'delete_many'))
     backup_id = serializers.RegexField(r'^[0-9a-f]{32}$', required=False)
-    backup_ids = serializers.ListField(child=serializers.RegexField(r'^[0-9a-f]{32}, write_only=True, trim_whitespace=False, max_length=1024)
+    backup_ids = serializers.ListField(
+        child=serializers.RegexField(r'^[0-9a-f]{32}$', trim_whitespace=False, max_length=32),
+        required=False, write_only=True, min_length=1, max_length=100,
+    )
+    password = serializers.CharField(required=False, write_only=True, trim_whitespace=False, max_length=1024)
     confirmation = serializers.CharField(required=False, max_length=80)
 
 
@@ -171,68 +175,4 @@ class BackupOperationView(PlatformView):
             raise BackupUnavailable(str(exc)) from None
         PlatformAuditEntry.objects.create(actor=request.user, action='backup.' + kind + '.requested',
                                            changes={'backup_id': backup_id, 'job_id': job['id'], **({'backup_ids': backup_ids} if backup_ids is not None else {})})
-        return Response(job, status=202)
-), required=False, min_length=1, max_length=100)
-    password = serializers.CharField(required=False, write_only=True, trim_whitespace=False, max_length=1024)
-    confirmation = serializers.CharField(required=False, max_length=80)
-
-
-class BackupOperationView(PlatformView):
-    def post(self, request):
-        from . import backup_control as control, backup_offsite as offsite
-        from .models import PlatformAuditEntry
-        form = BackupOperationInput(data=request.data)
-        form.is_valid(raise_exception=True)
-        data = form.validated_data
-        kind, backup_id = data['kind'], data.get('backup_id')
-        if kind != 'create' and not backup_id:
-            raise serializers.ValidationError({'backup_id': 'Select a backup'})
-        if kind not in ('create', 'fetch'):
-            try:
-                manifest = read_manifest(backup_directory(backup_id))
-            except (ValueError, OSError, KeyError, TypeError):
-                raise NotFound('Backup not found.') from None
-            if kind != 'delete' and manifest['status'] != 'complete':
-                raise BackupUnavailable('Select a completed backup')
-        if kind == 'delete':
-            if data.get('confirmation') != f'DELETE {backup_id}':
-                raise serializers.ValidationError({'confirmation': 'Confirm deletion of the selected backup'})
-            try:
-                deletable_backup(backup_id)
-            except (ValueError, OSError, KeyError, TypeError):
-                raise BackupUnavailable('Cannot delete this backup. Keep at least one completed backup and try again.') from None
-        if kind in ('upload', 'fetch'):
-            try:
-                offsite_ready = offsite.state()['ready']
-            except ValueError:
-                raise BackupUnavailable('Correct the off-site storage configuration on the server first') from None
-            if not offsite_ready:
-                raise BackupUnavailable('Configure off-site storage and its encryption key on the server first')
-        if kind == 'restore':
-            from datetime import datetime, timedelta, timezone
-            from django.core.cache import cache
-            key = f'backup-restore-auth:{request.user.pk}'
-            attempts = cache.get(key, 0)
-            if attempts >= 5:
-                raise BackupUnavailable('Too many restore password attempts. Try again in one hour.')
-            if not request.user.check_password(data.get('password', '')):
-                cache.set(key, attempts + 1, 3600)
-                raise serializers.ValidationError({'password': 'Your current Super Admin password is incorrect'})
-            if data.get('confirmation') != f'RESTORE {backup_id}':
-                raise serializers.ValidationError({'confirmation': 'Type RESTORE followed by the complete backup ID'})
-            test = manifest.get('recovery_test') or {}
-            stamp = test.get('tested_at')
-            try:
-                recent = stamp and datetime.fromisoformat(stamp) >= datetime.now(timezone.utc) - timedelta(days=7)
-            except (ValueError, TypeError):
-                recent = False
-            if test.get('status') != 'passed' or not recent or not manifest.get('inventory'):
-                raise BackupUnavailable('Run a successful recovery test within the last seven days before restoring')
-            cache.delete(key)
-        try:
-            job = control.enqueue(kind, backup_id, actor=str(request.user.pk))
-        except ValueError as exc:
-            raise BackupUnavailable(str(exc)) from None
-        PlatformAuditEntry.objects.create(actor=request.user, action='backup.' + kind + '.requested',
-                                           changes={'backup_id': backup_id, 'job_id': job['id']})
         return Response(job, status=202)

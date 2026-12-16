@@ -48,6 +48,11 @@ describe('call ringtone',()=>{
     rerender({id:undefined});
     expect(mediaPlayers[0].pause).toHaveBeenCalled();
   });
+  it('starts without a browser gesture in the desktop app',async()=>{
+    vi.stubGlobal('teamWorkspaceDesktop',{isDesktop:true});
+    renderHook(()=>useCallRingtone('call-1','user',true));
+    await waitFor(()=>expect(sources[0]?.start).toHaveBeenCalledOnce());
+  });
   it('does not ring when disabled',async()=>{
     renderHook(()=>useCallRingtone('call-1','user',false));
     await act(async()=>{fireEvent.pointerDown(window);});

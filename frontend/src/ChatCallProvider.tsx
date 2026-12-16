@@ -22,6 +22,18 @@ export default function ChatCallProvider({enabled,userId,refreshVersion=0,childr
   const ringingId=outgoingRinging?'outgoing:'+active.id:!activeId?incoming?.id:undefined;
   const {soundReady,unlockSound,testSound}=useCallRingtone(ringingId,userId,enabled,outgoingRinging);
   useLocalCallAlerts(!activeId?incoming?.id:undefined,userId,enabled);
+  useEffect(()=>{
+    const desktop=window.teamWorkspaceDesktop;
+    if(!desktop?.isDesktop)return;
+    desktop.workspaceReady(enabled);
+    return()=>desktop.workspaceReady(false);
+  },[enabled]);
+  useEffect(()=>{
+    const desktop=window.teamWorkspaceDesktop;
+    if(!desktop?.isDesktop||!enabled||activeId||!incoming)return;
+    desktop.incomingCall(incoming.id,incoming.caller);
+    return()=>desktop.clearCall(incoming.id);
+  },[enabled,activeId,incoming?.id,incoming?.caller]);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   useEffect(()=>{
     if(!enabled||activeId)return;
