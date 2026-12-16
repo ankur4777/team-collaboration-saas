@@ -2,7 +2,6 @@ import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 
 import {Video,PhoneOff,Volume2,X} from 'lucide-react';
 import {chatCallsApi,type ChatVideoCall,type MeetingRecord} from './api';
 import CallRoom from './CallRoom';
-// @ts-expect-error CSS imports are handled by the bundler.
 import './ChatCalls.css';
 
 type Controls={start:(id:string)=>Promise<void>;busy:boolean;version:number};
