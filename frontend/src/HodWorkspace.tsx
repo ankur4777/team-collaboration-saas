@@ -1,0 +1,61 @@
+import {useCallback,useEffect,useState,type FormEvent} from 'react';
+import {Building2,Users,ListChecks,ChartNoAxesCombined,LogOut,RefreshCw} from 'lucide-react';
+import {hodApi,type HodInfo,type HodModule,type HodEmployee,type HodTask,type Session} from './api';
+import './HodWorkspace.css';
+
+const modules:{id:HodModule;label:string;icon:typeof Users}[]=[
+  {id:'employees',label:'Employees',icon:Users},
+  {id:'tasks',label:'Tasks',icon:ListChecks},
+  {id:'reports',label:'Reports',icon:ChartNoAxesCombined},
+];
+const message=(e:unknown)=>e instanceof Error?e.message:'Request failed.';
+
+export default function HodWorkspace({session,onLogout,onEmployeeWorkspace}:{session:Session;onLogout:()=>void;onEmployeeWorkspace:()=>void}){
+  const [info,setInfo]=useState<HodInfo|null>(null),[tab,setTab]=useState<HodModule|null>(null);
+  const [error,setError]=useState(''),[loading,setLoading]=useState(true);
+  const [employees,setEmployees]=useState<HodEmployee[]>([]),[tasks,setTasks]=useState<HodTask[]>([]);
+  const [report,setReport]=useState<Awaited<ReturnType<typeof hodApi.reports>>|null>(null);
+  const [assignees,setAssignees]=useState<HodEmployee[]>([]),[busy,setBusy]=useState(false);
+  const [title,setTitle]=useState(''),[assignee,setAssignee]=useState('');
+  const refresh=useCallback(async()=>{
+    try{const row=await hodApi.overview();setInfo(row);setTab(old=>old&&row.modules.includes(old)?old:row.modules[0]||null);setError('');}
+    catch(e){setInfo(null);setTab(null);setError(message(e));}
+    finally{setLoading(false);}
+  },[]);
+  useEffect(()=>{void refresh();const timer=window.setInterval(()=>void refresh(),15000);window.addEventListener('focus',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);};},[refresh]);
+  const load=useCallback(async()=>{
+    setError('');
+    try{
+      if(tab==='employees')setEmployees((await hodApi.employees()).results);
+      else if(tab==='tasks'){const data=await hodApi.tasks();setTasks(data.results);setAssignees(data.employees);}
+      else if(tab==='reports')setReport(await hodApi.reports());
+    }catch(e){setEmployees([]);setTasks([]);setAssignees([]);setReport(null);setError(message(e));}
+  },[tab]);
+  useEffect(()=>{setEmployees([]);setTasks([]);setAssignees([]);setReport(null);if(tab)void load();},[load,tab]);
+  async function mutate(action:()=>Promise<unknown>){
+    if(busy)return;setBusy(true);setError('');
+    try{await action();await load();}
+    catch(e){setError(message(e));}
+    finally{setBusy(false);}
+  }
+  async function addTask(e:FormEvent){e.preventDefault();if(!title.trim()||!assignee)return;await mutate(async()=>{await hodApi.createTask({title:title.trim(),assignee_id:assignee});setTitle('');setAssignee('');});}
+  return <div className="hod-shell">
+    <header className="hod-header"><strong>TeamWorkspace · HOD</strong><span>{session.user.full_name}</span><button type="button" className="outline-button" onClick={onEmployeeWorkspace}>Employee workspace</button><button type="button" className="outline-button" onClick={onLogout}><LogOut size={16}/> Sign out</button></header>
+    <aside className="hod-sidebar"><h3>Department workspace</h3><p>{info?.department_name||'Head of Department'}</p>{modules.filter(m=>info?.modules.includes(m.id)).map(m=><button type="button" key={m.id} className={tab===m.id?'active':''} onClick={()=>setTab(m.id)}><m.icon size={18}/>{m.label}</button>)}</aside>
+    <main className="hod-main"><div className="eyebrow">DEPARTMENT ADMINISTRATION</div><h1><Building2 size={26}/> {info?.department_name||'HOD workspace'}</h1><p>Manage your assigned department only.</p>
+      <button type="button" className="outline-button" onClick={()=>{void refresh();void load();}}><RefreshCw size={15}/> Refresh</button>
+      {error&&<p role="alert" className="error-banner">{error}</p>}
+      {loading&&<p>Loading department access…</p>}
+      {!loading&&info&&!info.modules.length&&<p>No delegated modules are enabled. Contact your Company Admin.</p>}
+      {info&&tab&&info.modules.includes(tab)&&<section className="hod-card">
+      {tab==='employees'&&<><h2>Department employees</h2><div className="hod-list">{employees.map(row=><div className="hod-row" key={row.id}><div><strong>{row.name}</strong><small>{row.email}</small></div><EmployeeEditor key={row.id+':'+row.job_title} row={row} disabled={busy||row.user_id===session.user.id} save={value=>void mutate(()=>hodApi.updateEmployee(row.id,value))}/></div>)}</div>{!employees.length&&<p>No employees available.</p>}</>}
+      {tab==='tasks'&&<><h2>Department tasks</h2><form className="hod-task-form" onSubmit={addTask}><label>Task title<input required maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/></label><label>Assign to<select required value={assignee} onChange={e=>setAssignee(e.target.value)}><option value="">Select employee</option>{assignees.map(row=><option key={row.id} value={row.user_id}>{row.name}</option>)}</select></label><button className="primary-button" disabled={busy||!title.trim()||!assignee}>Create task</button></form><div className="hod-list">{tasks.map(row=><div className="hod-row" key={row.id}><div><strong>{row.title}</strong><small>{row.assignee_name} · {row.priority}</small></div><select aria-label={'Status for '+row.title} value={row.status} disabled={busy} onChange={e=>void mutate(()=>hodApi.updateTask(row.id,{status:e.target.value as HodTask['status']}))}><option value="todo">To do</option><option value="in_progress">In progress</option><option value="done">Completed</option></select><button type="button" className="outline-button" disabled={busy} onClick={()=>{const value=window.prompt('Task title',row.title);if(value?.trim())void mutate(()=>hodApi.updateTask(row.id,{title:value.trim()}));}}>Edit</button><button type="button" className="outline-button" disabled={busy} onClick={()=>{if(window.confirm('Delete this task?'))void mutate(()=>hodApi.deleteTask(row.id));}}>Delete</button></div>)}</div>{!tasks.length&&<p>No department tasks.</p>}</>}
+      {tab==='reports'&&<><h2>Department summary</h2>{report&&<div className="hod-stats">{Object.entries(report).map(([key,value])=><div key={key}><small>{key.replaceAll('_',' ')}</small><strong>{value}</strong></div>)}</div>}</>}
+      </section>}
+    </main>
+  </div>;
+}
+function EmployeeEditor({row,disabled,save}:{row:HodEmployee;disabled:boolean;save:(value:string)=>void}){
+  const [value,setValue]=useState(row.job_title);
+  return <form className="hod-inline-form" onSubmit={e=>{e.preventDefault();save(value);}}><input aria-label={'Designation for '+row.name} maxLength={100} value={value} disabled={disabled} onChange={e=>setValue(e.target.value)} placeholder="Designation"/><button className="outline-button" disabled={disabled||value===row.job_title}>Save</button></form>;
+}
