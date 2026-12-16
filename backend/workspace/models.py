@@ -634,6 +634,7 @@ class AccountSession(models.Model):
 class Meeting(models.Model):
     id = models.UUIDField(primary_key=True, default=make_id, editable=False)
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='meetings')
+    department = models.ForeignKey(Department, null=True, blank=True, on_delete=models.SET_NULL, related_name='scheduled_meetings')
     organizer = models.ForeignKey(User, on_delete=models.PROTECT, related_name='organized_meetings')
     channel = models.ForeignKey(Channel, null=True, blank=True, on_delete=models.SET_NULL, related_name='meetings')
     title = models.CharField(max_length=180)
