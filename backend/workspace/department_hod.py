@@ -11,14 +11,14 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Department, EmployeeTask, Meeting, MeetingAttendee, Organization, OrganizationMember
+from .models import Department, EmployeeTask, Meeting, MeetingAttendee, Organization, OrganizationMember, WorkspaceFile
 from .permissions import get_active_membership
 from .license_access import enabled_modules, workspace_license, access_allowed
 from .directory import uuid_value
 from .employee_tasks import TaskInput
 from .meetings import MeetingInput, broadcast
 
-MODULES = {'employees': 'chats', 'tasks': 'chats', 'reports': 'reports', 'meetings': 'meetings', 'calendar': 'calendar'}
+MODULES = {'employees': 'chats', 'tasks': 'chats', 'reports': 'reports', 'meetings': 'meetings', 'calendar': 'calendar', 'files': 'files', 'invitations': 'chats'}
 
 
 def head_department(member):
@@ -329,3 +329,50 @@ class HodMeetingDetailView(APIView):
         broadcast(row)
         row.delete()
         return Response(status=204)
+
+
+class HodFilesView(APIView):
+    def get(self,request):
+        actor,department,_=scope(request,'files')
+        from .shared_files import file_row
+        rows=WorkspaceFile.objects.filter(organization_id=department.organization_id,department=department).select_related('uploaded_by')[:100]
+        return Response({'results':[dict(file_row(row,actor),can_delete=True) for row in rows]},headers={'Cache-Control':'private, no-store'})
+
+    @transaction.atomic
+    def post(self,request):
+        actor,department,_=scope(request,'files',lock=True)
+        from .private_attachments import validate_upload
+        from .shared_files import file_row
+        upload=request.FILES.get('file')
+        name,content_type=validate_upload(upload)
+        row=WorkspaceFile.objects.create(organization_id=department.organization_id,department=department,
+            uploaded_by=request.user,file=upload,original_name=name,content_type=content_type,size=upload.size)
+        return Response(dict(file_row(row,actor),can_delete=True),status=201)
+
+
+class HodFileDetailView(APIView):
+    @transaction.atomic
+    def delete(self,request,file_id):
+        actor,department,_=scope(request,'files',lock=True)
+        row=get_object_or_404(WorkspaceFile.objects.select_for_update(),organization_id=department.organization_id,department=department,pk=file_id)
+        storage,name=row.file.storage,row.file.name
+        row.delete()
+        if name:
+            transaction.on_commit(lambda:storage.delete(name),robust=True)
+        return Response(status=204)
+
+
+class HodFileDownloadView(APIView):
+    def get(self,request,file_id):
+        actor,department,_=scope(request,'files')
+        from django.http import FileResponse
+        from rest_framework.exceptions import NotFound
+        row=get_object_or_404(WorkspaceFile,organization_id=department.organization_id,department=department,pk=file_id)
+        try:
+            stream=row.file.open('rb')
+        except (FileNotFoundError,OSError):
+            raise NotFound('File is no longer stored')
+        response=FileResponse(stream,as_attachment=True,filename=row.original_name,content_type='application/octet-stream')
+        response['Cache-Control']='private, no-store'
+        response['X-Content-Type-Options']='nosniff'
+        return response
