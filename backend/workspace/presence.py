@@ -34,7 +34,11 @@ class WorkspacePresenceView(APIView):
         online = set(AccountSession.objects.filter(presence_organization_id=pk,presence_seen_at__gte=cutoff,revoked_at__isnull=True,session_key__in=Session.objects.filter(expire_date__gt=now).values('session_key')).values_list('user_id',flat=True))
         rows = OrganizationMember.objects.filter(
             organization_id=pk, user__is_active=True,
-        ).filter(Q(suspended_until__isnull=True)|Q(suspended_until__lte=now)).values_list('user_id', 'last_seen_at')
+        ).filter(Q(suspended_until__isnull=True)|Q(suspended_until__lte=now))
+        from .permissions import hod_grants
+        if hod_grants(membership) is not None:
+            rows=rows.filter(department_id=membership.department_id)
+        rows=rows.values_list('user_id','last_seen_at')
         return Response({
             'workspace_id': str(pk),
             'members': [
