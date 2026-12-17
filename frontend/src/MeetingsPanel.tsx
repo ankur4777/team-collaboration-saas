@@ -35,6 +35,9 @@ type Props = {
   callsEnabled?: boolean;
   requestedMeeting?: { id: string; nonce: number } | null;
   onChanged: () => void;
+  calendarDate?: string;
+  onMeetingSaved?: (meeting: MeetingRecord) => void;
+  onOpenCalendar?: (meeting: MeetingRecord) => void;
 };
 type Tab = 'Today' | 'Upcoming' | 'Past' | 'Cancelled';
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -441,6 +444,9 @@ export default function MeetingsPanel({
   callsEnabled = true,
   requestedMeeting,
   onChanged,
+  calendarDate,
+  onMeetingSaved,
+  onOpenCalendar,
 }: Props) {
   const [tab, setTab] = useState<Tab>('Upcoming');
   const [rows, setRows] = useState<MeetingRecord[]>([]);
@@ -514,7 +520,7 @@ export default function MeetingsPanel({
     : undefined;
   const meetingStartsSoon = Boolean(meetingAlert && !meetingAlert.organizer_in_call);
   const [query, setQuery] = useState('');
-  const [date, setDate] = useState(dayStart(new Date()));
+  const [date, setDate] = useState(() => dayStart(calendar && calendarDate && Number.isFinite(Date.parse(calendarDate)) ? new Date(calendarDate) : new Date()));
   const [calendarMode, setCalendarMode] = useState<CalendarMode>('Month');
   const [taskTitle, setTaskTitle] = useState('');
   const [assignee, setAssignee] = useState('');
@@ -570,7 +576,7 @@ export default function MeetingsPanel({
     return () => {
       active = false;
     };
-  }, [workspaceId, rangeKey, version]);
+  }, [workspaceId, rangeKey, version, calendar]);
   useEffect(() => {
     if (!selectedId) {
       setSelected(null);
@@ -596,9 +602,17 @@ export default function MeetingsPanel({
   useEffect(() => {
     if (requestedMeeting) {
       setSelectedId(requestedMeeting.id);
+      if (calendar) {
+        let active = true;
+        meetingsApi.detail(requestedMeeting.id).then(row => {
+          if (active && !isChatCall(row)) { setDate(dayStart(new Date(row.starts_at))); setCalendarMode('Month'); setQuery(''); }
+        }).catch(() => {});
+        setVersion(v => v + 1);
+        return () => { active = false; };
+      }
       setVersion((v) => v + 1);
     }
-  }, [requestedMeeting?.nonce, workspaceId]);
+  }, [requestedMeeting?.nonce, workspaceId, calendar]);
   useEffect(() => {
     const timer = setInterval(() => {
       if (!document.hidden && !editor && !busy) setVersion((v) => v + 1);
@@ -668,7 +682,7 @@ export default function MeetingsPanel({
     .filter((m) => !isChatCall(m))
     .filter((m) =>
       calendar
-        ? !m.cancelled
+        ? true
         : tab === 'Cancelled'
           ? m.cancelled
           : !m.cancelled &&
@@ -907,6 +921,7 @@ export default function MeetingsPanel({
                 Organized by {selected.organizer.full_name}{selected.organizer.job_title&&` · ${selected.organizer.job_title}`}
               </p>
               <div className="meeting-detail-actions">
+                {!calendar && onOpenCalendar && <button type="button" className="outline-button" onClick={() => onOpenCalendar(selected)}><CalendarDays size={15}/> View in calendar</button>}
                 {callsEnabled && active && !selected.call_ended && (
                   <button
                     className="primary-button"
@@ -924,7 +939,7 @@ export default function MeetingsPanel({
                   href={'/api/meetings/' + selected.id + '/calendar.ics'}
                   download
                 >
-                  Add to calendar
+                  Download calendar file
                 </a>
                 {organizer && !selected.cancelled && (
                   <>
@@ -1153,14 +1168,20 @@ export default function MeetingsPanel({
               ? await meetingsApi.update(editor.meeting.id, data)
               : await meetingsApi.create(data);
             setEditor(null);
-            if (calendar) setDate(dayStart(new Date(row.starts_at)));
+            setRows(old => [...old.filter(m => m.id !== row.id), row]);
+            setQuery('');
+            if (calendar) {
+              setDate(dayStart(new Date(row.starts_at)));
+              if (calendarMode === 'Work week' && [0, 6].includes(new Date(row.starts_at).getDay())) setCalendarMode('Month');
+            }
+            onMeetingSaved?.(row);
             setSelectedId(row.id);
             setSelected(row);
             setVersion((v) => v + 1);
             setNotice(
               editor.meeting
                 ? 'Meeting updated.'
-                : 'Meeting created. Invitations are available in Notifications.',
+                : 'Meeting created. Invitations are available in Notifications.' + (calendar || onOpenCalendar ? ' The meeting is available in Calendar.' : ''),
             );
             onChanged();
           }}

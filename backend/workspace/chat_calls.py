@@ -9,6 +9,8 @@ from rest_framework.views import APIView
 from .chat_views import accessible_chat
 from .license_access import require_module
 from .meetings import active_users, serialize, visible
+from .notification_events import publish_notification_refresh
+from .call_push import queue_call_push
 from .models import ChatConversation, ChatParticipant, Meeting, MeetingAttendee
 from .permissions import get_active_membership
 
@@ -74,6 +76,8 @@ class ChatCallsView(APIView):
         MeetingAttendee.objects.bulk_create([MeetingAttendee(meeting=row,user_id=uid,
             response='accepted' if uid==request.user.pk else 'pending',notice_read=True) for uid in ids])
         row = allowed_rows(request).get(pk=row.pk)
+        transaction.on_commit(lambda: publish_notification_refresh(chat.organization_id, ids))
+        queue_call_push(chat.organization_id, ids - {request.user.pk}, row.pk)
         return Response(summary(row,request.user),status=201)
 
 
@@ -138,6 +142,8 @@ class ChatCallDetailView(APIView):
             else:
                 raise ValidationError('You have not joined this call.')
         row=allowed_rows(request).get(pk=row.pk)
+        recipients=list(row.attendees.values_list('user_id',flat=True))
+        transaction.on_commit(lambda: publish_notification_refresh(member.organization_id, recipients))
         result=summary(row,request.user)
         if action=='accept' and result['state']=='connected':
             result['meeting']=serialize(row,request.user)

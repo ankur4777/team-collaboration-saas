@@ -2,61 +2,60 @@ import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 
 import {Video,PhoneOff,Volume2,X} from 'lucide-react';
 import {chatCallsApi,type ChatVideoCall,type MeetingRecord} from './api';
 import CallRoom from './CallRoom';
+import {useCallRingtone} from './useCallRingtone';
+import {useLocalCallAlerts} from './useLocalCallAlerts';
 import './ChatCalls.css';
 
-type Controls={start:(id:string)=>Promise<void>;busy:boolean;version:number};
+type Controls={start:(id:string)=>Promise<void>;busy:boolean;version:number;testSound:()=>Promise<void>};
 const Context=createContext<Controls|null>(null);
 export function useChatCalls(){return useContext(Context);}
+const ringExpired=(call:ChatVideoCall)=>Date.now()-Date.parse(call.started_at)>=45000;
 const final=(call:ChatVideoCall)=>['completed','declined','missed'].includes(call.state);
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Call failed. Please try again.';
 
-export default function ChatCallProvider({enabled,userId,children}:{enabled:boolean;userId:string;children:ReactNode}){
+export default function ChatCallProvider({enabled,userId,refreshVersion=0,children}:{enabled:boolean;userId:string;refreshVersion?:number;children:ReactNode}){
   const [incoming,setIncoming]=useState<ChatVideoCall|null>(null),[active,setActive]=useState<ChatVideoCall|null>(null),[room,setRoom]=useState<MeetingRecord|null>(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[version,setVersion]=useState(0);
-  const [soundReady,setSoundReady]=useState(false);
-  const audio=useRef<AudioContext|null>(null),lock=useRef(false),alive=useRef(true);
+  const lock=useRef(false),alive=useRef(true);
   const activeId=active?.id;
-  async function unlockSound(){
-    try{if(!audio.current)audio.current=new AudioContext();await audio.current.resume();if(alive.current)setSoundReady(audio.current.state==='running');}catch{/* Browser may require interaction. */}
-  }
+  const outgoingRinging=active?.state==='ringing';
+  const ringingId=outgoingRinging?'outgoing:'+active.id:!activeId?incoming?.id:undefined;
+  const {soundReady,unlockSound,testSound}=useCallRingtone(ringingId,userId,enabled,outgoingRinging);
+  useLocalCallAlerts(!activeId?incoming?.id:undefined,userId,enabled);
   useEffect(()=>{
-    alive.current=true;
-    const unlock=()=>{if(!audio.current||audio.current.state!=='running')void unlockSound();};
-    window.addEventListener('pointerdown',unlock);window.addEventListener('keydown',unlock);
-    return()=>{alive.current=false;window.removeEventListener('pointerdown',unlock);window.removeEventListener('keydown',unlock);void audio.current?.close().catch(()=>{});audio.current=null;};
-  },[]);
+    const desktop=window.teamWorkspaceDesktop;
+    if(!desktop?.isDesktop)return;
+    desktop.workspaceReady(enabled);
+    return()=>desktop.workspaceReady(false);
+  },[enabled]);
+  useEffect(()=>{
+    const desktop=window.teamWorkspaceDesktop;
+    if(!desktop?.isDesktop||!enabled||activeId||!incoming)return;
+    desktop.incomingCall(incoming.id,incoming.caller);
+    return()=>desktop.clearCall(incoming.id);
+  },[enabled,activeId,incoming?.id,incoming?.caller]);
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   useEffect(()=>{
     if(!enabled||activeId)return;
-    let live=true,inFlight=false;
+    let live=true,inFlight=false,refreshAgain=false;
     async function poll(){
-      if(!live||inFlight)return;inFlight=true;
-      try{const result=await chatCallsApi.incoming();if(live&&!lock.current)setIncoming(result.results[0]||null);}
-      catch{if(live)setIncoming(null);}finally{inFlight=false;}
+      if(!live)return;
+      if(inFlight){refreshAgain=true;return;}
+      inFlight=true;
+      try{const result=await chatCallsApi.incoming();if(live&&!lock.current){const call=result.results[0];setIncoming(call&&!ringExpired(call)?call:null);}}
+      catch{if(live)setIncoming(call=>call&&ringExpired(call)?null:call);}
+      finally{inFlight=false;if(live&&refreshAgain){refreshAgain=false;void poll();}}
     }
+    const resume=()=>{if(!document.hidden)void poll();};
     void poll();const timer=window.setInterval(()=>void poll(),3000);
-    return()=>{live=false;window.clearInterval(timer);};
-  },[enabled,activeId]);
-  useEffect(()=>{
-    if(!incoming?.id||activeId||!soundReady||!enabled)return;
-    const nodes=new Set<OscillatorNode>();
-    function ring(){
-      const ctx=audio.current;if(!ctx||ctx.state!=='running')return;
-      const now=ctx.currentTime;
-      for(const delay of [0,.35]){
-        const tone=ctx.createOscillator(),gain=ctx.createGain();
-        tone.type='sine';tone.frequency.value=delay?660:520;
-        gain.gain.setValueAtTime(0,now+delay);
-        gain.gain.linearRampToValueAtTime(.13,now+delay+.025);
-        gain.gain.setValueAtTime(.13,now+delay+.18);
-        gain.gain.linearRampToValueAtTime(0,now+delay+.28);
-        tone.connect(gain);gain.connect(ctx.destination);nodes.add(tone);
-        tone.onended=()=>{nodes.delete(tone);tone.disconnect();gain.disconnect();};
-        tone.start(now+delay);tone.stop(now+delay+.3);
-      }
-    }
-    ring();const timer=window.setInterval(ring,2200);
-    return()=>{window.clearInterval(timer);nodes.forEach(node=>{try{node.stop();}catch{/* Already ended. */}});nodes.clear();};
-  },[incoming?.id,activeId,soundReady,enabled]);
+    window.addEventListener('focus',resume);window.addEventListener('online',resume);
+    window.addEventListener('pageshow',resume);document.addEventListener('visibilitychange',resume);
+    return()=>{
+      live=false;window.clearInterval(timer);
+      window.removeEventListener('focus',resume);window.removeEventListener('online',resume);
+      window.removeEventListener('pageshow',resume);document.removeEventListener('visibilitychange',resume);
+    };
+  },[enabled,activeId,refreshVersion]);
   useEffect(()=>{
     if(!enabled||!activeId)return;
     let live=true,inFlight=false,failures=0;
@@ -97,7 +96,7 @@ export default function ChatCallProvider({enabled,userId,children}:{enabled:bool
     try{await chatCallsApi.respond(id,'end');}catch(e){if(alive.current)setError(errorText(e));}
     finally{lock.current=false;if(alive.current){setBusy(false);setVersion(v=>v+1);}}
   }
-  return <Context.Provider value={{start,busy:busy||!!active||!!incoming||!enabled,version}}>
+  return <Context.Provider value={{start,busy:busy||!!active||!!incoming||!enabled,version,testSound}}>
     {children}
     {enabled&&incoming&&!active&&<section className="chat-call-popup" role="dialog" aria-label="Incoming video call">
       <span className="chat-call-popup-icon"><Video size={25}/></span>

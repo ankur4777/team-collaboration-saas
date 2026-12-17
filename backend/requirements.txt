@@ -17,3 +17,6 @@ Pillow>=10.4,<14
 
 # Optional encrypted S3-compatible off-site backups.
 boto3>=1.35,<2
+
+# Browser background call notifications.
+pywebpush>=2.0,<3

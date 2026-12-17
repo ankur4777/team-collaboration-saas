@@ -2,7 +2,7 @@ from django.urls import path
 from . import profile_views, platform_backups
 from . import directory, employee_tasks, overview
 from .call_access import CallTranslateView
-from . import meeting_calls, chat_calls
+from . import meeting_calls, chat_calls, call_push
 from . import meetings
 from . import private_attachments
 from . import shared_files
@@ -15,6 +15,7 @@ from . import auth_views, views, member_views, chat_views, channel_notifications
 from . import deleted_group_history, workspace_reports, platform_workspace_reports
 
 urlpatterns = [
+    path('call-push-subscription/', call_push.CallPushSubscriptionView.as_view()),
     path('auth/profile/', profile_views.ProfileView.as_view()),
     path('auth/profile/password-change/request/', account_recovery.profile_password_change_request),
     path('auth/profile/password-change/confirm/', account_recovery.profile_password_change_confirm),

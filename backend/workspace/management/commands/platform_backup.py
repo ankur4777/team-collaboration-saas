@@ -38,10 +38,17 @@ def execute(job_id, writers_stopped):
             result = {'backup_id': backup_id, 'message': 'Off-site backup downloaded and verified'}
         elif kind == 'drill':
             result = {'backup_id': backup_id, **recovery.drill(backup_id), 'message': 'Isolated database and upload recovery test passed'}
-        else:
+        elif kind == 'delete_many':
+            result = storage.delete_backups(row['backup_ids'])
+        elif kind == 'delete':
+            result = storage.delete_backup(backup_id)
+        elif kind == 'restore':
             result = {**recovery.restore(backup_id), 'message': 'Backup restored; all existing sessions were signed out'}
-        control.update_job(job_id, status='complete', finished_at=control.now().isoformat(), result=result, message=result['message'])
-        return {'ok': True, 'keep_stopped': False, 'result': result}
+        else:
+            raise ValueError('Invalid backup operation')
+        ok = not result.get('failed_ids')
+        control.update_job(job_id, status='complete' if ok else 'failed', finished_at=control.now().isoformat(), result=result, message=result['message'])
+        return {'ok': ok, 'keep_stopped': False, 'result': result}
     except Exception as exc:
         logging.getLogger('workspace.backups').exception('Backup operation failed; job %s', job_id)
         # Never persist database errors, dump output, credentials or request passwords.

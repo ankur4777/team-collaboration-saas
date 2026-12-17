@@ -104,6 +104,37 @@ class SnapshotFixture(PrivatePaths):
 
 
 class RecoveryTests(SnapshotFixture, SimpleTestCase):
+    def test_bulk_delete_preserves_live_data_and_last_copy(self):
+        second = storage.create_backup()
+        third = storage.create_backup()
+        ids = [self.backup['id'], second['id']]
+        with self.assertRaisesRegex(ValueError, 'at least one'):
+            storage.deletable_backups(ids + [third['id']])
+        self.assertEqual(len(storage.backup_records()), 3)
+        self.online()
+        job = control.enqueue('delete_many', backup_ids=ids)
+        control.claim()
+        self.assertTrue(execute(job['id'], False)['ok'])
+        self.assertEqual(control.jobs()[0]['result']['deleted_ids'], ids)
+        self.assertEqual([row['id'] for row in storage.backup_records()], [third['id']])
+        self.assertEqual(self.value(), 'original')
+        self.assertEqual((self.media / 'original.txt').read_text(), 'original upload')
+
+    def test_delete_worker_removes_only_selected_snapshot(self):
+        other = storage.create_backup()
+        self.online()
+        job = control.enqueue('delete', self.backup['id'])
+        control.claim()
+        self.assertTrue(execute(job['id'], False)['ok'])
+        self.assertFalse((storage.root_path() / self.backup['id']).exists())
+        self.assertEqual([row['id'] for row in storage.backup_records()], [other['id']])
+        self.assertEqual(self.value(), 'original')
+        self.assertEqual((self.media / 'original.txt').read_text(), 'original upload')
+        with self.assertRaisesRegex(ValueError, 'at least one'):
+            storage.delete_backup(other['id'])
+        with self.assertRaises(ValueError):
+            storage.delete_backup('../uploads')
+
     def test_real_drill_preserves_live_data_and_verifies_uploads(self):
         self.mutate(); result, target = self.run_drill()
         self.assertEqual(result['status'], 'passed'); self.assertEqual(result['uploads_checked'], 1)
@@ -239,6 +270,25 @@ class BackupControlApiTests(PrivatePaths, TestCase):
         self.client.force_login(self.employee)
         self.assertEqual(self.post({'kind': 'create'}).status_code, 403)
         self.assertEqual(self.client.get('/api/platform/backups/control/').status_code, 403)
+
+    def test_delete_permissions_confirmation_and_last_copy(self):
+        data = {'kind': 'delete', 'backup_id': self.backup_id}
+        self.client.force_login(self.employee)
+        self.assertEqual(self.post(data).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.post(data).status_code, 400)
+        data['confirmation'] = 'DELETE ' + self.backup_id
+        self.assertEqual(self.post(data).status_code, 409)
+        other = storage.root_path() / ('b'*32)
+        other.mkdir()
+        manifest = storage.read_manifest(storage.backup_directory(self.backup_id))
+        storage.manifest_write(other, {**manifest, 'id': other.name})
+        self.assertEqual(self.post(data).status_code, 202)
+        self.assertTrue(storage.backup_directory(self.backup_id).exists())
+        control.claim()
+        self.assertTrue(execute(control.jobs()[0]['id'], False)['ok'])
+        self.assertEqual(self.client.get('/api/platform/backups/').json()['total'], 1)
+        self.assertTrue(other.exists())
 
     def test_policy_queue_duplicate_and_secret_redaction(self):
         self.client.force_login(self.admin)

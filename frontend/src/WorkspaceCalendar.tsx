@@ -159,6 +159,7 @@ export default function WorkspaceCalendar({
     [owned, setOwned] = useState(true),
     [invited, setInvited] = useState(true),
     [showEnded, setShowEnded] = useState(true),
+    [showCancelled, setShowCancelled] = useState(true),
     [filters, setFilters] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const { from, to } = calendarRange(date, mode);
@@ -172,7 +173,8 @@ export default function WorkspaceCalendar({
     ? events.filter(
         (m) =>
           (m.organizer.id === userId ? owned : invited) &&
-          (showEnded || (!m.call_ended && new Date(m.ends_at) > new Date())),
+          (showCancelled || !m.cancelled) &&
+          (m.cancelled || showEnded || (!m.call_ended && new Date(m.ends_at) > new Date())),
       )
     : [];
   const visibleCount = visible.filter(
@@ -212,17 +214,20 @@ export default function WorkspaceCalendar({
         className={
           'wc-event ' +
           (m.organizer.id === userId ? 'owned' : 'invited') +
-          (selectedId === m.id ? ' selected' : '')
+          (selectedId === m.id ? ' selected' : '') +
+          (m.cancelled ? ' cancelled' : '')
         }
         key={m.id}
         disabled={busy}
         onClick={() => onOpen(m.id)}
-        title={`${m.title} · ${new Date(m.starts_at).toLocaleString()} – ${new Date(m.ends_at).toLocaleString()}`}
+        title={`${m.title} · ${new Date(m.starts_at).toLocaleString()} – ${new Date(m.ends_at).toLocaleString()}${m.cancelled ? ' · Cancelled' : ''}`}
+        aria-label={m.cancelled ? `Cancelled: ${m.title} · ${time(m.starts_at)}` : undefined}
       >
         <span className="wc-event-dot" />
         <span>
           {new Date(m.starts_at) < day ? 'Continues' : time(m.starts_at)}{' '}
           <strong>{m.title}</strong>
+          {m.cancelled && <span className="wc-event-status">Cancelled</span>}
         </span>
       </button>
     );
@@ -293,7 +298,7 @@ export default function WorkspaceCalendar({
             >
               <Filter size={15} />
               Filter
-              {(!owned || !invited || !showEnded) && (
+              {(!owned || !invited || !showEnded || !showCancelled) && (
                 <span className="wc-filter-dot" />
               )}
             </button>
@@ -323,6 +328,14 @@ export default function WorkspaceCalendar({
                     onChange={(e) => setShowEnded(e.target.checked)}
                   />
                   Ended meetings
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={showCancelled}
+                    onChange={(e) => setShowCancelled(e.target.checked)}
+                  />
+                  Cancelled meetings
                 </label>
                 <button onClick={() => setFilters(false)}>Done</button>
               </div>
@@ -442,11 +455,14 @@ export default function WorkspaceCalendar({
                 selectedEvents.map((m) => (
                   <button
                     key={m.id}
+                    className={m.cancelled ? 'cancelled' : undefined}
+                    aria-label={m.cancelled ? `Cancelled: ${m.title} · ${time(m.starts_at)}` : undefined}
                     onClick={() => onOpen(m.id)}
                     disabled={busy}
                   >
                     <span>{time(m.starts_at)}</span>
                     <strong>{m.title}</strong>
+                    {m.cancelled && <span className="wc-event-status">Cancelled</span>}
                   </button>
                 ))
               ) : (
@@ -644,7 +660,8 @@ export default function WorkspaceCalendar({
                             (item.meeting.organizer.id === userId
                               ? 'owned'
                               : 'invited') +
-                            (selectedId === item.meeting.id ? ' selected' : '')
+                            (selectedId === item.meeting.id ? ' selected' : '') +
+                            (item.meeting.cancelled ? ' cancelled' : '')
                           }
                           key={item.meeting.id}
                           disabled={busy}
@@ -657,10 +674,11 @@ export default function WorkspaceCalendar({
                             left: `calc(${(item.column / item.columns) * 100}% + 3px)`,
                             width: `calc(${100 / item.columns}% - 6px)`,
                           }}
-                          title={`${item.meeting.title} · ${time(item.meeting.starts_at)} – ${time(item.meeting.ends_at)}`}
+                          title={`${item.meeting.title} · ${time(item.meeting.starts_at)} – ${time(item.meeting.ends_at)}${item.meeting.cancelled ? ' · Cancelled' : ''}`}
+                          aria-label={item.meeting.cancelled ? `Cancelled: ${item.meeting.title} · ${time(item.meeting.starts_at)} – ${time(item.meeting.ends_at)}` : undefined}
                           onClick={() => onOpen(item.meeting.id)}
                         >
-                          <strong>{item.meeting.title}</strong>
+                          <strong className="wc-timed-heading"><span className="wc-event-title">{item.meeting.title}</span>{item.meeting.cancelled && <span className="wc-event-status">Cancelled</span>}</strong>
                           <span>
                             {time(item.meeting.starts_at)} –{' '}
                             {time(item.meeting.ends_at)}

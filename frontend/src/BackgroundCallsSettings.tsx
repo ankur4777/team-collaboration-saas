@@ -1,0 +1,78 @@
+import {useEffect,useState} from 'react';
+import {BellRing} from 'lucide-react';
+import {useChatCalls} from './ChatCallProvider';
+import {callAlertKey,localCallAlertsEnabled} from './useLocalCallAlerts';
+
+function keyBytes(value:string):Uint8Array<ArrayBuffer> {
+  const raw=atob((value+'='.repeat((4-value.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));
+  return Uint8Array.from(raw,c=>c.charCodeAt(0));
+}
+async function request(method='GET',body?:unknown){
+  let token='';
+  if(method!=='GET'){
+    const csrf=await fetch('/api/auth/csrf/',{credentials:'same-origin'});
+    if(!csrf.ok)throw Error('Could not verify your session.');
+    token=(await csrf.json()).csrf_token;
+  }
+  const response=await fetch('/api/call-push-subscription/',{method,credentials:'same-origin',
+    headers:{'Content-Type':'application/json','X-CSRFToken':token},
+    ...(body?{body:JSON.stringify(body)}:{})});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.detail||'Could not update background call notifications.');
+  return data as {configured:boolean;public_key:string;subscribed:boolean};
+}
+export default function BackgroundCallsSettings({userId}:{userId:string}){
+  const calls=useChatCalls();
+  const [localAlerts,setLocalAlerts]=useState(()=>localCallAlertsEnabled(userId));
+  const [config,setConfig]=useState<{configured:boolean;public_key:string;subscribed:boolean}|null>(null);
+  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+  const supported=typeof window!=='undefined'&&window.isSecureContext&&'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+  useEffect(()=>{let active=true;if(supported)void request().then(data=>{if(active)setConfig(data);}).catch(()=>{if(active)setMessage('Could not load background call settings.');});return()=>{active=false;};},[supported]);
+  async function toggleLocal(){
+    setMessage('');
+    try{
+      if(!localAlerts){
+        if(!('Notification'in window))throw Error('Desktop notifications are unavailable in this browser.');
+        if(await Notification.requestPermission()!=='granted')throw Error('Allow notifications in browser site settings.');
+      }
+      localStorage.setItem(callAlertKey(userId),String(!localAlerts));
+      setLocalAlerts(!localAlerts);
+      setMessage(!localAlerts?'Desktop call alerts enabled on this browser.':'Desktop call alerts disabled.');
+    }catch(e){setMessage(e instanceof Error?e.message:'Could not update desktop alerts.');}
+  }
+  async function toggle(){
+    if(!config||busy)return;
+    setBusy(true);setMessage('');
+    try{
+      if(config.subscribed){
+        const registration=await navigator.serviceWorker.getRegistration('/call-push-sw.js');
+        const sub=await registration?.pushManager.getSubscription();
+        await request('DELETE',{endpoint:sub?.endpoint||''});
+        if(sub)await sub.unsubscribe();
+        setConfig({...config,subscribed:false});setMessage('Background call alerts disabled.');
+      }else{
+        const permission=await Notification.requestPermission();
+        if(permission!=='granted')throw Error('Allow notifications in browser site settings.');
+        const registration=await navigator.serviceWorker.register('/call-push-sw.js',{scope:'/'});
+        await navigator.serviceWorker.ready;
+        const sub=await registration.pushManager.getSubscription()||await registration.pushManager.subscribe({
+          userVisibleOnly:true,applicationServerKey:keyBytes(config.public_key)
+        });
+        await request('POST',sub.toJSON());
+        setConfig({...config,subscribed:true});setMessage('Background call alerts enabled on this browser.');
+      }
+    }catch(e){setMessage(e instanceof Error?e.message:'Could not enable call alerts.');}
+    finally{setBusy(false);}
+  }
+  return <section className="settings-card"><div className="settings-card-head"><BellRing size={19}/><div>
+    <h2>Background call alerts</h2><p>Receive browser call notifications while using other apps or tabs. Enable this on each browser.</p>
+  </div></div>
+  <div className="settings-actions">
+    {calls&&<button type="button" className="secondary-button" onClick={()=>void calls.testSound()}>Test call ringtone</button>}
+    <button type="button" className="secondary-button" onClick={()=>void toggleLocal()}>{localAlerts?'Disable desktop call alerts':'Enable desktop call alerts'}</button>
+  </div>
+  <p>Keep TeamWorkspace open and signed in for repeating sound. Allow browser and OS notification sounds.</p>
+  {!supported?<p>Requires a supported browser on HTTPS or localhost.</p>:config&&!config.configured?<p>Background call push is not configured on the server. In-app ringing remains available.</p>:
+    <button type="button" className="primary-button" disabled={!config||busy} onClick={()=>void toggle()}>{busy?'Updating…':config?.subscribed?'Disable background alerts':'Enable background alerts'}</button>}
+  {message&&<p role="status">{message}</p>}</section>;
+}

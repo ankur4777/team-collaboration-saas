@@ -4,6 +4,7 @@ import { api, type AccountDeviceSession, type NotificationPreferences, type Pers
 
 import {SubscriptionSummary} from './SubscriptionSummary';
 import SupportPanel from './SupportPanel';
+import BackgroundCallsSettings from './BackgroundCallsSettings';
 
 const initialPrefs:NotificationPreferences={direct_chats:true,group_chats:true,team_channels:true,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false};
 const options: Array<{key:keyof NotificationPreferences;title:string;description:string}>=[
@@ -192,6 +193,7 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
           <button type="submit" className="primary-button" disabled={loading||saving}>{saving?'Saving…':'Save notification settings'}</button>
         </form>
       </section>
+      {workspaceId&&<BackgroundCallsSettings key={workspaceId} userId={user.id}/>}
       <section className="settings-card">
         <div className="settings-card-head"><ShieldCheck size={19}/><div><h2>Account security</h2><p>Security settings apply across all your company workspaces.</p></div></div>
         <div className="settings-account">

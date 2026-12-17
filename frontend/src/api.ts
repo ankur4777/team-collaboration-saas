@@ -78,7 +78,7 @@ export interface MessageSearchFilters {sender?:string;start?:string;end?:string;
 export interface Member { id: string; role: string; joined_at: string; job_title?:string; department_id?:string|null; suspended_until?:string|null; suspension_reason?:string; user: Person }
 export interface DirectoryMember {id:string;role:string;job_title:string;position_rank:number;is_senior:boolean;department_id?:string|null;suspended_until?:string|null;user:Pick<Person,'id'|'email'|'full_name'|'job_title'>}
 export interface DirectoryTeam {id:string;name:string;department_id:string|null;members:DirectoryMember[]}
-export interface ChatDirectoryData {departments:{id:string;name:string}[];teams:DirectoryTeam[];members:DirectoryMember[];can_manage:boolean;can_create_groups:boolean;can_assign_tasks:boolean}
+export interface ChatDirectoryData {departments:{id:string;name:string;head_name?:string}[];teams:DirectoryTeam[];members:DirectoryMember[];can_manage:boolean;can_create_groups:boolean;can_assign_tasks:boolean}
 export type TaskStatus='todo'|'in_progress'|'done';
 export interface EmployeeTask {id:string;title:string;description:string;assignment_batch_id:string;assignment_type:'employee'|'team'|'department';assignment_target_name:string;assignee:Person;assigned_by:Person;status:TaskStatus;priority:'low'|'normal'|'high';due_date:string|null;created_at:string;updated_at:string;seen_at:string|null;assignment_dismissed_at:string|null;seen_notification_dismissed_at:string|null;can_manage:boolean;can_update_status:boolean}
 export interface WorkspaceOverviewData {
@@ -99,11 +99,12 @@ export async function csrf(): Promise<void> {
   if (!response.ok) throw new Error('Could not initialize browser security');
   csrfToken = (await response.json() as { csrf_token: string }).csrf_token;
 }
-async function request<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
+async function request<T>(path: string, method = 'GET', data?: unknown, cache?: RequestCache): Promise<T> {
   if (method !== 'GET' && !csrfToken) await csrf();
   const multipart = data instanceof FormData;
   const response = await fetch(`/api/${path}`, {
     method,
+    ...(cache ? { cache } : {}),
     credentials: 'same-origin',
     headers: { ...(data === undefined || multipart ? {} : { 'Content-Type': 'application/json' }),
       ...(method === 'GET' ? {} : { 'X-CSRFToken': csrfToken }) },
@@ -176,8 +177,8 @@ async function downloadWorkspaceFile(row:WorkspaceFile): Promise<void> {
 export type LicenseStatus='unassigned'|'trial'|'active'|'suspended'|'cancelled';
 export interface BackupRecord {id:string;created_at:string;engine:string;status:'complete'|'failed';size_bytes:number;verified_at:string|null;format_version?:number;offsite?:{status:string;uploaded_at:string;encrypted:boolean}|null;recovery_test?:{status:string;tested_at:string;tables_checked:number;rows_checked:number;uploads_checked:number}|null}
 export interface BackupPolicy {enabled:boolean;frequency:'daily'|'weekly';time:string;timezone:string;weekday:number;retention_days:number;keep_count:number}
-export type BackupOperation='create'|'verify'|'drill'|'restore'|'upload'|'fetch';
-export interface BackupJob {id:string;kind:BackupOperation;backup_id:string|null;actor:string;status:'queued'|'running'|'complete'|'failed';created_at:string;started_at:string|null;finished_at:string|null;message:string;result:Record<string,unknown>|null}
+export type BackupOperation='create'|'verify'|'drill'|'restore'|'upload'|'fetch'|'delete'|'delete_many';
+export interface BackupJob {id:string;kind:BackupOperation;backup_id:string|null;backup_ids?:string[];actor:string;status:'queued'|'running'|'complete'|'failed';created_at:string;started_at:string|null;finished_at:string|null;message:string;result:Record<string,unknown>|null}
 export interface BackupControl {policy:BackupPolicy;worker:{online:boolean;heartbeat?:string;blocked?:boolean};next_run:string|null;jobs:BackupJob[];offsite:{configured:boolean;ready:boolean;encryption_ready:boolean;provider:string;destination:string;configuration_error?:boolean}}
 
 export interface BackupDirectory {items:BackupRecord[];total:number;page:number;page_size:number}
@@ -274,7 +275,7 @@ export const api = {
     if(removeAvatar)data.append('remove_avatar','true');
     return request<Person>('auth/profile/','PATCH',data);
   },
-  chatDirectory:()=>request<ChatDirectoryData>('chat-directory/'),
+  chatDirectory:()=>request<ChatDirectoryData>('chat-directory/','GET',undefined,'no-store'),
   workspaceReports:(start:string,end:string,department='')=>request<WorkspaceReports>(`reports/workspace/?${new URLSearchParams({start,end,...(department?{department}:{})})}`),
   workspaceChatTranscript:(id:string)=>request<WorkspaceAdminChatTranscript>(`reports/workspace/conversations/${encodeURIComponent(id)}/`),
   downloadWorkspaceChat:async(id:string):Promise<void>=>{
@@ -284,7 +285,16 @@ export const api = {
     link.href=url;link.download=response.headers.get('Content-Disposition')?.match(/filename=\"?([^\";]+)\"?/i)?.[1]||'workspace-chat.pdf';document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
   },
   platformWorkspaceReports:(start:string,end:string)=>request<PlatformWorkspaceReports>(`platform/reports/workspaces/?${new URLSearchParams({start,end})}`),
-  createDepartment:(name:string,member_ids:string[]=[])=>post<{id:string;name:string;member_ids:string[]}>('departments/',{name,member_ids}),
+  createDepartment:async(name:string,member_ids:string[]=[],head_name='')=>{
+    const row=await post<{id:string;name:string;head_name:string;member_ids:string[]}>('departments/',{name,member_ids,head_name:head_name.trim()});
+    if(head_name.trim() && row.head_name!==head_name.trim())throw new Error('The department may have been created, but its HOD was not confirmed. Refresh the department list and use Edit HOD; check that the backend is updated.');
+    return row;
+  },
+  updateDepartmentHead:async(id:string,head_name:string)=>{
+    const row=await request<{id:string;name:string;head_name:string}>(`departments/${id}/`,'PATCH',{head_name:head_name.trim()});
+    if(row.head_name!==head_name.trim())throw new Error('The server did not confirm the HOD update. Check the backend version and try again.');
+    return row;
+  },
   addDepartmentEmployees:(id:string,member_ids:string[])=>post<{department_id:string;member_ids:string[]}>(`departments/${id}/employees/`,{member_ids}),
   deleteDepartment:(id:string)=>request<{status:string;teams_unassigned:number}>('departments/'+id+'/','DELETE'),
   moveDirectoryTeam:(id:string,department_id:string|null)=>request(`chat-directory/teams/${id}/`,'PATCH',{department_id}),
@@ -329,6 +339,7 @@ export const api = {
   platformBackups:(page=1)=>request<BackupDirectory>(`platform/backups/?page=${page}`),
   backupControl:()=>request<BackupControl>('platform/backups/control/'),
   saveBackupPolicy:(policy:BackupPolicy)=>request<BackupPolicy>('platform/backups/control/','PATCH',policy),
+  requestBulkBackupDelete:(backup_ids:string[])=>post<BackupJob>('platform/backups/requests/',{kind:'delete_many',backup_ids,confirmation:`DELETE ${backup_ids.length} BACKUPS`}),
   requestBackup:(kind:BackupOperation,backup_id?:string,password?:string,confirmation?:string)=>post<BackupJob>('platform/backups/requests/',{kind,...(backup_id?{backup_id}:{}),...(password?{password}:{}),...(confirmation?{confirmation}:{})}),
   platformAudit:(filters:PlatformAuditFilters,page=1)=>request<PlatformAuditPage>(`platform/audit/?${new URLSearchParams({q:filters.q,scope:filters.scope,action:filters.action,days:String(filters.days),page:String(page),...(filters.company?{company:filters.company}:{})})}`),
   exportPlatformAudit:(filters:PlatformAuditFilters)=>request<{items:PlatformAuditRow[];total:number;limit:number}>(`platform/audit/?${new URLSearchParams({q:filters.q,scope:filters.scope,action:filters.action,days:String(filters.days),export:'true',...(filters.company?{company:filters.company}:{})})}`),

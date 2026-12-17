@@ -75,6 +75,27 @@ class OrganizationWorkTests(TestCase):
         self.login(self.employee)
         self.assertTrue(self.client.get('/api/chat-directory/').json()['can_create_groups'])
 
+    def test_department_head_name_is_saved_visible_and_admin_editable(self):
+        CompanyLicense.objects.update_or_create(organization=self.org, defaults={'status':'active','enforce_modules':True,'modules':['chats']})
+        response=self.mutate('/api/departments/',{'name':'Operations','head_name':'  Alex Morgan  '})
+        self.assertEqual(response.status_code,201,response.content)
+        department=Department.objects.get(pk=response.json()['id'])
+        self.assertEqual(department.head_name,'Alex Morgan')
+        self.assertEqual(response.json()['head_name'],'Alex Morgan')
+        url=f'/api/departments/{department.pk}/'
+        self.assertEqual(self.mutate(url,{'head_name':'Jordan Lee'},'patch').status_code,200)
+        self.assertEqual(self.mutate(url,{'head_name':'x'*151},'patch').status_code,400)
+        self.assertEqual(self.mutate('/api/departments/',{'name':'Invalid','head_name':123}).status_code,400)
+        foreign=Department.objects.create(organization=self.foreign_org,name='Foreign HOD')
+        self.assertEqual(self.mutate(f'/api/departments/{foreign.pk}/',{'head_name':'Wrong'},'patch').status_code,404)
+        self.login(self.employee)
+        rows=self.client.get('/api/chat-directory/').json()['departments']
+        self.assertEqual(next(row for row in rows if row['id']==str(department.pk))['head_name'],'Jordan Lee')
+        self.assertEqual(next(row for row in rows if row['id']==str(self.department.pk))['head_name'],'')
+        self.assertEqual(self.mutate(url,{'head_name':'Unauthorized'},'patch').status_code,403)
+        department.refresh_from_db()
+        self.assertEqual(department.head_name,'Jordan Lee')
+
     def test_senior_cannot_grant_roles_or_manage_departments(self):
         membership=OrganizationMember.objects.get(organization=self.org,user=self.senior)
         self.login(self.senior)
