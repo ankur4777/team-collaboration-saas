@@ -18,7 +18,7 @@ from .directory import uuid_value
 from .employee_tasks import TaskInput
 from .meetings import MeetingInput, broadcast
 
-MODULES = {'employees': 'chats', 'tasks': 'chats', 'reports': 'reports', 'meetings': 'meetings', 'calendar': 'calendar', 'files': 'files', 'invitations': 'chats'}
+MODULES = {'employees': 'chats', 'tasks': 'chats', 'reports': 'reports', 'meetings': 'meetings', 'calendar': 'calendar', 'files': 'files', 'invitations': 'chats', 'chats': 'chats'}
 
 
 def head_department(member):
@@ -399,3 +399,79 @@ class HodFileDownloadView(APIView):
         response['Cache-Control']='private, no-store'
         response['X-Content-Type-Options']='nosniff'
         return response
+
+
+def department_groups(department):
+    from .models import ChatConversation
+    return ChatConversation.objects.filter(organization_id=department.organization_id,department=department,kind='group')
+
+
+def group_row(row,department):
+    return {'id':str(row.pk),'title':row.title,'member_ids':[str(uid) for uid in row.participants.filter(
+        user_id__in=employees(department).values('user_id')).values_list('user_id',flat=True)]}
+
+
+def group_input(request,department,actor):
+    title=request.data.get('title')
+    values=request.data.get('member_ids')
+    if set(request.data)!={'title','member_ids'} or not isinstance(title,str) or not 2<=len(title.strip())<=100 or not isinstance(values,list):
+        raise ValidationError('Enter a group name and department employees.')
+    ids={uuid_value(value,'member_ids') for value in values}|{actor.user_id}
+    allowed=set(employees(department).filter(Q(suspended_until__isnull=True)|Q(suspended_until__lte=timezone.now())).values_list('user_id',flat=True))
+    if not ids.issubset(allowed) or len(ids)<2:
+        raise ValidationError('Select at least one other active employee in your department.')
+    return title.strip(),ids
+
+
+def sync_group(row,ids,actor):
+    from .models import ChatParticipant
+    from .chat_views import publish_chat_participants
+    from .notification_events import publish_notification_refresh
+    admin_ids=set(OrganizationMember.objects.filter(organization_id=row.organization_id,role='admin',user__is_active=True).values_list('user_id',flat=True))
+    ids=ids|admin_ids
+    old=set(row.participants.values_list('user_id',flat=True))
+    row.participants.exclude(user_id__in=ids).delete()
+    ChatParticipant.objects.bulk_create([ChatParticipant(conversation=row,user_id=uid) for uid in ids-old])
+    transaction.on_commit(lambda:publish_chat_participants(row.pk))
+    transaction.on_commit(lambda:publish_notification_refresh(row.organization_id,ids|old))
+
+
+class HodGroupsView(APIView):
+    def get(self,request):
+        actor,department,_=scope(request,'chats')
+        rows=department_groups(department)
+        return Response({'results':[group_row(row,department) for row in rows[:200]],
+            'employees':[employee_row(row) for row in employees(department).filter(Q(suspended_until__isnull=True)|Q(suspended_until__lte=timezone.now())).select_related('user')]},
+            headers={'Cache-Control':'private, no-store'})
+
+    @transaction.atomic
+    def post(self,request):
+        actor,department,_=scope(request,'chats',lock=True)
+        from .models import ChatConversation
+        title,ids=group_input(request,department,actor)
+        row=ChatConversation.objects.create(organization_id=department.organization_id,department=department,kind='group',title=title,created_by=request.user)
+        sync_group(row,ids,actor)
+        record_hod_action(actor,department,'group.created',row.pk)
+        return Response(group_row(row,department),status=201)
+
+
+class HodGroupDetailView(APIView):
+    @transaction.atomic
+    def patch(self,request,group_id):
+        actor,department,_=scope(request,'chats',lock=True)
+        row=get_object_or_404(department_groups(department).select_for_update(),pk=group_id)
+        title,ids=group_input(request,department,actor)
+        row.title=title
+        row.created_by=request.user
+        row.save(update_fields=['title','created_by','updated_at'])
+        sync_group(row,ids,actor)
+        record_hod_action(actor,department,'group.updated',row.pk)
+        return Response(group_row(row,department))
+
+    @transaction.atomic
+    def delete(self,request,group_id):
+        actor,department,_=scope(request,'chats',lock=True)
+        row=get_object_or_404(department_groups(department).select_for_update(),pk=group_id)
+        from .chat_views import delete_group_with_history
+        record_hod_action(actor,department,'group.deleted',row.pk)
+        return delete_group_with_history(request,row,actor)
