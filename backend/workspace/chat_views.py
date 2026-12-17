@@ -30,6 +30,12 @@ from .serializers import ChatConversationSerializer, ChatMessageSerializer
 logger = logging.getLogger(__name__)
 
 
+def department_chat_filter(membership):
+    if membership.role == OrganizationMember.Role.ADMIN:
+        return Q()
+    return Q(department__isnull=True) | Q(department_id=membership.department_id)
+
+
 def accessible_chat(request, chat_id):
     from .license_access import require_module
     membership = get_active_membership(request)
@@ -39,7 +45,7 @@ def accessible_chat(request, chat_id):
             organization_id=membership.organization_id,
             participants__user=request.user,
             participants__deleted_at__isnull=True,
-        ),
+        ).filter(department_chat_filter(membership)),
         pk=chat_id,
     )
 
@@ -89,6 +95,8 @@ def manage_group(request, chat_id):
     membership = OrganizationMember.objects.filter(
         organization_id=chat.organization_id, user=request.user,
     ).first()
+    if chat.department_id and (not membership or membership.role != OrganizationMember.Role.ADMIN):
+        raise PermissionDenied('Use HOD department group management.')
     if chat.created_by_id != request.user.id and not (
         membership and membership.role == OrganizationMember.Role.ADMIN
     ):
@@ -106,6 +114,8 @@ class ChatParticipantsView(APIView):
                               user__email__iexact=email, user__is_active=True).first())
         if not membership:
             raise ValidationError({'email': 'Choose an active employee of this workspace'})
+        if chat.department_id and membership.role != OrganizationMember.Role.ADMIN and membership.department_id != chat.department_id:
+            raise ValidationError({'email': 'Choose an employee in this group’s department.'})
         with transaction.atomic():
             ChatConversation.objects.select_for_update().get(pk=chat.pk)
             if ChatParticipant.objects.filter(conversation=chat, user=membership.user).exists():
@@ -144,43 +154,11 @@ class ChatGroupDetailView(APIView):
         actor = get_active_membership(request)
         chat = accessible_chat(request, chat_id)
         chat = ChatConversation.objects.select_for_update().get(pk=chat.pk)
+        if chat.department_id and actor.role != OrganizationMember.Role.ADMIN:
+            raise PermissionDenied('Use HOD department group management.')
         if not can_delete_group(actor, chat):
             raise PermissionDenied('Only the creating Senior, an owner, or an admin can delete a project group.')
-        chat_id, org_id = chat.pk, chat.organization_id
-        recipients = list(chat.participants.values_list('user_id', flat=True))
-        files = [(row.file.storage, row.file.name) for row in chat.attachments.all()]
-        participant_history = [
-            {'name': row.user.full_name, 'email': row.user.email, 'joined_at': row.joined_at.isoformat()}
-            for row in chat.participants.select_related('user').order_by('joined_at', 'pk')
-        ]
-        message_history = []
-        for row in chat.messages.select_related('sender').prefetch_related('file_attachment').order_by('created_at', 'pk'):
-            try:
-                attachment = row.file_attachment
-                attachment_data = {'name': attachment.original_name, 'size': attachment.size,
-                                   'content_type': attachment.content_type, 'created_at': attachment.created_at.isoformat()}
-            except Exception:
-                attachment_data = None
-            message_history.append({
-                'sender': row.sender.full_name, 'sender_email': row.sender.email,
-                'body': row.body, 'created_at': row.created_at.isoformat(),
-                'edited_at': row.edited_at.isoformat() if row.edited_at else None,
-                'deleted_at': row.deleted_at.isoformat() if row.deleted_at else None,
-                'attachment': attachment_data,
-            })
-        DeletedGroupHistory.objects.create(
-            organization_id=org_id, deleted_by=request.user,
-            deleted_by_name=request.user.full_name, deleted_by_email=request.user.email,
-            deleted_by_role=actor.role, group_title=chat.title,
-            group_created_at=chat.created_at, workspace_admin_visible=actor.role != OrganizationMember.Role.ADMIN,
-            participants=participant_history, messages=message_history,
-        )
-        chat.delete()
-        for storage, name in files:
-            transaction.on_commit(lambda storage=storage, name=name: storage.delete(name), robust=True)
-        transaction.on_commit(lambda: publish_chat_participants(chat_id))
-        transaction.on_commit(lambda: publish_notification_refresh(org_id, recipients))
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        return delete_group_with_history(request, chat, actor)
 
     @transaction.atomic
     def patch(self, request, chat_id):
@@ -192,6 +170,44 @@ class ChatGroupDetailView(APIView):
         chat.save(update_fields=['title'])
         transaction.on_commit(lambda: publish_chat_participants(chat.pk))
         return Response(ChatConversationSerializer(chat, context={'request': request}).data)
+
+
+def delete_group_with_history(request, chat, actor):
+    chat_id, org_id = chat.pk, chat.organization_id
+    recipients = list(chat.participants.values_list('user_id', flat=True))
+    files = [(row.file.storage, row.file.name) for row in chat.attachments.all()]
+    participant_history = [
+        {'name': row.user.full_name, 'email': row.user.email, 'joined_at': row.joined_at.isoformat()}
+        for row in chat.participants.select_related('user').order_by('joined_at', 'pk')
+    ]
+    message_history = []
+    for row in chat.messages.select_related('sender').prefetch_related('file_attachment').order_by('created_at', 'pk'):
+        try:
+            attachment = row.file_attachment
+            attachment_data = {'name': attachment.original_name, 'size': attachment.size,
+                               'content_type': attachment.content_type, 'created_at': attachment.created_at.isoformat()}
+        except Exception:
+            attachment_data = None
+        message_history.append({
+            'sender': row.sender.full_name, 'sender_email': row.sender.email,
+            'body': row.body, 'created_at': row.created_at.isoformat(),
+            'edited_at': row.edited_at.isoformat() if row.edited_at else None,
+            'deleted_at': row.deleted_at.isoformat() if row.deleted_at else None,
+            'attachment': attachment_data,
+        })
+    DeletedGroupHistory.objects.create(
+        organization_id=org_id, deleted_by=request.user,
+        deleted_by_name=request.user.full_name, deleted_by_email=request.user.email,
+        deleted_by_role=actor.role, group_title=chat.title,
+        group_created_at=chat.created_at, workspace_admin_visible=actor.role != OrganizationMember.Role.ADMIN,
+        participants=participant_history, messages=message_history,
+    )
+    chat.delete()
+    for storage, name in files:
+        transaction.on_commit(lambda storage=storage, name=name: storage.delete(name), robust=True)
+    transaction.on_commit(lambda: publish_chat_participants(chat_id))
+    transaction.on_commit(lambda: publish_notification_refresh(org_id, recipients))
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class ChatOwnershipView(APIView):
@@ -309,6 +325,7 @@ class ChatsView(APIView):
                 participants__user=request.user,
                 participants__deleted_at__isnull=True,
             )
+            .filter(department_chat_filter(membership))
             .prefetch_related('participants__user')
             .order_by('-updated_at', '-created_at')[:200]
         )
