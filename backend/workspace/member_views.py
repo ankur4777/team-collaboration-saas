@@ -125,6 +125,9 @@ class OrganizationMemberDetailView(APIView):
                         transaction.on_commit(lambda group_id=group_id: publish_chat_participants(group_id))
         return Response(OrganizationMemberSerializer(target, context={'can_manage': True}).data)
 
+    def before_remove(self, request, target):
+        pass
+
     def delete(self, request, pk, member_id):
         with transaction.atomic():
             self._authorize(request, pk, member_id)
@@ -182,6 +185,7 @@ class OrganizationMemberDetailView(APIView):
                 user_id=target.user_id,
             ).delete()
             removed_user_id = target.user_id
+            self.before_remove(request, target)
             target.delete()
             for chat_id in affected_chats:
                 transaction.on_commit(lambda chat_id=chat_id: publish_chat_participants(chat_id))
@@ -204,6 +208,11 @@ class HodMemberRemovalView(OrganizationMemberDetailView):
         if target.pk == actor.pk:
             raise PermissionDenied('You cannot remove your own membership')
         return target
+
+    def before_remove(self, request, target):
+        from .department_hod import scope, record_hod_action
+        actor, department, _ = scope(request, 'employees')
+        record_hod_action(actor, department, 'employee.removed', target.pk)
 
     def delete(self, request, member_id):
         from .department_hod import scope
