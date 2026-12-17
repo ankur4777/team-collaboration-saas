@@ -102,3 +102,30 @@
   border-color:#e3e8ee;
   cursor:not-allowed;
 }
+
+
+.file-sharing-picker{min-width:0;margin:0;padding:14px 20px;border:0;border-top:1px solid #f0dfe3;background:#fff;color:#243446;font-size:13px}
+.file-sharing-picker legend{float:left;width:100%;padding:0;margin:0 0 8px;font-weight:700;color:#172033}
+.file-sharing-scopes{display:flex;flex-wrap:wrap;gap:8px 18px;clear:both}
+.file-sharing-picker label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.file-sharing-picker input[type=radio],.file-sharing-picker input[type=checkbox]{accent-color:var(--workspace-accent,#bd1728);flex-shrink:0}
+.file-sharing-search{margin:12px 0 8px;padding:8px 10px;border:1px solid #dfe4eb;border-radius:8px;color:#64748b}
+.file-sharing-search input{border:0;outline:0;min-width:0;flex:1;background:transparent;color:#172033;font-size:13px}
+.file-sharing-options{max-height:180px;overflow:auto;border:1px solid #dfe4eb;border-radius:8px;padding:8px 12px}
+.file-sharing-options strong{display:block;margin:6px 0;color:#526174}
+.file-sharing-options label{padding:5px 0}
+.file-sharing-options small,.file-sharing-picker>small{color:#64748b;font-size:11px}
+.file-sharing-picker>small{display:block;margin-top:5px}
+.file-sharing-dialog{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:18px;border:1px solid #dfe4eb;border-radius:14px;color:#172033;background:#fff;overflow:auto}
+.file-sharing-dialog::backdrop{background:#101c2c99}
+.file-sharing-dialog header,.file-sharing-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.file-sharing-dialog header h2{margin:0;font-size:19px}
+.file-sharing-dialog header button{border:0;background:transparent;cursor:pointer;color:#64748b}
+.file-sharing-dialog>p{overflow-wrap:anywhere;color:#64748b}
+.file-sharing-dialog footer{justify-content:flex-end;margin-top:12px}
+.shared-file-preview-dialog:has(.file-sharing-picker){overflow:auto}
+.shared-file-preview-dialog:has(.file-sharing-picker) .shared-file-preview-body{min-height:100px;max-height:30dvh;flex-shrink:0}
+.shared-file-preview-dialog:has(.file-sharing-picker) .shared-file-preview-image{max-height:25dvh}
+.shared-file-preview-dialog:has(.file-sharing-picker) .shared-file-preview-pdf{height:25dvh}
+.shared-file-preview-dialog:has(.file-sharing-picker) .file-sharing-picker{flex-shrink:0}
+@media(max-width:640px){.file-sharing-picker{padding:12px}.file-sharing-scopes{flex-direction:column}}
