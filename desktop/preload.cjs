@@ -4,6 +4,11 @@ contextBridge.exposeInMainWorld('teamWorkspaceDesktop', {
   isDesktop: true,
   incomingCall: (id, caller) => ipcRenderer.send('call:incoming', id, caller),
   clearCall: id => ipcRenderer.send('call:clear', id),
+  onCallAction: listener => {
+    const handler = (_event, payload) => listener(payload);
+    ipcRenderer.on('call:action', handler);
+    return () => ipcRenderer.removeListener('call:action', handler);
+  },
   workspaceReady: ready => ipcRenderer.send('workspace:ready', ready)
 });
 contextBridge.exposeInMainWorld('teamWorkspaceSetup', {

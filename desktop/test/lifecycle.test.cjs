@@ -9,7 +9,7 @@ const {pathToFileURL} = require('node:url');
 
 test('tray keeps the workspace alive and only trusted calls show alerts', async () => {
   const events = new EventEmitter(), ipc = new EventEmitter(), handlers = new Map();
-  let window, tray, shown = 0, saved = '';
+  let window, tray, shown = 0, saved = '', activation, sent = [];
   ipc.handle = (name, handler) => handlers.set(name, handler);
   const app = Object.assign(events, {
     isPackaged:true, requestSingleInstanceLock:()=>true, whenReady:()=>Promise.resolve(),
@@ -18,7 +18,7 @@ test('tray keeps the workspace alive and only trusted calls show alerts', async 
   });
   class Window extends EventEmitter {
     constructor(){super();window=this;this.visible=false;this.webContents=Object.assign(new EventEmitter(),{
-      getURL:()=>this.url || '', setWindowOpenHandler(){}
+      getURL:()=>this.url || '', setWindowOpenHandler(){}, send:(...args)=>sent.push(args)
     });}
     loadFile(file){this.url=pathToFileURL(file).href;return Promise.resolve();}
     loadURL(url){this.url=url;return Promise.resolve();}
@@ -30,7 +30,7 @@ test('tray keeps the workspace alive and only trusted calls show alerts', async 
     constructor(){super();tray=this;} setToolTip(){} setContextMenu(){}
   }
   class Notice extends EventEmitter {
-    static isSupported(){return true;} show(){shown++;} close(){this.emit('close');}
+    static isSupported(){return true;} static handleActivation(callback){activation=callback;} show(){shown++;} close(){this.emit('close');}
   }
   const electron={app,BrowserWindow:Window,Tray,Notification:Notice,ipcMain:ipc,
     Menu:{buildFromTemplate:x=>x},nativeImage:{createFromPath:()=>({})},
@@ -40,9 +40,9 @@ test('tray keeps the workspace alive and only trusted calls show alerts', async 
     mkdirSync(){},writeFileSync(_path,value){saved=value;}};
   const dir=path.resolve(__dirname,'..');
   const fakeRequire=name=>name==='electron'?electron:name==='node:fs'?mockFs:
-    name==='./config.cjs'?require('../config.cjs'):require(name);
+    name==='./config.cjs'?require('../config.cjs'):name==='./notification-actions.cjs'?require('../notification-actions.cjs'):require(name);
   vm.runInNewContext(fs.readFileSync(path.join(dir,'main.cjs'),'utf8'),{
-    require:fakeRequire,__dirname:dir,process:{argv:[]},setTimeout,clearTimeout,URL,console
+    require:fakeRequire,__dirname:dir,process:{argv:[],platform:'win32'},setTimeout,clearTimeout,URL,console
   });
   await new Promise(resolve=>setImmediate(resolve));
   assert.ok(tray);
@@ -58,5 +58,11 @@ test('tray keeps the workspace alive and only trusted calls show alerts', async 
   assert.equal(shown,0);
   ipc.emit('call:incoming',{sender:window.webContents,senderFrame:{url:'https://chat.example.com/'}},id,'Caller');
   assert.equal(shown,1);
+  ipc.emit('workspace:ready',{sender:window.webContents,senderFrame:{url:'https://chat.example.com/'}},true);
+  activation({arguments:'call:'+id+':decline'});
+  assert.deepEqual(sent.at(-1),['call:action',{callId:id,action:'decline'}]);
+  activation({arguments:'call:'+id+':accept'});
+  assert.equal(window.visible,true);
+  assert.deepEqual(sent.at(-1),['call:action',{callId:id,action:'accept'}]);
   ipc.emit('call:clear',{sender:window.webContents,senderFrame:{url:'https://chat.example.com/'}},id);
 });
