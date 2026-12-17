@@ -148,13 +148,14 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
           <div className="shared-file-main"><button type="button" className="shared-file-name" onClick={() => setPreview({file,workspaceId})}
             aria-label={`Preview ${file.name}`} title={file.name}>{file.name}</button><small>{sizeLabel(file.size)} · Uploaded by {file.uploaded_by.full_name}{file.uploaded_by.job_title&&` · ${file.uploaded_by.job_title}`} · {dateLabel(file.created_at)}</small></div>
           <div className="shared-file-actions">
+            <button type="button" className="shared-file-delete-icon" disabled={deleting || !file.can_delete}
+              title={file.can_delete ? 'Delete file' : 'Only the uploader or a workspace administrator can delete this file'}
+              onClick={() => {setDeleteError('');setDeleteTarget({file,workspaceId});}}
+              aria-label={`Delete ${file.name}`}><Trash2 size={16}/></button>
             <button type="button" className="shared-file-preview-button" onClick={() => setPreview({file,workspaceId})}
               aria-label={`Open preview of ${file.name}`}><Eye size={16}/>Preview</button>
             <button type="button" className="shared-file-download" onClick={() => void download(file)}
               aria-label={`Download ${file.name}`}><Download size={16}/>Download</button>
-            {file.can_delete && <button type="button" className="shared-file-download shared-file-delete" disabled={deleting}
-              onClick={() => {setDeleteError('');setDeleteTarget({file,workspaceId});}}
-              aria-label={`Delete ${file.name}`}><Trash2 size={16}/>Delete</button>}
           </div>
         </article>)}</div>}
     <p className="shared-files-note">Allowed: PNG, JPEG, WebP, PDF, and TXT files up to 5 MB. Files are visible only inside this workspace.</p>
