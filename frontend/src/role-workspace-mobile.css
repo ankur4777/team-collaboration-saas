@@ -1,0 +1,136 @@
+/* Final role-workspace mobile refinements. Keep desktop layouts and theme intact.
+   Loaded after the shared workspace overview and component styles. */
+@media (max-width:860px) {
+  .app-layout.workspace-shell, .hod-shell { max-width:100%; min-width:0; box-sizing:border-box; }
+  .app-layout.workspace-shell .main-panel { width:100%; min-width:0; min-height:0; }
+  .app-layout.workspace-shell .top-bar { box-sizing:border-box; gap:8px; }
+  .app-layout.workspace-shell .top-bar-left { flex:1 1 0; min-width:0; }
+  .app-layout.workspace-shell .top-bar-left > strong { min-width:0; font-size:13px; overflow:hidden; text-overflow:ellipsis; }
+  .app-layout.workspace-shell.company-admin-layout .top-bar-left > .crumb-divider { display:none; }
+  .app-layout.workspace-shell .top-bar-right { flex:0 0 auto; gap:5px; }
+  .app-layout.workspace-shell .sidebar .sidebar-header { background:#fff; height:50px; min-height:50px; }
+  .app-layout.workspace-shell .sidebar .nav-item { min-height:44px; height:auto; line-height:1.4; font-size:13px; }
+  .app-layout.workspace-shell .sidebar :is(.nav-item-label,.org-label,.profile-name) { min-width:0; overflow-wrap:anywhere; }
+  .app-layout.workspace-shell .sidebar .wo-sidebar-role { min-width:0; line-height:1.4; }
+  .app-layout.workspace-shell .sidebar .sidebar-scroll { min-height:0; overflow-y:auto; }
+  :is(.workspace-shell,.hod-shell) .workspace-overview { min-width:0; width:100%; box-sizing:border-box; padding:18px 12px 24px; }
+  :is(.workspace-shell,.hod-shell) .wo-heading { align-items:flex-start; gap:10px; margin-bottom:16px; }
+  :is(.workspace-shell,.hod-shell) .wo-heading > div { min-width:0; flex:1; }
+  :is(.workspace-shell,.hod-shell) .wo-heading h1 { font-size:clamp(21px,5vw,28px); line-height:1.25; overflow-wrap:anywhere; }
+  :is(.workspace-shell,.hod-shell) .wo-heading p { font-size:13px; line-height:1.55; overflow-wrap:anywhere; }
+  :is(.workspace-shell,.hod-shell) .wo-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:10px; }
+  :is(.workspace-shell,.hod-shell) .wo-metrics button { justify-content:flex-start; align-items:center; gap:8px; padding:10px 8px; border:1px solid var(--wo-line); border-radius:8px; min-width:0; }
+  :is(.workspace-shell,.hod-shell) .wo-metrics button > div { min-width:0; }
+  :is(.workspace-shell,.hod-shell) .wo-metrics button svg { width:22px; height:22px; flex-shrink:0; }
+  :is(.workspace-shell,.hod-shell) .wo-metrics strong { font-size:clamp(19px,5vw,25px); overflow-wrap:anywhere; }
+  :is(.workspace-shell,.hod-shell) .wo-metrics small { font-size:12px; line-height:1.4; overflow-wrap:anywhere; }
+  :is(.workspace-shell,.hod-shell) .wo-grid { grid-template-columns:minmax(0,1fr); gap:0; }
+  :is(.workspace-shell,.hod-shell) .wo-card { min-width:0; padding:13px; }
+  :is(.workspace-shell,.hod-shell) .wo-card-head { flex-wrap:wrap; align-items:flex-start; gap:8px; }
+  :is(.workspace-shell,.hod-shell) .wo-card h2 { min-width:0; font-size:17px; line-height:1.35; overflow-wrap:anywhere; }
+  :is(.workspace-shell,.hod-shell) .wo-card h2 svg { flex-shrink:0; width:18px; }
+  :is(.workspace-shell,.hod-shell) :is(.wo-link,.wo-outline) { max-width:100%; white-space:normal; line-height:1.4; min-height:36px; }
+  :is(.workspace-shell,.hod-shell) .wo-task { flex-wrap:wrap; gap:8px; }
+  :is(.workspace-shell,.hod-shell) .wo-row-title { font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+  :is(.workspace-shell,.hod-shell) .wo-date { white-space:normal; overflow-wrap:anywhere; max-width:100%; }
+  :is(.workspace-shell,.hod-shell) .wo-meeting { flex-wrap:wrap; align-items:flex-start; }
+  :is(.workspace-shell,.hod-shell) .wo-meeting > div { flex:1 1 65%; overflow-wrap:anywhere; }
+  :is(.workspace-shell,.hod-shell) :is(.wo-chat-row,.wo-email-row) { flex-wrap:wrap; gap:8px; align-items:flex-start; min-width:0; }
+  :is(.workspace-shell,.hod-shell) .wo-chat-row > span:nth-child(2) { min-width:0; flex:1 1 55%; }
+  :is(.workspace-shell,.hod-shell) .wo-chat-row strong { overflow-wrap:anywhere; }
+  :is(.workspace-shell,.hod-shell) .wo-workload > div:first-child { flex-wrap:wrap; overflow-wrap:anywhere; }
+  :is(.workspace-shell,.hod-shell) .wo-departments { grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr)); }
+  :is(.workspace-shell,.hod-shell) .wo-departments button { min-width:0; overflow-wrap:anywhere; }
+  .workspace-shell :is(.members-dashboard,.department-directory-page,.org-tasks-page,.shared-files-page,.settings-page,.workspace-reports,.meetings-shell,.workspace-calendar,.workspace-billing-page,.message-search-page,.deleted-groups-page) { min-width:0; max-width:100%; box-sizing:border-box; }
+  .workspace-shell :is(.members-dashboard-heading,.department-page-heading,.org-tasks-heading,.shared-files-heading,.settings-title,.wr-heading,.meetings-heading,.dg-heading) > div { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+  .workspace-shell :is(.members-dashboard-actions,.department-heading-actions,.shared-files-toolbar,.meeting-heading-actions,.wr-actions,.org-tasks-toolbar,.org-chat-heading-actions) { min-width:0; max-width:100%; flex-wrap:wrap; }
+  .workspace-shell :is(.members-dashboard-actions,.department-heading-actions,.shared-files-toolbar,.meeting-heading-actions,.wr-actions,.org-tasks-heading) :is(button,a) { max-width:100%; white-space:normal; line-height:1.4; }
+  .workspace-shell :is(.department-card-heading,.members-directory-heading,.settings-card-head,.wr-card-head) { min-width:0; flex-wrap:wrap; gap:8px; }
+  .workspace-shell :is(.department-card-heading,.members-directory-heading,.settings-card-head,.wr-card-head) > div { min-width:0; overflow-wrap:anywhere; }
+  .workspace-shell :is(.department-table-wrap,.members-table-wrap,.wr-table-wrap,.table-scroll) { max-width:100%; overflow-x:auto; overscroll-behavior-inline:contain; }
+  .workspace-shell :is(.department-name-cell,.members-person) strong { overflow-wrap:anywhere; }
+  .workspace-shell .members-designation-inline { white-space:normal; overflow-wrap:anywhere; }
+  .workspace-shell .department-team-title { min-width:0; overflow-wrap:anywhere; }
+  .workspace-shell .department-team-card-heading { flex-wrap:wrap; }
+  .workspace-shell .department-team-member > * { min-width:0; overflow-wrap:anywhere; }
+  .workspace-shell .org-task-grid { grid-template-columns:minmax(0,1fr); }
+  .workspace-shell .org-task-assignee-row { min-width:0; }
+  .workspace-shell .org-task-assignee-row > * { min-width:0; overflow-wrap:anywhere; }
+  .workspace-shell .org-task-target { white-space:normal; overflow-wrap:anywhere; }
+  .workspace-shell .shared-file-name { white-space:normal; overflow-wrap:anywhere; line-height:1.45; }
+  .workspace-shell .shared-file-actions { min-width:0; flex-wrap:wrap; }
+  .workspace-shell .settings-option > div { min-width:0; overflow-wrap:anywhere; }
+  .workspace-shell .wr-grid { grid-template-columns:minmax(0,1fr); }
+  .workspace-shell .wr-card { min-width:0; }
+  .workspace-shell .wr-chart { grid-template-columns:repeat(14,minmax(0,1fr)); gap:3px; }
+  .workspace-shell .wr-chart-day small { font-size:8px; }
+  .workspace-shell .wr-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .workspace-shell .wr-date-field input { min-width:0; max-width:100%; }
+  .workspace-shell .simple-chats :is(.private-chat-layout,.private-chat-list,.private-chat-conversation,.private-chat-toolbar,.private-chat-compose) { min-width:0; max-width:100%; box-sizing:border-box; }
+  .workspace-shell .simple-chats .private-chat-toolbar h2 { min-width:0; }
+  .workspace-shell .simple-chats .chat-toolbar-actions { flex-shrink:0; gap:2px; }
+  .workspace-shell .simple-chats .department-browser-person-copy { min-width:0; flex-wrap:wrap; }
+  .workspace-shell .simple-chats .department-browser-person-position { white-space:normal; overflow-wrap:anywhere; }
+  .workspace-shell .simple-chats .department-group-actions { flex-wrap:wrap; }
+  .workspace-shell .simple-chats .department-group-actions > button { flex:1 1 120px; white-space:normal; }
+  .workspace-shell .simple-chats .department-created-group-copy { min-width:0; }
+  .workspace-shell .workspace-calendar .wc-toolbar { flex-wrap:wrap; }
+  .workspace-shell .workspace-calendar .wc-toolbar-extras { flex-wrap:wrap; max-width:100%; }
+  .workspace-shell .workspace-calendar .wc-month-day { min-width:0; }
+  .workspace-shell .workspace-calendar .wc-day-heading > button:first-child { min-width:0; }
+  .workspace-shell .workspace-calendar .wc-day-heading { min-width:0; }
+  .workspace-shell :is(.meeting-modal,.org-work-dialog,.shared-file-preview-dialog,.wr-chat-dialog) { max-width:calc(100vw - 16px); box-sizing:border-box; max-height:calc(100dvh - 16px); }
+  .workspace-shell :is(.meeting-modal,.org-work-dialog,.settings-page,.department-dialog-form) :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { min-width:0; max-width:100%; box-sizing:border-box; font-size:16px; }
+  /* HOD has its own shell, not the shared employee/admin layout. */
+  .hod-shell { grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto 1fr; min-height:100dvh; }
+  .hod-shell .hod-header { position:relative; padding:10px 12px; gap:8px; align-items:center; }
+  .hod-shell .hod-header strong { flex:1 1 auto; min-width:0; margin:0; font-size:16px; overflow-wrap:anywhere; }
+  .hod-shell .hod-header > span { order:3; flex:1 0 100%; min-width:0; font-size:12px; color:#526174; overflow-wrap:anywhere; }
+  .hod-shell .hod-header button { flex-shrink:0; min-height:40px; font-size:12px; }
+  .hod-shell .hod-sidebar { display:flex; flex-wrap:wrap; gap:6px; padding:10px 12px; min-width:0; border-right:0; border-bottom:1px solid #dce3eb; }
+  .hod-shell .hod-sidebar :is(h3,p) { flex:1 0 100%; width:auto; min-width:0; margin:0; overflow-wrap:anywhere; }
+  .hod-shell .hod-sidebar h3 { font-size:15px; }
+  .hod-shell .hod-sidebar p { color:#526174; font-size:12px; margin-bottom:4px; }
+  .hod-shell .hod-sidebar button { width:auto; flex:1 1 130px; min-width:0; margin:0; padding:9px 10px; gap:7px; min-height:42px; line-height:1.35; font-size:12px; white-space:normal; }
+  .hod-shell .hod-sidebar button svg { flex-shrink:0; }
+  .hod-shell .hod-main { min-width:0; padding:14px 12px 24px; overflow:visible; }
+  .hod-shell .hod-main:has(.hod-overview) { padding:0; }
+  .hod-shell .hod-main h1 { font-size:23px; line-height:1.3; gap:8px; overflow-wrap:anywhere; }
+  .hod-shell .hod-main h1 svg { flex-shrink:0; }
+  .hod-shell .hod-card { min-width:0; padding:14px; margin-top:14px; box-sizing:border-box; }
+  .hod-shell .hod-card h2 { font-size:18px; line-height:1.4; overflow-wrap:anywhere; }
+  .hod-shell .hod-row { display:flex; align-items:stretch; gap:8px; min-width:0; }
+  .hod-shell .hod-row > div:first-child { flex:1 0 100%; min-width:0; overflow-wrap:anywhere; }
+  .hod-shell .hod-row > * { min-width:0; max-width:100%; }
+  .hod-shell :is(.hod-inline-form,.hod-task-form,.department-dialog-form) { display:grid; grid-template-columns:minmax(0,1fr); align-items:stretch; gap:10px; width:100%; min-width:0; }
+  .hod-shell :is(.hod-task-form,.department-dialog-form) label { min-width:0; max-width:100%; }
+  .hod-shell :is(.hod-row,.hod-card) :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { width:100%; min-width:0; max-width:100%; box-sizing:border-box; min-height:44px; font-size:16px; }
+  .hod-shell :is(.hod-card,.hod-row) :is(.primary-button,.outline-button) { min-height:42px; max-width:100%; white-space:normal; line-height:1.4; }
+  .hod-shell .hod-access-panel > label { display:grid; grid-template-columns:minmax(0,1fr); gap:7px; }
+  .hod-shell .hod-access-switches { grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); }
+  .hod-shell .hod-access-switches label { min-width:0; overflow-wrap:anywhere; }
+  .hod-shell .hod-access-switches input { flex-shrink:0; }
+  .hod-shell .hod-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .hod-shell .hod-stats > div { min-width:0; overflow-wrap:anywhere; }
+  .hod-shell .department-dialog-actions { flex-wrap:wrap; gap:8px; }
+  .hod-shell .hod-tool-links button { max-width:100%; white-space:normal; }
+}
+@media(max-width:480px) {
+  :is(.workspace-shell,.hod-shell) .wo-metrics button { flex-direction:column; align-items:flex-start; }
+  :is(.workspace-shell,.hod-shell) .wo-task .wo-date { margin-left:25px; }
+  :is(.workspace-shell,.hod-shell) .wo-meeting .wo-outline { margin-left:18px; }
+  .app-layout.workspace-shell .members-dashboard .members-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .app-layout.workspace-shell .members-dashboard .members-dashboard-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .workspace-shell .org-tasks-heading { flex-wrap:wrap; }
+  .workspace-shell .wr-actions { grid-template-columns:minmax(0,1fr); }
+  .workspace-shell .wr-quick-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .workspace-shell .shared-file-actions { margin-left:0; max-width:100%; }
+  .hod-shell .hod-sidebar button { flex-basis:calc(50% - 6px); }
+}
+@media(max-width:360px) {
+  :is(.workspace-shell,.hod-shell) .wo-card { padding:10px; }
+  :is(.workspace-shell,.hod-shell) .wo-metrics button { padding:8px; }
+  .app-layout.workspace-shell .members-dashboard .members-stat-grid { grid-template-columns:minmax(0,1fr); }
+  .workspace-shell .workspace-calendar .wc-cell-add { width:12px; min-width:12px; }
+  .workspace-shell .workspace-calendar .wc-day-heading { gap:0; }
+}
