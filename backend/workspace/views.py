@@ -112,6 +112,9 @@ class OrganizationInvitationsView(APIView):
                 department=department, team=team,
                 token_hash=hashlib.sha256(token.encode()).hexdigest(), invited_by=request.user, issued_by_hod=delegated,
             )
+            if delegated:
+                from .department_hod import record_hod_action
+                record_hod_action(current_actor,current_department,'invitation.created',inv.pk)
         invite_url = f'{settings.FRONTEND_ORIGIN}/invite?token={quote(token)}'
         try:
             sent = send_mail(
