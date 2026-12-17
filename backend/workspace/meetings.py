@@ -27,10 +27,17 @@ def active_users(org_id):
 def visible(request):
     membership = get_active_membership(request)
     org = membership.organization_id
+    from .department_hod import head_department, effective_modules
+    head=head_department(membership)
+    chat_scope=Q()
+    if membership.role != OrganizationMember.Role.ADMIN:
+        chat_scope=Q(is_chat_call=False)|Q(chat_conversation__department__isnull=True)|Q(chat_conversation__department_id=membership.department_id)
+    if head and not {'chats','meetings'}.issubset(effective_modules(head)):
+        chat_scope &= Q(is_chat_call=False)
     # A channel-linked meeting also requires current membership of that team.
     return Meeting.objects.filter(organization_id=org, attendees__user=request.user, attendees__invited_at__gte=membership.joined_at).filter(
         Q(channel__isnull=True) | Q(channel__team__members__user=request.user, channel__team__members__joined_at__lte=F('attendees__invited_at'))
-    ).filter(Q(department__isnull=True)|Q(department_id=membership.department_id)).filter(Q(is_chat_call=False) | Q(is_chat_call=True, chat_conversation__participants__user=request.user, chat_conversation__participants__deleted_at__isnull=True, chat_conversation__participants__joined_at__lte=F('starts_at'))).distinct().annotate(organizer_in_call=Exists(MeetingCallPeer.objects.filter(meeting_id=OuterRef('pk'), user_id=OuterRef('organizer_id'), updated_at__gte=timezone.now()-timedelta(seconds=90)))).select_related('organizer', 'channel__team').prefetch_related(
+    ).filter(Q(department__isnull=True)|Q(department_id=membership.department_id)).filter(Q(is_chat_call=False) | Q(is_chat_call=True, chat_conversation__participants__user=request.user, chat_conversation__participants__deleted_at__isnull=True, chat_conversation__participants__joined_at__lte=F('starts_at'))).filter(chat_scope).distinct().annotate(organizer_in_call=Exists(MeetingCallPeer.objects.filter(meeting_id=OuterRef('pk'), user_id=OuterRef('organizer_id'), updated_at__gte=timezone.now()-timedelta(seconds=90)))).select_related('organizer', 'channel__team').prefetch_related(
         Prefetch('attendees', queryset=MeetingAttendee.objects.filter(user_id__in=active_users(org)).select_related('user')),
         'action_items',
     )
