@@ -53,6 +53,8 @@ def get_active_membership(request):
 def require_team_access(request, team, *, manage=False):
     member = get_active_membership(request)
     require_module(member.organization_id, 'teams')
+    if not member_feature_allowed(member,'teams'):
+        raise PermissionDenied('HOD team access is disabled.',code='module_disabled')
     if team.organization_id != member.organization_id:
         raise PermissionDenied('No access to this team')
     team_member = TeamMember.objects.filter(team=team, user=request.user).first()
