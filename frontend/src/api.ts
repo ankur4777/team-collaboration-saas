@@ -14,8 +14,8 @@ export interface HodGroup {id:string;title:string;member_ids:string[]}
 export interface HodFile {id:string;name:string;size:number;created_at:string;uploaded_by:{full_name:string}}
 export interface HodMeeting {id:string;title:string;agenda:string;starts_at:string;ends_at:string;time_zone:string;cancelled:boolean;revision:number;organizer_id:string;attendee_ids:string[]}
 export type HodMeetingInput=Pick<HodMeeting,'title'|'agenda'|'starts_at'|'ends_at'|'time_zone'|'attendee_ids'>;
-export interface HodInfo {department_id:string;department_name:string;modules:HodModule[]}
-export interface HodEmployee {id:string;user_id:string;name:string;email:string;job_title:string;position_rank:number;suspended_until:string|null;suspension_reason:string}
+export interface HodInfo {department_id:string;department_name:string;modules:HodModule[];stats?:Partial<Record<'employees'|'open_tasks'|'completed_tasks'|'upcoming_meetings',number>>}
+export interface HodEmployee {module_overrides?:Partial<Record<HodModule,boolean>>;id:string;user_id:string;name:string;email:string;job_title:string;position_rank:number;suspended_until:string|null;suspension_reason:string}
 export interface HodTask {id:string;title:string;description:string;assignee_id:string;assignee_name:string;priority:'low'|'normal'|'high';status:'todo'|'in_progress'|'done';due_date:string|null}
 export interface HodAccess {department_id:string;member_id:string|null;modules:HodModule[];effective_modules:HodModule[];available_modules:HodModule[];employees:HodEmployee[]}
 export interface Org { hod?:HodInfo|null; subscription?:SubscriptionAccess; id: string; name: string; slug: string; role: 'admin' | 'member' }
@@ -554,6 +554,7 @@ export const hodApi={
   access:(id:string)=>request<HodAccess>(`departments/${id}/hod/`,'GET',undefined,'no-store'),
   configure:(id:string,member_id:string|null,modules:HodModule[])=>request<HodAccess>(`departments/${id}/hod/`,'PATCH',{member_id,modules}),
   overview:()=>request<HodInfo>('hod/overview/','GET',undefined,'no-store'),
+  updateModules:(id:string,modules:Partial<Record<HodModule,boolean>>)=>request<HodEmployee>(`hod/employees/${id}/modules/`,'PATCH',{modules}),
   employees:()=>request<{results:HodEmployee[]}>('hod/employees/','GET',undefined,'no-store'),
   updateEmployee:(id:string,job_title:string,position_rank:number)=>request<HodEmployee>(`hod/employees/${id}/`,'PATCH',{job_title,position_rank}),
   suspendEmployee:(id:string,suspended_until:string|null,suspension_reason='')=>request<HodEmployee>(`hod/employees/${id}/`,'PATCH',{suspended_until,suspension_reason}),
