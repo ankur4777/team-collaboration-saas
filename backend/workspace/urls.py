@@ -30,6 +30,7 @@ urlpatterns = [
     path('hod/overview/', department_hod.HodOverviewView.as_view()),
     path('hod/employees/', department_hod.HodEmployeesView.as_view()),
     path('hod/employees/<uuid:member_id>/', department_hod.HodEmployeeDetailView.as_view()),
+    path('hod/employees/<uuid:member_id>/remove/', member_views.HodMemberRemovalView.as_view()),
     path('hod/tasks/', department_hod.HodTasksView.as_view()),
     path('hod/tasks/<uuid:task_id>/', department_hod.HodTaskDetailView.as_view()),
     path('hod/reports/', department_hod.HodReportsView.as_view()),
