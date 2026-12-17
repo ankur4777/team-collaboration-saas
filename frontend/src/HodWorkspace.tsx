@@ -1,8 +1,10 @@
 import {useCallback,useEffect,useState,type FormEvent} from 'react';
-import {Building2,Users,ListChecks,ChartNoAxesCombined,LogOut,RefreshCw,CalendarDays,Video} from 'lucide-react';
+import {Building2,Users,ListChecks,ChartNoAxesCombined,LogOut,RefreshCw,CalendarDays,Video,FolderOpen,UserPlus} from 'lucide-react';
 import {hodApi,type HodInfo,type HodModule,type HodEmployee,type HodTask,type Session} from './api';
 import './HodWorkspace.css';
 import HodMeetingsPanel from './HodMeetingsPanel';
+import HodFilesPanel from './HodFilesPanel';
+import HodInvitationsPanel from './HodInvitationsPanel';
 
 const modules:{id:HodModule;label:string;icon:typeof Users}[]=[
   {id:'employees',label:'Employees',icon:Users},
@@ -10,6 +12,8 @@ const modules:{id:HodModule;label:string;icon:typeof Users}[]=[
   {id:'reports',label:'Reports',icon:ChartNoAxesCombined},
   {id:'meetings',label:'Meetings',icon:Video},
   {id:'calendar',label:'Calendar',icon:CalendarDays},
+  {id:'files',label:'Shared files',icon:FolderOpen},
+  {id:'invitations',label:'Invite employee',icon:UserPlus},
 ];
 const message=(e:unknown)=>e instanceof Error?e.message:'Request failed.';
 
@@ -51,9 +55,11 @@ export default function HodWorkspace({session,onLogout,onEmployeeWorkspace}:{ses
       {loading&&<p>Loading department access…</p>}
       {!loading&&info&&!info.modules.length&&<p>No delegated modules are enabled. Contact your Company Admin.</p>}
       {info&&tab&&info.modules.includes(tab)&&<section className="hod-card">
-      {tab==='employees'&&<><h2>Department employees</h2><div className="hod-list">{employees.map(row=><div className="hod-row" key={row.id}><div><strong>{row.name}</strong><small>{row.email}</small></div><EmployeeEditor key={row.id+':'+row.job_title+':'+row.position_rank} row={row} disabled={busy||row.user_id===session.user.id} save={(value,rank)=>void mutate(()=>hodApi.updateEmployee(row.id,value,rank))}/></div>)}</div>{!employees.length&&<p>No employees available.</p>}</>}
+      {tab==='employees'&&<><h2>Department employees</h2><div className="hod-list">{employees.map(row=><div className="hod-row" key={row.id}><div><strong>{row.name}</strong><small>{row.email}</small></div><EmployeeEditor key={row.id+':'+row.job_title+':'+row.position_rank} row={row} disabled={busy||row.user_id===session.user.id} save={(value,rank)=>void mutate(()=>hodApi.updateEmployee(row.id,value,rank))}/>{row.user_id!==session.user.id&&<><button type="button" className="outline-button" disabled={busy} onClick={()=>{if(row.suspended_until&&Date.parse(row.suspended_until)>Date.now()){void mutate(()=>hodApi.suspendEmployee(row.id,null));return;}const date=window.prompt('Suspend until (local date and time, YYYY-MM-DDTHH:mm)');if(!date)return;const stamp=new Date(date);if(!Number.isFinite(stamp.getTime())||stamp.getTime()<=Date.now()){setError('Choose a valid future date and time.');return;}const reason=window.prompt('Suspension reason (optional)');if(reason!==null)void mutate(()=>hodApi.suspendEmployee(row.id,stamp.toISOString(),reason));}}>{row.suspended_until&&Date.parse(row.suspended_until)>Date.now()?'Reactivate':'Suspend'}</button><button type="button" className="outline-button" disabled={busy} onClick={()=>{if(window.confirm('Remove '+row.name+' from this company?'))void mutate(()=>hodApi.removeEmployee(row.id));}}>Remove</button></>}</div>)}</div>{!employees.length&&<p>No employees available.</p>}</>}
       {tab==='tasks'&&<><h2>Department tasks</h2><form className="hod-task-form" onSubmit={addTask}><label>Task title<input required maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/></label><label>Assign to<select required value={assignee} onChange={e=>setAssignee(e.target.value)}><option value="">Select employee</option>{assignees.map(row=><option key={row.id} value={row.user_id}>{row.name}</option>)}</select></label><button className="primary-button" disabled={busy||!title.trim()||!assignee}>Create task</button></form><div className="hod-list">{tasks.map(row=><div className="hod-row" key={row.id}><div><strong>{row.title}</strong><small>{row.assignee_name} · {row.priority}</small></div><select aria-label={'Status for '+row.title} value={row.status} disabled={busy} onChange={e=>void mutate(()=>hodApi.updateTask(row.id,{status:e.target.value as HodTask['status']}))}><option value="todo">To do</option><option value="in_progress">In progress</option><option value="done">Completed</option></select><button type="button" className="outline-button" disabled={busy} onClick={()=>{const value=window.prompt('Task title',row.title);if(value?.trim())void mutate(()=>hodApi.updateTask(row.id,{title:value.trim()}));}}>Edit</button><button type="button" className="outline-button" disabled={busy} onClick={()=>{if(window.confirm('Delete this task?'))void mutate(()=>hodApi.deleteTask(row.id));}}>Delete</button></div>)}</div>{!tasks.length&&<p>No department tasks.</p>}</>}
       {(tab==='meetings'||tab==='calendar')&&<HodMeetingsPanel key={tab+':'+info.department_id} calendar={tab==='calendar'} departmentId={info.department_id}/>}
+      {tab==='files'&&<HodFilesPanel key={info.department_id}/>}
+      {tab==='invitations'&&<HodInvitationsPanel key={info.department_id} departmentName={info.department_name}/>}
       {tab==='reports'&&<><h2>Department summary</h2>{report&&<div className="hod-stats">{Object.entries(report).map(([key,value])=><div key={key}><small>{key.replace(/_/g,' ')}</small><strong>{value}</strong></div>)}</div>}</>}
       </section>}
     </main>
