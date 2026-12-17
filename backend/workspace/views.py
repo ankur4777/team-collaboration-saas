@@ -49,6 +49,9 @@ class OrganizationMembersView(APIView):
         if str(membership.organization_id) != str(pk):
             raise PermissionDenied('Not the active organization')
         members = OrganizationMember.objects.filter(organization_id=pk).select_related('user').order_by('user__full_name')
+        from .permissions import hod_grants
+        if hod_grants(membership) is not None:
+            members = members.filter(department_id=membership.department_id)
         return Response(OrganizationMemberSerializer(members, many=True, context={
             'can_manage': membership.role == OrganizationMember.Role.ADMIN,
         }).data)
