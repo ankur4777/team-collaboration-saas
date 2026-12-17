@@ -110,7 +110,7 @@ class OrganizationInvitationsView(APIView):
             inv = Invitation.objects.create(
                 organization_id=pk, email=email, role=role, full_name=full_name, job_title=job_title,
                 department=department, team=team,
-                token_hash=hashlib.sha256(token.encode()).hexdigest(), invited_by=request.user,
+                token_hash=hashlib.sha256(token.encode()).hexdigest(), invited_by=request.user, issued_by_hod=delegated,
             )
         invite_url = f'{settings.FRONTEND_ORIGIN}/invite?token={quote(token)}'
         try:
