@@ -39,7 +39,16 @@ def socket_allowed(scope, meeting_id):
         ends_at__gt=timezone.now(), attendees__user=user, attendees__invited_at__gte=member.joined_at).filter(
             Q(channel__isnull=True) | Q(channel__team__members__user=user, channel__team__members__joined_at__lte=F('attendees__invited_at'))
         ).filter(Q(department__isnull=True)|Q(department_id=member.department_id))
+    from .department_hod import head_department, effective_modules
+    head=head_department(member)
+    grants=set(effective_modules(head)) if head else None
+    if grants is not None and 'meetings' not in grants:
+        return False
     if rows.filter(is_chat_call=True).exists():
+        if grants is not None and 'chats' not in grants:
+            return False
+        if member.role != OrganizationMember.Role.ADMIN:
+            rows=rows.filter(Q(chat_conversation__department__isnull=True)|Q(chat_conversation__department_id=member.department_id))
         return module_allowed(org_id,'chats') and rows.filter(chat_answered_at__isnull=False, attendees__user=user, attendees__response='accepted', chat_conversation__participants__user=user, chat_conversation__participants__deleted_at__isnull=True, chat_conversation__participants__joined_at__lte=F('starts_at')).exists()
     return rows.exists()
 
