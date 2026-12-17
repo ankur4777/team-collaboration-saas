@@ -71,3 +71,66 @@
 .org-task-assignee-row select{min-width:0;border:1px solid #e4dce0;border-radius:7px;background:#fff;padding:7px;color:#344454;font:inherit;font-size:10px}
 .org-task-group-card .org-task-card-top{flex-wrap:wrap}
 @media(max-width:500px){.org-task-assignee-row{grid-template-columns:minmax(0,1fr) auto}.org-task-assignee-row select{grid-column:1/-1;width:100%}.org-task-target{white-space:normal}}
+
+
+/* Give the task board room to grow on short screens. */
+.app-layout .simple-chats:has(.org-chat-tasks) {
+  overflow-y: auto;
+}
+.app-layout .simple-chats .org-chat-tasks {
+  flex: 1 0 420px;
+  min-height: 420px;
+}
+.app-layout .simple-chats .org-chat-tasks:has(.org-tasks-empty) {
+  flex: 1 0 auto;
+  overflow: visible;
+}
+.app-layout .simple-chats .org-chat-tasks:has(.org-tasks-empty) .org-tasks-results {
+  flex: 1 0 auto;
+  overflow: visible;
+}
+.app-layout .simple-chats .org-chat-tasks:has(.org-tasks-empty) .org-tasks-page {
+  overflow: visible;
+}
+.app-layout .simple-chats .org-chat-tasks .org-tasks-empty {
+  justify-content: center;
+  min-height: 220px;
+  padding: 22px 18px;
+  gap: 9px;
+}
+@media (max-height: 760px) {
+  .app-layout .simple-chats:has(.org-chat-tasks) .private-chat-heading {
+    padding-bottom: 12px;
+  }
+  .app-layout .simple-chats:has(.org-chat-tasks) .org-chat-section-switch {
+    margin-bottom: 12px;
+  }
+  .app-layout .simple-chats .org-chat-tasks .org-tasks-heading,
+  .app-layout .simple-chats .org-chat-tasks .org-tasks-toolbar {
+    padding: 12px 18px;
+  }
+  .app-layout .simple-chats .org-chat-tasks .org-tasks-results {
+    padding: 10px 18px 14px;
+  }
+  .app-layout .simple-chats .org-chat-tasks .org-task-results-heading {
+    margin-bottom: 8px;
+  }
+  .app-layout .simple-chats .org-chat-tasks .org-tasks-empty {
+    min-height: 180px;
+    padding: 14px 16px;
+    gap: 6px;
+  }
+  .app-layout .simple-chats .org-chat-tasks .org-tasks-empty-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+  .app-layout .simple-chats .org-chat-tasks .org-tasks-empty-icon svg {
+    width: 24px;
+    height: 24px;
+  }
+  .app-layout .simple-chats .org-chat-tasks .org-tasks-empty p {
+    margin: 0;
+    line-height: 1.5;
+  }
+}
