@@ -1,3 +1,4 @@
+import { useAutoDismissMessage } from './useAutoDismissMessage';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {Archive,ArrowLeft,ArrowRight,Check,ChevronDown,Download,FileText,Folder,Forward,Inbox,Mail,MailOpen,
   Paperclip,Plus,RefreshCw,Reply,ReplyAll,Search,Send,Settings2,ShieldAlert,Star,Trash2,X} from 'lucide-react';
@@ -45,6 +46,7 @@ export default function EmailPanel({workspaceId,user,composeRequest}:{workspaceI
   const [loading,setLoading]=useState(false);const [reading,setReading]=useState(false);
   const [initializing,setInitializing]=useState(true);const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');const [notice,setNotice]=useState('');
+  useAutoDismissMessage(notice, setNotice);
   const [manager,setManager]=useState(false);const [folderMenu,setFolderMenu]=useState(false);
   const [version,setVersion]=useState(0);const [editor,setEditor]=useState<Editor|null>(null);
   const [composeError,setComposeError]=useState('');const [composeNotice,setComposeNotice]=useState('');
