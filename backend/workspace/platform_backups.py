@@ -62,10 +62,11 @@ class BackupDownloadView(PlatformView):
 
 class BackupPolicyInput(serializers.Serializer):
     enabled = serializers.BooleanField()
-    frequency = serializers.ChoiceField(choices=('daily', 'weekly'))
+    frequency = serializers.ChoiceField(choices=('daily', 'weekly', 'monthly'))
     time = serializers.RegexField(r'^\d{2}:\d{2}$')
     timezone = serializers.CharField(max_length=100)
     weekday = serializers.IntegerField(min_value=0, max_value=6)
+    monthday = serializers.IntegerField(min_value=1, max_value=31, default=1)
     retention_days = serializers.IntegerField(min_value=1, max_value=365)
     keep_count = serializers.IntegerField(min_value=2, max_value=100)
 

@@ -194,13 +194,13 @@ async function downloadWorkspaceFile(row:WorkspaceFile): Promise<void> {
 
 export type LicenseStatus='unassigned'|'trial'|'active'|'suspended'|'cancelled';
 export interface BackupRecord {id:string;created_at:string;engine:string;status:'complete'|'failed';size_bytes:number;verified_at:string|null;format_version?:number;offsite?:{status:string;uploaded_at:string;encrypted:boolean}|null;recovery_test?:{status:string;tested_at:string;tables_checked:number;rows_checked:number;uploads_checked:number}|null}
-export interface BackupPolicy {enabled:boolean;frequency:'daily'|'weekly';time:string;timezone:string;weekday:number;retention_days:number;keep_count:number}
+export interface BackupPolicy {enabled:boolean;frequency:'daily'|'weekly'|'monthly';time:string;timezone:string;weekday:number;monthday?:number;retention_days:number;keep_count:number}
 export type BackupOperation='create'|'verify'|'drill'|'restore'|'upload'|'fetch'|'delete'|'delete_many'|'company_create'|'company_verify'|'company_delete'|'company_drill'|'company_restore'|'company_delete_many';
 export interface BackupJob {id:string;kind:BackupOperation;backup_id:string|null;backup_ids?:string[];actor:string;status:'queued'|'running'|'complete'|'failed';created_at:string;started_at:string|null;finished_at:string|null;message:string;result:Record<string,unknown>|null}
 export interface BackupControl {policy:BackupPolicy;worker:{online:boolean;heartbeat?:string;blocked?:boolean};next_run:string|null;jobs:BackupJob[];offsite:{configured:boolean;ready:boolean;encryption_ready:boolean;provider:string;destination:string;configuration_error?:boolean}}
 
 export interface CompanyBackupRecord {id:string;company_id:string;company_name:string;created_at:string;size_bytes:number;verified_at:string|null;restorable:boolean;backup_type?:'manual'|'scheduled'|'safety';restore_source_id?:string|null;recovery_test?:{status:string;tested_at:string;eligible?:number;tasks?:number;messages?:number;skipped?:number}}
-export interface CompanySchedule {enabled:boolean;frequency:'daily'|'weekly';time:string;timezone:string;weekday:number}
+export interface CompanySchedule {enabled:boolean;frequency:'daily'|'weekly'|'monthly';time:string;timezone:string;weekday:number;monthday?:number}
 export interface CompanyScheduleDirectory {[id:string]:{policy:CompanySchedule;next_run:string}}
 export interface CompanyBackupDirectory {companies:{id:string;name:string}[];items:CompanyBackupRecord[];schedules:CompanyScheduleDirectory}
 export interface BackupDirectory {items:BackupRecord[];total:number;page:number;page_size:number}

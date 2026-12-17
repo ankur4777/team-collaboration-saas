@@ -96,10 +96,11 @@ class CompanyBackupDownloadView(PlatformView):
 class CompanyScheduleInput(serializers.Serializer):
     company_id = serializers.UUIDField()
     enabled = serializers.BooleanField()
-    frequency = serializers.ChoiceField(choices=('daily','weekly'))
+    frequency = serializers.ChoiceField(choices=('daily','weekly','monthly'))
     time = serializers.RegexField(r'^\d{2}:\d{2}$')
     timezone = serializers.CharField(max_length=80)
     weekday = serializers.IntegerField(min_value=0,max_value=6)
+    monthday = serializers.IntegerField(min_value=1,max_value=31,default=1)
 
 
 class CompanyScheduleView(PlatformView):

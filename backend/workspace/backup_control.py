@@ -1,4 +1,5 @@
 """Small, private, file-backed queue shared by the API and the host backup agent."""
+import calendar
 import fcntl
 import json
 import os
@@ -11,7 +12,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django.conf import settings
 
 DEFAULT_POLICY = {'enabled': False, 'frequency': 'daily', 'time': '02:00',
-                  'timezone': 'Asia/Kolkata', 'weekday': 6, 'retention_days': 14, 'keep_count': 3}
+                  'timezone': 'Asia/Kolkata', 'weekday': 6, 'monthday': 1, 'retention_days': 14, 'keep_count': 3}
 KINDS = ('create', 'verify', 'drill', 'restore', 'upload', 'fetch', 'delete', 'delete_many', 'company_create', 'company_verify', 'company_delete', 'company_drill', 'company_restore', 'company_delete_many')
 
 
@@ -64,9 +65,10 @@ def locked():
 
 
 def validate_policy(data):
+    data = {'monthday': 1, **data}  # Accept older clients and saved daily/weekly policies.
     if set(data) != set(DEFAULT_POLICY):
         raise ValueError('Provide all schedule and retention fields')
-    if not isinstance(data['enabled'], bool) or data['frequency'] not in ('daily', 'weekly'):
+    if not isinstance(data['enabled'], bool) or data['frequency'] not in ('daily', 'weekly', 'monthly'):
         raise ValueError('Invalid backup schedule')
     try:
         datetime.strptime(data['time'], '%H:%M')
@@ -75,7 +77,7 @@ def validate_policy(data):
         ZoneInfo(data['timezone'])
     except (ValueError, TypeError, ZoneInfoNotFoundError):
         raise ValueError('Use a valid time and timezone') from None
-    for field, minimum, maximum in [('weekday', 0, 6), ('retention_days', 1, 365), ('keep_count', 2, 100)]:
+    for field, minimum, maximum in [('weekday', 0, 6), ('monthday', 1, 31), ('retention_days', 1, 365), ('keep_count', 2, 100)]:
         if type(data[field]) is not int or not minimum <= data[field] <= maximum:
             raise ValueError(f'Invalid {field}')
     return dict(data)
@@ -97,6 +99,17 @@ def next_run(config, after=None):
         return None
     current = (after or now()).astimezone(ZoneInfo(config['timezone']))
     hour, minute = map(int, config['time'].split(':'))
+    if config['frequency'] == 'monthly':
+        # Clamp to the final day in shorter months, without changing the chosen day.
+        for offset in range(2):
+            year, month_index = divmod(current.year * 12 + current.month - 1 + offset, 12)
+            month = month_index + 1
+            day = min(config.get('monthday', 1), calendar.monthrange(year, month)[1])
+            candidate = current.replace(year=year, month=month, day=day, hour=hour, minute=minute,
+                                        second=0, microsecond=0)
+            if candidate > current:
+                return candidate.astimezone(timezone.utc)
+        raise ValueError('Could not calculate next monthly backup time')
     for day in range(9):
         candidate = (current + timedelta(days=day)).replace(hour=hour, minute=minute, second=0, microsecond=0)
         if candidate <= current:
@@ -189,7 +202,7 @@ def claim():
             if not config['enabled']:
                 write_json(root / 'scheduler.json', {'policy': config, 'next_run': None})
                 return claim_company_schedule(root)
-            if scheduler.get('policy') != config or not due:
+            if {'monthday': 1, **(scheduler.get('policy') or {})} != config or not due:
                 write_json(root / 'scheduler.json', {'policy': config, 'next_run': next_run(config).isoformat()})
                 return claim_company_schedule(root)
             if datetime.fromisoformat(due) > now():
@@ -209,7 +222,7 @@ def claim():
 def status():
     config = policy()
     scheduler = read_json(root_path() / 'scheduler.json', {})
-    due = scheduler.get('next_run') if scheduler.get('policy') == config else None
+    due = scheduler.get('next_run') if {'monthday': 1, **(scheduler.get('policy') or {})} == config else None
     return {'policy': config, 'worker': heartbeat(), 'next_run': due or (next_run(config).isoformat() if config['enabled'] else None),
             'jobs': jobs()[:20]}
 
