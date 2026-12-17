@@ -100,3 +100,8 @@
 .bk-company-schedule .outline-button{align-self:end;justify-self:start}
 @media(max-width:1050px){.bk-company-schedule{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){.bk-policy .bk-retention-grid,.bk-company-schedule{grid-template-columns:minmax(0,1fr)}.bk-company-schedule :is(input:not([type=checkbox]),select),.bk-policy .bk-policy-grid :is(input,select){font-size:16px}.bk-policy-footer .primary-button{width:100%}}
+
+
+/* Automatic browser timezone: no editable timezone control or unused grid slot. */
+.bk-policy .bk-schedule-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+@media(max-width:680px){.bk-policy .bk-schedule-grid{grid-template-columns:minmax(0,1fr)}}

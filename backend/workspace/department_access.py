@@ -1,4 +1,5 @@
 """Enforce department-head isolation and delegated employee module switches."""
+import re
 from django.http import JsonResponse
 from .models import OrganizationMember
 
@@ -41,11 +42,34 @@ def module_route_allowed(member, path, method='GET'):
     return any(overrides.get(feature, True) for feature in features)
 
 
+_UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+
+
+def head_call_access(member):
+    from .department_hod import head_department, effective_modules
+    department = head_department(member)
+    return bool(department and {'chats', 'meetings'}.issubset(effective_modules(department)))
+
+
+def head_call_route(path, method):
+    # Each call view independently checks participation and department visibility.
+    routes = (
+        (r'chats/calls/incoming/', ('GET',)),
+        (rf'chats/calls/{_UUID}/', ('GET', 'POST')),
+        (rf'chats/{_UUID}/calls/', ('GET', 'POST')),
+        (rf'meetings/{_UUID}/call/', ('GET',)),
+        (rf'meetings/{_UUID}/call/end/', ('POST',)),
+        (r'call-push-subscription/', ('GET', 'POST', 'DELETE')),
+    )
+    return any(method in methods and re.fullmatch(pattern, path) for pattern, methods in routes)
+
+
 def request_allowed(member, path, method):
     if not member:
         return True
     if is_head(member):
-        return path.startswith(('auth/', 'hod/', 'messages/forward/')) or path == 'overview/'
+        return (path.startswith(('auth/', 'hod/', 'messages/forward/')) or path == 'overview/'
+                or (head_call_access(member) and head_call_route(path, method)))
     if member.role == OrganizationMember.Role.ADMIN:
         return True
     return module_route_allowed(member, path, method)
@@ -69,8 +93,14 @@ def socket_allowed(scope):
     if not user or not user.is_authenticated:
         return False
     member = active_member(user.pk, scope.get('session', {}).get('active_organization_id'))
-    if not member or is_head(member):
+    if not member:
         return False
+    if is_head(member):
+        match = re.fullmatch(rf'/ws/meetings/({_UUID})/call/', scope.get('path', ''))
+        if not match or not head_call_access(member):
+            return False
+        from .meeting_calls import socket_allowed as call_socket_allowed
+        return call_socket_allowed(scope, match.group(1))
     if member.role == OrganizationMember.Role.ADMIN:
         return True
     path = scope.get('path', '').strip('/').removeprefix('ws/')

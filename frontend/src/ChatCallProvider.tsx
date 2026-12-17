@@ -3,7 +3,7 @@ import {Video,PhoneOff,Volume2,X} from 'lucide-react';
 import {chatCallsApi,type ChatVideoCall,type MeetingRecord} from './api';
 import CallRoom from './CallRoom';
 import {useCallRingtone} from './useCallRingtone';
-import {useLocalCallAlerts} from './useLocalCallAlerts';
+import {useLocalCallAlerts,callAlertKey,localCallAlertsEnabled} from './useLocalCallAlerts';
 import './ChatCalls.css';
 
 type Controls={start:(id:string)=>Promise<void>;busy:boolean;version:number;testSound:()=>Promise<void>};
@@ -16,12 +16,13 @@ const errorText=(e:unknown)=>e instanceof Error?e.message:'Call failed. Please t
 export default function ChatCallProvider({enabled,userId,refreshVersion=0,children}:{enabled:boolean;userId:string;refreshVersion?:number;children:ReactNode}){
   const [incoming,setIncoming]=useState<ChatVideoCall|null>(null),[active,setActive]=useState<ChatVideoCall|null>(null),[room,setRoom]=useState<MeetingRecord|null>(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[version,setVersion]=useState(0);
+  const [alertVersion,setAlertVersion]=useState(0);
   const lock=useRef(false),alive=useRef(true);
   const activeId=active?.id;
   const outgoingRinging=active?.state==='ringing';
   const ringingId=outgoingRinging?'outgoing:'+active.id:!activeId?incoming?.id:undefined;
   const {soundReady,unlockSound,testSound}=useCallRingtone(ringingId,userId,enabled,outgoingRinging);
-  useLocalCallAlerts(!activeId?incoming?.id:undefined,userId,enabled,incoming?.caller);
+  useLocalCallAlerts(!activeId?incoming?.id:undefined,userId,enabled,incoming?.caller,alertVersion);
   useEffect(()=>{
     const desktop=window.teamWorkspaceDesktop;
     if(!desktop?.isDesktop)return;
@@ -73,6 +74,16 @@ export default function ChatCallProvider({enabled,userId,refreshVersion=0,childr
     void poll();const timer=window.setInterval(()=>void poll(),2000);
     return()=>{live=false;window.clearInterval(timer);};
   },[activeId,enabled]);
+  async function enableAlerts(){
+    if(!('Notification' in window))return;
+    try{
+      const permission=await Notification.requestPermission();
+      if(permission==='granted'){
+        localStorage.setItem(callAlertKey(userId),'true');
+        setAlertVersion(v=>v+1);
+      }else setError('Allow notifications in your browser site settings to receive desktop call alerts.');
+    }catch{setError('Desktop notifications could not be enabled.');}
+  }
   async function start(id:string){
     if(!enabled||lock.current||activeId||incoming)return;
     lock.current=true;setBusy(true);setError('');
@@ -123,11 +134,15 @@ export default function ChatCallProvider({enabled,userId,refreshVersion=0,childr
   }
   return <Context.Provider value={{start,busy:busy||!!active||!!incoming||!enabled,version,testSound}}>
     {children}
-    {enabled&&incoming&&!active&&<section className="chat-call-popup" role="dialog" aria-label="Incoming video call">
-      <span className="chat-call-popup-icon"><Video size={25}/></span>
-      <div className="chat-call-popup-copy"><strong>Incoming video call</strong><p>{incoming.caller} is calling you.</p>
-      {!soundReady&&<button type="button" className="chat-call-sound" onClick={()=>void unlockSound()}><Volume2 size={15}/> Enable ringtone</button>}
-      <div className="chat-call-popup-actions"><button type="button" className="chat-call-decline" disabled={busy} onClick={()=>void answer('decline')}><PhoneOff size={17}/> Decline</button><button type="button" className="chat-call-accept" disabled={busy} onClick={()=>void answer('accept')}><Video size={17}/> Accept</button></div></div>
+    {enabled&&incoming&&!active&&<section className="chat-call-popup chat-call-incoming" role="dialog" aria-label="Incoming video call">
+      <span className="chat-call-popup-icon" aria-hidden="true">{incoming.caller?.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()||<Video size={24}/>}</span>
+      <div className="chat-call-popup-copy"><span className="chat-call-brand">TeamWorkspace</span>
+        <strong>{incoming.caller||'A colleague'}</strong><p><Video size={15}/> Incoming video call</p>
+        <div className="chat-call-popup-actions"><button type="button" className="chat-call-accept" disabled={busy} onClick={()=>void answer('accept')}>Accept</button><button type="button" className="chat-call-decline" disabled={busy} onClick={()=>void answer('decline')}>Decline</button></div>
+        {!soundReady&&<button type="button" className="chat-call-sound" onClick={()=>void unlockSound()}><Volume2 size={15}/> Enable ringtone</button>}
+        {'Notification' in window&&!window.teamWorkspaceDesktop?.isDesktop&&Notification.permission!=='denied'&&(!localCallAlertsEnabled(userId)||!alertVersion&&Notification.permission!=='granted')&&
+          <button type="button" className="chat-call-sound" onClick={()=>void enableAlerts()}>Enable desktop alerts</button>}
+      </div>
     </section>}
     {enabled&&active&&!room&&<section className="chat-call-popup" role="status">
       <span className="chat-call-popup-icon"><Video size={25}/></span><div className="chat-call-popup-copy"><strong>{active.state==='ringing'?'Calling…':'Connecting…'}</strong><p>Waiting for an employee to answer.</p><button type="button" className="chat-call-decline" disabled={busy} onClick={()=>void end()}><PhoneOff size={17}/> Cancel call</button></div>

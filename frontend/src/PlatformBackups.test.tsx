@@ -10,23 +10,30 @@ const state:BackupControl={policy:{enabled:false,frequency:'daily',time:'02:00',
 afterEach(()=>{cleanup();vi.clearAllMocks();});
 beforeEach(()=>{vi.spyOn(Date,'now').mockReturnValue(Date.parse('2026-12-16T07:00:00Z'));vi.mocked(api.platformBackups).mockResolvedValue({items:[record],total:1,page:1,page_size:25});vi.mocked(api.backupControl).mockResolvedValue(structuredClone(state));vi.mocked(api.requestBackup).mockImplementation(async(kind,backup_id)=>({id:'job',kind,backup_id:backup_id||null,actor:'admin',status:'queued',created_at:new Date().toISOString(),started_at:null,finished_at:null,message:'',result:null}));});
 describe('Backup controls',()=>{
+ it('clearly separates full platform backups from individual organizations without a company column',async()=>{
+  render(<PlatformBackups/>);await screen.findByText('All Organizations Backup History');
+  expect(screen.getByRole('button',{name:'All Organizations Backup'})).toBeTruthy();
+  expect(screen.getByRole('button',{name:'Individual Organization Backup'})).toBeTruthy();
+  expect(screen.queryByRole('columnheader',{name:'Company'})).toBeNull();
+  expect(screen.queryByRole('columnheader',{name:'Organization'})).toBeNull();
+ });
  it('disables job actions while the server agent is offline',async()=>{
   vi.mocked(api.backupControl).mockResolvedValue({...state,worker:{online:false}});render(<PlatformBackups/>);
   await screen.findByText(/Backup agent is offline/);
   expect(screen.queryByRole('columnheader',{name:'Off-site'})).toBeNull();
-  expect((screen.getByRole('button',{name:'Create backup'}) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button',{name:'Create all organizations backup'}) as HTMLButtonElement).disabled).toBe(true);
   expect((screen.getByRole('button',{name:'Test recovery'}) as HTMLButtonElement).disabled).toBe(true);
  });
  it('requires outage acknowledgement before requesting a snapshot',async()=>{
-  const user=userEvent.setup();render(<PlatformBackups/>);await screen.findByText('Backup history');
-  await user.click(screen.getByRole('button',{name:'Create backup'}));const dialog=screen.getByRole('dialog');
-  expect((within(dialog).getByRole('button',{name:'Create backup'}) as HTMLButtonElement).disabled).toBe(true);
-  await user.click(within(dialog).getByRole('checkbox'));await user.click(within(dialog).getByRole('button',{name:'Create backup'}));
+  const user=userEvent.setup();render(<PlatformBackups/>);await screen.findByText('All Organizations Backup History');
+  await user.click(screen.getByRole('button',{name:'Create all organizations backup'}));const dialog=screen.getByRole('dialog');
+  expect((within(dialog).getByRole('button',{name:'Create all organizations backup'}) as HTMLButtonElement).disabled).toBe(true);
+  await user.click(within(dialog).getByRole('checkbox'));await user.click(within(dialog).getByRole('button',{name:'Create all organizations backup'}));
   await waitFor(()=>expect(api.requestBackup).toHaveBeenCalledWith('create',undefined,'',''));
   expect(screen.queryByRole('dialog')).toBeNull();expect(screen.getByRole('status').textContent).toContain('requested');
  });
  it('requires password, exact backup ID and acknowledgement before restore',async()=>{
-  const user=userEvent.setup();render(<PlatformBackups/>);await screen.findByText('Backup history');await user.click(screen.getByRole('button',{name:'Restore'}));
+  const user=userEvent.setup();render(<PlatformBackups/>);await screen.findByText('All Organizations Backup History');await user.click(screen.getByRole('button',{name:'Restore'}));
   const dialog=screen.getByRole('dialog');const submit=within(dialog).getByRole('button',{name:'Restore backup'});
   await user.click(within(dialog).getByRole('checkbox'));await user.type(within(dialog).getByLabelText('Current Super Admin password'),'Password123!');
   await user.type(within(dialog).getByLabelText('Type RESTORE followed by the backup ID'),'wrong');expect((submit as HTMLButtonElement).disabled).toBe(true);
@@ -44,14 +51,14 @@ describe('Backup controls',()=>{
   expect((screen.getByRole('button',{name:'Delete Selected (1)'}) as HTMLButtonElement).disabled).toBe(false);
   await user.click(all);
   expect((screen.getByRole('button',{name:'Delete Selected (2)'}) as HTMLButtonElement).disabled).toBe(false);
-  for(const name of ['Download backup '+id,'Download backup '+second.id,'Verify','Test recovery','Restore','Delete','Create backup','Refresh','Activity','Schedule & retention']){
+  for(const name of ['Download backup '+id,'Download backup '+second.id,'Verify','Test recovery','Restore','Delete','Create all organizations backup','Refresh','Activity','Schedule & retention']){
    for(const button of screen.getAllByRole('button',{name}))expect((button as HTMLButtonElement).disabled).toBe(true);
   }
   expect(screen.queryByRole('link',{name:'Download backup '+id})).toBeNull();
   await user.click(all);
   expect((screen.getByRole('button',{name:'Delete Selected (0)'}) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByRole('link',{name:'Download backup '+id})).toBeTruthy();
-  for(const name of ['Verify','Test recovery','Restore','Delete','Create backup','Refresh','Activity','Schedule & retention']){
+  for(const name of ['Verify','Test recovery','Restore','Delete','Create all organizations backup','Refresh','Activity','Schedule & retention']){
    for(const button of screen.getAllByRole('button',{name}))expect((button as HTMLButtonElement).disabled).toBe(false);
   }
  });
@@ -59,7 +66,7 @@ describe('Backup controls',()=>{
   const user=userEvent.setup(),second={...record,id:'b'.repeat(32)};
   vi.mocked(api.platformBackups).mockResolvedValue({items:[record,second],total:2,page:1,page_size:25});
   vi.mocked(api.requestBulkBackupDelete).mockResolvedValue({id:'bulk-job',kind:'delete_many',backup_id:null,backup_ids:[id,second.id],actor:'admin',status:'queued',created_at:new Date().toISOString(),started_at:null,finished_at:null,message:'',result:null});
-  render(<PlatformBackups/>);await screen.findByText('Backup history');
+  render(<PlatformBackups/>);await screen.findByText('All Organizations Backup History');
   await user.click(screen.getByRole('checkbox',{name:'Select all backups on this page'}));
   await user.click(screen.getByRole('button',{name:'Delete Selected (2)'}));
   const dialog=screen.getByRole('dialog'),submit=within(dialog).getByRole('button',{name:'Delete selected backups'});
@@ -68,7 +75,7 @@ describe('Backup controls',()=>{
   await waitFor(()=>expect(api.requestBulkBackupDelete).toHaveBeenCalledWith([id,second.id]));
  });
  it('requires confirmation before queueing permanent deletion',async()=>{
-  const user=userEvent.setup();render(<PlatformBackups/>);await screen.findByText('Backup history');
+  const user=userEvent.setup();render(<PlatformBackups/>);await screen.findByText('All Organizations Backup History');
   await user.click(screen.getByRole('button',{name:'Delete'}));
   const dialog=screen.getByRole('dialog'),submit=within(dialog).getByRole('button',{name:'Delete backup'});
   expect((submit as HTMLButtonElement).disabled).toBe(true);
@@ -77,18 +84,19 @@ describe('Backup controls',()=>{
   expect(screen.queryByRole('dialog')).toBeNull();
  });
  it('saves daily and weekly settings',async()=>{
-  const user=userEvent.setup();render(<PlatformBackups/>);await screen.findByText('Backup history');await user.click(screen.getByRole('button',{name:'Schedule & retention'}));
+  const user=userEvent.setup();render(<PlatformBackups/>);await screen.findByText('All Organizations Backup History');await user.click(screen.getByRole('button',{name:'Schedule & retention'}));
   await user.click(screen.getByRole('checkbox',{name:'Enable schedule'}));await user.selectOptions(screen.getByLabelText('Frequency'),'weekly');await user.selectOptions(screen.getByLabelText('Day'),'0');
   vi.mocked(api.saveBackupPolicy).mockImplementation(async value=>value);await user.click(screen.getByRole('button',{name:'Save schedule'}));
-  await waitFor(()=>expect(api.saveBackupPolicy).toHaveBeenCalledWith({...state.policy,enabled:true,frequency:'weekly',weekday:0}));
+  expect(screen.queryByLabelText('Timezone')).toBeNull();
+  await waitFor(()=>expect(api.saveBackupPolicy).toHaveBeenCalledWith({...state.policy,enabled:true,frequency:'weekly',weekday:0,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone}));
   expect(screen.queryByText('Encrypted off-site storage')).toBeNull();
  });
  it('restores focus and closes the confirmation on Escape',async()=>{
-  const user=userEvent.setup();render(<PlatformBackups/>);await screen.findByText('Backup history');const trigger=screen.getByRole('button',{name:'Verify'});await user.click(trigger);await user.keyboard('{Escape}');
+  const user=userEvent.setup();render(<PlatformBackups/>);await screen.findByText('All Organizations Backup History');const trigger=screen.getByRole('button',{name:'Verify'});await user.click(trigger);await user.keyboard('{Escape}');
   expect(screen.queryByRole('dialog')).toBeNull();expect(document.activeElement).toBe(trigger);
  });
  it('blocks restore until a successful recovery drill exists',async()=>{
-  vi.mocked(api.platformBackups).mockResolvedValue({items:[{...record,recovery_test:null}],total:1,page:1,page_size:25});render(<PlatformBackups/>);await screen.findByText('Backup history');
+  vi.mocked(api.platformBackups).mockResolvedValue({items:[{...record,recovery_test:null}],total:1,page:1,page_size:25});render(<PlatformBackups/>);await screen.findByText('All Organizations Backup History');
   expect((screen.getByRole('button',{name:'Restore'}) as HTMLButtonElement).disabled).toBe(true);
  });
 });
