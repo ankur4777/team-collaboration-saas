@@ -78,3 +78,7 @@
 .bk-bulk-actions input,.bk-row-select input{width:16px;height:16px;flex-shrink:0;accent-color:var(--workspace-primary,#BD1728)}
 .bk-bulk-actions .bk-bulk-delete{margin-left:auto;color:#BD1728;display:inline-flex;align-items:center;gap:6px}
 .bk-selected-list{display:grid;gap:6px;max-height:140px;overflow:auto;overflow-wrap:anywhere;font-size:12px}
+
+.bk-company-form{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;padding:16px}
+.bk-company-form label{display:grid;gap:6px;font-size:12px;min-width:220px;flex:1;max-width:420px}
+.bk-company-form select{border:1px solid #DFE4EB;border-radius:7px;padding:10px;background:white;color:#172033;width:100%}

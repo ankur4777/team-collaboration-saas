@@ -12,7 +12,7 @@ from django.conf import settings
 
 DEFAULT_POLICY = {'enabled': False, 'frequency': 'daily', 'time': '02:00',
                   'timezone': 'Asia/Kolkata', 'weekday': 6, 'retention_days': 14, 'keep_count': 3}
-KINDS = ('create', 'verify', 'drill', 'restore', 'upload', 'fetch', 'delete', 'delete_many')
+KINDS = ('create', 'verify', 'drill', 'restore', 'upload', 'fetch', 'delete', 'delete_many', 'company_create', 'company_verify', 'company_delete')
 
 
 def root_path():

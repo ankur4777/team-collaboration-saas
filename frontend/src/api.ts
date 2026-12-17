@@ -195,10 +195,12 @@ async function downloadWorkspaceFile(row:WorkspaceFile): Promise<void> {
 export type LicenseStatus='unassigned'|'trial'|'active'|'suspended'|'cancelled';
 export interface BackupRecord {id:string;created_at:string;engine:string;status:'complete'|'failed';size_bytes:number;verified_at:string|null;format_version?:number;offsite?:{status:string;uploaded_at:string;encrypted:boolean}|null;recovery_test?:{status:string;tested_at:string;tables_checked:number;rows_checked:number;uploads_checked:number}|null}
 export interface BackupPolicy {enabled:boolean;frequency:'daily'|'weekly';time:string;timezone:string;weekday:number;retention_days:number;keep_count:number}
-export type BackupOperation='create'|'verify'|'drill'|'restore'|'upload'|'fetch'|'delete'|'delete_many';
+export type BackupOperation='create'|'verify'|'drill'|'restore'|'upload'|'fetch'|'delete'|'delete_many'|'company_create'|'company_verify'|'company_delete';
 export interface BackupJob {id:string;kind:BackupOperation;backup_id:string|null;backup_ids?:string[];actor:string;status:'queued'|'running'|'complete'|'failed';created_at:string;started_at:string|null;finished_at:string|null;message:string;result:Record<string,unknown>|null}
 export interface BackupControl {policy:BackupPolicy;worker:{online:boolean;heartbeat?:string;blocked?:boolean};next_run:string|null;jobs:BackupJob[];offsite:{configured:boolean;ready:boolean;encryption_ready:boolean;provider:string;destination:string;configuration_error?:boolean}}
 
+export interface CompanyBackupRecord {id:string;company_id:string;company_name:string;created_at:string;size_bytes:number;verified_at:string|null;restorable:false}
+export interface CompanyBackupDirectory {companies:{id:string;name:string}[];items:CompanyBackupRecord[]}
 export interface BackupDirectory {items:BackupRecord[];total:number;page:number;page_size:number}
 export interface PlatformAuditRow extends PlatformAudit {id:string;company_id:string|null;company:string}
 export interface PlatformAuditPage {items:PlatformAuditRow[];total:number;page:number;page_size:number;actions:string[]}
@@ -354,6 +356,8 @@ export const api = {
   platformUserRole:(id:string,role:'admin'|'member',contact_phone:string,email:string)=>request<ProviderMember>(`platform/users/${id}/`,'PATCH',{role,contact_phone,email}),
   deletePlatformUser:(id:string)=>request<void>(`platform/users/${id}/`,'DELETE'),
   invitePlatformUser:(id:string,email:string,role:'admin'|'member')=>post<{id:string;invitation_sent:boolean}>(`platform/companies/${id}/invite-user/`,{email,role}),
+  companyBackups:()=>request<CompanyBackupDirectory>('platform/company-backups/'),
+  requestCompanyBackup:(kind:'company_create'|'company_verify'|'company_delete',id:string)=>post<BackupJob>('platform/company-backups/',{kind,...(kind==='company_create'?{company_id:id}:{backup_id:id}),...(kind==='company_delete'?{confirmation:'DELETE '+id}:{})}),
   platformBackups:(page=1)=>request<BackupDirectory>(`platform/backups/?page=${page}`),
   backupControl:()=>request<BackupControl>('platform/backups/control/'),
   saveBackupPolicy:(policy:BackupPolicy)=>request<BackupPolicy>('platform/backups/control/','PATCH',policy),
