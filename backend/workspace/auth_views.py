@@ -176,6 +176,16 @@ def invitation_accept(request, token):
             invite = Invitation.objects.select_for_update().get(pk=invite.pk)
             if not invite.is_valid:
                 return bad('Invitation has expired or been used', 410)
+            if invite.issued_by_hod:
+                from .department_hod import head_department, effective_modules
+                issuer = OrganizationMember.objects.filter(organization_id=invite.organization_id, user_id=invite.invited_by_id).first()
+                department = head_department(issuer) if issuer else None
+                if not department or department.pk != invite.department_id or 'invitations' not in effective_modules(department):
+                    return bad('This department invitation is no longer authorized. Contact your Company Admin.', 403)
+                if invite.role != OrganizationMember.Role.MEMBER or invite.team_id:
+                    return bad('Invalid department invitation', 403)
+                if OrganizationMember.objects.filter(organization_id=invite.organization_id, user__email__iexact=invite.email).exists():
+                    return bad('This employee already belongs to the workspace. Contact your Company Admin.', 409)
             if request.user.is_authenticated and request.user.email.lower() != invite.email.lower():
                 return bad('Sign in with the invited email account', 403)
             already_member = request.user.is_authenticated and OrganizationMember.objects.filter(
