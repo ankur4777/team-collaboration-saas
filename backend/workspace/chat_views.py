@@ -95,6 +95,9 @@ def manage_group(request, chat_id):
     membership = OrganizationMember.objects.filter(
         organization_id=chat.organization_id, user=request.user,
     ).first()
+    from .permissions import hod_grants
+    if membership and hod_grants(membership) is not None:
+        raise PermissionDenied('Use HOD department group management.')
     if chat.department_id and (not membership or membership.role != OrganizationMember.Role.ADMIN):
         raise PermissionDenied('Use HOD department group management.')
     if chat.created_by_id != request.user.id and not (
@@ -154,6 +157,9 @@ class ChatGroupDetailView(APIView):
         actor = get_active_membership(request)
         chat = accessible_chat(request, chat_id)
         chat = ChatConversation.objects.select_for_update().get(pk=chat.pk)
+        from .permissions import hod_grants
+        if hod_grants(actor) is not None:
+            raise PermissionDenied('Use HOD department group management.')
         if chat.department_id and actor.role != OrganizationMember.Role.ADMIN:
             raise PermissionDenied('Use HOD department group management.')
         if not can_delete_group(actor, chat):
