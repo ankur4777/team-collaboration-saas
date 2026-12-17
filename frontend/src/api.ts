@@ -193,7 +193,7 @@ async function downloadWorkspaceFile(row:WorkspaceFile): Promise<void> {
 }
 
 export type LicenseStatus='unassigned'|'trial'|'active'|'suspended'|'cancelled';
-export interface BackupRecord {id:string;created_at:string;engine:string;status:'complete'|'failed';size_bytes:number;verified_at:string|null;format_version?:number;offsite?:{status:string;uploaded_at:string;encrypted:boolean}|null;recovery_test?:{status:string;tested_at:string;tables_checked:number;rows_checked:number;uploads_checked:number}|null}
+export interface BackupRecord {id:string;created_at:string;engine:string;status:'complete'|'failed';size_bytes:number;verified_at:string|null;format_version?:number;company_names?:string[]|null;company_count?:number|null;offsite?:{status:string;uploaded_at:string;encrypted:boolean}|null;recovery_test?:{status:string;tested_at:string;tables_checked:number;rows_checked:number;uploads_checked:number}|null}
 export interface BackupPolicy {enabled:boolean;frequency:'daily'|'weekly'|'monthly';time:string;timezone:string;weekday:number;monthday?:number;retention_days:number;keep_count:number}
 export type BackupOperation='create'|'verify'|'drill'|'restore'|'upload'|'fetch'|'delete'|'delete_many'|'company_create'|'company_verify'|'company_delete'|'company_drill'|'company_restore'|'company_delete_many';
 export interface BackupJob {id:string;kind:BackupOperation;backup_id:string|null;backup_ids?:string[];actor:string;status:'queued'|'running'|'complete'|'failed';created_at:string;started_at:string|null;finished_at:string|null;message:string;result:Record<string,unknown>|null}

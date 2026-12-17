@@ -10,6 +10,13 @@ const state:BackupControl={policy:{enabled:false,frequency:'daily',time:'02:00',
 afterEach(()=>{cleanup();vi.clearAllMocks();});
 beforeEach(()=>{vi.spyOn(Date,'now').mockReturnValue(Date.parse('2026-12-16T07:00:00Z'));vi.mocked(api.platformBackups).mockResolvedValue({items:[record],total:1,page:1,page_size:25});vi.mocked(api.backupControl).mockResolvedValue(structuredClone(state));vi.mocked(api.requestBackup).mockImplementation(async(kind,backup_id)=>({id:'job',kind,backup_id:backup_id||null,actor:'admin',status:'queued',created_at:new Date().toISOString(),started_at:null,finished_at:null,message:'',result:null}));});
 describe('Backup controls',()=>{
+ it('shows platform scope and snapshot company names without guessing legacy names',async()=>{
+  vi.mocked(api.platformBackups).mockResolvedValue({items:[{...record,company_names:['Alpha','Beta'],company_count:2},{...record,id:'b'.repeat(32)}],total:2,page:1,page_size:25});
+  render(<PlatformBackups/>);await screen.findByText('Alpha');
+  expect(screen.getAllByText('All companies')).toHaveLength(2);
+  expect(screen.getByText('2 companies in snapshot')).toBeTruthy();
+  expect(screen.getByText('Names not recorded')).toBeTruthy();
+ });
  it('disables job actions while the server agent is offline',async()=>{
   vi.mocked(api.backupControl).mockResolvedValue({...state,worker:{online:false}});render(<PlatformBackups/>);
   await screen.findByText(/Backup agent is offline/);

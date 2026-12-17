@@ -110,8 +110,18 @@ def create_backup():
     try:
         db_file, uploads_file=FILES[engine]
         dump_database(engine,directory/db_file,db)
-        from .backup_recovery import inventory
+        from .backup_recovery import inventory, database
         meta['inventory']=inventory(db)
+        # Writers are stopped; record the company names at snapshot time, not at list time.
+        # Bound the manifest size even on very large multi-tenant installations.
+        if 'workspace_organization' in meta['inventory']['tables']:
+            with database(db) as connection:
+                cursor = connection.cursor()
+                try:
+                    cursor.execute('SELECT name FROM workspace_organization ORDER BY name, id LIMIT 20')
+                    meta['company_names'] = [str(row[0]) for row in cursor.fetchall()]
+                finally:
+                    cursor.close()
         meta['format_version']=2
         if not (directory/db_file).stat().st_size:
             raise ValueError('Empty database backup')
@@ -160,7 +170,7 @@ def backup_records():
             continue
         try:
             row=read_manifest(directory)
-            rows.append({**{key:row[key] for key in ('id','created_at','engine','status','size_bytes','verified_at')}, 'offsite': row.get('offsite'), 'recovery_test': row.get('recovery_test'), 'format_version': row.get('format_version', 1)})
+            rows.append({**{key:row[key] for key in ('id','created_at','engine','status','size_bytes','verified_at')}, 'offsite': row.get('offsite'), 'recovery_test': row.get('recovery_test'), 'format_version': row.get('format_version', 1), 'company_names': row.get('company_names'), 'company_count': (row.get('inventory') or {}).get('tables', {}).get('workspace_organization')})
         except (OSError,ValueError,KeyError,TypeError):
             continue
     return sorted(rows,key=lambda r:r['created_at'],reverse=True)

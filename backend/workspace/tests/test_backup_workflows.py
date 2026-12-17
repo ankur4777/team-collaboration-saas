@@ -123,6 +123,18 @@ class SnapshotFixture(PrivatePaths):
 
 
 class RecoveryTests(SnapshotFixture, SimpleTestCase):
+    def test_company_names_are_captured_at_snapshot_time(self):
+        with sqlite3.connect(self.source) as db:
+            db.executescript("CREATE TABLE workspace_organization (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO workspace_organization VALUES (1, 'Alpha'), (2, 'Beta');")
+        snapshot = storage.create_backup()
+        with sqlite3.connect(self.source) as db:
+            db.execute("UPDATE workspace_organization SET name='Renamed' WHERE id=1")
+        records = {row['id']: row for row in storage.backup_records()}
+        self.assertEqual(records[snapshot['id']]['company_names'], ['Alpha', 'Beta'])
+        self.assertEqual(records[snapshot['id']]['company_count'], 2)
+        self.assertIsNone(records[self.backup['id']]['company_names'])
+        self.assertIsNone(records[self.backup['id']]['company_count'])
+
     def test_bulk_delete_preserves_live_data_and_last_copy(self):
         second = storage.create_backup()
         third = storage.create_backup()
