@@ -108,3 +108,7 @@
 .bk-company-scope ul{margin:6px 0;padding-left:16px;overflow-wrap:anywhere}
 .bk-company-scope li+li{margin-top:4px}
 @media(max-width:680px){.bk-company-scope{min-width:0;max-width:none}}
+
+/* Automatic browser timezone: no editable timezone control or unused grid slot. */
+.bk-policy .bk-schedule-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+@media(max-width:680px){.bk-policy .bk-schedule-grid{grid-template-columns:minmax(0,1fr)}}

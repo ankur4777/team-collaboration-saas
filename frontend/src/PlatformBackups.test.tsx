@@ -87,7 +87,8 @@ describe('Backup controls',()=>{
   const user=userEvent.setup();render(<PlatformBackups/>);await screen.findByText('Backup history');await user.click(screen.getByRole('button',{name:'Schedule & retention'}));
   await user.click(screen.getByRole('checkbox',{name:'Enable schedule'}));await user.selectOptions(screen.getByLabelText('Frequency'),'weekly');await user.selectOptions(screen.getByLabelText('Day'),'0');
   vi.mocked(api.saveBackupPolicy).mockImplementation(async value=>value);await user.click(screen.getByRole('button',{name:'Save schedule'}));
-  await waitFor(()=>expect(api.saveBackupPolicy).toHaveBeenCalledWith({...state.policy,enabled:true,frequency:'weekly',weekday:0}));
+  expect(screen.queryByLabelText('Timezone')).toBeNull();
+  await waitFor(()=>expect(api.saveBackupPolicy).toHaveBeenCalledWith({...state.policy,enabled:true,frequency:'weekly',weekday:0,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone}));
   expect(screen.queryByText('Encrypted off-site storage')).toBeNull();
  });
  it('restores focus and closes the confirmation on Escape',async()=>{
