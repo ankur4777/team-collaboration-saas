@@ -59,6 +59,10 @@ class CallPushSubscriptionView(APIView):
         member = get_active_membership(request)
         require_module(member.organization_id, 'chats')
         require_module(member.organization_id, 'meetings')
+        from .permissions import member_feature_allowed
+        from rest_framework.exceptions import PermissionDenied
+        if not member_feature_allowed(member,'chats') or not member_feature_allowed(member,'meetings'):
+            raise PermissionDenied('HOD calling access has been disabled.',code='module_disabled')
         if not configured():
             raise ValidationError('Background call notifications are not configured on the server.')
         subscription = validate_subscription(request.data)
