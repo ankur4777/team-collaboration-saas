@@ -1,0 +1,7 @@
+import {useState,type FormEvent} from 'react';
+import {hodApi} from './api';
+export default function HodInvitationsPanel({departmentName}:{departmentName:string}){
+  const [email,setEmail]=useState(''),[name,setName]=useState(''),[title,setTitle]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[success,setSuccess]=useState('');
+  async function submit(e:FormEvent){e.preventDefault();if(busy)return;setBusy(true);setError('');setSuccess('');try{const result=await hodApi.invite({email:email.trim(),full_name:name.trim(),job_title:title.trim()});if(!result.invitation_sent)throw Error('Email delivery was not confirmed.');setSuccess('Invitation sent to '+email);setEmail('');setName('');setTitle('');}catch(e){setError(e instanceof Error?e.message:'Invitation failed.');}finally{setBusy(false);}}
+  return <><h2>Invite employee</h2><p>New employees will be assigned to {departmentName}. They will receive a private invitation by email.</p>{error&&<p role="alert">{error}</p>}{success&&<p role="status">{success}</p>}<form className="department-dialog-form" onSubmit={submit}><label>Full name<input required maxLength={150} value={name} onChange={e=>setName(e.target.value)}/></label><label>Email<input required type="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Designation<input maxLength={100} value={title} onChange={e=>setTitle(e.target.value)}/></label><button className="primary-button" disabled={busy}>{busy?'Sending…':'Send invitation'}</button></form></>;
+}

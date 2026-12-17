@@ -64,8 +64,18 @@ class ChatCallsView(APIView):
         expire_calls(chat.organization_id)
         if Meeting.objects.filter(chat_conversation=chat,is_chat_call=True,call_ended_at__isnull=True).exists():
             raise ValidationError('A video call is already active in this chat.')
+        from .models import OrganizationMember
+        from .department_hod import head_department, effective_modules
+        candidates=OrganizationMember.objects.filter(organization_id=chat.organization_id,user_id__in=active_users(chat.organization_id))
+        if chat.department_id:
+            candidates=candidates.filter(Q(department_id=chat.department_id)|Q(role='admin'))
+        permitted=[]
+        for candidate in candidates.select_related('user'):
+            head=head_department(candidate)
+            if not head or {'chats','meetings'}.issubset(effective_modules(head)):
+                permitted.append(candidate.user_id)
         ids = set(ChatParticipant.objects.filter(conversation=chat,deleted_at__isnull=True,
-            user_id__in=active_users(chat.organization_id)).values_list('user_id',flat=True))
+            user_id__in=permitted).values_list('user_id',flat=True))
         if request.user.pk not in ids or len(ids)<2:
             raise ValidationError('There are no available chat participants to call.')
         now = timezone.now()

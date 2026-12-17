@@ -5,6 +5,32 @@ from .models import OrganizationMember, TeamMember, Channel, PrivateChannelMembe
 from .license_access import enabled_modules, workspace_license, route_modules, require_module
 
 
+def hod_grants(member):
+    from .department_hod import head_department, effective_modules
+    head = head_department(member)
+    return set(effective_modules(head)) if head else None
+
+
+def member_feature_allowed(member, *features):
+    grants = hod_grants(member)
+    return grants is None or bool(grants.intersection(features))
+
+
+def require_hod_route(member, path, method):
+    path = path.removeprefix('/api/').strip('/')
+    first = path.split('/')[0]
+    features = {'chats':('chats',),'tasks':('tasks',),'files':('files',),'reports':('reports',),
+                'search':('chats',),'teams':('teams',),'channels':('teams',),'channel-notifications':('teams',),
+                'mail':('email',),'chat-directory':('employees','tasks','chats','meetings','calendar','invitations'),
+                'departments':('employees',)}.get(first)
+    if first == 'meetings':
+        features = ('meetings',) if method != 'GET' or '/call' in path else ('meetings','calendar')
+    if features and not member_feature_allowed(member,*features):
+        raise PermissionDenied('This HOD feature has been disabled.',code='module_disabled')
+    if first == 'chats' and '/calls' in path and not member_feature_allowed(member,'meetings'):
+        raise PermissionDenied('HOD calling access has been disabled.',code='module_disabled')
+
+
 def get_active_membership(request):
     active_id = request.session.get('active_organization_id')
     membership = (OrganizationMember.objects.select_related('organization')
@@ -20,12 +46,15 @@ def get_active_membership(request):
     required = route_modules(request.path_info)
     if required and not enabled_modules(license_row).intersection(required):
         raise PermissionDenied('This module is not included in your company subscription.', code='module_disabled')
+    require_hod_route(membership, request.path_info, request.method)
     return membership
 
 
 def require_team_access(request, team, *, manage=False):
     member = get_active_membership(request)
     require_module(member.organization_id, 'teams')
+    if not member_feature_allowed(member,'teams'):
+        raise PermissionDenied('HOD team access is disabled.',code='module_disabled')
     if team.organization_id != member.organization_id:
         raise PermissionDenied('No access to this team')
     team_member = TeamMember.objects.filter(team=team, user=request.user).first()

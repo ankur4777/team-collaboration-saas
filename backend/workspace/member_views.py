@@ -101,6 +101,12 @@ class OrganizationMemberDetailView(APIView):
                 changed_member_fields.append('suspension_reason')
             if changed_member_fields:
                 target.save(update_fields=list(dict.fromkeys(changed_member_fields)))
+                # A transfer or promotion must never leave reusable delegated HOD access.
+                heads = Department.objects.filter(organization_id=pk, head_member=target)
+                if target.role == OrganizationMember.Role.ADMIN:
+                    heads.update(head_member=None, head_name='', hod_modules=[])
+                else:
+                    heads.exclude(pk=target.department_id).update(head_member=None, head_name='', hod_modules=[])
                 if 'role' in data and target.role == OrganizationMember.Role.ADMIN:
                     group_ids = list(ChatConversation.objects.filter(
                         organization_id=pk, kind=ChatConversation.Kind.GROUP,
@@ -118,6 +124,9 @@ class OrganizationMemberDetailView(APIView):
                     for group_id in new_group_ids:
                         transaction.on_commit(lambda group_id=group_id: publish_chat_participants(group_id))
         return Response(OrganizationMemberSerializer(target, context={'can_manage': True}).data)
+
+    def before_remove(self, request, target):
+        pass
 
     def delete(self, request, pk, member_id):
         with transaction.atomic():
@@ -176,8 +185,36 @@ class OrganizationMemberDetailView(APIView):
                 user_id=target.user_id,
             ).delete()
             removed_user_id = target.user_id
+            self.before_remove(request, target)
             target.delete()
             for chat_id in affected_chats:
                 transaction.on_commit(lambda chat_id=chat_id: publish_chat_participants(chat_id))
             transaction.on_commit(lambda: publish_notification_refresh(pk, [removed_user_id]))
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class HodMemberRemovalView(OrganizationMemberDetailView):
+    """Reuse the existing offboarding transaction and ownership protections."""
+    http_method_names = ['delete', 'options']
+
+    def _authorize(self, request, org_id, member_id, *, role_change=False):
+        from .department_hod import scope, employees
+        actor, department, _ = scope(request, 'employees')
+        if actor.organization_id != org_id:
+            raise PermissionDenied('Not the active organization')
+        target = employees(department).filter(pk=member_id).first()
+        if not target:
+            raise NotFound('Department employee not found')
+        if target.pk == actor.pk:
+            raise PermissionDenied('You cannot remove your own membership')
+        return target
+
+    def before_remove(self, request, target):
+        from .department_hod import scope, record_hod_action
+        actor, department, _ = scope(request, 'employees')
+        record_hod_action(actor, department, 'employee.removed', target.pk)
+
+    def delete(self, request, member_id):
+        from .department_hod import scope
+        actor, _, _ = scope(request, 'employees')
+        return super().delete(request, actor.organization_id, member_id)

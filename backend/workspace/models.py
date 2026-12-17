@@ -301,6 +301,7 @@ class Invitation(models.Model):
     role = models.CharField(max_length=16, choices=OrganizationMember.Role.choices, default=OrganizationMember.Role.MEMBER)
     token_hash = models.CharField(max_length=64, unique=True)
     invited_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name='invitations_sent')
+    issued_by_hod = models.BooleanField(default=False)
     expires_at = models.DateTimeField(default=invite_expiry)
     accepted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -319,6 +320,9 @@ class Department(models.Model):
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='departments')
     name = models.CharField(max_length=120)
     head_name = models.CharField(max_length=150, blank=True, default='')
+    head_member = models.OneToOneField(OrganizationMember, null=True, blank=True, on_delete=models.SET_NULL, related_name='headed_department')
+    hod_modules = models.JSONField(default=list, blank=True)
+
 
     class Meta:
         ordering = ['name', 'id']
@@ -423,6 +427,7 @@ class ChatConversation(models.Model):
 
     id = models.UUIDField(primary_key=True, default=make_id, editable=False)
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='chat_conversations')
+    department = models.ForeignKey(Department, null=True, blank=True, on_delete=models.PROTECT, related_name='chat_groups')
     kind = models.CharField(max_length=8, choices=Kind.choices)
     title = models.CharField(max_length=100, blank=True)
     # Deterministic hash for one direct chat per pair, unique across tenants.
@@ -631,6 +636,7 @@ class AccountSession(models.Model):
 class Meeting(models.Model):
     id = models.UUIDField(primary_key=True, default=make_id, editable=False)
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='meetings')
+    department = models.ForeignKey(Department, null=True, blank=True, on_delete=models.SET_NULL, related_name='scheduled_meetings')
     organizer = models.ForeignKey(User, on_delete=models.PROTECT, related_name='organized_meetings')
     channel = models.ForeignKey(Channel, null=True, blank=True, on_delete=models.SET_NULL, related_name='meetings')
     title = models.CharField(max_length=180)
@@ -717,6 +723,7 @@ class WorkspaceFile(models.Model):
     """A private file shared with every member of one workspace."""
     id = models.UUIDField(primary_key=True, default=make_id, editable=False)
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='workspace_files')
+    department = models.ForeignKey(Department, null=True, blank=True, on_delete=models.PROTECT, related_name='shared_files')
     uploaded_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name='workspace_files_uploaded')
     file = models.FileField(upload_to=workspace_file_path)
     original_name = models.CharField(max_length=120)
