@@ -49,3 +49,38 @@ class CompanyBackupTests(TestCase):
         self.assertEqual(client.get('/api/platform/company-backups/').status_code,403)
         client.force_login(self.admin)
         self.assertEqual(client.get('/api/platform/company-backups/').status_code,200)
+
+    def test_recovery_test_rollback_and_company_safety_archive(self):
+        from workspace import company_recovery as recovery
+        from workspace.models import EmployeeTask, ChatParticipant
+        first_chat = ChatConversation.objects.get(organization=self.a)
+        ChatParticipant.objects.create(conversation=first_chat,user=self.first)
+        task = EmployeeTask.objects.create(organization=self.a,assignee=self.first,assigned_by=self.first,title='Original task')
+        backup = archives.create(self.a.pk.hex)
+        msg = ChatMessage.objects.get(conversation=first_chat)
+        ChatMessage.objects.filter(pk=msg.pk).update(body='Current message')
+        EmployeeTask.objects.filter(pk=task.pk).update(title='Current task')
+        extra = ChatMessage.objects.create(conversation=first_chat,sender=self.first,body='Newer message')
+        self.assertEqual(recovery.drill(backup['id'])['eligible'],2)
+        msg.refresh_from_db()
+        task.refresh_from_db()
+        self.assertEqual(msg.body,'Current message')
+        self.assertEqual(task.title,'Current task')
+        result = recovery.restore(backup['id'])
+        msg.refresh_from_db()
+        task.refresh_from_db()
+        self.assertEqual(msg.body,'A private message')
+        self.assertEqual(task.title,'Original task')
+        self.assertTrue(ChatMessage.objects.filter(pk=extra.pk).exists())
+        self.assertEqual(ChatMessage.objects.get(conversation__organization=self.b).body,'B private message')
+        safety = archives.manifest(result['safety_backup_id'])
+        self.assertEqual(safety['backup_type'],'safety')
+        with zipfile.ZipFile(archives.directory(safety['id'])/'company.zip') as bundle:
+            self.assertIn('Current message',bundle.read('data/workspace.chatmessage.json').decode())
+
+    def test_bulk_delete_company_archives(self):
+        first = archives.create(self.a.pk.hex)
+        second = archives.create(self.b.pk.hex)
+        result = archives.delete_many([first['id'],second['id']])
+        self.assertEqual(len(result['deleted_ids']),2)
+        self.assertEqual(archives.records(),[])

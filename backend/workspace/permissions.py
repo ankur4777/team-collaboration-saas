@@ -13,7 +13,8 @@ def hod_grants(member):
 
 def member_feature_allowed(member, *features):
     grants = hod_grants(member)
-    return grants is None or bool(grants.intersection(features))
+    overrides = member.department_module_overrides or {}
+    return any(overrides.get(feature, True) and (grants is None or feature in grants) for feature in features)
 
 
 def require_hod_route(member, path, method):

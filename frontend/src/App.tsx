@@ -721,7 +721,7 @@ export default function App() {
   if(!session)return <>{bootError&&<div className="boot-error"><ErrorBanner message={bootError}/></div>}<AuthScreen onAuth={setSession}/></>;
   const activeOrganization=session.organizations.find(org=>org.id===session.active_organization_id);
   const activeSubscription=activeOrganization?.subscription;
-  if(activeOrganization?.hod&&!employeeMode)return <HodWorkspace key={session.user.id+':'+activeOrganization.id} session={session} onEmployeeWorkspace={()=>setEmployeeMode(true)} onLogout={()=>{void api.logout().then(()=>{setEmployeeMode(false);setSession(null);}).catch(e=>setBootError(errorText(e)));}}/>;
+  if(activeOrganization?.hod)return <HodWorkspace key={session.user.id+':'+activeOrganization.id} session={session} onLogout={()=>{void api.logout().then(()=>{setEmployeeMode(false);setSession(null);}).catch(e=>setBootError(errorText(e)));}}/>;
   return <DraftProvider key={session.user.id+':'+(session.active_organization_id||'none')}>
   <Workspace key={(session.active_organization_id||'none')+':'+(activeSubscription?.modules?.join(',')|| (activeSubscription?.modules?'none':'all'))+':'+(activeOrganization?.hod?.modules.join(',')??'employee')} session={session} onSession={setSession} onLogout={()=>{setEmployeeMode(false);setSession(null);}}/>
   {activeOrganization?.hod&&employeeMode&&<button type="button" className="primary-button" style={{position:'fixed',bottom:14,right:14,zIndex:1000}} onClick={()=>setEmployeeMode(false)}>HOD workspace</button>}

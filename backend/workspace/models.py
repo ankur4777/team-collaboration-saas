@@ -270,6 +270,7 @@ class OrganizationMember(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='organization_memberships')
     department = models.ForeignKey('Department', null=True, blank=True, on_delete=models.SET_NULL, related_name='employees')
     role = models.CharField(max_length=16, choices=Role.choices, default=Role.MEMBER)
+    department_module_overrides = models.JSONField(default=dict, blank=True)
     contact_phone = models.CharField(max_length=16, blank=True)
     job_title = models.CharField(max_length=100, blank=True)
     position_rank = models.PositiveIntegerField(default=100)

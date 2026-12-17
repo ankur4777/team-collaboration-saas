@@ -103,7 +103,7 @@ def add_uploads(bundle, company):
     return len(seen)
 
 
-def create(company_id):
+def create(company_id, *, backup_type='manual', restore_source_id=None):
     company = m.Organization.objects.get(pk=company_id, deleted_at__isnull=True)
     root = root_path()
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -112,7 +112,8 @@ def create(company_id):
     path.mkdir(mode=0o700)
     meta = {'id': backup_id, 'scope': 'company', 'company_id': str(company.pk),
             'company_name': company.name, 'created_at': timezone.now().isoformat(),
-            'status': 'complete', 'format_version': 1, 'restorable': False}
+            'status': 'complete', 'format_version': 1, 'restorable': False,
+            'backup_type': backup_type, 'restore_source_id': restore_source_id}
     archive = path / 'company.zip'
     try:
         with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED, allowZip64=True) as bundle:
@@ -161,3 +162,22 @@ def verify(backup_id, *, record=True):
 def delete(backup_id):
     manifest(backup_id)
     shutil.rmtree(directory(backup_id))
+
+def deletable_many(ids):
+    if not isinstance(ids, list) or not 1 <= len(ids) <= 100 or len(set(ids)) != len(ids):
+        raise ValueError('Select between 1 and 100 unique company backups')
+    for identifier in ids:
+        manifest(identifier)
+
+
+def delete_many(ids):
+    deletable_many(ids)
+    removed, failed = [], []
+    for identifier in ids:
+        try:
+            delete(identifier)
+            removed.append(identifier)
+        except (ValueError, OSError):
+            failed.append(identifier)
+    return {'deleted_ids': removed, 'failed_ids': failed,
+            'message': f'Deleted {len(removed)} company backups; {len(failed)} failed'}

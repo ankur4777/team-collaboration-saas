@@ -68,7 +68,7 @@ def employees(department):
 
 def employee_row(row):
     return {'id': str(row.pk), 'user_id': str(row.user_id), 'name': row.user.full_name,
-            'email': row.user.email, 'job_title': row.job_title, 'position_rank': row.position_rank, 'suspended_until': row.suspended_until, 'suspension_reason': row.suspension_reason}
+            'email': row.user.email, 'job_title': row.job_title, 'position_rank': row.position_rank, 'suspended_until': row.suspended_until, 'suspension_reason': row.suspension_reason, 'module_overrides': row.department_module_overrides}
 
 
 def task_rows(department):
@@ -135,7 +135,16 @@ class DepartmentHeadAccessView(APIView):
 class HodOverviewView(APIView):
     def get(self,request):
         actor,department,modules=scope(request)
-        return Response({'department_id':str(department.pk),'department_name':department.name,'modules':modules},
+        stats = {}
+        if 'employees' in modules:
+            stats['employees'] = employees(department).count()
+        if 'tasks' in modules:
+            tasks = task_rows(department)
+            stats['open_tasks'] = tasks.exclude(status='done').count()
+            stats['completed_tasks'] = tasks.filter(status='done').count()
+        if 'meetings' in modules or 'calendar' in modules:
+            stats['upcoming_meetings'] = department_meetings(department).filter(cancelled=False, starts_at__gte=timezone.now()).count()
+        return Response({'department_id':str(department.pk),'department_name':department.name,'modules':modules,'stats':stats},
             headers={'Cache-Control':'private, no-store'})
 
 
@@ -475,3 +484,27 @@ class HodGroupDetailView(APIView):
         from .chat_views import delete_group_with_history
         record_hod_action(actor,department,'group.deleted',row.pk)
         return delete_group_with_history(request,row,actor)
+
+
+# A department head can toggle operational features for employees in their
+# department. These switches never grant company or administrator privileges.
+EMPLOYEE_MODULES = {'tasks', 'chats', 'meetings', 'calendar', 'files', 'reports'}
+
+
+class HodEmployeeModulesView(APIView):
+    @transaction.atomic
+    def patch(self, request, member_id):
+        actor, department, modules = scope(request, 'employees', lock=True)
+        target = get_object_or_404(employees(department).select_for_update().exclude(pk=actor.pk), pk=member_id)
+        values = request.data.get('modules')
+        allowed = set(modules) & EMPLOYEE_MODULES
+        if set(request.data) != {'modules'} or not isinstance(values, dict):
+            raise ValidationError('Provide module switches.')
+        if any(key not in allowed or type(value) is not bool for key, value in values.items()):
+            raise ValidationError({'modules': 'Choose only modules delegated to your department.'})
+        overrides = dict(target.department_module_overrides or {})
+        overrides.update(values)
+        target.department_module_overrides = overrides
+        target.save(update_fields=['department_module_overrides'])
+        record_hod_action(actor, department, 'employee.modules', target.pk, modules=values)
+        return Response(employee_row(target), headers={'Cache-Control': 'private, no-store'})

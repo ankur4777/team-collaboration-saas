@@ -229,3 +229,22 @@ class DepartmentHodTests(TestCase):
         self.assertEqual(self.hod_client.post('/api/messages/forward/',payload,format='json').status_code,403)
         self.assertEqual(self.hod_client.get('/api/overview/').json()['open_tasks'],0)
         self.assertEqual(self.hod_client.post('/api/call-push-subscription/',{},format='json').status_code,403)
+
+    def test_department_module_delegation_and_isolation(self):
+        self.configure(['employees','tasks','files'])
+        staff_client=self.client_for(self.staff.user)
+        url=f'/api/hod/employees/{self.staff.pk}/modules/'
+        self.assertEqual(self.hod_client.patch(url,{'modules':{'tasks':False}},format='json').status_code,200)
+        self.assertEqual(staff_client.get('/api/tasks/').status_code,403)
+        self.assertEqual(self.hod_client.patch(url,{'modules':{'tasks':True}},format='json').status_code,200)
+        self.assertEqual(staff_client.get('/api/tasks/').status_code,200)
+        self.assertEqual(self.hod_client.patch(f'/api/hod/employees/{self.other.pk}/modules/',
+            {'modules':{'tasks':False}},format='json').status_code,404)
+        self.assertEqual(self.hod_client.patch(url,{'modules':{'meetings':True}},format='json').status_code,400)
+        self.assertEqual(self.hod_client.patch(f'/api/hod/employees/{self.head.pk}/modules/',
+            {'modules':{'tasks':False}},format='json').status_code,404)
+        self.assertEqual(self.hod_client.get('/api/departments/').status_code,403)
+        self.assertEqual(self.hod_client.get('/api/files/').status_code,403)
+        data=self.hod_client.get('/api/hod/overview/').json()
+        self.assertEqual(data['department_id'],str(self.sales.pk))
+        self.assertEqual(data['stats']['employees'],2)

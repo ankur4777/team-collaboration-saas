@@ -82,3 +82,21 @@
 .bk-company-form{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;padding:16px}
 .bk-company-form label{display:grid;gap:6px;font-size:12px;min-width:220px;flex:1;max-width:420px}
 .bk-company-form select{border:1px solid #DFE4EB;border-radius:7px;padding:10px;background:white;color:#172033;width:100%}
+
+/* Schedule forms use aligned controls and independent retention settings. */
+.bk-policy .bk-policy-grid{align-items:start;gap:18px;padding-block:20px}
+.bk-policy .bk-policy-grid label{font-size:13px;gap:8px}
+.bk-policy .bk-policy-grid :is(input,select),.bk-company-schedule :is(input:not([type=checkbox]),select){box-sizing:border-box;min-width:0;width:100%;height:44px;padding:10px 12px;border:1px solid #DFE4EB;border-radius:8px;background:#fff;color:#172033;font-size:14px;line-height:20px}
+.bk-policy .bk-policy-grid :is(input,select):focus-visible,.bk-company-schedule :is(input,select):focus-visible{outline:2px solid #BD1728;outline-offset:2px}
+.bk-policy-subheading{border-top:1px solid #DFE4EB;padding-top:18px}
+.bk-policy-subheading h3{margin:0 0 5px;font-size:14px;color:#172033}
+.bk-policy-subheading p{margin:0;font-size:12px;color:#64748B}
+.bk-policy .bk-retention-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bk-policy-footer{display:flex;justify-content:flex-end;padding-top:14px}
+.bk-company-schedule{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:16px;border-top:1px solid #DFE4EB;border-bottom:1px solid #DFE4EB;background:#F5F7FA}
+.bk-company-schedule label{min-width:0;max-width:none;font-weight:600;color:#172033;gap:8px}
+.bk-company-schedule>small{grid-column:1/-1;color:#64748B;line-height:1.5}
+.bk-company-schedule label small{font-weight:400;color:#64748B;line-height:1.5}
+.bk-company-schedule .outline-button{align-self:end;justify-self:start}
+@media(max-width:1050px){.bk-company-schedule{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.bk-policy .bk-retention-grid,.bk-company-schedule{grid-template-columns:minmax(0,1fr)}.bk-company-schedule :is(input:not([type=checkbox]),select),.bk-policy .bk-policy-grid :is(input,select){font-size:16px}.bk-policy-footer .primary-button{width:100%}}

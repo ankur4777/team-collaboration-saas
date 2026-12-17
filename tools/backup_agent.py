@@ -69,7 +69,7 @@ class Agent:
         stopped = False
         keep_stopped = False
         try:
-            if job['kind'] in ('create', 'restore', 'company_create'):
+            if job['kind'] in ('create', 'restore', 'company_create', 'company_drill', 'company_restore'):
                 self.command(['stop', '-t', '45', 'api'], timeout=90)
                 stopped = True
             result = self.drill(job) if job['kind'] == 'drill' else self.manage(
@@ -80,7 +80,7 @@ class Agent:
                 log.critical('API remains stopped: inspect the safety backup and recover manually')
         except Exception:
             # On an interrupted restore the database state is unknown. Fail closed.
-            keep_stopped = job['kind'] == 'restore'
+            keep_stopped = job['kind'] in ('restore', 'company_restore')
             log.exception('Backup agent operation failed; job %s needs operator attention', job['id'])
             raise
         finally:

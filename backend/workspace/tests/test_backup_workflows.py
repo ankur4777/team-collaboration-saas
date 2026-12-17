@@ -41,6 +41,25 @@ class ScheduleQueueTests(PrivatePaths, SimpleTestCase):
         self.assertEqual(control.next_run(policy, after), datetime(2026, 12, 20, 20, 30, tzinfo=timezone.utc))
         self.assertIsNone(control.next_run({**policy, 'enabled': False}, after))
 
+    def test_monthly_schedule_clamps_short_months_and_rolls_year(self):
+        config = control.validate_policy({**control.DEFAULT_POLICY, 'enabled': True,
+                                          'frequency': 'monthly', 'monthday': 31,
+                                          'timezone': 'UTC'})
+        self.assertEqual(control.next_run(config, datetime(2026, 2, 1, tzinfo=timezone.utc)),
+                         datetime(2026, 2, 28, 2, tzinfo=timezone.utc))
+        self.assertEqual(control.next_run(config, datetime(2028, 2, 1, tzinfo=timezone.utc)),
+                         datetime(2028, 2, 29, 2, tzinfo=timezone.utc))
+        self.assertEqual(control.next_run(config, datetime(2026, 2, 28, 3, tzinfo=timezone.utc)),
+                         datetime(2026, 3, 31, 2, tzinfo=timezone.utc))
+        self.assertEqual(control.next_run(config, datetime(2026, 12, 31, 3, tzinfo=timezone.utc)),
+                         datetime(2027, 1, 31, 2, tzinfo=timezone.utc))
+        self.assertEqual(control.next_run({**config, 'timezone': 'Asia/Kolkata'},
+                         datetime(2026, 2, 1, tzinfo=timezone.utc)),
+                         datetime(2026, 2, 27, 20, 30, tzinfo=timezone.utc))
+        for invalid in (0, 32, True):
+            with self.assertRaises(ValueError):
+                control.validate_policy({**config, 'monthday': invalid})
+
     def test_policy_validation(self):
         for update in ({'timezone': 'Wrong/Zone'}, {'time': '25:00'}, {'keep_count': 1}, {'retention_days': 0}, {'weekday': True}):
             with self.subTest(update=update), self.assertRaises(ValueError):

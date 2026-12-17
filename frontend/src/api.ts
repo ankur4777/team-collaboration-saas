@@ -14,8 +14,8 @@ export interface HodGroup {id:string;title:string;member_ids:string[]}
 export interface HodFile {id:string;name:string;size:number;created_at:string;uploaded_by:{full_name:string}}
 export interface HodMeeting {id:string;title:string;agenda:string;starts_at:string;ends_at:string;time_zone:string;cancelled:boolean;revision:number;organizer_id:string;attendee_ids:string[]}
 export type HodMeetingInput=Pick<HodMeeting,'title'|'agenda'|'starts_at'|'ends_at'|'time_zone'|'attendee_ids'>;
-export interface HodInfo {department_id:string;department_name:string;modules:HodModule[]}
-export interface HodEmployee {id:string;user_id:string;name:string;email:string;job_title:string;position_rank:number;suspended_until:string|null;suspension_reason:string}
+export interface HodInfo {department_id:string;department_name:string;modules:HodModule[];stats?:Partial<Record<'employees'|'open_tasks'|'completed_tasks'|'upcoming_meetings',number>>}
+export interface HodEmployee {module_overrides?:Partial<Record<HodModule,boolean>>;id:string;user_id:string;name:string;email:string;job_title:string;position_rank:number;suspended_until:string|null;suspension_reason:string}
 export interface HodTask {id:string;title:string;description:string;assignee_id:string;assignee_name:string;priority:'low'|'normal'|'high';status:'todo'|'in_progress'|'done';due_date:string|null}
 export interface HodAccess {department_id:string;member_id:string|null;modules:HodModule[];effective_modules:HodModule[];available_modules:HodModule[];employees:HodEmployee[]}
 export interface Org { hod?:HodInfo|null; subscription?:SubscriptionAccess; id: string; name: string; slug: string; role: 'admin' | 'member' }
@@ -194,13 +194,15 @@ async function downloadWorkspaceFile(row:WorkspaceFile): Promise<void> {
 
 export type LicenseStatus='unassigned'|'trial'|'active'|'suspended'|'cancelled';
 export interface BackupRecord {id:string;created_at:string;engine:string;status:'complete'|'failed';size_bytes:number;verified_at:string|null;format_version?:number;offsite?:{status:string;uploaded_at:string;encrypted:boolean}|null;recovery_test?:{status:string;tested_at:string;tables_checked:number;rows_checked:number;uploads_checked:number}|null}
-export interface BackupPolicy {enabled:boolean;frequency:'daily'|'weekly';time:string;timezone:string;weekday:number;retention_days:number;keep_count:number}
-export type BackupOperation='create'|'verify'|'drill'|'restore'|'upload'|'fetch'|'delete'|'delete_many'|'company_create'|'company_verify'|'company_delete';
+export interface BackupPolicy {enabled:boolean;frequency:'daily'|'weekly'|'monthly';time:string;timezone:string;weekday:number;monthday?:number;retention_days:number;keep_count:number}
+export type BackupOperation='create'|'verify'|'drill'|'restore'|'upload'|'fetch'|'delete'|'delete_many'|'company_create'|'company_verify'|'company_delete'|'company_drill'|'company_restore'|'company_delete_many';
 export interface BackupJob {id:string;kind:BackupOperation;backup_id:string|null;backup_ids?:string[];actor:string;status:'queued'|'running'|'complete'|'failed';created_at:string;started_at:string|null;finished_at:string|null;message:string;result:Record<string,unknown>|null}
 export interface BackupControl {policy:BackupPolicy;worker:{online:boolean;heartbeat?:string;blocked?:boolean};next_run:string|null;jobs:BackupJob[];offsite:{configured:boolean;ready:boolean;encryption_ready:boolean;provider:string;destination:string;configuration_error?:boolean}}
 
-export interface CompanyBackupRecord {id:string;company_id:string;company_name:string;created_at:string;size_bytes:number;verified_at:string|null;restorable:false}
-export interface CompanyBackupDirectory {companies:{id:string;name:string}[];items:CompanyBackupRecord[]}
+export interface CompanyBackupRecord {id:string;company_id:string;company_name:string;created_at:string;size_bytes:number;verified_at:string|null;restorable:boolean;backup_type?:'manual'|'scheduled'|'safety';restore_source_id?:string|null;recovery_test?:{status:string;tested_at:string;eligible?:number;tasks?:number;messages?:number;skipped?:number}}
+export interface CompanySchedule {enabled:boolean;frequency:'daily'|'weekly'|'monthly';time:string;timezone:string;weekday:number;monthday?:number}
+export interface CompanyScheduleDirectory {[id:string]:{policy:CompanySchedule;next_run:string}}
+export interface CompanyBackupDirectory {companies:{id:string;name:string}[];items:CompanyBackupRecord[];schedules:CompanyScheduleDirectory}
 export interface BackupDirectory {items:BackupRecord[];total:number;page:number;page_size:number}
 export interface PlatformAuditRow extends PlatformAudit {id:string;company_id:string|null;company:string}
 export interface PlatformAuditPage {items:PlatformAuditRow[];total:number;page:number;page_size:number;actions:string[]}
@@ -357,7 +359,9 @@ export const api = {
   deletePlatformUser:(id:string)=>request<void>(`platform/users/${id}/`,'DELETE'),
   invitePlatformUser:(id:string,email:string,role:'admin'|'member')=>post<{id:string;invitation_sent:boolean}>(`platform/companies/${id}/invite-user/`,{email,role}),
   companyBackups:()=>request<CompanyBackupDirectory>('platform/company-backups/'),
-  requestCompanyBackup:(kind:'company_create'|'company_verify'|'company_delete',id:string)=>post<BackupJob>('platform/company-backups/',{kind,...(kind==='company_create'?{company_id:id}:{backup_id:id}),...(kind==='company_delete'?{confirmation:'DELETE '+id}:{})}),
+  requestCompanyBackup:(kind:'company_create'|'company_verify'|'company_delete'|'company_drill'|'company_restore',id:string,password?:string,confirmation?:string)=>post<BackupJob>('platform/company-backups/',{kind,...(kind==='company_create'?{company_id:id}:{backup_id:id}),...(kind==='company_delete'?{confirmation:'DELETE '+id}:{}),...(password?{password}:{}),...(confirmation?{confirmation}:{})}),
+  requestCompanyBulkDelete:(ids:string[])=>post<BackupJob>('platform/company-backups/',{kind:'company_delete_many',backup_ids:ids,confirmation:'DELETE '+ids.length+' BACKUPS'}),
+  saveCompanySchedule:(company_id:string,policy:CompanySchedule)=>request<CompanyScheduleDirectory>('platform/company-backups/schedule/','PATCH',{company_id,...policy}),
   platformBackups:(page=1)=>request<BackupDirectory>(`platform/backups/?page=${page}`),
   backupControl:()=>request<BackupControl>('platform/backups/control/'),
   saveBackupPolicy:(policy:BackupPolicy)=>request<BackupPolicy>('platform/backups/control/','PATCH',policy),
@@ -550,6 +554,7 @@ export const hodApi={
   access:(id:string)=>request<HodAccess>(`departments/${id}/hod/`,'GET',undefined,'no-store'),
   configure:(id:string,member_id:string|null,modules:HodModule[])=>request<HodAccess>(`departments/${id}/hod/`,'PATCH',{member_id,modules}),
   overview:()=>request<HodInfo>('hod/overview/','GET',undefined,'no-store'),
+  updateModules:(id:string,modules:Partial<Record<HodModule,boolean>>)=>request<HodEmployee>(`hod/employees/${id}/modules/`,'PATCH',{modules}),
   employees:()=>request<{results:HodEmployee[]}>('hod/employees/','GET',undefined,'no-store'),
   updateEmployee:(id:string,job_title:string,position_rank:number)=>request<HodEmployee>(`hod/employees/${id}/`,'PATCH',{job_title,position_rank}),
   suspendEmployee:(id:string,suspended_until:string|null,suspension_reason='')=>request<HodEmployee>(`hod/employees/${id}/`,'PATCH',{suspended_until,suspension_reason}),
