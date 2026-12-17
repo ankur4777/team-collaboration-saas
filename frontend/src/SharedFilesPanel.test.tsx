@@ -54,11 +54,11 @@ describe('Shared file deletion',() => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it('hides deletion when the server denies permission',async() => {
+  it('disables deletion when the server denies permission',async() => {
     vi.mocked(api.workspaceFiles).mockResolvedValue({results:[{...image,can_delete:false}],limit:100});
     render(<SharedFilesPanel workspaceId="workspace-a"/>);
     await screen.findByRole('button',{name:'Preview Team photo.png'});
-    expect(screen.queryByRole('button',{name:'Delete Team photo.png'})).toBeNull();
+    expect((screen.getByRole('button',{name:'Delete Team photo.png'}) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('button',{name:'Download Team photo.png'})).toBeTruthy();
   });
 
