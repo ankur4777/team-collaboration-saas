@@ -62,7 +62,7 @@ def employees(department):
 
 def employee_row(row):
     return {'id': str(row.pk), 'user_id': str(row.user_id), 'name': row.user.full_name,
-            'email': row.user.email, 'job_title': row.job_title, 'position_rank': row.position_rank}
+            'email': row.user.email, 'job_title': row.job_title, 'position_rank': row.position_rank, 'suspended_until': row.suspended_until, 'suspension_reason': row.suspension_reason}
 
 
 def task_rows(department):
@@ -144,8 +144,8 @@ class HodEmployeeDetailView(APIView):
     def patch(self,request,member_id):
         actor,department,_=scope(request,'employees',lock=True)
         # No roles, account passwords, department transfers or company admins.
-        if not request.data or set(request.data)-{'job_title','position_rank'}:
-            raise ValidationError('Only designation and position order can be changed here.')
+        if not request.data or set(request.data)-{'job_title','position_rank','suspended_until','suspension_reason'}:
+            raise ValidationError('Only designation, position order and temporary suspension can be changed here.')
         changes={}
         if 'job_title' in request.data:
             value=request.data['job_title']
@@ -157,6 +157,13 @@ class HodEmployeeDetailView(APIView):
             if type(rank) is not int or not 1<=rank<=10000:
                 raise ValidationError({'position_rank':'Choose an order from 1 to 10000.'})
             changes['position_rank']=rank
+        if 'suspended_until' in request.data or 'suspension_reason' in request.data:
+            from .member_views import MemberAdminUpdateInput
+            if 'suspended_until' not in request.data:
+                raise ValidationError({'suspended_until':'Choose a suspension end time or reactivate.'})
+            form=MemberAdminUpdateInput(data={k:v for k,v in request.data.items() if k in {'suspended_until','suspension_reason'}},partial=True)
+            form.is_valid(raise_exception=True)
+            changes.update(form.validated_data)
         row=get_object_or_404(employees(department).select_for_update(),pk=member_id)
         if row.pk==actor.pk:
             raise PermissionDenied('You cannot modify your own designation.')
