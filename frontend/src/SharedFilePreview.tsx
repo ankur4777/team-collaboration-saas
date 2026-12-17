@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Eye, LoaderCircle, RotateCcw, Upload, X } from 'lucide-react';
-import { api, type WorkspaceFile } from './api';
+import { api, type FileSharingInput, type WorkspaceFile } from './api';
+import { FileSharingPicker, sharingReady } from './FileSharingPicker';
 
 type Preview = {kind:'loading'} | {kind:'error';message:string} | {kind:'unsupported'}
   | {kind:'image'|'pdf';url:string} | {kind:'text';text:string};
@@ -21,8 +22,9 @@ function localText(file:File):Promise<string> {
   });
 }
 
-export default function SharedFilePreview({file,onClose,onUpload,uploading=false,uploadError=''}:{
+export default function SharedFilePreview({file,onClose,onUpload,uploading=false,uploadError='',sharing,onSharingChange}:{
   file:WorkspaceFile|File;onClose:()=>void;onUpload?:(file:File)=>void;uploading?:boolean;uploadError?:string;
+  sharing?:FileSharingInput;onSharingChange?:(value:FileSharingInput)=>void;
 }) {
   const contentType = file instanceof File ? localContentType(file) : file.content_type;
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -107,14 +109,16 @@ export default function SharedFilePreview({file,onClose,onUpload,uploading=false
       {preview.kind === 'pdf' && <iframe className="shared-file-preview-pdf" title={`PDF preview of ${file.name}`} src={preview.url}/>}
       {preview.kind === 'text' && <pre className="shared-file-preview-text">{preview.text || 'This text file is empty.'}</pre>}
     </div>
+    {file instanceof File && sharing && onSharingChange && <FileSharingPicker value={sharing} onChange={onSharingChange} disabled={uploading}/>}
     <footer className="shared-file-preview-footer">
       <div><p>{file instanceof File ? 'This file has not been uploaded yet.' : `Shared by ${file.uploaded_by.full_name}${file.uploaded_by.job_title?' · '+file.uploaded_by.job_title:''}`}</p>{contentType === 'application/pdf' && <small>PDF viewing depends on your browser.</small>}
         {uploadError && file instanceof File && <p className="shared-file-preview-download-error" role="alert">{uploadError}</p>}
         {downloadError && <p className="shared-file-preview-download-error" role="alert">{downloadError}</p>}</div>
       {file instanceof File ? <div className="shared-file-preview-footer-actions">
         <button type="button" className="shared-file-download" disabled={uploading} onClick={onClose}>Cancel</button>
-        <button type="button" className="shared-file-preview-button shared-file-preview-confirm" disabled={uploading || preview.kind === 'loading'} onClick={() => onUpload?.(file)}><Upload size={16}/>{uploading ? 'Uploading…' : 'Upload'}</button>
+        <button type="button" className="shared-file-preview-button shared-file-preview-confirm" disabled={uploading || preview.kind === 'loading' || Boolean(sharing&&!sharingReady(sharing))} onClick={() => onUpload?.(file)}><Upload size={16}/>{uploading ? 'Uploading…' : 'Upload'}</button>
       </div> : <button type="button" className="shared-file-download" disabled={downloading} onClick={() => void download()}><Download size={16}/>{downloading ? 'Downloading…' : 'Download'}</button>}
     </footer>
   </dialog>,document.body);
 }
+
