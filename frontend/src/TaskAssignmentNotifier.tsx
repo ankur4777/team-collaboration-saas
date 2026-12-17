@@ -43,7 +43,7 @@ export default function TaskAssignmentNotifier({workspaceId,currentUserId,isAdmi
   const currentEventKey=event?eventKey(event):null;
   useEffect(()=>{
     if(!event)return;
-    const timer=window.setTimeout(()=>void acknowledge(event),10_000);
+    const timer=window.setTimeout(()=>void acknowledge(event),3_000);
     return()=>window.clearTimeout(timer);
   },[currentEventKey,acknowledge]);
   if(!event)return null;
