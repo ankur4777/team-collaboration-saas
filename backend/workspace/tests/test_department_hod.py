@@ -1,8 +1,12 @@
 from datetime import timedelta
 from django.utils import timezone
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
+import re
+import tempfile
 from rest_framework.test import APIClient
-from workspace.models import CompanyLicense, Department, EmployeeTask, Meeting, Organization, OrganizationMember, User
+from workspace.models import CompanyLicense, Department, EmployeeTask, Invitation, Meeting, Organization, OrganizationMember, User
 
 
 class DepartmentHodTests(TestCase):
@@ -11,7 +15,7 @@ class DepartmentHodTests(TestCase):
         self.org=Organization.objects.create(name='HOD test',slug='hod-test',created_by=self.admin)
         self.sales=Department.objects.create(organization=self.org,name='Sales',head_name='Legacy name')
         self.engineering=Department.objects.create(organization=self.org,name='Engineering')
-        CompanyLicense.objects.update_or_create(organization=self.org,defaults={'status':'active','enforce_modules':True,'modules':['chats','reports','meetings','calendar']})
+        CompanyLicense.objects.update_or_create(organization=self.org,defaults={'status':'active','enforce_modules':True,'modules':['chats','reports','meetings','calendar','files']})
         OrganizationMember.objects.create(organization=self.org,user=self.admin,role='admin')
         self.head=self.employee('head',self.sales)
         self.staff=self.employee('staff',self.sales)
@@ -112,3 +116,57 @@ class DepartmentHodTests(TestCase):
         self.staff.refresh_from_db()
         self.assertEqual(self.staff.position_rank,2)
         self.assertEqual(self.hod_client.patch(url,{'department_id':str(self.engineering.pk)},format='json').status_code,400)
+
+    def test_hod_suspension_and_removal_are_scoped(self):
+        self.configure(['employees'])
+        url=f'/api/hod/employees/{self.staff.pk}/'
+        until=(timezone.now()+timedelta(hours=1)).isoformat()
+        self.assertEqual(self.hod_client.patch(f'/api/hod/employees/{self.other.pk}/',{'suspended_until':until},format='json').status_code,404)
+        self.assertEqual(self.hod_client.patch(f'/api/hod/employees/{self.head.pk}/',{'suspended_until':until},format='json').status_code,403)
+        self.assertEqual(self.hod_client.patch(url,{'suspended_until':until,'suspension_reason':'Test'},format='json').status_code,200)
+        self.staff.refresh_from_db()
+        self.assertIsNotNone(self.staff.suspended_until)
+        self.assertEqual(self.hod_client.patch(url,{'suspended_until':None},format='json').status_code,200)
+        self.staff.refresh_from_db()
+        self.assertIsNone(self.staff.suspended_until)
+        self.assertEqual(self.hod_client.delete(f'/api/hod/employees/{self.other.pk}/remove/').status_code,404)
+        self.configure([])
+        self.assertEqual(self.hod_client.delete(url+'remove/').status_code,403)
+        self.configure(['employees'])
+        self.assertEqual(self.hod_client.delete(url+'remove/').status_code,204)
+        self.assertFalse(OrganizationMember.objects.filter(pk=self.staff.pk).exists())
+        self.assertTrue(User.objects.filter(pk=self.staff.user_id).exists())
+
+    @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+    def test_hod_invitation_is_scoped_and_revoked_before_acceptance(self):
+        self.configure(['invitations'])
+        data={'email':'new@hod.test','full_name':'New Employee','job_title':'Sales'}
+        self.assertEqual(self.hod_client.post('/api/hod/invitations/',{**data,'role':'admin'},format='json').status_code,400)
+        result=self.hod_client.post('/api/hod/invitations/',data,format='json')
+        self.assertEqual(result.status_code,201,result.content)
+        invite=Invitation.objects.get(email=data['email'])
+        self.assertEqual(invite.department_id,self.sales.pk)
+        self.assertEqual(invite.role,'member')
+        self.assertTrue(invite.issued_by_hod)
+        token=re.search(r'token=([A-Za-z0-9_-]+)',mail.outbox[-1].body).group(1)
+        self.configure([])
+        anonymous=APIClient()
+        result=anonymous.post(f'/api/invitations/{token}/accept/',{'full_name':'New Employee','password':'SafePassword123!'},format='json')
+        self.assertEqual(result.status_code,403,result.content)
+        self.assertFalse(User.objects.filter(email=data['email']).exists())
+
+    def test_department_files_are_not_visible_to_other_departments(self):
+        self.configure(['files'])
+        with tempfile.TemporaryDirectory() as folder, override_settings(MEDIA_ROOT=folder):
+            result=self.hod_client.post('/api/hod/files/',{'file':SimpleUploadedFile('note.txt',b'department notes',content_type='text/plain')},format='multipart')
+            self.assertEqual(result.status_code,201,result.content)
+            file_id=result.json()['id']
+            other=self.client_for(self.other.user)
+            staff=self.client_for(self.staff.user)
+            self.assertNotIn(file_id,[f['id'] for f in other.get('/api/files/').json()['results']])
+            self.assertEqual(other.get(f'/api/files/{file_id}/download/').status_code,404)
+            self.assertEqual(staff.get(f'/api/files/{file_id}/download/').status_code,200)
+            self.assertEqual(staff.delete(f'/api/files/{file_id}/').status_code,403)
+            self.configure([])
+            self.assertEqual(self.hod_client.get('/api/hod/files/').status_code,403)
+            self.assertEqual(self.hod_client.delete(f'/api/hod/files/{file_id}/').status_code,403)
