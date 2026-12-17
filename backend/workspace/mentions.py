@@ -63,8 +63,11 @@ def create_mentions(*, organization_id, sender_id, body, eligible_users,
 def current_access(request):
     membership = get_active_membership(request)
     org_id = membership.organization_id
+    from .chat_views import department_chat_filter
+    from .models import ChatConversation
+    allowed_chats = ChatConversation.objects.filter(organization_id=org_id).filter(department_chat_filter(membership))
     chat_joins = dict(ChatParticipant.objects.filter(
-        conversation__organization_id=org_id, user=request.user,
+        conversation_id__in=allowed_chats.values('pk'), user=request.user, deleted_at__isnull=True,
     ).values_list('conversation_id', 'joined_at'))
     team_joins = dict(TeamMember.objects.filter(
         team__organization_id=org_id, user=request.user,
