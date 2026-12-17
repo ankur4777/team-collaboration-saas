@@ -1,3 +1,4 @@
+import { useAutoDismissMessage } from './useAutoDismissMessage';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CheckCircle2, Download, Eye, File as FileIcon, FileText, FolderOpen, Image, Search, Trash2, Upload, X } from 'lucide-react';
 import { api, type WorkspaceFile } from './api';
@@ -26,6 +27,7 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
   const [uploading,setUploading] = useState(false);
   const [error,setError] = useState('');
   const [success,setSuccess] = useState('');
+  useAutoDismissMessage(success, setSuccess);
   const [preview,setPreview] = useState<{file:WorkspaceFile|File;workspaceId:string|null}|null>(null);
   const [uploadError,setUploadError] = useState('');
   const [deleteTarget,setDeleteTarget] = useState<{file:WorkspaceFile;workspaceId:string|null}|null>(null);
