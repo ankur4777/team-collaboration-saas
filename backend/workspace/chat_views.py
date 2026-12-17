@@ -40,6 +40,9 @@ def accessible_chat(request, chat_id):
     from .license_access import require_module
     membership = get_active_membership(request)
     require_module(membership.organization_id, 'chats')
+    from .permissions import member_feature_allowed
+    if not member_feature_allowed(membership,'chats'):
+        raise PermissionDenied('HOD chats are disabled.',code='module_disabled')
     return get_object_or_404(
         ChatConversation.objects.filter(
             organization_id=membership.organization_id,
