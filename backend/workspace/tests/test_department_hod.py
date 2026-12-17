@@ -6,7 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 import re
 import tempfile
 from rest_framework.test import APIClient
-from workspace.models import CompanyLicense, Department, EmployeeTask, Invitation, Meeting, Organization, OrganizationMember, User
+from workspace.models import CompanyLicense, ChatConversation, ChatParticipant, Department, EmployeeTask, Invitation, Meeting, Organization, OrganizationMember, User
 
 
 class DepartmentHodTests(TestCase):
@@ -170,3 +170,35 @@ class DepartmentHodTests(TestCase):
             self.configure([])
             self.assertEqual(self.hod_client.get('/api/hod/files/').status_code,403)
             self.assertEqual(self.hod_client.delete(f'/api/hod/files/{file_id}/').status_code,403)
+
+    def test_department_groups_and_disabled_standard_routes(self):
+        self.configure(['chats','meetings'])
+        data={'title':'Sales team','member_ids':[str(self.other.user_id)]}
+        self.assertEqual(self.hod_client.post('/api/hod/groups/',data,format='json').status_code,400)
+        data['member_ids']=[str(self.staff.user_id)]
+        result=self.hod_client.post('/api/hod/groups/',data,format='json')
+        self.assertEqual(result.status_code,201,result.content)
+        group_id=result.json()['id']
+        group=ChatConversation.objects.get(pk=group_id)
+        self.assertEqual(group.department_id,self.sales.pk)
+        self.assertTrue(group.participants.filter(user=self.admin).exists())
+        foreign=ChatConversation.objects.create(organization=self.org,department=self.engineering,kind='group',title='Other group',created_by=self.other.user)
+        self.assertEqual(self.hod_client.patch(f'/api/hod/groups/{foreign.pk}/',data,format='json').status_code,404)
+        self.assertEqual(self.hod_client.patch(f'/api/chats/{group_id}/',{'title':'Bypass'},format='json').status_code,403)
+        other=self.client_for(self.other.user)
+        ChatParticipant.objects.create(conversation=group,user=self.other.user)
+        self.assertEqual(other.get(f'/api/chats/{group_id}/messages/').status_code,404)
+        self.assertNotIn(group_id,[g['id'] for g in other.get('/api/chats/').json()])
+        self.staff.department=self.engineering
+        self.staff.save(update_fields=['department'])
+        staff=self.client_for(self.staff.user)
+        self.assertEqual(staff.get(f'/api/chats/{group_id}/messages/').status_code,404)
+        self.configure([])
+        self.assertEqual(self.hod_client.get('/api/hod/groups/').status_code,403)
+        self.assertEqual(self.hod_client.get('/api/chats/').status_code,403)
+        self.assertEqual(self.hod_client.post(f'/api/chats/{group_id}/calls/',{},format='json').status_code,403)
+        self.assertEqual(self.hod_client.get('/api/files/').status_code,403)
+        self.configure(['chats'])
+        self.assertEqual(self.hod_client.post(f'/api/chats/{group_id}/calls/',{},format='json').status_code,403)
+        self.assertEqual(self.hod_client.delete(f'/api/hod/groups/{group_id}/').status_code,204)
+        self.assertFalse(ChatConversation.objects.filter(pk=group_id).exists())
