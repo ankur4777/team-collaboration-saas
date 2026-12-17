@@ -8,6 +8,7 @@ import HodInvitationsPanel from './HodInvitationsPanel';
 import HodGroupsPanel from './HodGroupsPanel';
 import HodModuleAccessPanel from './HodModuleAccessPanel';
 import HodDashboard from './HodDashboard';
+import BackgroundCallsSettings from './BackgroundCallsSettings';
 
 const modules:{id:HodModule;label:string;icon:typeof Users}[]=[
   {id:'employees',label:'Employees',icon:Users},
@@ -62,7 +63,9 @@ export default function HodWorkspace({session,onLogout}:{session:Session;onLogou
       {error&&<p role="alert" className="error-banner">{error}</p>}
       {loading&&<p>Loading department access…</p>}
       {!loading&&info&&!info.modules.length&&<p>No delegated modules are enabled. Contact your Company Admin.</p>}
-      {info&&!tab&&<HodDashboard info={info} onNavigate={setTab} onRefresh={()=>void refresh()}/>}
+      {info&&!tab&&<><HodDashboard info={info} onNavigate={setTab} onRefresh={()=>void refresh()}/>
+        {info.modules.includes('chats')&&info.modules.includes('meetings')&&<details className="hod-card"><summary>Call notification settings</summary><BackgroundCallsSettings userId={session.user.id}/></details>}
+      </>}
       {info&&tab==='access'&&info.modules.includes('employees')&&<HodModuleAccessPanel modules={info.modules} userId={session.user.id} onChanged={()=>void refresh()}/>}
       {info&&tab&&tab!=='access'&&info.modules.includes(tab)&&<section className="hod-card">
       {tab==='employees'&&<><h2>Department employees</h2><div className="hod-list">{employees.map(row=><div className="hod-row" key={row.id}><div><strong>{row.name}</strong><small>{row.email}</small></div><EmployeeEditor key={row.id+':'+row.job_title+':'+row.position_rank} row={row} disabled={busy||row.user_id===session.user.id} save={(value,rank)=>void mutate(()=>hodApi.updateEmployee(row.id,value,rank))}/>{row.user_id!==session.user.id&&<><button type="button" className="outline-button" disabled={busy} onClick={()=>{if(row.suspended_until&&Date.parse(row.suspended_until)>Date.now()){void mutate(()=>hodApi.suspendEmployee(row.id,null));return;}const date=window.prompt('Suspend until (local date and time, YYYY-MM-DDTHH:mm)');if(!date)return;const stamp=new Date(date);if(!Number.isFinite(stamp.getTime())||stamp.getTime()<=Date.now()){setError('Choose a valid future date and time.');return;}const reason=window.prompt('Suspension reason (optional)');if(reason!==null)void mutate(()=>hodApi.suspendEmployee(row.id,stamp.toISOString(),reason));}}>{row.suspended_until&&Date.parse(row.suspended_until)>Date.now()?'Reactivate':'Suspend'}</button><button type="button" className="outline-button" disabled={busy} onClick={()=>{if(window.confirm('Remove '+row.name+' from this company?'))void mutate(()=>hodApi.removeEmployee(row.id));}}>Remove</button></>}</div>)}</div>{!employees.length&&<p>No employees available.</p>}</>}
