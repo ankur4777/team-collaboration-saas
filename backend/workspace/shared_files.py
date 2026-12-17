@@ -15,6 +15,9 @@ from .private_attachments import validate_upload
 
 def visible_files(membership):
     rows = WorkspaceFile.objects.filter(organization_id=membership.organization_id)
+    from .permissions import hod_grants
+    if hod_grants(membership) is not None:
+        return rows.filter(department_id=membership.department_id)
     if membership.role != OrganizationMember.Role.ADMIN:
         rows = rows.filter(Q(department__isnull=True) | Q(department_id=membership.department_id))
     return rows
@@ -63,6 +66,9 @@ class WorkspaceFilesView(APIView):
 
     def post(self, request):
         membership = get_active_membership(request)
+        from .permissions import hod_grants
+        if hod_grants(membership) is not None:
+            raise PermissionDenied('Use HOD department file management to upload.')
         upload = request.FILES.get('file')
         name, content_type = validate_upload(upload)
         with transaction.atomic():
