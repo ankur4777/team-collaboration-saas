@@ -1,3 +1,4 @@
+from .designations import member_designation
 """Private, tenant-scoped workspace Shared Files library."""
 import json
 
@@ -106,8 +107,7 @@ def file_row(row, membership):
         'uploaded_by': {
             'id': str(row.uploaded_by_id), 'full_name': row.uploaded_by.full_name,
             'email': row.uploaded_by.email,
-            'job_title': OrganizationMember.objects.filter(organization_id=row.organization_id,
-                user_id=row.uploaded_by_id).values_list('job_title', flat=True).first() or '',
+            'job_title': member_designation(row.organization_id, row.uploaded_by_id),
         },
     }
     if can_share:
