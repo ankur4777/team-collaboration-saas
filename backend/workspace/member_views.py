@@ -187,3 +187,25 @@ class OrganizationMemberDetailView(APIView):
                 transaction.on_commit(lambda chat_id=chat_id: publish_chat_participants(chat_id))
             transaction.on_commit(lambda: publish_notification_refresh(pk, [removed_user_id]))
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class HodMemberRemovalView(OrganizationMemberDetailView):
+    """Reuse the existing offboarding transaction and ownership protections."""
+    http_method_names = ['delete', 'options']
+
+    def _authorize(self, request, org_id, member_id, *, role_change=False):
+        from .department_hod import scope, employees
+        actor, department, _ = scope(request, 'employees')
+        if actor.organization_id != org_id:
+            raise PermissionDenied('Not the active organization')
+        target = employees(department).filter(pk=member_id).first()
+        if not target:
+            raise NotFound('Department employee not found')
+        if target.pk == actor.pk:
+            raise PermissionDenied('You cannot remove your own membership')
+        return target
+
+    def delete(self, request, member_id):
+        from .department_hod import scope
+        actor, _, _ = scope(request, 'employees')
+        return super().delete(request, actor.organization_id, member_id)
