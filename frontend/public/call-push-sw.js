@@ -11,8 +11,8 @@ self.addEventListener('push', event => {
       const calls = await response.json();
       const call = calls.results?.find(item => item.id === data.call_id && item.state === 'ringing');
       if (!call) return;
-      await self.registration.showNotification('Incoming video call', {
-        body:(call.caller || 'A colleague') + ' is calling you.',
+      await self.registration.showNotification(call.caller || 'TeamWorkspace', {
+        body:'Incoming video call', icon:'/call-notification.svg', badge:'/call-notification.svg',
         tag:'teamworkspace-call-' + data.call_id, renotify:true, requireInteraction:true,
         actions:[{action:'accept',title:'Accept'},{action:'decline',title:'Decline'}],
         data:{callId:data.call_id}
