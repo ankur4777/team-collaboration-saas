@@ -45,18 +45,28 @@ def member_row(member):
 class ChatDirectoryView(APIView):
     def get(self, request):
         actor = get_active_membership(request)
-        members = list(OrganizationMember.objects.filter(organization_id=actor.organization_id, user__is_active=True)
-                       .select_related('user').order_by('position_rank', 'user__full_name', 'id'))
+        from .permissions import hod_grants
+        hod = hod_grants(actor) is not None
+        candidates = OrganizationMember.objects.filter(organization_id=actor.organization_id, user__is_active=True)
+        if hod:
+            candidates = candidates.filter(department_id=actor.department_id)
+        members = list(candidates.select_related('user').order_by('position_rank', 'user__full_name', 'id'))
         rows = {member.user_id: member_row(member) for member in members}
         teams = []
-        for team in Team.objects.filter(organization_id=actor.organization_id, archived_at__isnull=True).prefetch_related('members').order_by('name'):
+        team_rows = Team.objects.filter(organization_id=actor.organization_id, archived_at__isnull=True)
+        if hod:
+            team_rows = team_rows.filter(department_id=actor.department_id)
+        for team in team_rows.prefetch_related('members').order_by('name'):
             ids = {link.user_id for link in team.members.all()}
             teams.append({'id': str(team.pk), 'name': team.name,
                           'department_id': str(team.department_id) if team.department_id else None,
                           'members': [rows[member.user_id] for member in members if member.user_id in ids]})
         from .department_hod import head_department
         departments = []
-        for department in Department.objects.filter(organization_id=actor.organization_id).select_related('head_member__user'):
+        department_rows = Department.objects.filter(organization_id=actor.organization_id)
+        if hod:
+            department_rows = department_rows.filter(pk=actor.department_id)
+        for department in department_rows.select_related('head_member__user'):
             head = department.head_member
             linked = bool(head and head_department(head))
             departments.append({'id': str(department.pk), 'name': department.name,
