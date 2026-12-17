@@ -137,6 +137,8 @@ class DepartmentDetailView(APIView):
             pk=department_id,
             organization_id=actor.organization_id,
         )
+        if department.shared_files.exists() or department.chat_groups.exists() or department.scheduled_meetings.exists():
+            raise ValidationError('Remove or resolve department-owned files, groups and meetings before deleting this department.')
         teams_unassigned = department.teams.count()
         # Teams survive department removal and appear under Teams (Unassigned).
         department.teams.update(department=None)
