@@ -37,6 +37,8 @@ urlpatterns = [
     path('hod/meetings/', department_hod.HodMeetingsView.as_view()),
     path('hod/meetings/<uuid:meeting_id>/', department_hod.HodMeetingDetailView.as_view()),
     path('hod/calendar/', department_hod.HodCalendarView.as_view()),
+    path('hod/groups/', department_hod.HodGroupsView.as_view()),
+    path('hod/groups/<uuid:group_id>/', department_hod.HodGroupDetailView.as_view()),
     path('hod/files/', department_hod.HodFilesView.as_view()),
     path('hod/files/<uuid:file_id>/', department_hod.HodFileDetailView.as_view()),
     path('hod/files/<uuid:file_id>/download/', department_hod.HodFileDownloadView.as_view()),
