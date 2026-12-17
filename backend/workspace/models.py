@@ -301,6 +301,7 @@ class Invitation(models.Model):
     role = models.CharField(max_length=16, choices=OrganizationMember.Role.choices, default=OrganizationMember.Role.MEMBER)
     token_hash = models.CharField(max_length=64, unique=True)
     invited_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name='invitations_sent')
+    issued_by_hod = models.BooleanField(default=False)
     expires_at = models.DateTimeField(default=invite_expiry)
     accepted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
