@@ -521,6 +521,15 @@ export default function MeetingsPanel({
       || startedMeetings.find((m) => !m.organizer_in_call && !dismissedReminders.includes(m.id))
     : undefined;
   const meetingStartsSoon = Boolean(meetingAlert && !meetingAlert.organizer_in_call);
+  const alertMeetingId = meetingAlert?.id;
+  useEffect(() => {
+    if (!alertMeetingId) return;
+    const timer = window.setTimeout(() => {
+      if (meetingStartsSoon) dismissMeetingReminder(alertMeetingId);
+      else dismissMeetingStart(alertMeetingId);
+    }, 10_000);
+    return () => window.clearTimeout(timer);
+  }, [alertMeetingId, meetingStartsSoon]);
   const [query, setQuery] = useState('');
   const [date, setDate] = useState(() => dayStart(calendar && calendarDate && Number.isFinite(Date.parse(calendarDate)) ? new Date(calendarDate) : new Date()));
   const [calendarMode, setCalendarMode] = useState<CalendarMode>('Month');
