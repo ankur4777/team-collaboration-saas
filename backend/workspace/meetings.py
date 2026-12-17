@@ -65,8 +65,10 @@ def get_meeting(request, meeting_id, *, lock=False, organizer=False, allow_chat_
         row = permitted().filter(pk=meeting_id).first()
         if row is None:
             raise NotFound('Meeting not found')
-    if organizer and row.department_id and not allow_chat_call:
-        raise PermissionDenied('Use department meeting management for this scheduled meeting.')
+    if organizer and not allow_chat_call:
+        from .permissions import hod_grants
+        if row.department_id or hod_grants(get_active_membership(request)) is not None:
+            raise PermissionDenied('Use department meeting management for this scheduled meeting.')
     if organizer and row.department_id and allow_chat_call:
         from .department_hod import head_department, effective_modules
         head = head_department(get_active_membership(request))
@@ -233,6 +235,9 @@ class MeetingsView(APIView):
         return Response({'results': [serialize(row, request.user) for row in rows[:500]], 'limit': 500})
 
     def post(self, request):
+        from .permissions import hod_grants
+        if hod_grants(get_active_membership(request)) is not None:
+            raise PermissionDenied('Use HOD department meeting management to schedule meetings.')
         with transaction.atomic():
             s = MeetingInput(data=request.data, context={'request': request})
             s.is_valid(raise_exception=True)
