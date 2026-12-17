@@ -1,3 +1,4 @@
+import { useAutoDismissMessage } from './useAutoDismissMessage';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {CheckCircle2,X} from 'lucide-react';
 import {api,type InvoicePage,type InvoiceInput,type BillingInvoice,type PaymentInput} from './api';
@@ -14,6 +15,7 @@ export default function BillingPanel({companyId,companyName,companyEmail,company
   const [contactEmail,setContactEmail]=useState(companyEmail),[contactPhone,setContactPhone]=useState(companyPhone),[transactionId,setTransactionId]=useState('');
   const [selected,setSelected]=useState<BillingInvoice|null>(null),[payment,setPayment]=useState<PaymentInput>(blankPayment);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[success,setSuccess]=useState('');
+  useAutoDismissMessage(success, setSuccess);
   const lock=useRef(false),pending=useRef<InvoiceInput|null>(null);
   const serverDate=rows?.today||today();
   function changeFilter(fn:()=>void){setSelected(null);setPage(1);fn();}
