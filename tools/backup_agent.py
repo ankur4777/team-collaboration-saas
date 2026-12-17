@@ -69,7 +69,7 @@ class Agent:
         stopped = False
         keep_stopped = False
         try:
-            if job['kind'] in ('create', 'restore'):
+            if job['kind'] in ('create', 'restore', 'company_create'):
                 self.command(['stop', '-t', '45', 'api'], timeout=90)
                 stopped = True
             result = self.drill(job) if job['kind'] == 'drill' else self.manage(

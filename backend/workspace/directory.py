@@ -39,7 +39,8 @@ def member_row(member):
             'position_rank': member.position_rank, 'is_senior': member.is_senior,
             'department_id': str(member.department_id) if member.department_id else None,
             'suspended_until': member.suspended_until.isoformat() if member.suspended_until else None,
-            'user': {'id': str(member.user_id), 'full_name': member.user.full_name, 'email': member.user.email}}
+            'user': {'id': str(member.user_id), 'full_name': member.user.full_name, 'email': member.user.email,
+                     'job_title': designation or ('Admin' if member.role == OrganizationMember.Role.ADMIN else '')}}
 
 
 class ChatDirectoryView(APIView):

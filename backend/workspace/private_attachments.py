@@ -1,3 +1,4 @@
+from .designations import member_designation
 """Private file upload/list/download APIs for active workspace members.
 
 V1 file types: PNG/JPEG/WebP/PDF/TXT; limit 5 MiB; never serve via /media/.
@@ -87,7 +88,7 @@ def response_row(attachment):
             'id': str(attachment.uploaded_by_id),
             'full_name': attachment.uploaded_by.full_name,
             'email': attachment.uploaded_by.email,
-            'job_title': OrganizationMember.objects.filter(organization_id=attachment.organization_id, user_id=attachment.uploaded_by_id).values_list('job_title', flat=True).first() or '',
+            'job_title': member_designation(attachment.organization_id, attachment.uploaded_by_id),
         },
     }
 

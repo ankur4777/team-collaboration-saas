@@ -16,8 +16,12 @@ class UserSerializer(serializers.ModelSerializer):
         cache = self.context.setdefault('_employee_job_titles', {})
         key = (str(organization_id), str(user.pk))
         if key not in cache:
-            cache[key] = (OrganizationMember.objects.filter(organization_id=organization_id, user_id=user.pk)
-                          .values_list('job_title', flat=True).first() or '')
+            row = (OrganizationMember.objects.filter(organization_id=organization_id, user_id=user.pk)
+                   .values_list('job_title', 'role').first())
+            title = str(row[0] or '').strip() if row else ''
+            if '@' in title:
+                title = ''
+            cache[key] = title or ('Admin' if row and row[1] == OrganizationMember.Role.ADMIN else '')
         return cache[key]
 
     class Meta:

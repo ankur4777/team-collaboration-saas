@@ -1,3 +1,4 @@
+from . import company_backup_views
 from django.urls import path
 from . import profile_views, platform_backups
 from . import directory, employee_tasks, overview, department_hod
@@ -58,6 +59,8 @@ urlpatterns = [
     path('platform/user-invitations/<uuid:invitation_id>/', platform_users.PendingUserInvitationDetailView.as_view()),
     path('platform/users/<uuid:member_id>/', platform_users.UserMembershipView.as_view()),
     path('platform/companies/<uuid:company_id>/invite-user/', platform_users.InviteUserView.as_view()),
+    path('platform/company-backups/', company_backup_views.CompanyBackupView.as_view()),
+    path('platform/company-backups/<str:backup_id>/download/', company_backup_views.CompanyBackupDownloadView.as_view()),
     path('platform/backups/control/', platform_backups.BackupControlView.as_view()),
     path('platform/backups/requests/', platform_backups.BackupOperationView.as_view()),
     path('platform/backups/', platform_backups.BackupDirectoryView.as_view()),

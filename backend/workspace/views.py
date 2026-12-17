@@ -1,3 +1,4 @@
+from .designations import member_designation
 import hashlib
 import logging
 from uuid import UUID
@@ -359,7 +360,7 @@ class PrivateChannelMembersView(APIView):
         rows = channel_team_members(channel).select_related('user')
         return Response([{'id': str(row.user_id), 'full_name': row.user.full_name,
                           'email': row.user.email,
-                          'job_title': OrganizationMember.objects.filter(organization_id=channel.team.organization_id, user_id=row.user_id).values_list('job_title', flat=True).first() or ''} for row in rows])
+                          'job_title': member_designation(channel.team.organization_id, row.user_id)} for row in rows])
 
     @transaction.atomic
     def post(self, request, channel_id):
@@ -409,7 +410,7 @@ class TeamMembersView(APIView):
                    .values('user__id', 'user__email', 'user__full_name', 'role', 'user__organization_memberships__job_title'))
         return Response([{'user': {'id': str(m['user__id']), 'email': m['user__email'],
                                     'full_name': m['user__full_name'],
-                                    'job_title': m['user__organization_memberships__job_title'] or ''}, 'role': m['role']} for m in members])
+                                    'job_title': m['user__organization_memberships__job_title'] or ('Admin' if m['role'] == 'admin' else '')}, 'role': m['role']} for m in members])
 
     @transaction.atomic
     def post(self, request, team_id):

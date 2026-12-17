@@ -2,7 +2,7 @@ import json
 import logging
 from django.core.management.base import BaseCommand, CommandError
 from workspace import backup_control as control, backup_storage as storage
-from workspace import backup_offsite as offsite, backup_recovery as recovery
+from workspace import backup_offsite as offsite, backup_recovery as recovery, company_backups as company
 
 
 def complete_snapshot():
@@ -23,11 +23,20 @@ def execute(job_id, writers_stopped):
     if not row or row['status'] != 'running':
         raise ValueError('Claim this queued operation before executing it')
     kind, backup_id = row['kind'], row['backup_id']
-    if kind in ('create', 'restore') and not writers_stopped:
+    if kind in ('create', 'restore', 'company_create') and not writers_stopped:
         raise ValueError('Stop all application writers before creating or restoring a backup')
     try:
         if kind == 'create':
             result = complete_snapshot()
+        elif kind == 'company_create':
+            saved = company.create(backup_id)
+            result = {'backup_id': saved['id'], 'company_id': saved['company_id'], 'message': 'Company backup created and verified'}
+        elif kind == 'company_verify':
+            company.verify(backup_id)
+            result = {'backup_id': backup_id, 'message': 'Company backup verified'}
+        elif kind == 'company_delete':
+            company.delete(backup_id)
+            result = {'backup_id': backup_id, 'message': 'Company backup deleted from server storage'}
         elif kind == 'verify':
             storage.verify_backup(backup_id)
             result = {'backup_id': backup_id, 'message': 'Backup checksums verified'}
