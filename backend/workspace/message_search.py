@@ -125,6 +125,9 @@ class MessageSearchView(APIView):
                 )
                 .select_related('sender', 'conversation')
             )
+            if member.role != OrganizationMember.Role.ADMIN:
+                chats = chats.filter(Q(conversation__department__isnull=True)|Q(conversation__department_id=member.department_id))
+            chats = chats.filter(conversation__participants__user=request.user,conversation__participants__deleted_at__isnull=True)
             if scope == 'department':
                 chats = chats.filter(conversation__kind='group')
             if scope == 'department':
