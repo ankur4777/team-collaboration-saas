@@ -6,7 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 import re
 import tempfile
 from rest_framework.test import APIClient
-from workspace.models import CompanyLicense, ChatConversation, ChatParticipant, Department, EmployeeTask, Invitation, Meeting, Organization, OrganizationMember, User
+from workspace.models import CompanyLicense, ChatConversation, ChatMessage, ChatParticipant, Department, EmployeeTask, Invitation, Meeting, Organization, OrganizationMember, User
 
 
 class DepartmentHodTests(TestCase):
@@ -202,3 +202,30 @@ class DepartmentHodTests(TestCase):
         self.assertEqual(self.hod_client.post(f'/api/chats/{group_id}/calls/',{},format='json').status_code,403)
         self.assertEqual(self.hod_client.delete(f'/api/hod/groups/{group_id}/').status_code,204)
         self.assertFalse(ChatConversation.objects.filter(pk=group_id).exists())
+
+
+    def test_forwarding_and_overview_respect_department_and_revocation(self):
+        self.configure(['chats','tasks'])
+        group_data={'title':'Department notes','member_ids':[str(self.staff.user_id)]}
+        first=self.hod_client.post('/api/hod/groups/',group_data,format='json')
+        self.assertEqual(first.status_code,201,first.content)
+        second=self.hod_client.post('/api/hod/groups/',{**group_data,'title':'Department destination'},format='json')
+        self.assertEqual(second.status_code,201,second.content)
+        source=ChatConversation.objects.get(pk=first.json()['id'])
+        dest=ChatConversation.objects.get(pk=second.json()['id'])
+        direct=ChatConversation.objects.create(organization=self.org,kind='direct',created_by=self.head.user)
+        ChatParticipant.objects.create(conversation=direct,user=self.head.user)
+        ChatParticipant.objects.create(conversation=direct,user=self.other.user)
+        msg=ChatMessage.objects.create(conversation=source,sender=self.head.user,body='Department only')
+        payload={'source_kind':'chat','source_id':str(source.pk),'destination_kind':'chat','destination_id':str(direct.pk),'message_id':str(msg.pk)}
+        self.assertEqual(self.hod_client.post('/api/messages/forward/',payload,format='json').status_code,403)
+        payload['destination_id']=str(dest.pk)
+        self.assertEqual(self.hod_client.post('/api/messages/forward/',payload,format='json').status_code,201)
+        self.assertEqual(ChatMessage.objects.filter(conversation=dest,body='Department only').count(),1)
+        EmployeeTask.objects.create(organization=self.org,assigned_by=self.admin,assignee=self.head.user,title='Personal task')
+        self.assertEqual(self.hod_client.get('/api/overview/').json()['open_tasks'],1)
+        self.configure([])
+        self.assertEqual(self.hod_client.get('/api/messages/forward/destinations/').json(),[])
+        self.assertEqual(self.hod_client.post('/api/messages/forward/',payload,format='json').status_code,403)
+        self.assertEqual(self.hod_client.get('/api/overview/').json()['open_tasks'],0)
+        self.assertEqual(self.hod_client.post('/api/call-push-subscription/',{},format='json').status_code,403)
