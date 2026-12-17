@@ -14,7 +14,8 @@ def is_manager(member):
 
 
 def is_senior(member):
-    return is_manager(member) or member.is_senior
+    from .permissions import hod_grants
+    return is_manager(member) or (member.is_senior and hod_grants(member) is None)
 
 
 def can_delete_group(member, chat):
