@@ -112,6 +112,9 @@ class MessageSearchView(APIView):
             return rows.order_by('-created_at', '-id')[:MAX_RESULTS + (1 if paged else 0)]
 
         modules = enabled_modules(workspace_license(member.organization_id))
+        from .permissions import hod_grants
+        if hod_grants(member) is not None:
+            modules &= {'chats'}
         results = []
         if scope in ('all', 'department', 'active_chats', 'chats') and 'chats' in modules:
             # Group search is limited to messages sent after this participant joined.
@@ -119,6 +122,7 @@ class MessageSearchView(APIView):
                 ChatMessage.objects.filter(
                     conversation__organization_id=member.organization_id,
                     conversation__participants__user=request.user,
+                    conversation__participants__deleted_at__isnull=True,
                     created_at__gte=F('conversation__participants__joined_at'),
                     deleted_at__isnull=True,
                     body__icontains=query,
@@ -127,7 +131,6 @@ class MessageSearchView(APIView):
             )
             if member.role != OrganizationMember.Role.ADMIN:
                 chats = chats.filter(Q(conversation__department__isnull=True)|Q(conversation__department_id=member.department_id))
-            chats = chats.filter(conversation__participants__user=request.user,conversation__participants__deleted_at__isnull=True)
             if scope == 'department':
                 chats = chats.filter(conversation__kind='group')
             if scope == 'department':
