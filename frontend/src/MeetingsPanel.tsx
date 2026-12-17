@@ -527,7 +527,7 @@ export default function MeetingsPanel({
     const timer = window.setTimeout(() => {
       if (meetingStartsSoon) dismissMeetingReminder(alertMeetingId);
       else dismissMeetingStart(alertMeetingId);
-    }, 10_000);
+    }, 3_000);
     return () => window.clearTimeout(timer);
   }, [alertMeetingId, meetingStartsSoon]);
   const [query, setQuery] = useState('');
