@@ -18,3 +18,14 @@
 .hod-access-switches label{justify-content:space-between;background:#f5f7fa;border:1px solid #dce3eb;border-radius:8px;padding:12px}
 .hod-access-switches input{accent-color:#bd1728;width:18px;height:18px}
 @media(max-width:700px){.hod-main{padding:14px}.hod-header{padding:10px 12px}.hod-access-panel label{flex-wrap:wrap}}
+
+.hod-shell{--wo-ink:#172033;--wo-muted:#526174;--wo-line:#dce3eb;--workspace-accent:#bd1728;--workspace-accent-soft:#fff0f2}
+.hod-main:has(.hod-overview){padding:0}
+.hod-overview{overflow:visible}
+.hod-overview .wo-avatar{display:grid;place-items:center}
+.hod-task-assignee{display:block;color:var(--wo-muted);font-size:12px;font-weight:400;margin-top:3px}
+.hod-tool-links{display:flex;flex-wrap:wrap;gap:8px;padding-top:14px}
+@media(max-width:700px){.hod-overview .wo-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.hod-overview .wo-metrics button{justify-content:flex-start}.hod-overview .wo-grid{grid-template-columns:1fr}}
+.hod-sidebar button{color:#172033}
+.hod-sidebar button:hover{background:#f0f3f7}
+.hod-sidebar button.active,.hod-sidebar button.active:hover{background:var(--workspace-accent);color:white}
