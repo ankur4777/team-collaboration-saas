@@ -7,6 +7,7 @@ import HodFilesPanel from './HodFilesPanel';
 import HodInvitationsPanel from './HodInvitationsPanel';
 import HodGroupsPanel from './HodGroupsPanel';
 import HodModuleAccessPanel from './HodModuleAccessPanel';
+import HodDashboard from './HodDashboard';
 
 const modules:{id:HodModule;label:string;icon:typeof Users}[]=[
   {id:'employees',label:'Employees',icon:Users},
@@ -54,24 +55,14 @@ export default function HodWorkspace({session,onLogout}:{session:Session;onLogou
     <aside className="hod-sidebar"><h3>Department workspace</h3><p>{info?.department_name||'Head of Department'}</p><button type="button" className={tab===null?'active':''} onClick={()=>setTab(null)}><LayoutDashboard size={18}/> Dashboard</button>
       {info?.modules.includes('employees')&&<button type="button" className={tab==='access'?'active':''} onClick={()=>setTab('access')}><ShieldCheck size={18}/> Module access</button>}
       {modules.filter(m=>info?.modules.includes(m.id)).map(m=><button type="button" key={m.id} className={tab===m.id?'active':''} onClick={()=>setTab(m.id)}><m.icon size={18}/>{m.label}</button>)}</aside>
-    <main className="hod-main"><div className="eyebrow">DEPARTMENT ADMINISTRATION</div><h1><Building2 size={26}/> {info?.department_name||'HOD workspace'}</h1><p>Manage your assigned department only.</p>
-      <button type="button" className="outline-button" onClick={()=>{void refresh();void load();}}><RefreshCw size={15}/> Refresh</button>
+    <main className="hod-main">
+      {tab&&<><div className="eyebrow">DEPARTMENT ADMINISTRATION</div><h1><Building2 size={26}/> {info?.department_name||'HOD workspace'}</h1>
+      <p>Manage your assigned department only.</p>
+      <button type="button" className="outline-button" onClick={()=>{void refresh();void load();}}><RefreshCw size={15}/> Refresh</button></>}
       {error&&<p role="alert" className="error-banner">{error}</p>}
       {loading&&<p>Loading department access…</p>}
       {!loading&&info&&!info.modules.length&&<p>No delegated modules are enabled. Contact your Company Admin.</p>}
-      {info&&!tab&&<section className="hod-dashboard">
-        <div className="hod-dashboard-metrics">
-          {([
-            ['employees','Employees','employees'],['open_tasks','Open tasks','tasks'],
-            ['completed_tasks','Completed tasks','tasks'],['upcoming_meetings','Upcoming meetings',info.modules.includes('meetings')?'meetings':'calendar']
-          ] as const).filter(([key])=>info.stats?.[key]!==undefined).map(([key,label,destination])=>
-            <button type="button" key={key} onClick={()=>setTab(destination)}><strong>{info.stats?.[key]}</strong><span>{label}</span></button>)}
-        </div>
-        <div className="hod-dashboard-links"><h2>Department workspace</h2><p>Open the tools available to your department.</p>
-          {modules.filter(m=>info.modules.includes(m.id)).map(m=><button type="button" key={m.id} onClick={()=>setTab(m.id)}><m.icon size={18}/>{m.label}</button>)}
-          {info.modules.includes('employees')&&<button type="button" onClick={()=>setTab('access')}><ShieldCheck size={18}/>Module access</button>}
-        </div>
-      </section>}
+      {info&&!tab&&<HodDashboard info={info} onNavigate={setTab} onRefresh={()=>void refresh()}/>}
       {info&&tab==='access'&&info.modules.includes('employees')&&<HodModuleAccessPanel modules={info.modules} userId={session.user.id} onChanged={()=>void refresh()}/>}
       {info&&tab&&tab!=='access'&&info.modules.includes(tab)&&<section className="hod-card">
       {tab==='employees'&&<><h2>Department employees</h2><div className="hod-list">{employees.map(row=><div className="hod-row" key={row.id}><div><strong>{row.name}</strong><small>{row.email}</small></div><EmployeeEditor key={row.id+':'+row.job_title+':'+row.position_rank} row={row} disabled={busy||row.user_id===session.user.id} save={(value,rank)=>void mutate(()=>hodApi.updateEmployee(row.id,value,rank))}/>{row.user_id!==session.user.id&&<><button type="button" className="outline-button" disabled={busy} onClick={()=>{if(row.suspended_until&&Date.parse(row.suspended_until)>Date.now()){void mutate(()=>hodApi.suspendEmployee(row.id,null));return;}const date=window.prompt('Suspend until (local date and time, YYYY-MM-DDTHH:mm)');if(!date)return;const stamp=new Date(date);if(!Number.isFinite(stamp.getTime())||stamp.getTime()<=Date.now()){setError('Choose a valid future date and time.');return;}const reason=window.prompt('Suspension reason (optional)');if(reason!==null)void mutate(()=>hodApi.suspendEmployee(row.id,stamp.toISOString(),reason));}}>{row.suspended_until&&Date.parse(row.suspended_until)>Date.now()?'Reactivate':'Suspend'}</button><button type="button" className="outline-button" disabled={busy} onClick={()=>{if(window.confirm('Remove '+row.name+' from this company?'))void mutate(()=>hodApi.removeEmployee(row.id));}}>Remove</button></>}</div>)}</div>{!employees.length&&<p>No employees available.</p>}</>}
