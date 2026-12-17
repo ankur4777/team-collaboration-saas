@@ -81,6 +81,8 @@ def visible(notification, membership, chat_joins, team_joins):
             or notification.created_at < membership.joined_at):
         return False
     modules = enabled_modules(workspace_license(membership.organization_id))
+    from .permissions import member_feature_allowed
+    modules = {module for module in modules if member_feature_allowed(membership,module)}
     if notification.chat_message_id:
         if 'chats' not in modules:
             return False
