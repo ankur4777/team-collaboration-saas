@@ -101,13 +101,6 @@
 @media(max-width:1050px){.bk-company-schedule{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){.bk-policy .bk-retention-grid,.bk-company-schedule{grid-template-columns:minmax(0,1fr)}.bk-company-schedule :is(input:not([type=checkbox]),select),.bk-policy .bk-policy-grid :is(input,select){font-size:16px}.bk-policy-footer .primary-button{width:100%}}
 
-.bk-company-scope{min-width:120px;max-width:220px}
-.bk-company-scope strong{font-size:12px;font-weight:600;color:#172033}
-.bk-company-scope details{margin-top:5px;font-size:11px;color:#64748B}
-.bk-company-scope summary{cursor:pointer;font-weight:600;color:#BD1728}
-.bk-company-scope ul{margin:6px 0;padding-left:16px;overflow-wrap:anywhere}
-.bk-company-scope li+li{margin-top:4px}
-@media(max-width:680px){.bk-company-scope{min-width:0;max-width:none}}
 
 /* Automatic browser timezone: no editable timezone control or unused grid slot. */
 .bk-policy .bk-schedule-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
