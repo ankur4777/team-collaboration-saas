@@ -178,10 +178,10 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
               title={file.can_delete ? 'Delete file' : 'Only the uploader or a workspace administrator can delete this file'}
               onClick={() => {setDeleteError('');setDeleteTarget({file,workspaceId});}}
               aria-label={`Delete ${file.name}`}><Trash2 size={16}/></button>
-            <button type="button" className="shared-file-preview-button" onClick={() => setPreview({file,workspaceId})}
-              aria-label={`Open preview of ${file.name}`}><Eye size={16}/>Preview</button>
-            <button type="button" className="shared-file-download" onClick={() => void download(file)}
-              aria-label={`Download ${file.name}`}><Download size={16}/>Download</button>
+            <button type="button" className="shared-file-icon-action" title="Preview" onClick={() => setPreview({file,workspaceId})}
+              aria-label={`Open preview of ${file.name}`}><Eye size={16}/></button>
+            <button type="button" className="shared-file-icon-action" title="Download" onClick={() => void download(file)}
+              aria-label={`Download ${file.name}`}><Download size={16}/></button>
           </div>
         </article>)}</div>}
     <p className="shared-files-note">Allowed: PNG, JPEG, WebP, PDF, and TXT files up to 5 MB. Files are visible only inside this workspace.</p>
