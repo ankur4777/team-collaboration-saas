@@ -3,6 +3,7 @@ import json
 import shutil
 import uuid
 import zipfile
+from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
 from django.conf import settings
 from django.core import serializers
@@ -181,3 +182,41 @@ def delete_many(ids):
             failed.append(identifier)
     return {'deleted_ids': removed, 'failed_ids': failed,
             'message': f'Deleted {len(removed)} company backups; {len(failed)} failed'}
+
+
+def prune(company_id, config, protected=()):
+    """Remove expired verified archives only for this company, after a new verified copy.
+    Never remove the latest minimum count, safety archives, or active backups.
+    """
+    from .backup_control import validate_policy
+    config = validate_policy(config)
+    cutoff = timezone.now() - timedelta(days=config['retention_days'])
+    company_id = str(uuid.UUID(str(company_id)))
+    rows = [row for row in records() if row['company_id'] == company_id]
+    # Preserve the latest completed copies AND enough currently verifiable copies.
+    preserved = {row['id'] for row in rows[:config['keep_count']]} | set(protected)
+    valid = 0
+    for row in rows:
+        if valid >= config['keep_count']:
+            break
+        if not row.get('verified_at'):
+            continue
+        try:
+            verify(row['id'], record=False)
+        except (ValueError, OSError, KeyError, TypeError):
+            continue
+        preserved.add(row['id'])
+        valid += 1
+    if valid < config['keep_count']:
+        return {'removed_ids': [], 'failed_ids': []}
+    removed, failed = [], []
+    for row in rows:
+        if (row['id'] in preserved or row.get('backup_type') == 'safety'
+                or not row.get('verified_at') or datetime.fromisoformat(row['created_at']) >= cutoff):
+            continue
+        try:
+            delete(row['id'])
+            removed.append(row['id'])
+        except (ValueError, OSError):
+            failed.append(row['id'])
+    return {'removed_ids': removed, 'failed_ids': failed}

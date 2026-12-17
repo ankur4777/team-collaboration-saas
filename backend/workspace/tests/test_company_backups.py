@@ -84,3 +84,36 @@ class CompanyBackupTests(TestCase):
         result = archives.delete_many([first['id'],second['id']])
         self.assertEqual(len(result['deleted_ids']),2)
         self.assertEqual(archives.records(),[])
+
+
+    def test_retention_only_removes_expired_verified_archives_for_selected_company(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from workspace import backup_control as control
+        def age(company, days, **kwargs):
+            row = archives.create(company.pk.hex, **kwargs)
+            row['created_at'] = (timezone.now() - timedelta(days=days)).isoformat()
+            storage.manifest_write(archives.directory(row['id']), row)
+            return row['id']
+        fresh = age(self.a, 1)
+        minimum = age(self.a, 16)
+        expired = age(self.a, 25)
+        safety = age(self.a, 30, backup_type='safety')
+        other = age(self.b, 40)
+        config = {**control.DEFAULT_POLICY, 'retention_days': 14, 'keep_count': 2}
+        result = archives.prune(self.a.pk, config, [fresh])
+        self.assertEqual(result['removed_ids'], [expired])
+        self.assertEqual({row['id'] for row in archives.records()}, {fresh, minimum, safety, other})
+
+    def test_legacy_schedule_does_not_opt_into_retention_and_disabled_settings_persist(self):
+        from workspace import backup_control as control
+        with tempfile.TemporaryDirectory() as temp, patch.object(control, 'root_path', return_value=Path(temp)):
+            key = str(self.a.pk)
+            old = control.save_company_schedule(key, {'enabled': True})
+            self.assertFalse(old[key]['retention_configured'])
+            saved = control.save_company_schedule(key, {'enabled': False, 'retention_days': 30, 'keep_count': 4})
+            self.assertIsNone(saved[key]['next_run'])
+            self.assertTrue(saved[key]['retention_configured'])
+            self.assertEqual(saved[key]['policy']['retention_days'], 30)
+            self.assertEqual(saved[key]['policy']['keep_count'], 4)
+            self.assertNotIn(str(self.b.pk), saved)
