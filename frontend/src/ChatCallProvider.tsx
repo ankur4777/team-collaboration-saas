@@ -21,7 +21,7 @@ export default function ChatCallProvider({enabled,userId,refreshVersion=0,childr
   const outgoingRinging=active?.state==='ringing';
   const ringingId=outgoingRinging?'outgoing:'+active.id:!activeId?incoming?.id:undefined;
   const {soundReady,unlockSound,testSound}=useCallRingtone(ringingId,userId,enabled,outgoingRinging);
-  useLocalCallAlerts(!activeId?incoming?.id:undefined,userId,enabled);
+  useLocalCallAlerts(!activeId?incoming?.id:undefined,userId,enabled,incoming?.caller);
   useEffect(()=>{
     const desktop=window.teamWorkspaceDesktop;
     if(!desktop?.isDesktop)return;
@@ -80,15 +80,40 @@ export default function ChatCallProvider({enabled,userId,refreshVersion=0,childr
     catch(e){if(alive.current)setError(errorText(e));}
     finally{lock.current=false;if(alive.current)setBusy(false);}
   }
-  async function answer(action:'accept'|'decline'){
-    if(!incoming||lock.current)return;
+  async function answer(action:'accept'|'decline', requestedId?:string){
+    const id=requestedId || incoming?.id;
+    if(!id||!enabled||activeId||lock.current)return;
     lock.current=true;setBusy(true);setError('');
     try{
-      const call=await chatCallsApi.respond(incoming.id,action);
+      if(requestedId){
+        const pending=await chatCallsApi.incoming();
+        if(!pending.results.some(call=>call.id===id&&!ringExpired(call)))return;
+      }
+      const call=await chatCallsApi.respond(id,action);
       if(alive.current){setIncoming(null);if(action==='accept'){setActive(call);if(call.meeting)setRoom(call.meeting);}setVersion(v=>v+1);}
     }catch(e){if(alive.current){setIncoming(null);setError(errorText(e));}}
     finally{lock.current=false;if(alive.current)setBusy(false);}
   }
+  useEffect(()=>{
+    if(!enabled)return;
+    const receive=(id:unknown,action:unknown)=>{
+      if(typeof id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)|| (action!=='accept'&&action!=='decline'))return false;
+      void answer(action,id);return true;
+    };
+    const message=(event:MessageEvent)=>{
+      if(event.data?.type==='teamworkspace-call-action'&&receive(event.data.callId,event.data.action))event.ports[0]?.postMessage('received');
+    };
+    navigator.serviceWorker?.addEventListener('message',message);
+    const unsubscribe=window.teamWorkspaceDesktop?.onCallAction?.(payload=>receive(payload.callId,payload.action));
+    const url=new URL(window.location.href);
+    if(url.searchParams.has('callAction')&&url.searchParams.has('callId')){
+      const action=url.searchParams.get('callAction'),id=url.searchParams.get('callId');
+      url.searchParams.delete('callAction');url.searchParams.delete('callId');
+      window.history.replaceState(window.history.state,'',url);
+      receive(id,action);
+    }
+    return()=>{navigator.serviceWorker?.removeEventListener('message',message);unsubscribe?.();};
+  },[enabled,activeId]);
   async function end(){
     if(!active||lock.current)return;
     lock.current=true;setBusy(true);setError('');

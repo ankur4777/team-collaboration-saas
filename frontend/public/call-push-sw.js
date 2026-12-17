@@ -1,30 +1,44 @@
-/* Call notifications can be delivered by the browser while TeamWorkspace is closed. */
+/* Incoming call notifications for push and local alerts. */
+const validId = id => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 self.addEventListener('push', event => {
   event.waitUntil((async () => {
     let data;
     try { data = event.data.json(); } catch { return; }
-    if (!data || typeof data.call_id !== 'string' || !/^[0-9a-f-]{36}$/i.test(data.call_id)) return;
-    const tag = 'teamworkspace-call-' + data.call_id;
-    if (data.type !== 'call-ring') return;
-    // Verify the call and the current signed-in workspace before displaying it.
+    if (!data || data.type !== 'call-ring' || !validId(data.call_id)) return;
     try {
       const response = await fetch('/api/chats/calls/incoming/', {credentials:'same-origin', cache:'no-store'});
       if (!response.ok) return;
       const calls = await response.json();
-      if (!calls.results?.some(call => call.id === data.call_id && call.state === 'ringing')) return;
-      await self.registration.showNotification('Incoming TeamWorkspace call', {
-        body:'Open TeamWorkspace to answer the call.', tag, renotify:true, requireInteraction:true,
-        data:{url:'/'}
+      const call = calls.results?.find(item => item.id === data.call_id && item.state === 'ringing');
+      if (!call) return;
+      await self.registration.showNotification('Incoming video call', {
+        body:(call.caller || 'A colleague') + ' is calling you.',
+        tag:'teamworkspace-call-' + data.call_id, renotify:true, requireInteraction:true,
+        actions:[{action:'accept',title:'Accept'},{action:'decline',title:'Decline'}],
+        data:{callId:data.call_id}
       });
-    } catch { /* The session or network is unavailable. */ }
+    } catch { /* Session or network unavailable. */ }
   })());
 });
 self.addEventListener('notificationclick', event => {
   event.notification.close();
+  const id = event.notification.data?.callId;
+  const action = event.action;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({type:'window', includeUncontrolled:true});
     const client = windows.find(c => new URL(c.url).origin === self.location.origin);
-    if (client) return client.focus();
-    return self.clients.openWindow('/');
+    if (!validId(id) || !['accept','decline'].includes(action)) {
+      return client ? client.focus() : self.clients.openWindow('/');
+    }
+    if (client) {
+      const delivered = await new Promise(resolve => {
+        const channel = new MessageChannel();
+        const timer = setTimeout(() => {channel.port1.close(); resolve(false);}, 1000);
+        channel.port1.onmessage = () => {clearTimeout(timer); channel.port1.close(); resolve(true);};
+        client.postMessage({type:'teamworkspace-call-action',callId:id,action}, [channel.port2]);
+      });
+      if (delivered) return action === 'accept' ? client.focus() : undefined;
+    }
+    return self.clients.openWindow('/?callAction=' + action + '&callId=' + encodeURIComponent(id));
   })());
 });

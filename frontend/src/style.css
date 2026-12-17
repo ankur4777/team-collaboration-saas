@@ -5375,3 +5375,16 @@ h4,
 .app-layout .sidebar .sidebar-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--workspace-accent, #bd1728);
 }
+
+/* Keep the planned email module visible in navigation. */
+.sidebar .nav-item .nav-soon-label {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #eef1f5;
+  color: #526174;
+}
+.sidebar .nav-item.module-inactive:has(.nav-soon-label) { opacity: .8; }

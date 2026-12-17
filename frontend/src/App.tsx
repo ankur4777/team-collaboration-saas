@@ -132,7 +132,7 @@ const navItems = [
   {id:'teams', label:'Teams & Channels', icon:Users, ready:true},
   {id:'chats', label:'Chats & Groups', icon:MessageCircle, ready:true},
   {id:'search', label:'Search messages', icon:Search, ready:true},
-  {id:'inbox', label:'Email inbox', icon:Mail, ready:true},
+  {id:'inbox', label:'Email inbox', icon:Mail, ready:false},
   {id:'meetings', label:'Meetings', icon:Video, ready:true},
   {id:'calendar', label:'Calendar', icon:CalendarDays, ready:true},
   {id:'files', label:'Shared files', icon:FolderOpen, ready:true},
@@ -142,10 +142,10 @@ const navItems = [
 ];
 function Workspace({ session, onSession, onLogout }: {session:Session;onSession:(value:Session)=>void;onLogout:()=>void}) {
   const presence=useWorkspacePresence(session.active_organization_id);
-  const [requestedView,setView] = useState(new URLSearchParams(location.search).has('meeting')?'meetings':new URLSearchParams(location.search).has('mail')?'inbox':'overview'); const [teams,setTeams] = useState<Team[]>([]);
+  const [requestedView,setView] = useState(new URLSearchParams(location.search).has('meeting')?'meetings':'overview'); const [teams,setTeams] = useState<Team[]>([]);
   const activeOrganizationRole=session.organizations.find(o=>o.id===session.active_organization_id)?.role;
   const allowedModules=session.organizations.find(o=>o.id===session.active_organization_id)?.subscription?.modules;
-  const moduleEnabled=(id:string)=>(id!=='reports'||activeOrganizationRole==='admin')&&(id!=='billing'||activeOrganizationRole==='admin')&&(!allowedModules||id==='billing'||allowedModules.includes(id==='inbox'?'email':id==='departments'?'chats':id));
+  const moduleEnabled=(id:string)=>id!=='inbox'&&id!=='email'&&(id!=='reports'||activeOrganizationRole==='admin')&&(id!=='billing'||activeOrganizationRole==='admin')&&(!allowedModules||id==='billing'||allowedModules.includes(id==='inbox'?'email':id==='departments'?'chats':id));
   const teamsEnabled=false,meetingsEnabled=moduleEnabled('meetings'),calendarEnabled=moduleEnabled('calendar');
   const enabledNav=navItems.filter(item=>item.id!=='teams'&&moduleEnabled(item.id));
   const visibleNav=navItems.filter(item=>item.id!=='teams'&&(item.id!=='reports'||moduleEnabled('reports'))&&(item.id!=='billing'||moduleEnabled('billing')));
@@ -562,7 +562,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     <button className={view==='overview'?'active':''} title="Overview" aria-label="Overview" onClick={()=>navigateWorkspace('overview')}><Home size={21}/></button>
     {moduleEnabled('chats')&&<button className={view==='chats'?'active':''} title="Chats & Groups" aria-label="Chats & Groups" onClick={()=>navigateWorkspace('chats')}><MessageCircle size={21}/></button>}
     {moduleEnabled('chats')&&<button title="Tasks" aria-label="Tasks" onClick={()=>navigateWorkspace('tasks')}><CheckSquare size={21}/></button>}
-    {visibleNav.filter(item=>['meetings','calendar','files','inbox','departments','members','reports','billing'].includes(item.id)&&moduleEnabled(item.id)).map(item=><button key={item.id} className={view===item.id?'active':''} title={item.label} aria-label={item.label} onClick={()=>navigateWorkspace(item.id)}><item.icon size={21}/></button>)}
+    {visibleNav.filter(item=>['meetings','calendar','files','inbox','departments','members','reports','billing'].includes(item.id)&&(item.id==='inbox'||moduleEnabled(item.id))).map(item=><button key={item.id} className={view===item.id?'active':''} title={item.id==='inbox'?'Email inbox · Coming soon':item.label} aria-label={item.id==='inbox'?'Email inbox, coming soon':item.label} disabled={item.id==='inbox'} onClick={()=>navigateWorkspace(item.id)}><item.icon size={21}/></button>)}
     <span className="rail-divider"/>
     <button className={view==='settings'?'active':''} title="Settings" aria-label="Settings" onClick={()=>navigateWorkspace('settings')}><Settings2 size={21}/></button>
   </nav><aside id="workspace-navigation" aria-label="Workspace navigation" className={`sidebar ${sidebarOpen?'mobile-visible':''}`} onKeyDown={event=>{if(event.key==='Escape'){setSidebarOpen(false);document.querySelector<HTMLButtonElement>('.mobile-menu')?.focus();}}}><div className="sidebar-scroll"><div className="sidebar-header"><Brand/><button type="button" className="mobile-close icon-button" aria-label="Close navigation" onClick={()=>{setSidebarOpen(false);document.querySelector<HTMLButtonElement>('.mobile-menu')?.focus();}}><X size={20}/></button></div>
@@ -571,7 +571,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     <div className="wo-sidebar-caption">ROLE</div><div className="wo-sidebar-role">{activeOrg?.role==='admin'?<Settings2 size={16}/>:<UserRound size={16}/>} {activeOrg?.role==='admin'?'Workspace Admin':'Employee'}</div>
     <nav className="nav-list" aria-label="Workspace modules">
     <button className={`nav-item ${view==='overview'?'active':''}`} onClick={()=>navigateWorkspace('overview')}><Home size={18}/><span>Overview</span></button>
-    {visibleNav.map(item=><Fragment key={item.id}><button key={item.id} className={`nav-item ${view===item.id?'active':''} ${moduleEnabled(item.id)?'':'module-inactive'}`} disabled={!moduleEnabled(item.id)} title={!moduleEnabled(item.id)?'Unavailable on the current subscription':undefined} onClick={()=>{setComposeRequest(null);if(item.id==='search')setSearchSeed('');if(item.id==='chats'&&view!=='chats')setOpenChatRequest(null);if(item.id==='teams'&&view!=='teams'){setSelectedTeam(null);setSelectedChannel(null);setChannels([]);setChannelJump(null);}setView(item.id);setSidebarOpen(false);}}><item.icon size={18}/><span className="nav-item-label">{item.label}</span>{!item.ready&&<span className="soon-dot" title="Coming next"/>}</button>
+    {visibleNav.map(item=><Fragment key={item.id}><button key={item.id} className={`nav-item ${view===item.id?'active':''} ${moduleEnabled(item.id)?'':'module-inactive'}`} disabled={!moduleEnabled(item.id)} title={item.id==='inbox'?'Coming soon':!moduleEnabled(item.id)?'Unavailable on the current subscription':undefined} onClick={()=>{setComposeRequest(null);if(item.id==='search')setSearchSeed('');if(item.id==='chats'&&view!=='chats')setOpenChatRequest(null);if(item.id==='teams'&&view!=='teams'){setSelectedTeam(null);setSelectedChannel(null);setChannels([]);setChannelJump(null);}setView(item.id);setSidebarOpen(false);}}><item.icon size={18}/><span className="nav-item-label">{item.label}</span>{item.id==='inbox'?<span className="nav-soon-label">Coming soon</span>:!item.ready&&<span className="soon-dot" title="Coming next"/>}</button>
       {item.id==='chats'&&moduleEnabled('chats')&&<button className="nav-item" onClick={()=>navigateWorkspace('tasks')}><CheckSquare size={18}/><span>Tasks</span></button>}
     </Fragment>)}</nav>
     <button className={`nav-item ${view==='members'?'active':''}`} onClick={()=>{setView('members');setSidebarOpen(false);}}><Users size={18}/><span>Employees</span><span className="count-chip">{members.length}</span></button>
@@ -596,7 +596,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
       onNavigate={navigateWorkspace} onTasks={()=>navigateWorkspace('tasks')}
       onChat={id=>{setOpenChatRequest({id,nonce:Date.now()});setView('chats');}}
       onMeeting={id=>{setOpenMeetingRequest({id,nonce:Date.now()});setView(meetingsEnabled?'meetings':'calendar');}}
-      onCompose={()=>{setComposeRequest({nonce:Date.now()});setView('inbox');}}/>
+      onCompose={()=>{if(!moduleEnabled('inbox'))return;setComposeRequest({nonce:Date.now()});setView('inbox');}}/>
   :view==='teams' ? <>{!activeTeam?<div className="hero-empty">{teams.length>0?<Empty icon={<Users size={32}/>} title="Select a team" description="Choose a team to view its channels." action={<div className="team-selection-list">{teams.map(team=><button type="button" key={team.id} className="outline-button" onClick={()=>selectTeam(team.id)}><Users size={16}/>{team.name}{team.archived_at?' · Archived':''}<ArrowRight size={14}/></button>)}<button className="text-link" type="button" onClick={openCreateTeamModal}><Plus size={16}/> Create team</button></div>}/>:<Empty icon={<Users size={32}/>} title="Bring your team together" description="Create your first team to begin organizing conversations and projects." action={<button className="primary-button" onClick={()=>setModal('team')}><Plus size={17}/>Create your first team</button>}/>}</div>:
     <><div className="workspace-heading compact-team-heading"><div className="team-heading-title"><h1>{activeTeam.name}{activeTeam.archived_at?' · Archived':''}</h1></div><div className="heading-actions">
       <button className="primary-button" disabled={Boolean(activeTeam.archived_at)} onClick={()=>setModal('channel')}><Plus size={17}/> New channel</button>

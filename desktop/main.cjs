@@ -4,11 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {workspaceOrigin, sameOrigin} = require('./config.cjs');
+const {validId, callToast, parseActivation} = require('./notification-actions.cjs');
 
 const APP_ID = 'in.shabdd.teamworkspace.desktop';
 const setupFile = path.join(__dirname, 'setup.html');
 const setupUrl = pathToFileURL(setupFile).href;
-let win, tray, origin = '', quitting = false, ready = false, startupTimer;
+let win, tray, origin = '', quitting = false, ready = false, startupTimer, pendingAction;
 const alerts = new Map();
 const permissionGrants = new Set();
 const configPath = () => path.join(app.getPath('userData'), 'workspace.json');
@@ -25,6 +26,16 @@ function showWindow() {
   if (!win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
   win.show(); win.focus();
+}
+function handleCallActivation(details) {
+  const activation = parseActivation(details?.arguments);
+  if (!activation) return;
+  if (activation.action !== 'decline') showWindow();
+  if (activation.action === 'open') return;
+  pendingAction = activation;
+  if (ready && win && !win.isDestroyed()) {
+    win.webContents.send('call:action', pendingAction); pendingAction = undefined;
+  }
 }
 function clearAlert(id) {
   const notification = alerts.get(id);
@@ -126,6 +137,8 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     app.setAppUserModelId(APP_ID);
     app.setName('TeamWorkspace Desktop');
+    if (process.platform === 'win32' && typeof Notification.handleActivation === 'function')
+      Notification.handleActivation(handleCallActivation);
     origin = readOrigin();
     const image = nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon.png'));
     tray = new Tray(image);
@@ -143,17 +156,21 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('workspace:ready', (event, value) => {
       if (!trustedSender(event)) return;
       ready = value === true;
+      if (ready && pendingAction) {
+        win.webContents.send('call:action', pendingAction); pendingAction = undefined;
+      }
       clearTimeout(startupTimer);
       if (!ready && origin && !win.isVisible()) {
         startupTimer = setTimeout(() => { if (!ready && !quitting) showWindow(); }, 20000);
       }
     });
     ipcMain.on('call:incoming', (event, id, caller) => {
-      if (!trustedSender(event) || typeof id !== 'string' || !/^[a-f0-9-]{36}$/i.test(id)) return;
+      if (!trustedSender(event) || !validId(id)) return;
       if (alerts.has(id) || (win.isVisible() && win.isFocused())) return;
       const name = typeof caller === 'string' ? caller.slice(0, 100) : 'A colleague';
       if (Notification.isSupported()) {
-        const alert = new Notification({title:'Incoming TeamWorkspace call', body:name + ' is calling you.', silent:true});
+        const toastXml = process.platform === 'win32' ? callToast(id, name) : undefined;
+        const alert = new Notification({title:'Incoming video call', body:name + ' is calling you.', silent:true, ...(toastXml ? {toastXml} : {})});
         alerts.set(id, alert);
         alert.on('click', showWindow);
         alert.on('close', () => { if (alerts.get(id) === alert) alerts.delete(id); });
