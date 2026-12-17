@@ -7,11 +7,12 @@ from channels.routing import ProtocolTypeRouter, URLRouter
 from channels.security.websocket import OriginValidator
 from django.conf import settings
 from workspace.routing import websocket_urlpatterns
+from workspace.department_access import DepartmentSocketAccess
 
 application = ProtocolTypeRouter({
     'http': application_http,
     'websocket': OriginValidator(
-        AuthMiddlewareStack(URLRouter(websocket_urlpatterns)),
+        AuthMiddlewareStack(DepartmentSocketAccess(URLRouter(websocket_urlpatterns))),
         settings.WEBSOCKET_ALLOWED_ORIGINS,
     ),
 })
