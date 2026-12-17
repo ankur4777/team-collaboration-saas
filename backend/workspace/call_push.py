@@ -98,6 +98,15 @@ def _send(organization_id, user_ids, payload):
                 not live_websocket_session(session.user_id, session.session_key, data.get(GENERATION_KEY)) or
                 not OrganizationMember.objects.filter(user_id=session.user_id, organization_id=organization_id).exists()):
                 continue
+            from .permissions import member_feature_allowed
+            from .models import Meeting
+            from .license_access import module_allowed
+            member=OrganizationMember.objects.filter(organization_id=organization_id,user_id=session.user_id,user__is_active=True).first()
+            if not member or (member.suspended_until and member.suspended_until>timezone.now()) or not module_allowed(organization_id,'chats') or not module_allowed(organization_id,'meetings') or not member_feature_allowed(member,'chats') or not member_feature_allowed(member,'meetings'):
+                continue
+            call=Meeting.objects.filter(pk=payload.get('call_id'),organization_id=organization_id,is_chat_call=True,call_ended_at__isnull=True,attendees__user_id=session.user_id,chat_conversation__participants__user_id=session.user_id,chat_conversation__participants__deleted_at__isnull=True).select_related('chat_conversation').first()
+            if not call or (call.chat_conversation.department_id and member.role != OrganizationMember.Role.ADMIN and member.department_id != call.chat_conversation.department_id):
+                continue
             try:
                 webpush(subscription_info=row.subscription, data=json.dumps(payload),
                     vapid_private_key=settings.CALL_PUSH_PRIVATE_KEY,
