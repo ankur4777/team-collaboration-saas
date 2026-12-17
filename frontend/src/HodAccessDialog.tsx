@@ -40,7 +40,7 @@ export default function HodAccessDialog({departmentId,departmentName,onClose,onS
         <legend>Delegated management modules</legend>
         {MODULES.map(item=><label key={item.id} style={{display:'flex',alignItems:'center',gap:10,padding:'7px 0'}}><input type="checkbox" style={{width:'auto'}} checked={modules.includes(item.id)&&data.available_modules.includes(item.id)} disabled={!data.available_modules.includes(item.id)} onChange={e=>setModules(old=>e.target.checked?[...new Set([...old,item.id])]:old.filter(id=>id!==item.id))}/>{item.label}{!data.available_modules.includes(item.id)&&<small>Unavailable in company plan</small>}</label>)}
       </fieldset>
-      <p className="muted">These switches control HOD management access, not the employee's existing ordinary workspace permissions.</p>
+      <p className="muted">These switches control HOD management and corresponding workspace modules. Disabled features cannot be opened through Employee workspace.</p>
       <div className="department-dialog-actions"><button type="button" className="outline-button" onClick={onClose} disabled={busy}>Cancel</button><button className="primary-button" disabled={busy}>{busy?'Saving…':'Save HOD access'}</button></div>
     </form>}
   </WorkspaceDialog>;
