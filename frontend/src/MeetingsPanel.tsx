@@ -1,3 +1,4 @@
+import { useAutoDismissMessage } from './useAutoDismissMessage';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
@@ -456,6 +457,7 @@ export default function MeetingsPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useAutoDismissMessage(notice, setNotice);
   const [version, setVersion] = useState(0);
   const [editor, setEditor] = useState<{
     meeting: MeetingRecord | null;
