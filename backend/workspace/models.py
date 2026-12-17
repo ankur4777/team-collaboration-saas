@@ -427,6 +427,7 @@ class ChatConversation(models.Model):
 
     id = models.UUIDField(primary_key=True, default=make_id, editable=False)
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='chat_conversations')
+    department = models.ForeignKey(Department, null=True, blank=True, on_delete=models.PROTECT, related_name='chat_groups')
     kind = models.CharField(max_length=8, choices=Kind.choices)
     title = models.CharField(max_length=100, blank=True)
     # Deterministic hash for one direct chat per pair, unique across tenants.
