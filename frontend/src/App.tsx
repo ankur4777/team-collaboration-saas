@@ -33,6 +33,7 @@ import SettingsPanel from './SettingsPanel';
 import AccountRecoveryScreen from './AccountRecoveryScreen';
 import SharedFilesPanel from './SharedFilesPanel';
 import DepartmentDirectoryPanel from './DepartmentDirectoryPanel';
+import HodWorkspace from './HodWorkspace';
 import MembersDashboard from './MembersDashboard';
 import ProfileMenu from './ProfileMenu';
 import TaskAssignmentNotifier from './TaskAssignmentNotifier';
@@ -144,12 +145,14 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const presence=useWorkspacePresence(session.active_organization_id);
   const [requestedView,setView] = useState(new URLSearchParams(location.search).has('meeting')?'meetings':'overview'); const [teams,setTeams] = useState<Team[]>([]);
   const activeOrganizationRole=session.organizations.find(o=>o.id===session.active_organization_id)?.role;
+  const activeHod=session.organizations.find(o=>o.id===session.active_organization_id)?.hod;
   const allowedModules=session.organizations.find(o=>o.id===session.active_organization_id)?.subscription?.modules;
-  const moduleEnabled=(id:string)=>id!=='inbox'&&id!=='email'&&(id!=='reports'||activeOrganizationRole==='admin')&&(id!=='billing'||activeOrganizationRole==='admin')&&(!allowedModules||id==='billing'||allowedModules.includes(id==='inbox'?'email':id==='departments'?'chats':id));
+  const hodAllows=(id:string)=>!activeHod||['overview','settings'].includes(id)||activeHod.modules.some(m=>m===(id==='search'?'chats':id==='departments'||id==='members'?'employees':id==='inbox'?'email':id));
+  const moduleEnabled=(id:string)=>id!=='inbox'&&id!=='email'&&hodAllows(id)&&(id!=='reports'||activeOrganizationRole==='admin')&&(id!=='billing'||activeOrganizationRole==='admin')&&(!allowedModules||id==='billing'||allowedModules.includes(id==='inbox'?'email':['departments','tasks'].includes(id)?'chats':id));
   const teamsEnabled=false,meetingsEnabled=moduleEnabled('meetings'),calendarEnabled=moduleEnabled('calendar');
   const enabledNav=navItems.filter(item=>item.id!=='teams'&&moduleEnabled(item.id));
   const visibleNav=navItems.filter(item=>item.id!=='teams'&&(item.id!=='reports'||moduleEnabled('reports'))&&(item.id!=='billing'||moduleEnabled('billing')));
-  const workspaceNotificationModules=allowedModules===undefined?['chats','email','meetings','calendar','files']:allowedModules.filter(id=>id!=='teams');
+  const workspaceNotificationModules=(allowedModules===undefined?['chats','email','meetings','calendar','files']:allowedModules.filter(id=>id!=='teams')).filter(hodAllows);
   const view=requestedView==='teams'?(enabledNav[0]?.id||'settings'):requestedView==='overview'||requestedView==='settings'||requestedView==='members'||requestedView==='deleted-groups'||moduleEnabled(requestedView)?requestedView:(enabledNav[0]?.id||'settings');
   const [dashboardSearch,setDashboardSearch]=useState('');
   const [searchSeed,setSearchSeed]=useState('');
@@ -561,7 +564,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     <button className="rail-brand" title="Teamworkspace overview" aria-label="Teamworkspace overview" onClick={()=>navigateWorkspace('overview')}><LayoutGrid size={22}/></button>
     <button className={view==='overview'?'active':''} title="Overview" aria-label="Overview" onClick={()=>navigateWorkspace('overview')}><Home size={21}/></button>
     {moduleEnabled('chats')&&<button className={view==='chats'?'active':''} title="Chats & Groups" aria-label="Chats & Groups" onClick={()=>navigateWorkspace('chats')}><MessageCircle size={21}/></button>}
-    {moduleEnabled('chats')&&<button title="Tasks" aria-label="Tasks" onClick={()=>navigateWorkspace('tasks')}><CheckSquare size={21}/></button>}
+    {moduleEnabled('tasks')&&<button title="Tasks" aria-label="Tasks" onClick={()=>navigateWorkspace('tasks')}><CheckSquare size={21}/></button>}
     {visibleNav.filter(item=>['meetings','calendar','files','inbox','departments','members','reports','billing'].includes(item.id)&&(item.id==='inbox'||moduleEnabled(item.id))).map(item=><button key={item.id} className={view===item.id?'active':''} title={item.id==='inbox'?'Email inbox · Coming soon':item.label} aria-label={item.id==='inbox'?'Email inbox, coming soon':item.label} disabled={item.id==='inbox'} onClick={()=>navigateWorkspace(item.id)}><item.icon size={21}/></button>)}
     <span className="rail-divider"/>
     <button className={view==='settings'?'active':''} title="Settings" aria-label="Settings" onClick={()=>navigateWorkspace('settings')}><Settings2 size={21}/></button>
@@ -572,7 +575,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     <nav className="nav-list" aria-label="Workspace modules">
     <button className={`nav-item ${view==='overview'?'active':''}`} onClick={()=>navigateWorkspace('overview')}><Home size={18}/><span>Overview</span></button>
     {visibleNav.map(item=><Fragment key={item.id}><button key={item.id} className={`nav-item ${view===item.id?'active':''} ${moduleEnabled(item.id)?'':'module-inactive'}`} disabled={!moduleEnabled(item.id)} title={item.id==='inbox'?'Coming soon':!moduleEnabled(item.id)?'Unavailable on the current subscription':undefined} onClick={()=>{setComposeRequest(null);if(item.id==='search')setSearchSeed('');if(item.id==='chats'&&view!=='chats')setOpenChatRequest(null);if(item.id==='teams'&&view!=='teams'){setSelectedTeam(null);setSelectedChannel(null);setChannels([]);setChannelJump(null);}setView(item.id);setSidebarOpen(false);}}><item.icon size={18}/><span className="nav-item-label">{item.label}</span>{item.id==='inbox'?<span className="nav-soon-label">Coming soon</span>:!item.ready&&<span className="soon-dot" title="Coming next"/>}</button>
-      {item.id==='chats'&&moduleEnabled('chats')&&<button className="nav-item" onClick={()=>navigateWorkspace('tasks')}><CheckSquare size={18}/><span>Tasks</span></button>}
+      {item.id==='chats'&&moduleEnabled('tasks')&&<button className="nav-item" onClick={()=>navigateWorkspace('tasks')}><CheckSquare size={18}/><span>Tasks</span></button>}
     </Fragment>)}</nav>
     <button className={`nav-item ${view==='members'?'active':''}`} onClick={()=>{setView('members');setSidebarOpen(false);}}><Users size={18}/><span>Employees</span><span className="count-chip">{members.length}</span></button>
     <button className={`nav-item ${view==='settings'||view==='deleted-groups'?'active':''}`} onClick={()=>{setView('settings');setSidebarOpen(false);}}><Settings2 size={18}/>Settings</button>
@@ -591,7 +594,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
           onOpenChannel={(teamId,channelId)=>openChannel(teamId,channelId)} onOpenTasks={()=>{setOpenTasksRequest({nonce:Date.now()});setView('chats');setSidebarOpen(false);}}/>}<ProfileMenu user={session.user} onSaved={user=>onSession({...session,user})} onOpenSettings={activeOrg?.role==='admin'?()=>setView('settings'):undefined}/>{activeOrg?.role==='admin'&&<button type="button" className="outline-button company-admin-signout" aria-label="Sign out" title="Sign out" onClick={signOut}><LogOut size={15} aria-hidden="true"/><span className="company-admin-signout-label">Sign out</span></button>}</div></header>
   {activeOrg?.role==='admin'&&view!=='overview'&&<div className="company-admin-breadcrumb"><span>Administration</span><span aria-hidden="true">›</span><span>{currentViewLabel}</span></div>}
   {error&&<div className="floating-error"><ErrorBanner message={error} onClose={()=>setError('')}/></div>}
-  {moduleEnabled('chats')&&<TaskAssignmentNotifier workspaceId={session.active_organization_id} currentUserId={session.user.id} isAdmin={activeOrg?.role==='admin'} onOpenTasks={()=>{setOpenTasksRequest({nonce:Date.now()});setView('chats');setSidebarOpen(false);}}/>}
+  {moduleEnabled('tasks')&&<TaskAssignmentNotifier workspaceId={session.active_organization_id} currentUserId={session.user.id} isAdmin={activeOrg?.role==='admin'} onOpenTasks={()=>{setOpenTasksRequest({nonce:Date.now()});setView('chats');setSidebarOpen(false);}}/>}
   {view==='overview' ? <WorkspaceOverview key={(session.active_organization_id||'none')+':'+session.user.id} workspaceId={session.active_organization_id} userId={session.user.id} admin={activeOrg?.role==='admin'} enabled={moduleEnabled}
       onNavigate={navigateWorkspace} onTasks={()=>navigateWorkspace('tasks')}
       onChat={id=>{setOpenChatRequest({id,nonce:Date.now()});setView('chats');}}
@@ -687,6 +690,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
 export default function App() {
   const [session,setSession] = useState<Session|null|undefined>(undefined);
   const [bootError,setBootError] = useState('');
+  const [employeeMode,setEmployeeMode] = useState(false);
   const inviteMode = location.pathname === '/invite';
   const recoveryMode = location.pathname === '/forgot-password' ? 'forgot'
     : location.pathname === '/reset-password' ? 'reset'
@@ -715,9 +719,12 @@ export default function App() {
   if(inviteMode)return <InviteScreen session={session} onDone={s=>{setSession(s);history.replaceState({},'','/');}} onBack={()=>{location.href='/';}}/>;
   if(platformMode)return <PlatformAdmin session={session} onSession={setSession}/>;
   if(!session)return <>{bootError&&<div className="boot-error"><ErrorBanner message={bootError}/></div>}<AuthScreen onAuth={setSession}/></>;
-  const activeSubscription=session.organizations.find(org=>org.id===session.active_organization_id)?.subscription;
+  const activeOrganization=session.organizations.find(org=>org.id===session.active_organization_id);
+  const activeSubscription=activeOrganization?.subscription;
+  if(activeOrganization?.hod&&!employeeMode)return <HodWorkspace key={session.user.id+':'+activeOrganization.id} session={session} onEmployeeWorkspace={()=>setEmployeeMode(true)} onLogout={()=>{void api.logout().then(()=>{setEmployeeMode(false);setSession(null);}).catch(e=>setBootError(errorText(e)));}}/>;
   return <DraftProvider key={session.user.id+':'+(session.active_organization_id||'none')}>
-  <Workspace key={(session.active_organization_id||'none')+':'+(activeSubscription?.modules?.join(',')|| (activeSubscription?.modules?'none':'all'))} session={session} onSession={setSession} onLogout={()=>setSession(null)}/>
+  <Workspace key={(session.active_organization_id||'none')+':'+(activeSubscription?.modules?.join(',')|| (activeSubscription?.modules?'none':'all'))+':'+(activeOrganization?.hod?.modules.join(',')??'employee')} session={session} onSession={setSession} onLogout={()=>{setEmployeeMode(false);setSession(null);}}/>
+  {activeOrganization?.hod&&employeeMode&&<button type="button" className="primary-button" style={{position:'fixed',bottom:14,right:14,zIndex:1000}} onClick={()=>setEmployeeMode(false)}>HOD workspace</button>}
   </DraftProvider>;
 }
 

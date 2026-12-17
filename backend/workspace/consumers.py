@@ -89,6 +89,10 @@ class ChannelConsumer(AsyncJsonWebsocketConsumer):
         session = self.scope.get('session')
         if not module_allowed(organization_id, 'teams'):
             return False
+        from .permissions import member_feature_allowed
+        member=OrganizationMember.objects.filter(organization_id=organization_id,user_id=user_id).first()
+        if not member or not member_feature_allowed(member,'teams'):
+            return False
         if not OrganizationMember.objects.filter(organization_id=organization_id,user_id=user_id).filter(
             Q(suspended_until__isnull=True)|Q(suspended_until__lte=timezone.now())
         ).exists():
@@ -235,9 +239,15 @@ class PrivateChatConsumer(AsyncJsonWebsocketConsumer):
             user_id, session.session_key, session.get(GENERATION_KEY),
         ):
             return False
+        from .chat_views import department_chat_filter
+        member = OrganizationMember.objects.filter(organization_id=organization_id,user_id=user_id).first()
+        from .permissions import member_feature_allowed
+        if not member or not member_feature_allowed(member,'chats'):
+            return False
         return ChatConversation.objects.filter(
             pk=chat_id,
             organization_id=organization_id,
             participants__user_id=user_id,
             organization__members__user_id=user_id,
-        ).exists()
+            participants__deleted_at__isnull=True,
+        ).filter(department_chat_filter(member)).exists()

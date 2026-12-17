@@ -29,7 +29,7 @@ def visible_tasks(actor):
     rows = EmployeeTask.objects.filter(organization_id=actor.organization_id).select_related('assignee', 'assigned_by')
     if is_manager(actor):
         return rows
-    if actor.is_senior:
+    if is_senior(actor):
         return rows.filter(Q(assignee_id=actor.user_id) | Q(assigned_by_id=actor.user_id))
     return rows.filter(assignee_id=actor.user_id)
 

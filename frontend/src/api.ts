@@ -9,7 +9,16 @@ export interface AccountDeviceSession {
 }
 export interface SubscriptionTiming {server_now?:string;expires_at?:string|null;remaining_seconds?:number|null;subscription_timezone?:string}
 export interface SubscriptionAccess extends SubscriptionTiming {status:string;allowed:boolean;plan:string;starts_on:string|null;ends_on:string|null;starts_time?:string|null;ends_time?:string|null;time_zone?:string;billing_cycle?:'monthly'|'yearly';modules?:string[];enforce_modules?:boolean;seat_limit?:number|null;seats_used?:number;seats_remaining?:number|null}
-export interface Org { subscription?:SubscriptionAccess; id: string; name: string; slug: string; role: 'admin' | 'member' }
+export type HodModule='employees'|'tasks'|'reports'|'meetings'|'calendar'|'files'|'invitations'|'chats';
+export interface HodGroup {id:string;title:string;member_ids:string[]}
+export interface HodFile {id:string;name:string;size:number;created_at:string;uploaded_by:{full_name:string}}
+export interface HodMeeting {id:string;title:string;agenda:string;starts_at:string;ends_at:string;time_zone:string;cancelled:boolean;revision:number;organizer_id:string;attendee_ids:string[]}
+export type HodMeetingInput=Pick<HodMeeting,'title'|'agenda'|'starts_at'|'ends_at'|'time_zone'|'attendee_ids'>;
+export interface HodInfo {department_id:string;department_name:string;modules:HodModule[]}
+export interface HodEmployee {id:string;user_id:string;name:string;email:string;job_title:string;position_rank:number;suspended_until:string|null;suspension_reason:string}
+export interface HodTask {id:string;title:string;description:string;assignee_id:string;assignee_name:string;priority:'low'|'normal'|'high';status:'todo'|'in_progress'|'done';due_date:string|null}
+export interface HodAccess {department_id:string;member_id:string|null;modules:HodModule[];effective_modules:HodModule[];available_modules:HodModule[];employees:HodEmployee[]}
+export interface Org { hod?:HodInfo|null; subscription?:SubscriptionAccess; id: string; name: string; slug: string; role: 'admin' | 'member' }
 export interface Session { user: Person; organizations: Org[]; active_organization_id: string | null }
 export interface Team { id: string; name: string; description: string; created_at: string; archived_at?: string|null }
 export interface Channel { id: string; name: string; description: string; created_at: string; archived_at?: string|null; is_private?:boolean }
@@ -78,7 +87,7 @@ export interface MessageSearchFilters {sender?:string;start?:string;end?:string;
 export interface Member { id: string; role: string; joined_at: string; job_title?:string; department_id?:string|null; suspended_until?:string|null; suspension_reason?:string; user: Person }
 export interface DirectoryMember {id:string;role:string;job_title:string;position_rank:number;is_senior:boolean;department_id?:string|null;suspended_until?:string|null;user:Pick<Person,'id'|'email'|'full_name'|'job_title'>}
 export interface DirectoryTeam {id:string;name:string;department_id:string|null;members:DirectoryMember[]}
-export interface ChatDirectoryData {departments:{id:string;name:string;head_name?:string}[];teams:DirectoryTeam[];members:DirectoryMember[];can_manage:boolean;can_create_groups:boolean;can_assign_tasks:boolean}
+export interface ChatDirectoryData {departments:{id:string;name:string;head_name?:string;head_member_id?:string|null}[];teams:DirectoryTeam[];members:DirectoryMember[];can_manage:boolean;can_create_groups:boolean;can_assign_tasks:boolean}
 export type TaskStatus='todo'|'in_progress'|'done';
 export interface EmployeeTask {id:string;title:string;description:string;assignment_batch_id:string;assignment_type:'employee'|'team'|'department';assignment_target_name:string;assignee:Person;assigned_by:Person;status:TaskStatus;priority:'low'|'normal'|'high';due_date:string|null;created_at:string;updated_at:string;seen_at:string|null;assignment_dismissed_at:string|null;seen_notification_dismissed_at:string|null;can_manage:boolean;can_update_status:boolean}
 export interface WorkspaceOverviewData {
@@ -521,3 +530,32 @@ export const callsApi = {
   end:(id:string)=>post<{status:string}>(`meetings/${id}/call/end/`,{}),
 };
 
+
+export const hodApi={
+  access:(id:string)=>request<HodAccess>(`departments/${id}/hod/`,'GET',undefined,'no-store'),
+  configure:(id:string,member_id:string|null,modules:HodModule[])=>request<HodAccess>(`departments/${id}/hod/`,'PATCH',{member_id,modules}),
+  overview:()=>request<HodInfo>('hod/overview/','GET',undefined,'no-store'),
+  employees:()=>request<{results:HodEmployee[]}>('hod/employees/','GET',undefined,'no-store'),
+  updateEmployee:(id:string,job_title:string,position_rank:number)=>request<HodEmployee>(`hod/employees/${id}/`,'PATCH',{job_title,position_rank}),
+  suspendEmployee:(id:string,suspended_until:string|null,suspension_reason='')=>request<HodEmployee>(`hod/employees/${id}/`,'PATCH',{suspended_until,suspension_reason}),
+  removeEmployee:(id:string)=>request<void>(`hod/employees/${id}/remove/`,'DELETE'),
+  tasks:()=>request<{results:HodTask[];employees:HodEmployee[]}>('hod/tasks/','GET',undefined,'no-store'),
+  createTask:(data:{title:string;description?:string;assignee_id:string;priority?:HodTask['priority'];due_date?:string|null})=>post<HodTask>('hod/tasks/',data),
+  updateTask:(id:string,data:Partial<Pick<HodTask,'title'|'description'|'assignee_id'|'priority'|'status'|'due_date'>>)=>request<HodTask>(`hod/tasks/${id}/`,'PATCH',data),
+  deleteTask:(id:string)=>request<void>(`hod/tasks/${id}/`,'DELETE'),
+  reports:()=>request<{employees:number;tasks:number;completed:number;in_progress:number;to_do:number}>('hod/reports/','GET',undefined,'no-store'),
+  meetings:()=>request<{results:HodMeeting[];employees:HodEmployee[]}>('hod/meetings/','GET',undefined,'no-store'),
+  calendar:()=>request<{results:HodMeeting[]}>('hod/calendar/','GET',undefined,'no-store'),
+  createMeeting:(data:HodMeetingInput)=>post<HodMeeting>('hod/meetings/',data),
+  updateMeeting:(id:string,data:HodMeetingInput&{revision:number})=>request<HodMeeting>(`hod/meetings/${id}/`,'PATCH',data),
+  cancelMeeting:(id:string,revision:number)=>request<HodMeeting>(`hod/meetings/${id}/`,'PATCH',{revision,cancelled:true}),
+  deleteMeeting:(id:string)=>request<void>(`hod/meetings/${id}/`,'DELETE'),
+  groups:()=>request<{results:HodGroup[];employees:HodEmployee[]}>('hod/groups/','GET',undefined,'no-store'),
+  createGroup:(data:Pick<HodGroup,'title'|'member_ids'>)=>post<HodGroup>('hod/groups/',data),
+  updateGroup:(id:string,data:Pick<HodGroup,'title'|'member_ids'>)=>request<HodGroup>(`hod/groups/${id}/`,'PATCH',data),
+  deleteGroup:(id:string)=>request<void>(`hod/groups/${id}/`,'DELETE'),
+  files:()=>request<{results:HodFile[]}>('hod/files/','GET',undefined,'no-store'),
+  uploadFile:(file:File)=>{const data=new FormData();data.append('file',file);return request<HodFile>('hod/files/','POST',data);},
+  deleteFile:(id:string)=>request<void>(`hod/files/${id}/`,'DELETE'),
+  invite:(data:{email:string;full_name:string;job_title:string})=>post<{invitation_sent:boolean;detail:string}>('hod/invitations/',data),
+};

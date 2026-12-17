@@ -1,0 +1,231 @@
+from datetime import timedelta
+from django.utils import timezone
+from django.test import TestCase, override_settings
+from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
+import re
+import tempfile
+from rest_framework.test import APIClient
+from workspace.models import CompanyLicense, ChatConversation, ChatMessage, ChatParticipant, Department, EmployeeTask, Invitation, Meeting, Organization, OrganizationMember, User
+
+
+class DepartmentHodTests(TestCase):
+    def setUp(self):
+        self.admin=User.objects.create_user(email='admin@hod.test',password='SafePassword123!',full_name='Admin')
+        self.org=Organization.objects.create(name='HOD test',slug='hod-test',created_by=self.admin)
+        self.sales=Department.objects.create(organization=self.org,name='Sales',head_name='Legacy name')
+        self.engineering=Department.objects.create(organization=self.org,name='Engineering')
+        CompanyLicense.objects.update_or_create(organization=self.org,defaults={'status':'active','enforce_modules':True,'modules':['chats','reports','meetings','calendar','files']})
+        OrganizationMember.objects.create(organization=self.org,user=self.admin,role='admin')
+        self.head=self.employee('head',self.sales)
+        self.staff=self.employee('staff',self.sales)
+        self.other=self.employee('other',self.engineering)
+        self.admin_client=self.client_for(self.admin)
+        self.hod_client=self.client_for(self.head.user)
+        self.access_url=f'/api/departments/{self.sales.pk}/hod/'
+
+    def employee(self,name,department):
+        user=User.objects.create_user(email=f'{name}@hod.test',password='SafePassword123!',full_name=name.title())
+        return OrganizationMember.objects.create(organization=self.org,user=user,department=department)
+
+    def client_for(self,user):
+        client=APIClient()
+        client.force_login(user)
+        session=client.session
+        session['active_organization_id']=str(self.org.pk)
+        session.save()
+        return client
+
+    def configure(self,modules=None,member=None):
+        result=self.admin_client.patch(self.access_url,{'member_id':str((member or self.head).pk),
+            'modules':modules if modules is not None else ['employees','tasks','reports']},format='json')
+        self.assertEqual(result.status_code,200,result.content)
+
+    def test_legacy_name_does_not_grant_access_and_assignment_is_scoped(self):
+        self.assertEqual(self.hod_client.get('/api/hod/overview/').status_code,403)
+        self.assertEqual(self.admin_client.patch(self.access_url,{'member_id':str(self.other.pk),'modules':['employees']},format='json').status_code,404)
+        self.configure()
+        self.head.refresh_from_db()
+        self.assertEqual(self.head.role,'member')
+        self.assertEqual(self.hod_client.get('/api/auth/me/').json()['organizations'][0]['hod']['department_id'],str(self.sales.pk))
+        data=self.hod_client.get('/api/hod/employees/').json()['results']
+        self.assertEqual({row['id'] for row in data},{str(self.head.pk),str(self.staff.pk)})
+        self.assertEqual(self.hod_client.patch(f'/api/hod/employees/{self.other.pk}/',{'job_title':'Changed'},format='json').status_code,404)
+        self.assertEqual(self.hod_client.patch(f'/api/hod/employees/{self.staff.pk}/',{'role':'admin'},format='json').status_code,400)
+        self.assertEqual(self.hod_client.patch(f'/api/hod/employees/{self.staff.pk}/',{'job_title':'Sales Lead'},format='json').status_code,200)
+        self.staff.refresh_from_db()
+        self.assertEqual(self.staff.job_title,'Sales Lead')
+        self.assertEqual(self.hod_client.patch(self.access_url,{'member_id':str(self.head.pk),'modules':['reports']},format='json').status_code,403)
+
+    def test_task_scope_and_module_revocation(self):
+        self.configure()
+        foreign=EmployeeTask.objects.create(organization=self.org,assigned_by=self.admin,assignee=self.other.user,title='Other task')
+        own=EmployeeTask.objects.create(organization=self.org,assigned_by=self.admin,assignee=self.staff.user,title='Sales task')
+        self.assertEqual([row['id'] for row in self.hod_client.get('/api/hod/tasks/').json()['results']],[str(own.pk)])
+        self.assertEqual(self.hod_client.patch(f'/api/hod/tasks/{foreign.pk}/',{'status':'done'},format='json').status_code,404)
+        self.assertEqual(self.hod_client.delete(f'/api/hod/tasks/{foreign.pk}/').status_code,404)
+        self.assertEqual(self.hod_client.post('/api/hod/tasks/',{'title':'Wrong department','assignee_id':str(self.other.user_id)},format='json').status_code,400)
+        self.assertEqual(self.hod_client.post('/api/hod/tasks/',{'title':'Sales assignment','assignee_id':str(self.staff.user_id)},format='json').status_code,201)
+        self.assertEqual(self.hod_client.get('/api/hod/reports/').json()['tasks'],2)
+        self.configure(['employees'])
+        self.assertEqual(self.hod_client.get('/api/hod/tasks/').status_code,403)
+        self.assertEqual(self.hod_client.patch(f'/api/hod/tasks/{own.pk}/',{'status':'done'},format='json').status_code,403)
+        self.assertEqual(self.hod_client.get('/api/hod/reports/').status_code,403)
+        self.assertEqual(self.hod_client.get('/api/hod/employees/').status_code,200)
+
+    def test_company_plan_and_department_reassignment_revoke_access(self):
+        self.configure()
+        CompanyLicense.objects.filter(organization=self.org).update(modules=['chats'])
+        self.assertEqual(self.hod_client.get('/api/hod/reports/').status_code,403)
+        self.head.department=self.engineering
+        self.head.save(update_fields=['department'])
+        self.assertEqual(self.hod_client.get('/api/hod/overview/').status_code,403)
+        self.assertIsNone(self.hod_client.get('/api/auth/me/').json()['organizations'][0]['hod'])
+
+    def test_department_meetings_calendar_and_revocation(self):
+        self.configure(['meetings','calendar'])
+        starts=timezone.now()+timedelta(hours=1)
+        ends=starts+timedelta(hours=1)
+        data={'title':'Sales planning','starts_at':starts.isoformat(),'ends_at':ends.isoformat(),
+              'time_zone':'UTC','attendee_ids':[str(self.other.user_id)]}
+        self.assertEqual(self.hod_client.post('/api/hod/meetings/',data,format='json').status_code,400)
+        data['attendee_ids']=[str(self.staff.user_id)]
+        result=self.hod_client.post('/api/hod/meetings/',data,format='json')
+        self.assertEqual(result.status_code,201,result.content)
+        row=result.json()
+        foreign=Meeting.objects.create(organization=self.org,department=self.engineering,
+            organizer=self.other.user,title='Engineering only',starts_at=starts,ends_at=ends)
+        self.assertEqual([m['id'] for m in self.hod_client.get('/api/hod/calendar/').json()['results']],[row['id']])
+        self.assertEqual(self.hod_client.patch(f'/api/hod/meetings/{foreign.pk}/',{'cancelled':True,'revision':1},format='json').status_code,404)
+        self.assertEqual(self.hod_client.patch(f"/api/meetings/{row['id']}/",{**data,'revision':row['revision']},format='json').status_code,403)
+        staff_client=self.client_for(self.staff.user)
+        self.assertIn(row['id'],[m['id'] for m in staff_client.get('/api/meetings/').json()['results']])
+        self.configure(['calendar'])
+        self.assertEqual(self.hod_client.get('/api/hod/meetings/').status_code,403)
+        self.assertEqual(self.hod_client.patch(f"/api/hod/meetings/{row['id']}/",{'cancelled':True,'revision':row['revision']},format='json').status_code,403)
+        self.assertEqual(self.hod_client.get('/api/hod/calendar/').status_code,200)
+        self.staff.department=self.engineering
+        self.staff.save(update_fields=['department'])
+        self.assertNotIn(row['id'],[m['id'] for m in staff_client.get('/api/meetings/').json()['results']])
+
+    def test_employee_order_is_scoped(self):
+        self.configure(['employees'])
+        url=f'/api/hod/employees/{self.staff.pk}/'
+        self.assertEqual(self.hod_client.patch(url,{'position_rank':0},format='json').status_code,400)
+        self.assertEqual(self.hod_client.patch(url,{'position_rank':2},format='json').status_code,200)
+        self.staff.refresh_from_db()
+        self.assertEqual(self.staff.position_rank,2)
+        self.assertEqual(self.hod_client.patch(url,{'department_id':str(self.engineering.pk)},format='json').status_code,400)
+
+    def test_hod_suspension_and_removal_are_scoped(self):
+        self.configure(['employees'])
+        url=f'/api/hod/employees/{self.staff.pk}/'
+        until=(timezone.now()+timedelta(hours=1)).isoformat()
+        self.assertEqual(self.hod_client.patch(f'/api/hod/employees/{self.other.pk}/',{'suspended_until':until},format='json').status_code,404)
+        self.assertEqual(self.hod_client.patch(f'/api/hod/employees/{self.head.pk}/',{'suspended_until':until},format='json').status_code,403)
+        self.assertEqual(self.hod_client.patch(url,{'suspended_until':until,'suspension_reason':'Test'},format='json').status_code,200)
+        self.staff.refresh_from_db()
+        self.assertIsNotNone(self.staff.suspended_until)
+        self.assertEqual(self.hod_client.patch(url,{'suspended_until':None},format='json').status_code,200)
+        self.staff.refresh_from_db()
+        self.assertIsNone(self.staff.suspended_until)
+        self.assertEqual(self.hod_client.delete(f'/api/hod/employees/{self.other.pk}/remove/').status_code,404)
+        self.configure([])
+        self.assertEqual(self.hod_client.delete(url+'remove/').status_code,403)
+        self.configure(['employees'])
+        self.assertEqual(self.hod_client.delete(url+'remove/').status_code,204)
+        self.assertFalse(OrganizationMember.objects.filter(pk=self.staff.pk).exists())
+        self.assertTrue(User.objects.filter(pk=self.staff.user_id).exists())
+
+    @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+    def test_hod_invitation_is_scoped_and_revoked_before_acceptance(self):
+        self.configure(['invitations'])
+        data={'email':'new@hod.test','full_name':'New Employee','job_title':'Sales'}
+        self.assertEqual(self.hod_client.post('/api/hod/invitations/',{**data,'role':'admin'},format='json').status_code,400)
+        result=self.hod_client.post('/api/hod/invitations/',data,format='json')
+        self.assertEqual(result.status_code,201,result.content)
+        invite=Invitation.objects.get(email=data['email'])
+        self.assertEqual(invite.department_id,self.sales.pk)
+        self.assertEqual(invite.role,'member')
+        self.assertTrue(invite.issued_by_hod)
+        token=re.search(r'token=([A-Za-z0-9_-]+)',mail.outbox[-1].body).group(1)
+        self.configure([])
+        anonymous=APIClient()
+        result=anonymous.post(f'/api/invitations/{token}/accept/',{'full_name':'New Employee','password':'SafePassword123!'},format='json')
+        self.assertEqual(result.status_code,403,result.content)
+        self.assertFalse(User.objects.filter(email=data['email']).exists())
+
+    def test_department_files_are_not_visible_to_other_departments(self):
+        self.configure(['files'])
+        with tempfile.TemporaryDirectory() as folder, override_settings(MEDIA_ROOT=folder):
+            result=self.hod_client.post('/api/hod/files/',{'file':SimpleUploadedFile('note.txt',b'department notes',content_type='text/plain')},format='multipart')
+            self.assertEqual(result.status_code,201,result.content)
+            file_id=result.json()['id']
+            other=self.client_for(self.other.user)
+            staff=self.client_for(self.staff.user)
+            self.assertNotIn(file_id,[f['id'] for f in other.get('/api/files/').json()['results']])
+            self.assertEqual(other.get(f'/api/files/{file_id}/download/').status_code,404)
+            self.assertEqual(staff.get(f'/api/files/{file_id}/download/').status_code,200)
+            self.assertEqual(staff.delete(f'/api/files/{file_id}/').status_code,403)
+            self.configure([])
+            self.assertEqual(self.hod_client.get('/api/hod/files/').status_code,403)
+            self.assertEqual(self.hod_client.delete(f'/api/hod/files/{file_id}/').status_code,403)
+
+    def test_department_groups_and_disabled_standard_routes(self):
+        self.configure(['chats','meetings'])
+        data={'title':'Sales team','member_ids':[str(self.other.user_id)]}
+        self.assertEqual(self.hod_client.post('/api/hod/groups/',data,format='json').status_code,400)
+        data['member_ids']=[str(self.staff.user_id)]
+        result=self.hod_client.post('/api/hod/groups/',data,format='json')
+        self.assertEqual(result.status_code,201,result.content)
+        group_id=result.json()['id']
+        group=ChatConversation.objects.get(pk=group_id)
+        self.assertEqual(group.department_id,self.sales.pk)
+        self.assertTrue(group.participants.filter(user=self.admin).exists())
+        foreign=ChatConversation.objects.create(organization=self.org,department=self.engineering,kind='group',title='Other group',created_by=self.other.user)
+        self.assertEqual(self.hod_client.patch(f'/api/hod/groups/{foreign.pk}/',data,format='json').status_code,404)
+        self.assertEqual(self.hod_client.patch(f'/api/chats/{group_id}/',{'title':'Bypass'},format='json').status_code,403)
+        other=self.client_for(self.other.user)
+        ChatParticipant.objects.create(conversation=group,user=self.other.user)
+        self.assertEqual(other.get(f'/api/chats/{group_id}/messages/').status_code,404)
+        self.assertNotIn(group_id,[g['id'] for g in other.get('/api/chats/').json()])
+        self.staff.department=self.engineering
+        self.staff.save(update_fields=['department'])
+        staff=self.client_for(self.staff.user)
+        self.assertEqual(staff.get(f'/api/chats/{group_id}/messages/').status_code,404)
+        self.configure([])
+        self.assertEqual(self.hod_client.get('/api/hod/groups/').status_code,403)
+        self.assertEqual(self.hod_client.get('/api/chats/').status_code,403)
+        self.assertEqual(self.hod_client.post(f'/api/chats/{group_id}/calls/',{},format='json').status_code,403)
+        self.assertEqual(self.hod_client.get('/api/files/').status_code,403)
+        self.configure(['chats'])
+        self.assertEqual(self.hod_client.post(f'/api/chats/{group_id}/calls/',{},format='json').status_code,403)
+        self.assertEqual(self.hod_client.delete(f'/api/hod/groups/{group_id}/').status_code,204)
+        self.assertFalse(ChatConversation.objects.filter(pk=group_id).exists())
+
+
+    def test_forwarding_and_overview_respect_department_and_revocation(self):
+        self.configure(['chats','tasks'])
+        group_data={'title':'Department notes','member_ids':[str(self.staff.user_id)]}
+        first=self.hod_client.post('/api/hod/groups/',group_data,format='json')
+        self.assertEqual(first.status_code,201,first.content)
+        second=self.hod_client.post('/api/hod/groups/',{**group_data,'title':'Department destination'},format='json')
+        self.assertEqual(second.status_code,201,second.content)
+        source=ChatConversation.objects.get(pk=first.json()['id'])
+        dest=ChatConversation.objects.get(pk=second.json()['id'])
+        direct=ChatConversation.objects.create(organization=self.org,kind='direct',created_by=self.head.user)
+        ChatParticipant.objects.create(conversation=direct,user=self.head.user)
+        ChatParticipant.objects.create(conversation=direct,user=self.other.user)
+        msg=ChatMessage.objects.create(conversation=source,sender=self.head.user,body='Department only')
+        payload={'source_kind':'chat','source_id':str(source.pk),'destination_kind':'chat','destination_id':str(direct.pk),'message_id':str(msg.pk)}
+        self.assertEqual(self.hod_client.post('/api/messages/forward/',payload,format='json').status_code,403)
+        payload['destination_id']=str(dest.pk)
+        self.assertEqual(self.hod_client.post('/api/messages/forward/',payload,format='json').status_code,201)
+        self.assertEqual(ChatMessage.objects.filter(conversation=dest,body='Department only').count(),1)
+        EmployeeTask.objects.create(organization=self.org,assigned_by=self.admin,assignee=self.head.user,title='Personal task')
+        self.assertEqual(self.hod_client.get('/api/overview/').json()['open_tasks'],1)
+        self.configure([])
+        self.assertEqual(self.hod_client.get('/api/messages/forward/destinations/').json(),[])
+        self.assertEqual(self.hod_client.post('/api/messages/forward/',payload,format='json').status_code,403)
+        self.assertEqual(self.hod_client.get('/api/overview/').json()['open_tasks'],0)
+        self.assertEqual(self.hod_client.post('/api/call-push-subscription/',{},format='json').status_code,403)

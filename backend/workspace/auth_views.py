@@ -47,6 +47,7 @@ def set_active_org(request, user):
 def auth_payload(request):
     from pathlib import Path
     from .license_access import access_summary
+    from .department_hod import hod_info
     memberships = list(OrganizationMember.objects.filter(user=request.user,organization__deleted_at__isnull=True).select_related('organization', 'organization__license').order_by('joined_at'))
     active_id = request.session.get('active_organization_id')
     if active_id and not any(str(m.organization_id) == str(active_id) for m in memberships):
@@ -57,7 +58,7 @@ def auth_payload(request):
                  'avatar_url': f'/api/auth/profile/avatar/?v={Path(request.user.avatar.name).stem}' if request.user.avatar else None,
                  'is_platform_admin': bool(request.user.is_active and request.user.is_staff and request.user.is_superuser)},
         'organizations': [{'id': str(m.organization_id), 'name': m.organization.name,
-                           'slug': m.organization.slug, 'role': m.role,
+                           'slug': m.organization.slug, 'role': m.role, 'hod': hod_info(m),
                            'subscription': {**access_summary(getattr(m.organization, 'license', None)),
                                             **seat_usage(m.organization_id, getattr(m.organization, 'license', None))}} for m in memberships],
         'active_organization_id': request.session.get('active_organization_id'),
@@ -175,6 +176,16 @@ def invitation_accept(request, token):
             invite = Invitation.objects.select_for_update().get(pk=invite.pk)
             if not invite.is_valid:
                 return bad('Invitation has expired or been used', 410)
+            if invite.issued_by_hod:
+                from .department_hod import head_department, effective_modules
+                issuer = OrganizationMember.objects.filter(organization_id=invite.organization_id, user_id=invite.invited_by_id).first()
+                department = head_department(issuer) if issuer else None
+                if not department or department.pk != invite.department_id or 'invitations' not in effective_modules(department):
+                    return bad('This department invitation is no longer authorized. Contact your Company Admin.', 403)
+                if invite.role != OrganizationMember.Role.MEMBER or invite.team_id:
+                    return bad('Invalid department invitation', 403)
+                if OrganizationMember.objects.filter(organization_id=invite.organization_id, user__email__iexact=invite.email).exists():
+                    return bad('This employee already belongs to the workspace. Contact your Company Admin.', 409)
             if request.user.is_authenticated and request.user.email.lower() != invite.email.lower():
                 return bad('Sign in with the invited email account', 403)
             already_member = request.user.is_authenticated and OrganizationMember.objects.filter(

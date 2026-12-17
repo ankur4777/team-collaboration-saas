@@ -14,7 +14,8 @@ def is_manager(member):
 
 
 def is_senior(member):
-    return is_manager(member) or member.is_senior
+    from .permissions import hod_grants
+    return is_manager(member) or (member.is_senior and hod_grants(member) is None)
 
 
 def can_delete_group(member, chat):
@@ -44,16 +45,34 @@ def member_row(member):
 class ChatDirectoryView(APIView):
     def get(self, request):
         actor = get_active_membership(request)
-        members = list(OrganizationMember.objects.filter(organization_id=actor.organization_id, user__is_active=True)
-                       .select_related('user').order_by('position_rank', 'user__full_name', 'id'))
+        from .permissions import hod_grants
+        hod = hod_grants(actor) is not None
+        candidates = OrganizationMember.objects.filter(organization_id=actor.organization_id, user__is_active=True)
+        if hod:
+            candidates = candidates.filter(department_id=actor.department_id)
+        members = list(candidates.select_related('user').order_by('position_rank', 'user__full_name', 'id'))
         rows = {member.user_id: member_row(member) for member in members}
         teams = []
-        for team in Team.objects.filter(organization_id=actor.organization_id, archived_at__isnull=True).prefetch_related('members').order_by('name'):
+        team_rows = Team.objects.filter(organization_id=actor.organization_id, archived_at__isnull=True)
+        if hod:
+            team_rows = team_rows.filter(department_id=actor.department_id)
+        for team in team_rows.prefetch_related('members').order_by('name'):
             ids = {link.user_id for link in team.members.all()}
             teams.append({'id': str(team.pk), 'name': team.name,
                           'department_id': str(team.department_id) if team.department_id else None,
                           'members': [rows[member.user_id] for member in members if member.user_id in ids]})
-        return Response({'departments': list(Department.objects.filter(organization_id=actor.organization_id).values('id', 'name', 'head_name')),
+        from .department_hod import head_department
+        departments = []
+        department_rows = Department.objects.filter(organization_id=actor.organization_id)
+        if hod:
+            department_rows = department_rows.filter(pk=actor.department_id)
+        for department in department_rows.select_related('head_member__user'):
+            head = department.head_member
+            linked = bool(head and head_department(head))
+            departments.append({'id': str(department.pk), 'name': department.name,
+                                'head_name': head.user.full_name if linked else (department.head_name if not head else ''),
+                                'head_member_id': str(head.pk) if linked else None})
+        return Response({'departments': departments,
                          'teams': teams, 'members': list(rows.values()),
                          'can_manage': is_manager(actor), 'can_create_groups': is_senior(actor), 'can_assign_tasks': is_senior(actor)}, headers={'Cache-Control': 'private, no-store'})
 
@@ -112,6 +131,8 @@ class DepartmentDetailView(APIView):
         department = get_object_or_404(Department.objects.select_for_update(), pk=department_id, organization_id=actor.organization_id)
         if 'head_name' not in request.data:
             raise ValidationError({'head_name': 'Provide the head of department name.'})
+        if department.head_member_id:
+            raise ValidationError({'head_name': 'Use HOD access to change the assigned head account.'})
         department.head_name = department_head_name(request.data['head_name'])
         department.save(update_fields=['head_name'])
         return Response({'id': str(department.pk), 'name': department.name, 'head_name': department.head_name})
@@ -126,6 +147,8 @@ class DepartmentDetailView(APIView):
             pk=department_id,
             organization_id=actor.organization_id,
         )
+        if department.shared_files.exists() or department.chat_groups.exists() or department.scheduled_meetings.exists():
+            raise ValidationError('Remove or resolve department-owned files, groups and meetings before deleting this department.')
         teams_unassigned = department.teams.count()
         # Teams survive department removal and appear under Teams (Unassigned).
         department.teams.update(department=None)

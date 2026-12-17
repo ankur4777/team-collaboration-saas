@@ -1,6 +1,6 @@
 from django.urls import path
 from . import profile_views, platform_backups
-from . import directory, employee_tasks, overview
+from . import directory, employee_tasks, overview, department_hod
 from .call_access import CallTranslateView
 from . import meeting_calls, chat_calls, call_push
 from . import meetings
@@ -26,6 +26,23 @@ urlpatterns = [
     path('reports/workspace/conversations/<uuid:conversation_id>/', workspace_reports.WorkspaceAdminConversationView.as_view()),
     path('reports/workspace/conversations/<uuid:conversation_id>/download/', workspace_reports.WorkspaceAdminConversationDownloadView.as_view()),
     path('departments/', directory.DepartmentsView.as_view()),
+    path('departments/<uuid:department_id>/hod/', department_hod.DepartmentHeadAccessView.as_view()),
+    path('hod/overview/', department_hod.HodOverviewView.as_view()),
+    path('hod/employees/', department_hod.HodEmployeesView.as_view()),
+    path('hod/employees/<uuid:member_id>/', department_hod.HodEmployeeDetailView.as_view()),
+    path('hod/employees/<uuid:member_id>/remove/', member_views.HodMemberRemovalView.as_view()),
+    path('hod/tasks/', department_hod.HodTasksView.as_view()),
+    path('hod/tasks/<uuid:task_id>/', department_hod.HodTaskDetailView.as_view()),
+    path('hod/reports/', department_hod.HodReportsView.as_view()),
+    path('hod/meetings/', department_hod.HodMeetingsView.as_view()),
+    path('hod/meetings/<uuid:meeting_id>/', department_hod.HodMeetingDetailView.as_view()),
+    path('hod/calendar/', department_hod.HodCalendarView.as_view()),
+    path('hod/groups/', department_hod.HodGroupsView.as_view()),
+    path('hod/groups/<uuid:group_id>/', department_hod.HodGroupDetailView.as_view()),
+    path('hod/files/', department_hod.HodFilesView.as_view()),
+    path('hod/files/<uuid:file_id>/', department_hod.HodFileDetailView.as_view()),
+    path('hod/files/<uuid:file_id>/download/', department_hod.HodFileDownloadView.as_view()),
+    path('hod/invitations/', views.OrganizationInvitationsView.as_view()),
     path('departments/<uuid:department_id>/', directory.DepartmentDetailView.as_view()),
     path('departments/<uuid:department_id>/employees/', directory.DepartmentEmployeesView.as_view()),
     path('chat-directory/teams/<uuid:team_id>/', directory.DirectoryTeamView.as_view()),

@@ -7,8 +7,8 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from .models import Channel, ChatConversation, ChatMessage, ChatParticipant, Message, TeamMember
-from .permissions import get_active_membership, require_channel_writable, channel_access_filter, channel_joined_at, channel_team_members
-from .chat_views import publish_chat_message
+from .permissions import get_active_membership, require_channel_writable, channel_access_filter, channel_joined_at, channel_team_members, member_feature_allowed
+from .chat_views import publish_chat_message, department_chat_filter
 from .license_access import module_allowed, require_module
 from .views import broadcast_message
 from .notification_events import publish_notification_refresh
@@ -17,14 +17,16 @@ from .models import PrivateAttachment
 from django.core.files.base import ContentFile
 
 
-def chat_rows(org, user):
-    rows = ChatConversation.objects.filter(organization_id=org, participants__user=user)
-    return rows if module_allowed(org, 'chats') else rows.none()
+def chat_rows(member, user):
+    org = member.organization_id
+    rows = ChatConversation.objects.filter(organization_id=org, participants__user=user, participants__deleted_at__isnull=True).filter(department_chat_filter(member))
+    return rows if module_allowed(org, 'chats') and member_feature_allowed(member, 'chats') else rows.none()
 
 
-def channel_rows(org, user):
+def channel_rows(member, user):
+    org = member.organization_id
     rows = Channel.objects.filter(team__organization_id=org, team__members__user=user).filter(channel_access_filter(user.pk))
-    return rows if module_allowed(org, 'teams') else rows.none()
+    return rows if module_allowed(org, 'teams') and member_feature_allowed(member, 'teams') else rows.none()
 
 
 def parse_location(data, prefix):
@@ -39,10 +41,11 @@ def parse_location(data, prefix):
 
 class ForwardDestinationsView(APIView):
     def get(self, request):
-        org = get_active_membership(request).organization_id
+        member = get_active_membership(request)
+        org = member.organization_id
         user = request.user
-        chats = chat_rows(org, user).prefetch_related('participants__user').order_by('-updated_at')[:200]
-        channels = channel_rows(org, user).filter(archived_at__isnull=True, team__archived_at__isnull=True).select_related('team').order_by('team__name', 'name')[:200]
+        chats = chat_rows(member, user).prefetch_related('participants__user').order_by('-updated_at')[:200]
+        channels = channel_rows(member, user).filter(archived_at__isnull=True, team__archived_at__isnull=True).select_related('team').order_by('team__name', 'name')[:200]
         results = []
         for chat in chats:
             name = chat.title if chat.kind == ChatConversation.Kind.GROUP else next(
@@ -55,7 +58,8 @@ class ForwardDestinationsView(APIView):
 class ForwardMessageView(APIView):
     @transaction.atomic
     def post(self, request):
-        org = get_active_membership(request).organization_id
+        member = get_active_membership(request)
+        org = member.organization_id
         user = request.user
         source_kind, source_id = parse_location(request.data, 'source')
         dest_kind, dest_id = parse_location(request.data, 'destination')
@@ -65,16 +69,22 @@ class ForwardMessageView(APIView):
             message_id = UUID(str(request.data.get('message_id')))
         except (ValueError, TypeError):
             raise ValidationError({'message_id': 'Invalid message identifier'})
+        from rest_framework.exceptions import PermissionDenied
+        if not member_feature_allowed(member, 'chats' if source_kind == 'chat' else 'teams') or not member_feature_allowed(member, 'chats' if dest_kind == 'chat' else 'teams'):
+            raise PermissionDenied('This HOD feature has been disabled.',code='module_disabled')
         if source_kind == 'chat':
-            source = get_object_or_404(chat_rows(org, user), pk=source_id)
+            source = get_object_or_404(chat_rows(member, user), pk=source_id)
             joined = get_object_or_404(ChatParticipant, conversation=source, user=user).joined_at
             original = get_object_or_404(ChatMessage.objects.select_for_update(), pk=message_id,
                                          conversation=source, deleted_at__isnull=True, created_at__gte=joined)
         else:
-            source = get_object_or_404(channel_rows(org, user), pk=source_id)
+            source = get_object_or_404(channel_rows(member, user), pk=source_id)
             joined = channel_joined_at(source, user.pk)
             original = get_object_or_404(Message.objects.select_for_update(), pk=message_id,
                                          channel=source, deleted_at__isnull=True, created_at__gte=joined)
+        source_department_id = source.department_id if source_kind == 'chat' else None
+        if source_department_id and dest_kind != 'chat':
+            raise PermissionDenied('Department group content can only be forwarded within the same department.')
         attachment = PrivateAttachment.objects.filter(chat_message=original).first() if source_kind == 'chat' else None
         if attachment and dest_kind != 'chat':
             raise ValidationError({'destination': 'Forward files to a chat or group.'})
@@ -82,7 +92,9 @@ class ForwardMessageView(APIView):
             raise ValidationError({'message_id': 'Only nonempty text messages can be forwarded'})
         # A new, explicit copy; never expose source IDs, author, or reply metadata.
         if dest_kind == 'chat':
-            dest = get_object_or_404(chat_rows(org, user), pk=dest_id)
+            dest = get_object_or_404(chat_rows(member, user), pk=dest_id)
+            if source_department_id and dest.department_id != source_department_id:
+                raise PermissionDenied('Department group content can only be forwarded within the same department.')
             message = ChatMessage.objects.create(conversation=dest, sender=user, body=original.body, is_forwarded=True)
             if attachment:
                 try:
@@ -101,7 +113,7 @@ class ForwardMessageView(APIView):
             ).values_list('user_id', flat=True).distinct())
             transaction.on_commit(lambda: publish_chat_message(dest.pk, payload))
         else:
-            dest = get_object_or_404(channel_rows(org, user).select_related('team'), pk=dest_id)
+            dest = get_object_or_404(channel_rows(member, user).select_related('team'), pk=dest_id)
             require_channel_writable(dest)
             message = Message.objects.create(channel=dest, sender=user, body=original.body, is_forwarded=True)
             payload = MessageSerializer(message, context={'request': request}).data
