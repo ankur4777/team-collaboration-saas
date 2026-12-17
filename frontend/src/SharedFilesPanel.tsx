@@ -1,6 +1,8 @@
+import { useAutoDismissMessage } from './useAutoDismissMessage';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { CheckCircle2, Download, Eye, File as FileIcon, FileText, FolderOpen, Image, Search, Trash2, Upload, X } from 'lucide-react';
-import { api, type WorkspaceFile } from './api';
+import { CheckCircle2, Download, Eye, File as FileIcon, FileText, FolderOpen, Image, Search, Share2, Trash2, Upload, X } from 'lucide-react';
+import { api, type FileSharingInput, type WorkspaceFile } from './api';
+import { FileSharingDialog, workspaceSharing } from './FileSharingPicker';
 import SharedFilePreview from './SharedFilePreview';
 import SharedFileDeleteDialog from './SharedFileDeleteDialog';
 import './SharedFilesPanel.css';
@@ -26,6 +28,11 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
   const [uploading,setUploading] = useState(false);
   const [error,setError] = useState('');
   const [success,setSuccess] = useState('');
+  const [sharing,setSharing] = useState<FileSharingInput>(workspaceSharing);
+  const [shareTarget,setShareTarget] = useState<WorkspaceFile|null>(null);
+  const [shareError,setShareError] = useState('');
+  const [savingShare,setSavingShare] = useState(false);
+  useAutoDismissMessage(success, setSuccess);
   const [preview,setPreview] = useState<{file:WorkspaceFile|File;workspaceId:string|null}|null>(null);
   const [uploadError,setUploadError] = useState('');
   const [deleteTarget,setDeleteTarget] = useState<{file:WorkspaceFile;workspaceId:string|null}|null>(null);
@@ -35,7 +42,7 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
   const activeWorkspace = useRef(workspaceId);
   activeWorkspace.current = workspaceId;
 
-  useEffect(() => { setPreview(null); setDeleteTarget(null); setDeleteError(''); }, [workspaceId]);
+  useEffect(() => { setPreview(null); setDeleteTarget(null); setDeleteError(''); setShareTarget(null); setShareError(''); setSharing(workspaceSharing()); }, [workspaceId]);
 
   async function load(nextQuery=query, nextCategory=category) {
     if (!workspaceId) { setFiles([]); setLoading(false); return; }
@@ -63,6 +70,7 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
       return;
     }
     setError(''); setUploadError('');
+    setSharing(workspaceSharing());
     setPreview({file,workspaceId});
   }
 
@@ -71,7 +79,7 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
     const uploadWorkspace = workspaceId;
     setUploading(true); setUploadError('');
     try {
-      const row = await api.uploadWorkspaceFile(file);
+      const row = sharing.scope==='workspace' ? await api.uploadWorkspaceFile(file) : await api.uploadWorkspaceFile(file,sharing);
       if (activeWorkspace.current === uploadWorkspace) {
         setFiles(current => [row, ...current.filter(item => item.id !== row.id)]);
         setPreview(null);
@@ -110,13 +118,29 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
     } finally { setDeleting(false); }
   }
 
+  async function saveSharing(value:FileSharingInput) {
+    if (!shareTarget || savingShare) return;
+    const target=shareTarget;
+    const workspace=workspaceId;
+    setSavingShare(true); setShareError('');
+    try {
+      const row=await api.updateWorkspaceFileSharing(target.id,value);
+      if (activeWorkspace.current===workspace) {
+        setFiles(current=>current.map(file=>file.id===row.id?row:file));
+        setShareTarget(null); setSuccess('File sharing updated successfully.');
+      }
+    } catch (reason) {
+      if (activeWorkspace.current===workspace) setShareError(reason instanceof Error?reason.message:'Could not update sharing.');
+    } finally { setSavingShare(false); }
+  }
+
   return <section className="shared-files-page" aria-label="Shared files">
     {success && <div className="shared-files-success" role="status" aria-live="polite"><CheckCircle2 size={18}/><span>{success}</span><button type="button" aria-label="Dismiss message" onClick={()=>setSuccess('')}><X size={16}/></button></div>}
     <header className="shared-files-heading">
       <div>
         <div className="eyebrow">WORKSPACE LIBRARY</div>
         <h1>Shared files</h1>
-        <p>Files shared securely with everyone in this workspace.</p>
+        <p>Share files with your workspace, selected employees, or departments.</p>
       </div>
       <label className={"shared-files-upload" + (uploading ? ' busy' : '')}>
         <Upload size={16}/>{uploading ? 'Uploading…' : 'Upload file'}
@@ -146,24 +170,30 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
         <article key={file.id} className="shared-file-row">
           <span className="shared-file-icon"><FileGlyph type={file.content_type}/></span>
           <div className="shared-file-main"><button type="button" className="shared-file-name" onClick={() => setPreview({file,workspaceId})}
-            aria-label={`Preview ${file.name}`} title={file.name}>{file.name}</button><small>{sizeLabel(file.size)} · Uploaded by {file.uploaded_by.full_name}{file.uploaded_by.job_title&&` · ${file.uploaded_by.job_title}`} · {dateLabel(file.created_at)}</small></div>
+            aria-label={`Preview ${file.name}`} title={file.name}>{file.name}</button><small>{sizeLabel(file.size)} · Uploaded by {file.uploaded_by.full_name}{file.uploaded_by.job_title&&` · ${file.uploaded_by.job_title}`} · {dateLabel(file.created_at)}{file.share_scope==='selected'&&' · Selected recipients'}</small></div>
           <div className="shared-file-actions">
+            {file.can_share&&<button type="button" className="shared-file-preview-button" title="Manage sharing"
+              aria-label={`Share ${file.name}`} onClick={()=>{setShareError('');setShareTarget(file);}}><Share2 size={16}/>Share</button>}
             <button type="button" className="shared-file-delete-icon" disabled={deleting || !file.can_delete}
               title={file.can_delete ? 'Delete file' : 'Only the uploader or a workspace administrator can delete this file'}
               onClick={() => {setDeleteError('');setDeleteTarget({file,workspaceId});}}
               aria-label={`Delete ${file.name}`}><Trash2 size={16}/></button>
-            <button type="button" className="shared-file-preview-button" onClick={() => setPreview({file,workspaceId})}
-              aria-label={`Open preview of ${file.name}`}><Eye size={16}/>Preview</button>
-            <button type="button" className="shared-file-download" onClick={() => void download(file)}
-              aria-label={`Download ${file.name}`}><Download size={16}/>Download</button>
+            <button type="button" className="shared-file-icon-action" title="Preview" onClick={() => setPreview({file,workspaceId})}
+              aria-label={`Open preview of ${file.name}`}><Eye size={16}/></button>
+            <button type="button" className="shared-file-icon-action" title="Download" onClick={() => void download(file)}
+              aria-label={`Download ${file.name}`}><Download size={16}/></button>
           </div>
         </article>)}</div>}
     <p className="shared-files-note">Allowed: PNG, JPEG, WebP, PDF, and TXT files up to 5 MB. Files are visible only inside this workspace.</p>
     {preview && preview.workspaceId === workspaceId && <SharedFilePreview key={preview.file instanceof File ? 'selected-file' : preview.file.id}
       file={preview.file} uploading={uploading} uploadError={uploadError} onUpload={file => void upload(file)}
+      sharing={sharing} onSharingChange={setSharing}
       onClose={() => { if (!uploading) setPreview(null); }}/>}
+    {shareTarget&&<FileSharingDialog key={shareTarget.id} file={shareTarget} saving={savingShare} error={shareError}
+      onClose={()=>setShareTarget(null)} onSave={value=>void saveSharing(value)}/>}
     {deleteTarget && deleteTarget.workspaceId === workspaceId && <SharedFileDeleteDialog name={deleteTarget.file.name}
       deleting={deleting} error={deleteError} onCancel={() => {if(!deleting)setDeleteTarget(null);}} onConfirm={() => void confirmDelete()}/>}
   </section>;
 }
+
 

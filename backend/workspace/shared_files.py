@@ -1,51 +1,137 @@
 """Private, tenant-scoped workspace Shared Files library."""
+import json
+
 from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
-from rest_framework import status
-from rest_framework.exceptions import PermissionDenied
+from django.utils import timezone
+from rest_framework import serializers, status
+from rest_framework.exceptions import PermissionDenied, ValidationError, NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import OrganizationMember, WorkspaceFile
-from .permissions import get_active_membership
+from .models import Department, OrganizationMember, WorkspaceFile
+from .permissions import get_active_membership, hod_grants
 from .private_attachments import validate_upload
+
+
+class FileSharingSerializer(serializers.Serializer):
+    scope = serializers.ChoiceField(choices=WorkspaceFile.ShareScope.choices)
+    member_ids = serializers.ListField(child=serializers.UUIDField(), max_length=500, default=list)
+    department_ids = serializers.ListField(child=serializers.UUIDField(), max_length=500, default=list)
+
+    def validate(self, attrs):
+        org_id = self.context['organization_id']
+        members = set(attrs['member_ids'])
+        departments = set(attrs['department_ids'])
+        if attrs['scope'] == WorkspaceFile.ShareScope.WORKSPACE:
+            if members or departments:
+                raise serializers.ValidationError('Clear selected recipients for workspace-wide sharing.')
+            return {**attrs, 'members': [], 'departments': []}
+        if not members and not departments:
+            raise serializers.ValidationError('Select at least one employee or department.')
+        active = Q(suspended_until__isnull=True) | Q(suspended_until__lte=timezone.now())
+        member_rows = list(OrganizationMember.objects.filter(
+            active, organization_id=org_id, user__is_active=True, pk__in=members,
+        ))
+        department_rows = list(Department.objects.filter(organization_id=org_id, pk__in=departments))
+        if len(member_rows) != len(members) or len(department_rows) != len(departments):
+            raise serializers.ValidationError('Choose active employees and departments in this workspace.')
+        return {**attrs, 'members': member_rows, 'departments': department_rows}
+
+
+def parse_sharing(value, membership):
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except (ValueError, TypeError):
+            raise ValidationError({'sharing': 'Invalid sharing settings.'})
+    serializer = FileSharingSerializer(data=value, context={'organization_id': membership.organization_id})
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data
+
+
+def apply_sharing(row, sharing):
+    row.share_scope = sharing['scope']
+    # The legacy department field is used by HOD uploads. Only explicit sharing
+    # edits clear it, after management permission has been checked.
+    row.department = None
+    row.save(update_fields=['share_scope', 'department'])
+    row.shared_members.set(sharing['members'])
+    row.shared_departments.set(sharing['departments'])
 
 
 def visible_files(membership):
     rows = WorkspaceFile.objects.filter(organization_id=membership.organization_id)
-    from .permissions import hod_grants
+    member_files = WorkspaceFile.objects.filter(shared_members=membership).values('pk')
+    department_files = WorkspaceFile.objects.filter(
+        shared_departments__pk=membership.department_id
+    ).values('pk') if membership.department_id else WorkspaceFile.objects.none().values('pk')
+    selected = Q(share_scope=WorkspaceFile.ShareScope.SELECTED) & (
+        Q(pk__in=member_files) | Q(pk__in=department_files) | Q(uploaded_by_id=membership.user_id)
+    )
     if hod_grants(membership) is not None:
-        return rows.filter(department_id=membership.department_id)
-    if membership.role != OrganizationMember.Role.ADMIN:
-        rows = rows.filter(Q(department__isnull=True) | Q(department_id=membership.department_id))
-    return rows
+        return rows.filter(Q(department_id=membership.department_id, department__isnull=False) | selected)
+    if membership.role == OrganizationMember.Role.ADMIN:
+        return rows
+    legacy = Q(share_scope=WorkspaceFile.ShareScope.WORKSPACE) & (
+        Q(department__isnull=True) | Q(department_id=membership.department_id)
+    )
+    return rows.filter(legacy | selected)
+
+
+def can_manage_file(row, membership):
+    if hod_grants(membership) is not None:
+        return False
+    if row.department_id and membership.role != OrganizationMember.Role.ADMIN:
+        return False
+    return row.uploaded_by_id == membership.user_id or membership.role == OrganizationMember.Role.ADMIN
 
 
 def can_delete_file(row, membership):
+    # Preserve existing deletion rules for HOD department files.
     if row.department_id and membership.role != OrganizationMember.Role.ADMIN:
         return False
-    return row.uploaded_by_id == membership.user_id or membership.role in (
-        OrganizationMember.Role.ADMIN,
-    )
+    return row.uploaded_by_id == membership.user_id or membership.role == OrganizationMember.Role.ADMIN
 
 
 def file_row(row, membership):
-    return {
-        'id': str(row.pk),
-        'name': row.original_name,
-        'size': row.size,
-        'content_type': row.content_type,
-        'can_delete': can_delete_file(row, membership),
-        'created_at': row.created_at.isoformat(),
+    can_share = can_manage_file(row, membership)
+    result = {
+        'id': str(row.pk), 'name': row.original_name, 'size': row.size,
+        'content_type': row.content_type, 'can_delete': can_delete_file(row, membership),
+        'can_share': can_share, 'created_at': row.created_at.isoformat(),
+        'share_scope': WorkspaceFile.ShareScope.SELECTED if row.department_id else row.share_scope,
         'uploaded_by': {
-            'id': str(row.uploaded_by_id),
-            'full_name': row.uploaded_by.full_name,
+            'id': str(row.uploaded_by_id), 'full_name': row.uploaded_by.full_name,
             'email': row.uploaded_by.email,
-            'job_title': OrganizationMember.objects.filter(organization_id=row.organization_id, user_id=row.uploaded_by_id).values_list('job_title', flat=True).first() or '',
+            'job_title': OrganizationMember.objects.filter(organization_id=row.organization_id,
+                user_id=row.uploaded_by_id).values_list('job_title', flat=True).first() or '',
         },
     }
+    if can_share:
+        result['member_ids'] = [str(pk) for pk in row.shared_members.values_list('pk', flat=True)]
+        result['department_ids'] = ([str(row.department_id)] if row.department_id else
+                                    [str(pk) for pk in row.shared_departments.values_list('pk', flat=True)])
+    return result
+
+
+class WorkspaceFileRecipientsView(APIView):
+    def get(self, request):
+        membership = get_active_membership(request)
+        if hod_grants(membership) is not None:
+            raise PermissionDenied('Use HOD department file management.')
+        active = Q(suspended_until__isnull=True) | Q(suspended_until__lte=timezone.now())
+        members = OrganizationMember.objects.filter(
+            active, organization_id=membership.organization_id, user__is_active=True,
+        ).select_related('user', 'department').order_by('user__full_name', 'pk')
+        departments = Department.objects.filter(organization_id=membership.organization_id).order_by('name')
+        return Response({
+            'members': [{'id': str(m.pk), 'name': m.user.full_name, 'email': m.user.email,
+                         'department': m.department.name if m.department_id else ''} for m in members],
+            'departments': [{'id': str(d.pk), 'name': d.name} for d in departments],
+        })
 
 
 class WorkspaceFilesView(APIView):
@@ -66,37 +152,39 @@ class WorkspaceFilesView(APIView):
 
     def post(self, request):
         membership = get_active_membership(request)
-        from .permissions import hod_grants
         if hod_grants(membership) is not None:
             raise PermissionDenied('Use HOD department file management to upload.')
+        sharing = parse_sharing(request.data.get('sharing', {'scope': 'workspace'}), membership)
         upload = request.FILES.get('file')
         name, content_type = validate_upload(upload)
         with transaction.atomic():
             row = WorkspaceFile.objects.create(
-                organization_id=membership.organization_id,
-                uploaded_by=request.user,
-                file=upload,
-                original_name=name,
-                content_type=content_type,
-                size=upload.size,
+                organization_id=membership.organization_id, uploaded_by=request.user,
+                file=upload, original_name=name, content_type=content_type, size=upload.size,
             )
+            apply_sharing(row, sharing)
         return Response(file_row(row, membership), status=status.HTTP_201_CREATED)
 
 
 class WorkspaceFileDetailView(APIView):
+    def patch(self, request, file_id):
+        membership = get_active_membership(request)
+        sharing = parse_sharing(request.data, membership)
+        with transaction.atomic():
+            row = get_object_or_404(visible_files(membership).select_for_update(), pk=file_id)
+            if not can_manage_file(row, membership):
+                raise PermissionDenied('Only the uploader or a workspace administrator can change sharing.')
+            apply_sharing(row, sharing)
+        return Response(file_row(row, membership))
+
     def delete(self, request, file_id):
         membership = get_active_membership(request)
         with transaction.atomic():
-            row = get_object_or_404(
-                visible_files(membership).select_for_update(),
-                pk=file_id,
-            )
+            row = get_object_or_404(visible_files(membership).select_for_update(), pk=file_id)
             if not can_delete_file(row, membership):
                 raise PermissionDenied('Only the uploader or a workspace administrator can delete this file.')
             storage, name = row.file.storage, row.file.name
             row.delete()
-            # Remove stored bytes only after the database deletion commits.
-            # Django logs storage errors without undoing a committed deletion.
             if name:
                 transaction.on_commit(lambda: storage.delete(name), robust=True)
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -105,20 +193,13 @@ class WorkspaceFileDetailView(APIView):
 class WorkspaceFileDownloadView(APIView):
     def get(self, request, file_id):
         membership = get_active_membership(request)
-        row = get_object_or_404(
-            visible_files(membership).select_related('uploaded_by'),
-            pk=file_id,
-        )
+        row = get_object_or_404(visible_files(membership).select_related('uploaded_by'), pk=file_id)
         try:
             stream = row.file.open('rb')
         except (FileNotFoundError, OSError):
-            from rest_framework.exceptions import NotFound
             raise NotFound('File is no longer stored')
-        response = FileResponse(
-            stream, as_attachment=True, filename=row.original_name,
-            content_type='application/octet-stream',
-        )
+        response = FileResponse(stream, as_attachment=True, filename=row.original_name,
+                                content_type='application/octet-stream')
         response['Cache-Control'] = 'private, no-store'
         response['X-Content-Type-Options'] = 'nosniff'
         return response
-

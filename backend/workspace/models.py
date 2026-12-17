@@ -720,10 +720,17 @@ def workspace_file_path(instance, filename):
 
 
 class WorkspaceFile(models.Model):
-    """A private file shared with every member of one workspace."""
+    """A private file shared within one workspace."""
+    class ShareScope(models.TextChoices):
+        WORKSPACE = 'workspace', 'Entire workspace'
+        SELECTED = 'selected', 'Selected recipients'
+
     id = models.UUIDField(primary_key=True, default=make_id, editable=False)
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='workspace_files')
     department = models.ForeignKey(Department, null=True, blank=True, on_delete=models.PROTECT, related_name='shared_files')
+    share_scope = models.CharField(max_length=12, choices=ShareScope.choices, default=ShareScope.WORKSPACE)
+    shared_members = models.ManyToManyField(OrganizationMember, blank=True, related_name='received_workspace_files')
+    shared_departments = models.ManyToManyField(Department, blank=True, related_name='received_workspace_files')
     uploaded_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name='workspace_files_uploaded')
     file = models.FileField(upload_to=workspace_file_path)
     original_name = models.CharField(max_length=120)
@@ -788,3 +795,4 @@ class CallPushSubscription(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE)
     session = models.ForeignKey(AccountSession, on_delete=models.CASCADE)
+

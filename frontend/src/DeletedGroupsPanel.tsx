@@ -1,3 +1,4 @@
+import { useAutoDismissMessage } from './useAutoDismissMessage';
 import {useEffect,useState} from 'react';
 import {ArrowLeft,Clock3,Download,MessageCircle,Search,ShieldAlert,Trash2,Users,X} from 'lucide-react';
 import {api,type DeletedGroupRecord} from './api';
@@ -13,6 +14,7 @@ export default function DeletedGroupsPanel({platform=false,onBack,initialId}:{pl
   const [filter,setFilter]=useState<Filter>('all');
   const [actionError,setActionError]=useState('');
   const [actionSuccess,setActionSuccess]=useState('');
+  useAutoDismissMessage(actionSuccess, setActionSuccess);
   const [working,setWorking]=useState(false);
 
   useEffect(()=>{
@@ -26,11 +28,6 @@ export default function DeletedGroupsPanel({platform=false,onBack,initialId}:{pl
     return()=>{active=false;};
   },[platform,initialId]);
 
-  useEffect(()=>{
-    if(!actionSuccess)return;
-    const timer=window.setTimeout(()=>setActionSuccess(''),4500);
-    return()=>window.clearTimeout(timer);
-  },[actionSuccess]);
 
   const directCount=items.filter(row=>row.kind==='direct').length;
   const groupCount=items.length-directCount;

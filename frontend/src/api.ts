@@ -46,7 +46,15 @@ export interface PrivateAttachment {
 export interface WorkspaceFile {
   id:string; name:string; size:number; content_type:string;
   can_delete:boolean;
+  can_share?:boolean; share_scope?:'workspace'|'selected'; member_ids?:string[]; department_ids?:string[];
   created_at:string; uploaded_by:Pick<Person,'id'|'full_name'|'email'|'job_title'>;
+}
+export interface FileSharingInput {
+  scope:'workspace'|'selected'; member_ids:string[]; department_ids:string[];
+}
+export interface FileRecipients {
+  members:{id:string;name:string;email:string;department:string}[];
+  departments:{id:string;name:string}[];
 }
 export interface Message { id: string; body: string; created_at: string; edited_at: string|null; deleted_at: string|null; sender: Person; reply_to_id?: string|null; is_forwarded?: boolean; pinned_at?: string|null; attachment?:PrivateAttachment|null }
 export type ForwardDestination = {kind:'chat'|'channel';id:string;label:string};
@@ -134,12 +142,13 @@ async function secureLogin(path: string, body: unknown) {
   await csrf(); // Django rotates CSRF secret after login.
   return session;
 }
-async function uploadPrivateFile<T=PrivateAttachment>(path:string,file:File,caption?:string,replyTo?:string|null): Promise<T> {
+async function uploadPrivateFile<T=PrivateAttachment>(path:string,file:File,caption?:string,replyTo?:string|null,sharing?:FileSharingInput): Promise<T> {
   if(!csrfToken)await csrf();
   const body=new FormData();
   body.append('file',file);
   if(caption)body.append('caption',caption);
   if(replyTo)body.append('reply_to_id',replyTo);
+  if(sharing)body.append('sharing',JSON.stringify(sharing));
   const response=await fetch(`/api/${path}`,{
     method:'POST',credentials:'same-origin',
     headers:{'X-CSRFToken':csrfToken},body,
@@ -384,7 +393,9 @@ export const api = {
   uploadChannelAttachment: (channelId:string,file:File) => uploadPrivateFile(`channels/${channelId}/attachments/`,file),
   downloadPrivateAttachment: (row:PrivateAttachment) => downloadPrivateFile(row),
   workspaceFiles: (query='',category:'all'|'images'|'documents'='all') => request<{results:WorkspaceFile[];limit:number}>(`files/?${new URLSearchParams({q:query,category}).toString()}`),
-  uploadWorkspaceFile: (file:File) => uploadPrivateFile('files/',file) as Promise<WorkspaceFile>,
+  uploadWorkspaceFile: (file:File,sharing?:FileSharingInput) => uploadPrivateFile<WorkspaceFile>('files/',file,undefined,undefined,sharing),
+  workspaceFileRecipients: () => request<FileRecipients>('files/recipients/'),
+  updateWorkspaceFileSharing: (id:string,sharing:FileSharingInput) => request<WorkspaceFile>(`files/${encodeURIComponent(id)}/`,'PATCH',sharing),
   deleteWorkspaceFile: (id:string) => request<void>(`files/${encodeURIComponent(id)}/`,'DELETE'),
   downloadWorkspaceFile: (row:WorkspaceFile) => downloadWorkspaceFile(row),
   workspaceFileContent: (row:WorkspaceFile,signal?:AbortSignal) => workspaceFileContent(row,signal),
@@ -559,3 +570,4 @@ export const hodApi={
   deleteFile:(id:string)=>request<void>(`hod/files/${id}/`,'DELETE'),
   invite:(data:{email:string;full_name:string;job_title:string})=>post<{invitation_sent:boolean;detail:string}>('hod/invitations/',data),
 };
+

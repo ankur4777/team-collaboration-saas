@@ -1,3 +1,4 @@
+import { useAutoDismissMessage } from './useAutoDismissMessage';
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {Building2,Users,ShieldCheck,LogOut,Home,SlidersHorizontal,CalendarClock,Receipt,ChartNoAxesCombined,Headset,Wallet,Menu,X,Package,Settings,Bell,ClipboardList,DatabaseBackup,Trash2} from 'lucide-react';
 import {api,type Session,type CompanyLicense,type PlatformCompany,type PlatformAudit,type LicenseStatus,type PlatformConfiguration,type SubscriptionPlan} from './api';
@@ -97,6 +98,7 @@ const sectionTabs:Record<DirectoryMode,EditorTab>={companies:'profile',modules:'
 function Dashboard({session,onLogout}:{session:Session;onLogout:()=>void}){
   const [section,setSection]=useState<Section>('overview'),[mobile,setMobile]=useState(false),[version,setVersion]=useState(0);
   const [editor,setEditor]=useState<{company:PlatformCompany|null;tab:EditorTab}|null>(null),[notice,setNotice]=useState('');
+  useAutoDismissMessage(notice, setNotice);
   const [previewCompany,setPreviewCompany]=useState<PlatformCompany|null>(null);
   const [configuration,setConfiguration]=useState<PlatformConfiguration|null>(null);
   useEffect(()=>{let active=true;api.platformSettings().then(r=>{if(active)setConfiguration(r);}).catch(()=>{});return()=>{active=false;};},[]);

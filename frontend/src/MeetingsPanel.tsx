@@ -1,3 +1,4 @@
+import { useAutoDismissMessage } from './useAutoDismissMessage';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
@@ -456,6 +457,7 @@ export default function MeetingsPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useAutoDismissMessage(notice, setNotice);
   const [version, setVersion] = useState(0);
   const [editor, setEditor] = useState<{
     meeting: MeetingRecord | null;
@@ -519,6 +521,15 @@ export default function MeetingsPanel({
       || startedMeetings.find((m) => !m.organizer_in_call && !dismissedReminders.includes(m.id))
     : undefined;
   const meetingStartsSoon = Boolean(meetingAlert && !meetingAlert.organizer_in_call);
+  const alertMeetingId = meetingAlert?.id;
+  useEffect(() => {
+    if (!alertMeetingId) return;
+    const timer = window.setTimeout(() => {
+      if (meetingStartsSoon) dismissMeetingReminder(alertMeetingId);
+      else dismissMeetingStart(alertMeetingId);
+    }, 3_000);
+    return () => window.clearTimeout(timer);
+  }, [alertMeetingId, meetingStartsSoon]);
   const [query, setQuery] = useState('');
   const [date, setDate] = useState(() => dayStart(calendar && calendarDate && Number.isFinite(Date.parse(calendarDate)) ? new Date(calendarDate) : new Date()));
   const [calendarMode, setCalendarMode] = useState<CalendarMode>('Month');
