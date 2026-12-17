@@ -14,7 +14,8 @@ class WorkspaceOverviewView(APIView):
     def get(self, request):
         actor = get_active_membership(request)
         admin = actor.role == OrganizationMember.Role.ADMIN
-        chats_enabled = module_allowed(actor.organization_id, 'chats')
+        from .permissions import member_feature_allowed
+        chats_enabled = module_allowed(actor.organization_id, 'chats') and member_feature_allowed(actor, 'tasks')
         tasks = visible_tasks(actor) if chats_enabled else EmployeeTask.objects.none()
         if not admin:
             tasks = tasks.filter(assignee_id=actor.user_id)
