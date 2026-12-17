@@ -59,6 +59,7 @@ urlpatterns = [
     path('platform/user-invitations/<uuid:invitation_id>/', platform_users.PendingUserInvitationDetailView.as_view()),
     path('platform/users/<uuid:member_id>/', platform_users.UserMembershipView.as_view()),
     path('platform/companies/<uuid:company_id>/invite-user/', platform_users.InviteUserView.as_view()),
+    path('platform/company-backups/schedule/', company_backup_views.CompanyScheduleView.as_view()),
     path('platform/company-backups/', company_backup_views.CompanyBackupView.as_view()),
     path('platform/company-backups/<str:backup_id>/download/', company_backup_views.CompanyBackupDownloadView.as_view()),
     path('platform/backups/control/', platform_backups.BackupControlView.as_view()),

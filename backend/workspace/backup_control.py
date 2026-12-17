@@ -12,7 +12,7 @@ from django.conf import settings
 
 DEFAULT_POLICY = {'enabled': False, 'frequency': 'daily', 'time': '02:00',
                   'timezone': 'Asia/Kolkata', 'weekday': 6, 'retention_days': 14, 'keep_count': 3}
-KINDS = ('create', 'verify', 'drill', 'restore', 'upload', 'fetch', 'delete', 'delete_many', 'company_create', 'company_verify', 'company_delete')
+KINDS = ('create', 'verify', 'drill', 'restore', 'upload', 'fetch', 'delete', 'delete_many', 'company_create', 'company_verify', 'company_delete', 'company_drill', 'company_restore', 'company_delete_many')
 
 
 def root_path():
@@ -136,9 +136,14 @@ def enqueue(kind, backup_id=None, actor='server', require_worker=True, *, backup
             raise ValueError('Use backup_ids for bulk deletion')
         from .backup_storage import deletable_backups
         deletable_backups(backup_ids)
+    elif kind == 'company_delete_many':
+        if backup_id is not None:
+            raise ValueError('Use backup_ids for bulk deletion')
+        from .company_backups import deletable_many
+        deletable_many(backup_ids)
     elif backup_ids is not None:
         raise ValueError('Unexpected backup IDs')
-    if kind not in ('create', 'delete_many') and (not backup_id or len(backup_id) != 32 or any(c not in '0123456789abcdef' for c in backup_id)):
+    if kind not in ('create', 'delete_many', 'company_delete_many') and (not backup_id or len(backup_id) != 32 or any(c not in '0123456789abcdef' for c in backup_id)):
         raise ValueError('Invalid backup ID')
     with locked() as root:
         if require_worker and not heartbeat()['online']:
@@ -148,7 +153,7 @@ def enqueue(kind, backup_id=None, actor='server', require_worker=True, *, backup
         row = {'id': uuid.uuid4().hex, 'kind': kind, 'backup_id': backup_id, 'actor': str(actor),
                'status': 'queued', 'created_at': now().isoformat(), 'started_at': None,
                'finished_at': None, 'message': '', 'result': None}
-        if kind == 'delete_many':
+        if kind in ('delete_many', 'company_delete_many'):
             row['backup_ids'] = list(backup_ids)
         write_json(job_path(row['id']), row)
         # Bounded queue history; never delete active operations.
@@ -183,12 +188,12 @@ def claim():
             due = scheduler.get('next_run')
             if not config['enabled']:
                 write_json(root / 'scheduler.json', {'policy': config, 'next_run': None})
-                return None
+                return claim_company_schedule(root)
             if scheduler.get('policy') != config or not due:
                 write_json(root / 'scheduler.json', {'policy': config, 'next_run': next_run(config).isoformat()})
-                return None
+                return claim_company_schedule(root)
             if datetime.fromisoformat(due) > now():
-                return None
+                return claim_company_schedule(root)
             # Persist the next run before starting; a failed backup is not retried in a tight loop.
             write_json(root / 'scheduler.json', {'policy': config, 'next_run': next_run(config).isoformat()})
             row = {'id': uuid.uuid4().hex, 'kind': 'create', 'backup_id': None, 'actor': 'schedule',
@@ -215,3 +220,40 @@ def ping():
         value['heartbeat'] = now().isoformat()
         write_json(root / 'worker.json', value)
     return value
+
+def company_schedules():
+    return read_json(root_path() / 'company_schedules.json', {})
+
+
+def save_company_schedule(company_id, config):
+    clean = validate_policy({**DEFAULT_POLICY, **config})
+    with locked() as root:
+        schedules = company_schedules()
+        if clean['enabled']:
+            schedules[company_id] = {'policy': clean, 'next_run': next_run(clean).isoformat()}
+        else:
+            schedules.pop(company_id, None)
+        write_json(root / 'company_schedules.json', schedules)
+    return schedules
+
+
+def claim_company_schedule(root):
+    """Called only with the queue lock held and no other active operation."""
+    from .models import Organization
+    schedules = company_schedules()
+    due = sorted((value['next_run'], key) for key, value in schedules.items()
+                 if value.get('next_run') and datetime.fromisoformat(value['next_run']) <= now())
+    for _, key in due:
+        if not Organization.objects.filter(pk=key, deleted_at__isnull=True).exists():
+            schedules.pop(key)
+            write_json(root / 'company_schedules.json', schedules)
+            continue
+        schedules[key]['next_run'] = next_run(schedules[key]['policy']).isoformat()
+        write_json(root / 'company_schedules.json', schedules)
+        stamp = now().isoformat()
+        row = {'id': uuid.uuid4().hex, 'kind': 'company_create', 'backup_id': uuid.UUID(key).hex,
+               'actor': 'schedule', 'status': 'running', 'created_at': stamp, 'started_at': stamp,
+               'finished_at': None, 'message': '', 'result': None}
+        write_json(job_path(row['id']), row)
+        return row
+    return None
