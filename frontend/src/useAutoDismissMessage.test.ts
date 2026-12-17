@@ -8,14 +8,14 @@ describe('useAutoDismissMessage', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it('keeps a confirmation visible for ten seconds', () => {
+  it('keeps a confirmation visible for three seconds', () => {
     const { result } = renderHook(() => {
       const [message, setMessage] = useState('');
       useAutoDismissMessage(message, setMessage);
       return [message, setMessage] as const;
     });
     act(() => result.current[1]('File uploaded successfully.'));
-    act(() => vi.advanceTimersByTime(9_999));
+    act(() => vi.advanceTimersByTime(2_999));
     expect(result.current[0]).toBe('File uploaded successfully.');
     act(() => vi.advanceTimersByTime(1));
     expect(result.current[0]).toBe('');
@@ -28,11 +28,11 @@ describe('useAutoDismissMessage', () => {
       return [message, setMessage] as const;
     });
     act(() => result.current[1]('First'));
-    act(() => vi.advanceTimersByTime(8_000));
-    act(() => result.current[1]('Second'));
     act(() => vi.advanceTimersByTime(2_000));
+    act(() => result.current[1]('Second'));
+    act(() => vi.advanceTimersByTime(1_000));
     expect(result.current[0]).toBe('Second');
-    act(() => vi.advanceTimersByTime(8_000));
+    act(() => vi.advanceTimersByTime(2_000));
     expect(result.current[0]).toBe('');
     unmount();
   });
