@@ -273,3 +273,34 @@ describe('Shared file previews',() => {
     expect(document.activeElement).toBe(trigger);
   });
 });
+
+describe('File sharing recipients',()=>{
+  it('saves selected employees and departments for an existing file',async()=>{
+    vi.mocked(api.workspaceFiles).mockResolvedValue({results:[{...image,can_share:true,share_scope:'workspace'}],limit:100});
+    vi.spyOn(api,'workspaceFileRecipients').mockResolvedValue({
+      members:[{id:'member-a',name:'Asha',email:'asha@example.com',department:'Design'}],
+      departments:[{id:'dept-b',name:'Finance'}],
+    });
+    const save=vi.spyOn(api,'updateWorkspaceFileSharing').mockResolvedValue({...image,can_share:true,share_scope:'selected'});
+    const user=userEvent.setup();
+    render(<SharedFilesPanel workspaceId="workspace-a"/>);
+    await user.click(await screen.findByRole('button',{name:'Share Team photo.png'}));
+    await user.click(screen.getByLabelText('Selected employees or departments'));
+    await user.click(await screen.findByLabelText(/Asha/));
+    await user.click(screen.getByLabelText('Finance'));
+    await user.click(screen.getByRole('button',{name:'Save sharing'}));
+    expect(save).toHaveBeenCalledWith(image.id,{scope:'selected',member_ids:['member-a'],department_ids:['dept-b']});
+    await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('requires a recipient for selected sharing',async()=>{
+    vi.mocked(api.workspaceFiles).mockResolvedValue({results:[{...image,can_share:true}],limit:100});
+    vi.spyOn(api,'workspaceFileRecipients').mockResolvedValue({members:[],departments:[]});
+    const user=userEvent.setup();
+    render(<SharedFilesPanel workspaceId="workspace-a"/>);
+    await user.click(await screen.findByRole('button',{name:'Share Team photo.png'}));
+    await user.click(screen.getByLabelText('Selected employees or departments'));
+    expect(screen.getByRole('button',{name:'Save sharing'})).toHaveProperty('disabled',true);
+  });
+});
+
