@@ -55,6 +55,12 @@ def scope(request, module=None, *, lock=False):
     return actor, department, modules
 
 
+def record_hod_action(actor, department, action, target_id=None, **details):
+    from .models import PlatformAuditEntry
+    PlatformAuditEntry.objects.create(organization_id=department.organization_id, actor_id=actor.user_id,
+        action='hod.'+action, changes={'department_id':str(department.pk),'target_id':str(target_id) if target_id else None,**details})
+
+
 def employees(department):
     return OrganizationMember.objects.filter(organization_id=department.organization_id, department=department,
         role=OrganizationMember.Role.MEMBER, user__is_active=True)
@@ -111,6 +117,7 @@ class DepartmentHeadAccessView(APIView):
         else:
             department.head_name=''
         department.save(update_fields=['head_member','hod_modules','head_name'])
+        record_hod_action(actor,department,'access.updated',department.head_member_id,modules=department.hod_modules)
         return self.payload(department)
 
     @staticmethod
@@ -170,6 +177,7 @@ class HodEmployeeDetailView(APIView):
         for field,value in changes.items():
             setattr(row,field,value)
         row.save(update_fields=list(changes))
+        record_hod_action(actor,department,'employee.updated',row.pk,fields=sorted(changes))
         return Response(employee_row(row))
 
 
@@ -189,6 +197,7 @@ class HodTasksView(APIView):
             raise ValidationError({'assignee_id':'Choose a department employee.'})
         row=EmployeeTask.objects.create(organization_id=department.organization_id,assigned_by=request.user,
             assignment_type='employee', **data)
+        record_hod_action(actor,department,'task.created',row.pk)
         return Response(task_row(row),status=201)
 
 
@@ -216,6 +225,7 @@ class HodTaskDetailView(APIView):
         for key,value in data.items():
             setattr(row,key,value)
         row.save()
+        record_hod_action(actor,department,'task.updated',row.pk)
         return Response(task_row(row))
 
     @transaction.atomic
@@ -224,6 +234,7 @@ class HodTaskDetailView(APIView):
         row=get_object_or_404(task_rows(department).select_for_update(),pk=task_id)
         if row.assignment_type!='employee':
             raise PermissionDenied('Shared assignments must be removed by the company admin.')
+        record_hod_action(actor,department,'task.deleted',row.pk)
         row.delete()
         return Response(status=204)
 
@@ -293,6 +304,7 @@ class HodMeetingsView(APIView):
         data,ids=meeting_data(request,department)
         row=Meeting.objects.create(organization_id=department.organization_id,department=department,organizer=request.user,**data)
         update_attendees(row,ids,actor)
+        record_hod_action(actor,department,'meeting.created',row.pk)
         return Response(meeting_row(row),status=201)
 
 
@@ -325,6 +337,7 @@ class HodMeetingDetailView(APIView):
             row.revision+=1
             row.save()
             update_attendees(row,ids,actor)
+        record_hod_action(actor,department,'meeting.cancelled' if row.cancelled else 'meeting.updated',row.pk)
         return Response(meeting_row(row))
 
     @transaction.atomic
@@ -334,6 +347,7 @@ class HodMeetingDetailView(APIView):
         if not (row.cancelled or row.call_ended_at or row.ends_at<=timezone.now()):
             raise ValidationError('Cancel an upcoming meeting before deleting it.')
         broadcast(row)
+        record_hod_action(actor,department,'meeting.deleted',row.pk)
         row.delete()
         return Response(status=204)
 
@@ -354,6 +368,7 @@ class HodFilesView(APIView):
         name,content_type=validate_upload(upload)
         row=WorkspaceFile.objects.create(organization_id=department.organization_id,department=department,
             uploaded_by=request.user,file=upload,original_name=name,content_type=content_type,size=upload.size)
+        record_hod_action(actor,department,'file.uploaded',row.pk)
         return Response(dict(file_row(row,actor),can_delete=True),status=201)
 
 
@@ -363,6 +378,7 @@ class HodFileDetailView(APIView):
         actor,department,_=scope(request,'files',lock=True)
         row=get_object_or_404(WorkspaceFile.objects.select_for_update(),organization_id=department.organization_id,department=department,pk=file_id)
         storage,name=row.file.storage,row.file.name
+        record_hod_action(actor,department,'file.deleted',row.pk)
         row.delete()
         if name:
             transaction.on_commit(lambda:storage.delete(name),robust=True)
