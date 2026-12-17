@@ -76,7 +76,7 @@
 .shared-files-success{position:fixed;top:76px;right:24px;z-index:10000;display:flex;align-items:center;gap:10px;width:min(440px,calc(100vw - 32px));box-sizing:border-box;padding:13px 15px;border:1px solid #a7dfb5;border-left:4px solid #08752f;border-radius:10px;background:#e3f6e8;color:#075b2b;box-shadow:0 8px 26px rgba(23,32,51,.18);font-size:13px;font-weight:650;line-height:1.45}.shared-files-success>svg{flex:0 0 auto}.shared-files-success>span{flex:1}.shared-files-success>button{display:grid;place-items:center;flex:0 0 26px;width:26px;height:26px;margin:-3px -4px -3px 0;border:0;border-radius:6px;background:transparent;color:#075b2b;cursor:pointer}.shared-files-success>button:hover{background:rgba(8,117,47,.1)}@media(max-width:640px){.shared-files-success{top:68px;right:12px;width:calc(100vw - 24px);padding:12px}}
 
 /* Compact delete action beside Preview and Download. */
-.shared-file-delete-icon {
+:is(.shared-file-delete-icon,.shared-file-icon-action) {
   display:inline-grid;
   place-items:center;
   flex:0 0 34px;
@@ -89,15 +89,15 @@
   color:var(--workspace-accent, #d60018);
   cursor:pointer;
 }
-.shared-file-delete-icon:hover:not(:disabled) {
+:is(.shared-file-delete-icon,.shared-file-icon-action):hover:not(:disabled) {
   background:#fff0f2;
   border-color:currentColor;
 }
-.shared-file-delete-icon:focus-visible {
+:is(.shared-file-delete-icon,.shared-file-icon-action):focus-visible {
   outline:2px solid currentColor;
   outline-offset:3px;
 }
-.shared-file-delete-icon:disabled {
+:is(.shared-file-delete-icon,.shared-file-icon-action):disabled {
   color:#8b98a6;
   border-color:#e3e8ee;
   cursor:not-allowed;
