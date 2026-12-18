@@ -22,7 +22,6 @@ import {
   Info,
   LogOut,
   MessageCircle,
-  MessageCirclePlus,
   Pin,
   PinOff,
   Plus,
@@ -1352,7 +1351,7 @@ export default function ChatPanel({
               title="New chat"
               onClick={() => setMode("direct")}
             >
-              <MessageCirclePlus size={18} aria-hidden="true" />
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a9 9 0 0 1-9 9 9.5 9.5 0 0 1-4-.9L3 21l1.5-4.5A9 9 0 1 1 21 11.5Z"/><path d="M12 8v7m-3.5-3.5h7"/></svg>
             </button>
           </div>
       )}
