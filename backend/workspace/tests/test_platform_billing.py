@@ -121,3 +121,31 @@ class BillingTests(TestCase):
         self.assertEqual(self.client.get('/api/workspace/invoices/'+row['id']+'/pdf/').status_code,200)
         OrganizationMember.objects.filter(organization=self.org,user=self.owner).update(role='member')
         self.assertEqual(self.client.get('/api/workspace/invoices/').status_code,403)
+
+    def test_invoice_and_receipt_pdf_document_types(self):
+        row = self.issue(description='Consulting < & > services', amount='79999.86').json()
+        path = self.url + row['id'] + '/'
+        self.assertEqual(self.client.get(path+'pdf/?document=receipt').status_code, 400)
+        self.assertEqual(self.client.get(path+'pdf/?document=invalid').status_code, 400)
+        invoice = self.client.get(path+'pdf/?document=invoice')
+        self.assertEqual(invoice.status_code, 200)
+        self.assertIn(row['number']+'.pdf', invoice['Content-Disposition'])
+        self.assertTrue(b''.join(invoice.streaming_content).startswith(b'%PDF'))
+        paid = self.post(path+'payment/', {'paid_on':self.today.isoformat(),
+                         'method':'bank_transfer','reference':'BANK-123','note':'Verified externally'})
+        self.assertEqual(paid.status_code, 201)
+        for suffix, filename in [('?document=invoice', row['number']+'.pdf'),
+                                 ('?document=receipt', 'RC-'+row['number']+'.pdf'),
+                                 ('', 'RC-'+row['number']+'.pdf')]:
+            pdf = self.client.get(path+'pdf/'+suffix)
+            self.assertEqual(pdf.status_code, 200)
+            self.assertIn('filename="'+filename+'"', pdf['Content-Disposition'])
+            self.assertTrue(b''.join(pdf.streaming_content).startswith(b'%PDF'))
+        self.client.force_login(self.owner)
+        session = self.client.session
+        session['active_organization_id'] = str(self.org.pk)
+        session.save()
+        for document in ('invoice','receipt'):
+            pdf = self.client.get('/api/workspace/invoices/'+row['id']+'/pdf/?document='+document)
+            self.assertEqual(pdf.status_code, 200)
+            self.assertTrue(b''.join(pdf.streaming_content).startswith(b'%PDF'))

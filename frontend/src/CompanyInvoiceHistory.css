@@ -21,3 +21,7 @@
 .company-invoice-pagination{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:12px;border-top:1px solid #e6eaf0;color:#64748b;font-size:12px}
 .company-invoice-pagination>div{display:flex;gap:8px}
 @media(max-width:580px){.company-invoice-row{grid-template-columns:1fr auto}.company-invoice-main{grid-column:1/-1}.company-invoice-payment{grid-column:1/-1}.company-invoice-amount{align-items:flex-start}.company-invoice-row>.outline-button{grid-column:2;grid-row:2}.company-invoice-total{align-items:flex-start;flex-direction:column;gap:4px}.company-invoice-pagination{align-items:flex-start;flex-direction:column}}
+
+.company-invoice-documents{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;min-width:0;max-width:100%}
+.company-invoice-documents .outline-button{white-space:normal;max-width:100%;text-align:center}
+@media(max-width:680px){.company-invoice-documents{grid-column:1/-1;justify-content:flex-start}}

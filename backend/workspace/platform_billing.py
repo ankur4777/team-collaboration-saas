@@ -1,7 +1,5 @@
 """Manual provider-only invoice and payment records; never collects money."""
 from decimal import Decimal
-from io import BytesIO
-from xml.sax.saxutils import escape
 from django.db import transaction
 from django.conf import settings
 from django.core.mail import EmailMessage
@@ -16,14 +14,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import PermissionDenied
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
 from .models import Organization, OrganizationMember, BillingInvoice, BillingPayment
 from .platform_admin import PlatformView, audit, PAGE_SIZE
 from .platform_configuration import billing_issuer
 from .permissions import get_active_membership
+from .invoice_documents import build_document
 
 CURRENCIES = ('INR','CAD','AUD','USD','GBP','EUR')
 METHODS = ('bank_transfer','card','upi','cash','other')
@@ -206,38 +201,21 @@ class InvoiceSendView(PlatformView):
 class InvoicePDFView(PlatformView):
     def get(self,request,company_id,invoice_id):
         row=get_object_or_404(BillingInvoice.objects.select_related('payment'),organization_id=company_id,pk=invoice_id)
-        return invoice_pdf_response(row)
+        return invoice_pdf_response(row, request.query_params.get('document'))
 
 
-def invoice_pdf_response(row):
-    output=BytesIO()
-    doc=SimpleDocTemplate(output,pagesize=A4,rightMargin=48,leftMargin=48,topMargin=48,bottomMargin=48,
-        title=row.number,author=row.issuer_name)
-    styles=getSampleStyleSheet()
-    styles.add(ParagraphStyle(name='InvoiceBrand',fontSize=19,leading=23,textColor=colors.HexColor('#a72e39'),spaceAfter=14))
-    styles.add(ParagraphStyle(name='InvoiceCell',fontSize=10,leading=14,wordWrap='CJK'))
-    def para(value,style='InvoiceCell'):
-        return Paragraph(escape(str(value)).replace('\n','<br/>'),styles[style])
-    document_title='PAYMENT RECEIPT' if row.status=='paid' else 'INVOICE'
-    elements=[para(row.issuer_name,'InvoiceBrand'),para(document_title,'Heading1'),para(row.number),Spacer(1,12)]
-    details=[['Billed to',row.company_name],['Email',row.contact_email or 'Not specified'],
-        ['Contact number',row.contact_phone or 'Not specified'],
-        ['Transaction ID (invoice reference)',row.transaction_id or 'Not provided'],
-        ['Issued on',row.issued_on],['Due on',row.due_on or 'Not specified'],['Status',row.status.upper()],
-        ['Description',row.description],['Total',f'{row.currency} {row.amount:.2f}']]
-    if row.status=='paid':
-        details += [['Receipt number',f'RC-{row.number}']]
-        details += [['Paid on',row.payment.paid_on],['Payment method',row.payment.method.replace('_',' ')],['Payment transaction ID',row.payment.reference]]
-    table=Table([[para(key),para(value)] for key,value in details],colWidths=[130,350])
-    table.setStyle(TableStyle([('BACKGROUND',(0,0),(0,-1),colors.HexColor('#fff0f1')),
-        ('VALIGN',(0,0),(-1,-1),'TOP'),('BOTTOMPADDING',(0,0),(-1,-1),10),
-        ('TOPPADDING',(0,0),(-1,-1),10),('LINEBELOW',(0,0),(-1,-1),0.4,colors.HexColor('#e9d8da'))]))
-    elements.extend([table,Spacer(1,20),para('Commercial billing record. No automated tax calculation or payment processing. Verify legal invoice requirements before issuing externally.')])
-    doc.build(elements)
-    output.seek(0)
-    response=FileResponse(output,as_attachment=True,filename=row.number+'.pdf',content_type='application/pdf')
-    response['X-Content-Type-Options']='nosniff'
-    response['Cache-Control']='private, no-store'
+def invoice_pdf_response(row, document=None):
+    # Keep the old default URL behavior: paid rows download a receipt.
+    if document is None:
+        document = 'receipt' if row.status == 'paid' else 'invoice'
+    if document not in ('invoice', 'receipt'):
+        raise ValidationError({'document': 'Choose invoice or receipt.'})
+    if document == 'receipt' and (row.status != 'paid' or not getattr(row, 'payment', None)):
+        raise ValidationError({'document': 'A receipt requires a recorded payment.'})
+    output, filename = build_document(row, timezone.localdate(), document)
+    response = FileResponse(output, as_attachment=True, filename=filename, content_type='application/pdf')
+    response['X-Content-Type-Options'] = 'nosniff'
+    response['Cache-Control'] = 'private, no-store'
     return response
 
 
@@ -289,4 +267,4 @@ class WorkspaceInvoicePDFView(APIView):
         if membership.role!=OrganizationMember.Role.ADMIN:
             raise PermissionDenied('Only workspace administrators can download invoices.')
         row=get_object_or_404(BillingInvoice.objects.select_related('payment'),organization_id=membership.organization_id,pk=invoice_id)
-        return invoice_pdf_response(row)
+        return invoice_pdf_response(row, request.query_params.get('document'))
