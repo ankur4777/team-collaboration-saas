@@ -475,7 +475,7 @@
 .app-layout .simple-chats .chat-section-toolbar .org-chat-section-switch {
   display:inline-flex;
   align-items:center;
-  gap:8px;
+  gap:12px;
   padding:0;
   margin:0;
   border:0;
@@ -485,41 +485,48 @@
 .app-layout .simple-chats .chat-section-toolbar .org-chat-section-switch button {
   display:inline-flex;
   align-items:center;
-  justify-content:center;
-  gap:7px;
-  min-height:34px;
-  padding:7px 13px;
-  border:1px solid var(--tw-border,#dce3eb);
-  border-radius:18px;
-  background:var(--tw-surface,#fff)!important;
+  gap:8px;
+  min-height:38px;
+  padding:0 4px;
+  border:0;
+  border-radius:0;
+  background:transparent!important;
   color:var(--tw-muted,#526174)!important;
   box-shadow:none;
-  font-size:12px;
+  font-size:13px;
   font-weight:600;
   line-height:1.2;
 }
-.app-layout .simple-chats .chat-section-toolbar .org-chat-section-switch button[aria-pressed=true] {
-  border-color:var(--workspace-accent,#bd1728);
-  background:var(--workspace-accent,#bd1728)!important;
-  color:#fff!important;
-  box-shadow:0 2px 5px #17203312;
+.app-layout .simple-chats .chat-section-toolbar .org-chat-section-switch button svg {
+  box-sizing:border-box;
+  width:30px;
+  height:30px;
+  padding:7px;
+  border-radius:9px;
+  background:#eef1f5;
+  color:var(--tw-muted,#526174);
+  flex-shrink:0;
 }
-.app-layout .simple-chats .chat-section-toolbar .org-chat-section-switch button[aria-pressed=false]:hover {
-  border-color:var(--workspace-accent,#bd1728);
-  background:var(--workspace-accent-soft,#fff0f2)!important;
+.app-layout .simple-chats .chat-section-toolbar .org-chat-section-switch button[aria-pressed=true] {
+  color:var(--workspace-accent,#bd1728)!important;
+  font-weight:700;
+}
+.app-layout .simple-chats .chat-section-toolbar .org-chat-section-switch button[aria-pressed=true] svg {
+  background:var(--workspace-accent-soft,#fff0f2);
+  color:var(--workspace-accent,#bd1728);
+}
+.app-layout .simple-chats .chat-section-toolbar .org-chat-section-switch button:hover {
   color:var(--workspace-accent,#bd1728)!important;
 }
 .app-layout .simple-chats .chat-section-toolbar .org-chat-section-switch button:focus-visible {
   outline:2px solid var(--workspace-accent,#bd1728);
   outline-offset:2px;
+  border-radius:6px;
 }
 @media(max-width:480px) {
-  .app-layout .simple-chats .chat-section-toolbar .org-chat-section-switch {
-    gap:5px;
-  }
+  .app-layout .simple-chats .chat-section-toolbar .org-chat-section-switch {gap:6px}
   .app-layout .simple-chats .chat-section-toolbar .org-chat-section-switch button {
-    min-height:36px;
-    padding:6px 9px;
+    font-size:12px;
     gap:5px;
   }
 }
