@@ -1674,6 +1674,14 @@ export default function ChatPanel({
                                   }
                                 </small>
                               )}
+                            {thread.kind === "direct" &&
+                              contactFor(thread, currentUser.id)?.department && (
+                                <small className="employee-designation-inline">
+                                  {" "}
+                                  · {" "}
+                                  {contactFor(thread, currentUser.id)?.department}
+                                </small>
+                              )}
                           </strong>
                           <small>
                             {thread.kind === "group"
