@@ -400,7 +400,7 @@ export const api = {
   privateAttachmentPreviewUrl:(row:PrivateAttachment)=>`/api/attachments/${encodeURIComponent(row.id)}/download/?preview=1`,
   uploadChannelAttachment: (channelId:string,file:File) => uploadPrivateFile(`channels/${channelId}/attachments/`,file),
   downloadPrivateAttachment: (row:PrivateAttachment) => downloadPrivateFile(row),
-  workspaceFiles: (query='',category:'all'|'images'|'documents'='all') => request<{results:WorkspaceFile[];limit:number}>(`files/?${new URLSearchParams({q:query,category}).toString()}`),
+  workspaceFiles: (query='',category:'all'|'images'|'documents'='all',page=1) => request<{results:WorkspaceFile[];total?:number;page?:number;page_size?:number;limit?:number}>(`files/?${new URLSearchParams({q:query,category,page:String(page)}).toString()}`),
   uploadWorkspaceFile: (file:File,sharing?:FileSharingInput) => uploadPrivateFile<WorkspaceFile>('files/',file,undefined,undefined,sharing),
   workspaceFileRecipients: () => request<FileRecipients>('files/recipients/'),
   updateWorkspaceFileSharing: (id:string,sharing:FileSharingInput) => request<WorkspaceFile>(`files/${encodeURIComponent(id)}/`,'PATCH',sharing),

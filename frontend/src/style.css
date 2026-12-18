@@ -3212,6 +3212,8 @@ body,
   border-color: #edf0f4;
   box-shadow: 0 18px 48px #f42a3220;
 }
+.app-layout .top-bar { position: relative; z-index: 100; }
+.app-layout .notification-popover { z-index: 110; }
 .notification-head,
 .notification-foot {
   background: #fff;

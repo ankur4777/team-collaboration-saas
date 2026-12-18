@@ -129,3 +129,5 @@
 .shared-file-preview-dialog:has(.file-sharing-picker) .shared-file-preview-pdf{height:25dvh}
 .shared-file-preview-dialog:has(.file-sharing-picker) .file-sharing-picker{flex-shrink:0}
 @media(max-width:640px){.file-sharing-picker{padding:12px}.file-sharing-scopes{flex-direction:column}}
+.shared-files-pagination{max-width:1080px;display:flex;align-items:center;justify-content:center;gap:14px;margin:18px 0;color:#758895;font-size:12px}
+.shared-files-pagination .outline-button{padding:8px 12px;font-size:11px}

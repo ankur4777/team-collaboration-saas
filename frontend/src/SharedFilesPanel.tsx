@@ -24,6 +24,9 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
   const [files,setFiles] = useState<WorkspaceFile[]>([]);
   const [query,setQuery] = useState('');
   const [category,setCategory] = useState<Category>('all');
+  const [page,setPage] = useState(1);
+  const [total,setTotal] = useState(0);
+  const pageSize = 10;
   const [loading,setLoading] = useState(true);
   const [uploading,setUploading] = useState(false);
   const [error,setError] = useState('');
@@ -44,19 +47,20 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
 
   useEffect(() => { setPreview(null); setDeleteTarget(null); setDeleteError(''); setShareTarget(null); setShareError(''); setSharing(workspaceSharing()); }, [workspaceId]);
 
-  async function load(nextQuery=query, nextCategory=category) {
+  async function load(nextQuery=query, nextCategory=category, nextPage=page) {
     if (!workspaceId) { setFiles([]); setLoading(false); return; }
     setLoading(true); setError('');
     try {
-      const response = await api.workspaceFiles(nextQuery, nextCategory);
+      const response = await api.workspaceFiles(nextQuery, nextCategory, nextPage);
       setFiles(response.results);
+      setTotal(response.total ?? response.results.length);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not load shared files');
     } finally {
       setLoading(false);
     }
   }
-  useEffect(() => { void load(); }, [workspaceId, category]);
+  useEffect(() => { void load(query, category, page); }, [workspaceId, category, page]);
 
   function selectFile(file:File|undefined) {
     if (inputRef.current) inputRef.current.value = '';
@@ -81,7 +85,9 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
     try {
       const row = sharing.scope==='workspace' ? await api.uploadWorkspaceFile(file) : await api.uploadWorkspaceFile(file,sharing);
       if (activeWorkspace.current === uploadWorkspace) {
-        setFiles(current => [row, ...current.filter(item => item.id !== row.id)]);
+        setPage(1);
+        setTotal(current => current + 1);
+        setFiles(current => [row, ...current.filter(item => item.id !== row.id)].slice(0, pageSize));
         setPreview(null);
         setSuccess('File uploaded successfully.');
       }
@@ -94,7 +100,8 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
   }
   function submitSearch(event:FormEvent) {
     event.preventDefault();
-    void load(query, category);
+    setPage(1);
+    void load(query, category, 1);
   }
 
   async function download(file:WorkspaceFile) {
@@ -110,6 +117,8 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
       await api.deleteWorkspaceFile(target.file.id);
       if (activeWorkspace.current === target.workspaceId) {
         setFiles(current => current.filter(file => file.id !== target.file.id));
+        setTotal(current => Math.max(0, current - 1));
+        if (files.length === 1 && page > 1) setPage(value => value - 1);
         setDeleteTarget(null);
         setSuccess(`${target.file.name} deleted successfully.`);
       }
@@ -158,7 +167,7 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
       <div className="shared-files-filter" role="group" aria-label="File type filter">
         {([['all','All files'],['images','Images'],['documents','Documents']] as const).map(([value,label]) =>
           <button key={value} type="button" className={category===value ? 'active' : ''}
-            onClick={() => setCategory(value)}>{label}</button>)}
+            onClick={() => { setPage(1); setCategory(value); }}>{label}</button>)}
       </div>
     </div>
 
@@ -184,6 +193,11 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
               aria-label={`Download ${file.name}`}><Download size={16}/></button>
           </div>
         </article>)}</div>}
+    {!loading && total > pageSize && <nav className="shared-files-pagination" aria-label="Shared files pagination">
+      <button type="button" className="outline-button" disabled={page===1} onClick={() => setPage(value => value - 1)}>Previous</button>
+      <span>Page {page} of {Math.ceil(total / pageSize)}</span>
+      <button type="button" className="outline-button" disabled={page * pageSize >= total} onClick={() => setPage(value => value + 1)}>Next</button>
+    </nav>}
     <p className="shared-files-note">Allowed: PNG, JPEG, WebP, PDF, and TXT files up to 5 MB. Files are visible only inside this workspace.</p>
     {preview && preview.workspaceId === workspaceId && <SharedFilePreview key={preview.file instanceof File ? 'selected-file' : preview.file.id}
       file={preview.file} uploading={uploading} uploadError={uploadError} onUpload={file => void upload(file)}

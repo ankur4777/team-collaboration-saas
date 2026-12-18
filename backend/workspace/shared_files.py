@@ -148,7 +148,15 @@ class WorkspaceFilesView(APIView):
             rows = rows.exclude(content_type__startswith='image/')
         elif category != 'all':
             return Response({'category': 'Use all, images, or documents.'}, status=400)
-        return Response({'results': [file_row(row, membership) for row in rows[:100]], 'limit': 100})
+        try:
+            page = max(1, int(request.query_params.get('page', '1')))
+        except (TypeError, ValueError):
+            page = 1
+        page_size = 10
+        total = rows.count()
+        start = (page - 1) * page_size
+        return Response({'results': [file_row(row, membership) for row in rows[start:start + page_size]],
+                         'total': total, 'page': page, 'page_size': page_size})
 
     def post(self, request):
         membership = get_active_membership(request)
