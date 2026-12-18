@@ -171,7 +171,9 @@ class BillingScheduleView(PlatformView):
     def get(self,request,company_id):
         org=get_object_or_404(Organization,pk=company_id,deleted_at__isnull=True)
         row=BillingSchedule.objects.select_related('source_invoice','last_invoice').filter(organization=org).first()
-        return Response(schedule_data(row) if row else {**schedule_data(BillingSchedule(organization=org)), 'time_zone':getattr(getattr(org,'license',None),'time_zone','')})
+        if row and (row.time_zone or row.enabled or row.reminders_enabled):
+            return Response(schedule_data(row))
+        return Response({**schedule_data(row or BillingSchedule(organization=org)), 'time_zone':getattr(getattr(org,'license',None),'time_zone','')})
 
     @transaction.atomic
     def post(self,request,company_id):

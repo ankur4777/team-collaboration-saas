@@ -351,3 +351,14 @@ class BillingTests(TestCase):
         self.assertEqual(data['time_zone'],'America/Toronto')
         self.assertEqual(local_instant(datetime(2030,7,20).date(),datetime(2030,7,20,9).time(),ZoneInfo('America/Toronto')).hour,13)
         self.assertEqual(local_instant(datetime(2030,7,20).date(),datetime(2030,7,20,9).time(),ZoneInfo('Asia/Kolkata')).hour,3)
+
+    def test_new_schedule_defaults_to_company_timezone(self):
+        from workspace.models import CompanyLicense
+        CompanyLicense.objects.create(organization=self.org,time_zone='Europe/Paris')
+        path=f'/api/platform/companies/{self.org.pk}/billing-schedule/'
+        self.assertEqual(self.client.get(path).json()['time_zone'],'Europe/Paris')
+        form={'enabled':False,'source_invoice':None,'cycle':'monthly','next_on':None,
+              'next_time':'09:30','time_zone':'Europe/Paris','due_days':3,'reminders_enabled':False,'reminder_days':3}
+        self.assertEqual(self.post(path,form).status_code,200)
+        self.assertEqual(self.client.get(path).json()['time_zone'],'Europe/Paris')
+        self.assertEqual(self.post(path,{**form,'time_zone':'Invalid/Zone'}).status_code,400)

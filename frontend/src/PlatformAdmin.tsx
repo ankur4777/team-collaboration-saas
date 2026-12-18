@@ -6,6 +6,8 @@ import './PlatformAdmin.css';
 import Brand from './Brand';
 import {CompanyDirectory,UserDirectory,type DirectoryMode} from './ProviderDirectory';
 import RenewalPanel from './RenewalPanel';
+import {browserTimeZone} from './browserTimeZone';
+import {ScheduleTimeZone} from './ScheduleTimeZone';
 import BillingPanel from './BillingPanel';
 import {CompanyUsagePanel,RevenuePanel} from './ProviderReports';
 import SupportPanel from './SupportPanel';
@@ -62,11 +64,6 @@ const countryFlags:Record<string,string>={
 const fresh=():CompanyLicense=>({contact_email:'',country:'',country_code:'',phone:'',website:'',tax_number:'',address:'',plan:'',status:'unassigned',seat_limit:null,starts_on:null,ends_on:null,starts_time:null,ends_time:null,time_zone:browserTimeZone(),billing_cycle:'monthly',modules:modules.map(([key])=>key),enforce_modules:true});
 const message=(e:unknown)=>e instanceof Error?e.message:'Request failed';
 const title=(s:string)=>s.charAt(0).toUpperCase()+s.slice(1);
-const browserTimeZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
-const supportedTimeZones=(()=>{
-  const intl=Intl as unknown as {supportedValuesOf?:(key:'timeZone')=>string[]};
-  return [...new Set(['UTC',browserTimeZone(),'Asia/Kolkata','America/Toronto','America/Vancouver','America/Edmonton','America/Winnipeg','America/Halifax','America/St_Johns',...(intl.supportedValuesOf?.('timeZone')||[])])].sort();
-})();
 const localDateTime=(zone:string)=>{
   const parts=new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
   const part=(type:string)=>parts.find(row=>row.type===type)?.value||'00';
@@ -181,13 +178,7 @@ function CompanyEditor({company,initialTab,defaultCurrency,onClose,onSaved}:{com
       return {...old,billing_cycle:cycle,starts_on:start,starts_time:startTime,ends_on:addBillingCycle(start,cycle),ends_time:startTime};
     });
   }
-  function changeTimeZone(zone:string){
-    setValues(old=>{
-      if(!old.plan||company)return {...old,time_zone:zone};
-      const start=localDateTime(zone);
-      return {...old,time_zone:zone,starts_on:start.date,starts_time:start.time,ends_on:addBillingCycle(start.date,old.billing_cycle||'monthly'),ends_time:start.time};
-    });
-  }
+  function changeTimeZone(zone:string){setValues(old=>({...old,time_zone:zone}));}
   const loadAudit=useCallback(()=>{if(!company)return;api.platformCompany(company.id).then(r=>setAudit(r.audit)).catch(e=>setAuditError(message(e)));},[company]);
   useEffect(loadAudit,[loadAudit]);
   async function save(e:FormEvent){e.preventDefault();if(lock.current)return;if(company&&tab==='modules'){if(!modulePolicyChanged(company,values))return;const confirmation=moduleChangeMessage(company,values);if(confirmation&&!window.confirm(confirmation))return;}if(company&&tab==='profile'&&values.status!==company.status&&['suspended','cancelled'].includes(values.status)&&!window.confirm('This change blocks company workspace access. Existing data is retained. Continue?'))return;lock.current=true;setBusy(true);setError('');try{if(company){const payload:Partial<CompanyLicense>&{name?:string}={};if(tab==='modules'){payload.modules=values.modules;payload.enforce_modules=values.enforce_modules;}else{payload.name=name.trim();const {modules:_modules,enforce_modules:_enforce,...profile}=values;void _modules;void _enforce;Object.assign(payload,profile);}await api.updatePlatformCompany(company.id,payload);onSaved(tab==='modules'?'Company module permissions saved successfully.':'Company changes saved successfully.');}else{const r=await api.createPlatformCompany({...values,contact_email:values.contact_email||owner,name:name.trim(),owner_email:owner.trim()});onSaved(r.invitation_sent?`Company created successfully. Administrator invitation sent to ${owner.trim()}.`:'Company created successfully, but the administrator invitation email could not be sent. Open Manage to resend it.');}}catch(e){setError(message(e));}finally{lock.current=false;setBusy(false);}}
@@ -206,7 +197,7 @@ function CompanyEditor({company,initialTab,defaultCurrency,onClose,onSaved}:{com
   <label>Start time<input type="time" value={values.starts_time?.slice(0,5)||''} onChange={e=>update('starts_time',e.target.value||null)}/></label>
   <label>End date<input type="date" min={values.starts_on||undefined} value={values.ends_on||''} onChange={e=>update('ends_on',e.target.value||null)}/></label>
   <label>End time<input type="time" value={values.ends_time?.slice(0,5)||''} onChange={e=>update('ends_time',e.target.value||null)}/><small>Leave blank for validity through the end of the selected date.</small></label>
-  <label>Company time zone<select value={values.time_zone||browserTimeZone()} onChange={e=>changeTimeZone(e.target.value)}>{supportedTimeZones.map(zone=><option key={zone} value={zone}>{zone.replace(/_/g,' ')}</option>)}</select><small>Dates and times use this time zone.</small></label>
+  {(values.starts_on||values.ends_on)&&<ScheduleTimeZone id="subscription-time-zones" value={values.time_zone||browserTimeZone()} onChange={changeTimeZone} disabled={busy}/>}
   </div></>}
   {(!company||tab==='modules')&&<ModuleAccessEditor value={values} disabled={busy} onChange={policy=>setValues(old=>({...old,...policy}))}/>}
   <button type="submit" className="primary-button" disabled={busy||Boolean(company&&tab==='modules'&&!modulePolicyChanged(company,values))}>{busy?'Saving…':company?(tab==='modules'?'Save module permissions':'Save changes'):'Create company & invite administrator'}</button></form>}
