@@ -277,13 +277,16 @@ class InvoiceSendView(PlatformView):
             raise ValidationError({'detail':'Voided invoices cannot be sent.'})
         if not row.contact_email:
             raise ValidationError({'detail':'Add a billing contact email to the company before sending this document.'})
-        is_receipt=row.status=='paid' and row.received_amount>0
+        requested=request.data.get('document')
+        if requested is not None and requested not in ('invoice','receipt'):
+            raise ValidationError({'document':'Choose invoice or receipt.'})
+        is_receipt=requested=='receipt' or (requested is None and row.status=='paid' and row.received_amount>0)
         pdf=invoice_pdf_response(row, 'receipt' if is_receipt else 'invoice')
         attachment=pdf.file_to_stream.read()
         pdf.close()
         document='payment receipt' if is_receipt else 'invoice'
         subject=f'{document.title()} {row.number} from {row.issuer_name}'
-        body=(f'Hello {row.company_name},\n\nPlease find the {document} for {row.currency} {row.amount} attached.\n'
+        body=(f'Hello {row.company_name},\n\nPlease find the {document} for invoice {row.number} attached.\n'
               f'Invoice number: {row.number}\n'
               +(f'Receipt number: RC-{row.number}\nPayment received: {row.currency} {row.received_amount}\n' if is_receipt else '')
               +'\nRegards,\n'+row.issuer_name)

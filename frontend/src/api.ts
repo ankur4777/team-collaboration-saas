@@ -282,9 +282,13 @@ export interface SupportDetail extends SupportTicket {replies:{id:string;author:
 export interface SupportPage {items:SupportTicket[];total:number;page:number;page_size:number;counts?:{all:number;open:number;in_progress:number;resolved:number;closed:number;high_pending:number}}
 export interface InvoiceLineInput {description:string;quantity:number;unit_price:string}
 export interface InvoiceLine extends InvoiceLineInput {amount:string}
-export interface InvoiceInput {request_id:string;description:string;currency:string;amount:string;line_items?:InvoiceLineInput[];due_on:string|null;contact_email?:string;contact_phone?:string;transaction_id?:string}
+export interface InvoiceBillingDetails {customer_address:string;customer_tax_id:string;issuer_address:string;issuer_tax_id:string;tax_label:string;tax_rate:string;discount_type:'none'|'fixed'|'percent';discount_value:string;subtotal?:string;discount_amount?:string;taxable_amount?:string;tax_amount?:string}
+export interface BillingEntry {id:string;number:string;kind:'payment'|'credit'|'refund';status:'pending'|'approved'|'rejected';amount:string;occurred_on:string;method:string;reference:string;note:string;decision_reason?:string}
+export interface BillingEntryInput {request_id:string;kind:BillingEntry['kind'];amount:string;occurred_on:string;method?:string;reference?:string;note?:string}
+export interface BillingSchedule {enabled:boolean;source_invoice:string|null;cycle:'monthly'|'yearly';next_on:string|null;due_days:number;reminders_enabled:boolean;reminder_days:number;last_invoice?:string|null;source_number?:string|null}
+export interface InvoiceInput {request_id:string;description:string;currency:string;amount:string;line_items?:InvoiceLineInput[];billing_details?:InvoiceBillingDetails;due_on:string|null;contact_email?:string;contact_phone?:string;transaction_id?:string}
 export interface PaymentInput {paid_on:string;method:string;reference:string;note:string}
-export interface BillingInvoice {id:string;number:string;receipt_number?:string|null;company_name:string;issuer_name:string;contact_email:string;contact_phone?:string;transaction_id?:string;description:string;line_items?:InvoiceLine[];amount:string;currency:string;issued_on:string;due_on:string|null;status:'unpaid'|'paid'|'void';overdue:boolean;created_at:string;payment:PaymentInput|null}
+export interface BillingInvoice {id:string;number:string;receipt_number?:string|null;company_name:string;issuer_name:string;contact_email:string;contact_phone?:string;transaction_id?:string;description:string;line_items?:InvoiceLine[];billing_details?:Partial<InvoiceBillingDetails>;received_amount?:string;credit_amount?:string;refund_amount?:string;balance_due?:string;refundable_amount?:string;display_status?:string;entries?:BillingEntry[];reminders?:{stage:string;status:string;sent_at:string|null}[];amount:string;currency:string;issued_on:string;due_on:string|null;status:'unpaid'|'paid'|'void';overdue:boolean;created_at:string;payment:PaymentInput|null}
 export interface InvoicePage {items:BillingInvoice[];total:number;page:number;page_size:number;totals:{currency:string;paid:string;unpaid:string}[];counts?:{all:number;unpaid:number;paid:number;void:number;overdue:number};today?:string}
 export interface SubscriptionRenewal {id:string;days:number;previous_start:string|null;previous_end:string|null;previous_status:string;new_start:string;new_end:string;new_status:string;reactivate:boolean;note:string;actor:string;created_at:string}
 export interface RenewalInput {request_id:string;days:number;reactivate:boolean;note:string}
@@ -348,7 +352,11 @@ export const api = {
   platformInvoices: (id:string,page=1,filters:{status?:string;currency?:string;q?:string}={}) => request<InvoicePage>(`platform/companies/${id}/invoices/?${new URLSearchParams({page:String(page),status:filters.status||'',currency:filters.currency||'',q:filters.q||''})}`),
   createPlatformInvoice: (id:string,data:InvoiceInput) => post<BillingInvoice>(`platform/companies/${id}/invoices/`,data),
   recordPlatformPayment: (id:string,invoice:string,data:PaymentInput) => post<BillingInvoice>(`platform/companies/${id}/invoices/${invoice}/payment/`,data),
-  sendPlatformInvoice:(id:string,invoice:string)=>post<{sent:boolean;recipient:string;document:string;number:string}>(`platform/companies/${id}/invoices/${invoice}/send/`,{}),
+  sendPlatformInvoice:(id:string,invoice:string,document?:'invoice'|'receipt')=>post<{sent:boolean;recipient:string;document:string;number:string}>(`platform/companies/${id}/invoices/${invoice}/send/`,document?{document}:{}),
+  billingSchedule:(id:string)=>request<BillingSchedule>(`platform/companies/${id}/billing-schedule/`),
+  saveBillingSchedule:(id:string,data:BillingSchedule)=>post<BillingSchedule>(`platform/companies/${id}/billing-schedule/`,data),
+  addBillingEntry:(id:string,invoice:string,data:BillingEntryInput)=>post<BillingInvoice>(`platform/companies/${id}/invoices/${invoice}/entries/`,data),
+  reviewBillingEntry:(id:string,invoice:string,entry:string,decision:'approve'|'reject',reason:string)=>post<BillingInvoice>(`platform/companies/${id}/invoices/${invoice}/entries/${entry}/decision/`,{decision,reason}),
   voidPlatformInvoice: (id:string,invoice:string) => post<BillingInvoice>(`platform/companies/${id}/invoices/${invoice}/void/`,{}),
   workspaceInvoices:(page=1,status='')=>request<InvoicePage>(`workspace/invoices/?${new URLSearchParams({page:String(page),status})}`),
   platformRenewals: (id:string,page=1) => request<RenewalPage>(`platform/companies/${id}/renewals/?page=${page}`),

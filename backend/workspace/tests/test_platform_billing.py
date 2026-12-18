@@ -206,3 +206,71 @@ class BillingTests(TestCase):
         pdf=self.client.get(self.url+row.json()['id']+'/pdf/')
         self.assertEqual(pdf.status_code,200)
         self.assertTrue(b''.join(pdf.streaming_content).startswith(b'%PDF'))
+
+    def test_advanced_tax_discount_partial_payment_credit_and_refund(self):
+        from workspace.models import BillingEntry
+        data={'request_id':str(uuid.uuid4()),'currency':'CAD',
+              'line_items':[{'description':'Subscription','quantity':2,'unit_price':'50.00'}],
+              'billing_details':{'discount_type':'percent','discount_value':'10.00','tax_label':'GST','tax_rate':'5.00',
+                                 'customer_address':'123 Test Street','customer_tax_id':'TEST-TAX'}}
+        result=self.post(self.url,data)
+        self.assertEqual(result.status_code,201,result.content)
+        row=result.json()
+        self.assertEqual(row['amount'],'94.50')
+        self.assertEqual(row['billing_details']['tax_amount'],'4.50')
+        self.assertEqual(self.post(self.url,data).status_code,200)
+        path=self.url+row['id']+'/'
+        def entry(kind,amount,reference='',note=''):
+            payload={'request_id':str(uuid.uuid4()),'kind':kind,'amount':amount,'occurred_on':self.today.isoformat(),
+                     'method':'bank_transfer','reference':reference,'note':note}
+            result=self.post(path+'entries/',payload)
+            self.assertEqual(result.status_code,201,result.content)
+            return result.json()
+        rejected=entry('payment','10.00','REJECT-001')
+        key=rejected['entries'][-1]['id']
+        self.assertEqual(self.post(path+'entries/'+key+'/decision/',{'decision':'reject','reason':'Not received'}).status_code,200)
+        self.assertEqual(self.client.get(self.url).json()['items'][0]['balance_due'],'94.50')
+        pending=entry('payment','40.00','PART-001')
+        self.assertEqual(pending['received_amount'],'0.00')
+        key=pending['entries'][-1]['id']
+        verified=self.post(path+'entries/'+key+'/decision/',{'decision':'approve'})
+        self.assertEqual(verified.status_code,200,verified.content)
+        self.assertEqual(verified.json()['balance_due'],'54.50')
+        self.assertEqual(verified.json()['display_status'],'partial')
+        self.assertEqual(self.post(path+'entries/'+key+'/decision/',{'decision':'approve'}).json()['received_amount'],'40.00')
+        receipt=self.client.get(path+'pdf/?document=receipt')
+        self.assertEqual(receipt.status_code,200)
+        self.assertTrue(b''.join(receipt.streaming_content).startswith(b'%PDF'))
+        self.assertEqual(self.post(path+'void/',{}).status_code,400)
+        credited=entry('credit','64.50',note='Service cancellation')
+        credit_key=credited['entries'][-1]['id']
+        self.assertEqual(credited['balance_due'],'0.00')
+        self.assertEqual(credited['refundable_amount'],'10.00')
+        pdf=self.client.get(path+'entries/'+credit_key+'/credit-note/')
+        self.assertEqual(pdf.status_code,200)
+        self.assertTrue(b''.join(pdf.streaming_content).startswith(b'%PDF'))
+        refunded=entry('refund','10.00','REFUND-001','External refund confirmed')
+        self.assertEqual(refunded['refund_amount'],'10.00')
+        self.assertEqual(refunded['refundable_amount'],'0.00')
+        self.assertEqual(self.client.get(self.url).json()['totals'][0]['paid'],'30.00')
+        self.assertEqual(self.client.get(self.url).json()['totals'][0]['unpaid'],'0.00')
+        self.assertEqual(self.client.get(self.url+'export/').status_code,200)
+        self.assertEqual(BillingEntry.objects.filter(invoice_id=row['id']).count(),4)
+
+    def test_schedule_and_reminder_idempotence(self):
+        from django.test import override_settings
+        from django.core import mail
+        from workspace.billing_scheduler import run_tick
+        source=self.issue(contact_email='accounts@example.test').json()
+        path=f'/api/platform/companies/{self.org.pk}/billing-schedule/'
+        form={'enabled':True,'source_invoice':source['id'],'cycle':'monthly','next_on':self.today.isoformat(),
+              'due_days':3,'reminders_enabled':True,'reminder_days':3}
+        response=self.post(path,form)
+        self.assertEqual(response.status_code,200,response.content)
+        with override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'):
+            first=run_tick(self.today)
+            self.assertEqual(first,{'issued':1,'sent':1})
+            self.assertEqual(run_tick(self.today),{'issued':0,'sent':0})
+            self.assertEqual(len(mail.outbox),1)
+        self.assertEqual(BillingInvoice.objects.filter(organization=self.org).count(),2)
+        self.assertGreater(self.client.get(path).json()['next_on'],self.today.isoformat())

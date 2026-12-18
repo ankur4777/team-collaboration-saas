@@ -1,0 +1,14 @@
+.advanced-billing-fields,.advanced-billing-activity{display:grid;gap:12px;min-width:0;border:1px solid #DFE4EB;border-radius:10px;padding:12px;margin:12px 0;overflow-wrap:anywhere}
+.advanced-billing-fields h3,.advanced-billing-fields h4{margin:0}
+.advanced-billing-fields textarea{width:100%;box-sizing:border-box;min-height:66px;resize:vertical}
+.billing-calculation{display:grid;gap:8px;background:#F5F7FA;border-radius:8px;padding:12px;color:#172033}
+.billing-calculation>div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.billing-calculation-total{border-top:1px solid #DFE4EB;padding-top:10px;color:#BD1728;font-size:17px}
+.billing-check{display:flex!important;align-items:center;gap:8px;flex-direction:row!important}
+.billing-check input{width:16px!important;min-width:16px;flex:none}
+.billing-balances{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;grid-column:1/-1;min-width:0}
+.billing-balances span{display:grid;gap:4px;font-size:12px;border:1px solid #DFE4EB;border-radius:8px;padding:8px;overflow-wrap:anywhere}
+.billing-entry-list{display:grid;gap:8px;min-width:0}
+.billing-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:9px;border:1px solid #DFE4EB;border-radius:8px;overflow-wrap:anywhere}
+.billing-entry span{display:grid;gap:4px}.billing-entry .pa-bill-actions{grid-column:1/-1}
+@media(max-width:600px){.billing-entry{grid-template-columns:1fr}.billing-balances{grid-template-columns:repeat(2,minmax(0,1fr))}.advanced-billing-fields,.advanced-billing-activity{padding:9px}}
