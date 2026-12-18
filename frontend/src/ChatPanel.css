@@ -530,3 +530,15 @@
     gap:5px;
   }
 }
+
+/* Bring chat navigation and the conversation panel closer to the top bar. */
+.app-layout .main-panel > .private-chat-page.simple-chats {
+  padding-top:6px;
+  margin-top:0;
+}
+.app-layout .main-panel .simple-chats .chat-section-toolbar {
+  margin-bottom:4px;
+}
+@media(max-width:760px) {
+  .app-layout .main-panel > .private-chat-page.simple-chats {padding-top:4px}
+}
