@@ -275,7 +275,8 @@ class WorkspaceProofDownloadView(CustomerBillingView):
 class WorkspaceBillingAlertsView(CustomerBillingView):
     def get(self,request):
         org=admin_member(request).organization
-        today=timezone.localdate()
+        from .billing_time import billing_today
+        today=billing_today(org)
         schedule=BillingSchedule.objects.filter(organization=org).first()
         days=schedule.reminder_days if schedule and schedule.reminders_enabled else 7
         rows=org.billing_invoices.filter(status='unpaid',due_on__lte=today+timedelta(days=days)).order_by('due_on','pk')
@@ -288,16 +289,18 @@ class WorkspaceBillingAlertsView(CustomerBillingView):
 class WorkspaceInvoiceArchiveView(CustomerBillingView):
     def get(self,request):
         org=admin_member(request).organization
-        rows=workspace_invoice_filters(org.billing_invoices.select_related('payment').order_by('issued_on','pk'),request.query_params)
+        from .billing_time import billing_today
+        today=billing_today(org)
+        rows=workspace_invoice_filters(org.billing_invoices.select_related('payment').order_by('issued_on','pk'),request.query_params,today)
         if rows.count()>200: raise ValidationError('Archive is limited to 200 invoices. Narrow the issue-date filters.')
         output=BytesIO()
         with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED) as archive:
             for row in rows.iterator(chunk_size=20):
-                pdf,name=build_document(row,timezone.localdate(),'invoice')
+                pdf,name=build_document(row,today,'invoice')
                 archive.writestr(name,pdf.getvalue())
                 pdf.close()
                 if row.received_amount>0:
-                    pdf,name=build_document(row,timezone.localdate(),'receipt')
+                    pdf,name=build_document(row,today,'receipt')
                     archive.writestr(name,pdf.getvalue());pdf.close()
                 if output.tell()>64*1024*1024: raise ValidationError('Archive exceeds 64 MB. Narrow the filters.')
         output.seek(0)

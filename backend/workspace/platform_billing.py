@@ -138,7 +138,9 @@ def invoice_totals(rows):
             for r in sorted(totals,key=lambda r:r['currency'])]
 
 
-def invoice_data(row, provider=True):
+def invoice_data(row, provider=True, today=None):
+    from .billing_time import billing_today
+    today=today or billing_today(row.organization)
     payment = getattr(row, 'payment', None)
     entries = [entry_data(entry,provider) for entry in row.entries.all() if provider or entry.status=='approved' or entry.workspace_submitted]
     return {'id': str(row.pk), 'number': row.number, 'company_name': row.company_name,
@@ -146,7 +148,7 @@ def invoice_data(row, provider=True):
             'contact_phone': row.contact_phone, 'transaction_id': row.transaction_id,
             'description': row.description, 'line_items': row.billing_items, 'amount': str(row.amount), 'currency': row.currency,
             'issued_on': row.issued_on.isoformat(), 'due_on': row.due_on.isoformat() if row.due_on else None,
-            'status': row.status, 'overdue': row.status == 'unpaid' and bool(row.due_on and row.due_on < timezone.localdate()),
+            'status': row.status, 'overdue': row.status == 'unpaid' and bool(row.due_on and row.due_on < today),
             'receipt_number': f'RC-{row.number}' if row.received_amount > 0 else None,
             'billing_details':row.billing_details,'received_amount':format(row.received_amount,'.2f'),
             'credit_amount':format(row.credit_amount,'.2f'),'refund_amount':format(row.refund_amount,'.2f'),
@@ -178,7 +180,8 @@ class InvoiceListView(PlatformView):
         currency = request.query_params.get('currency','')
         if len(q)>300 or status not in ('','unpaid','paid','void','overdue') or currency not in ('', *CURRENCIES):
             raise ValidationError({'detail':'Invalid invoice filters'})
-        today = timezone.localdate()
+        from .billing_time import billing_today
+        today = billing_today(org)
         all_rows = org.billing_invoices.all()
         overdue = Q(status='unpaid',due_on__lt=today)
         counts = all_rows.aggregate(all=Count('pk'),unpaid=Count('pk',filter=Q(status='unpaid')),
@@ -199,7 +202,7 @@ class InvoiceListView(PlatformView):
                 output_field=CharField())).filter(
                     Q(display_number__icontains=q)|Q(description__icontains=q)|Q(line_items__icontains=q)|Q(entries__reference__icontains=q)|Q(payment__reference__icontains=q)|Q(transaction_id__icontains=q)).distinct()
         offset = (page-1)*PAGE_SIZE
-        return Response({'items':[invoice_data(row) for row in rows[offset:offset+PAGE_SIZE]],
+        return Response({'items':[invoice_data(row,today=today) for row in rows[offset:offset+PAGE_SIZE]],
                          'total':rows.count(),'page':page,'page_size':PAGE_SIZE,
                          'totals':invoice_totals(all_rows), 'counts':counts, 'today':today.isoformat()})
 
@@ -214,7 +217,8 @@ class InvoiceListView(PlatformView):
             if any(getattr(old, key) != value for key,value in data.items()):
                 raise ValidationError({'request_id':'Invoice request already used with different details'})
             return Response(invoice_data(old))
-        today = timezone.localdate()
+        from .billing_time import billing_today
+        today = billing_today(org)
         if data['due_on'] and data['due_on'] < today:
             raise ValidationError({'due_on':'Due date cannot precede the issue date'})
         license_row = getattr(org,'license',None)
@@ -316,19 +320,20 @@ def invoice_pdf_response(row, document=None):
         raise ValidationError({'document': 'Choose invoice or receipt.'})
     if document == 'receipt' and row.received_amount <= 0:
         raise ValidationError({'document': 'A receipt requires a recorded payment.'})
-    output, filename = build_document(row, timezone.localdate(), document)
+    from .billing_time import billing_today
+    output, filename = build_document(row, billing_today(row.organization), document)
     response = FileResponse(output, as_attachment=True, filename=filename, content_type='application/pdf')
     response['X-Content-Type-Options'] = 'nosniff'
     response['Cache-Control'] = 'private, no-store'
     return response
 
 
-def workspace_invoice_filters(rows, params):
+def workspace_invoice_filters(rows, params, today=None):
     status=params.get('status','')
     q=params.get('q','').strip()
     if status not in ('','unpaid','paid','void','overdue','partial') or len(q)>300:
         raise ValidationError('Invalid invoice filters.')
-    if status=='overdue': rows=rows.filter(status='unpaid',due_on__lt=timezone.localdate())
+    if status=='overdue': rows=rows.filter(status='unpaid',due_on__lt=today or timezone.localdate())
     elif status=='partial': rows=rows.filter(status='unpaid',received_amount__gt=0)
     elif status: rows=rows.filter(status=status)
     start=params.get('start')
@@ -361,14 +366,15 @@ class WorkspaceInvoiceHistoryView(APIView):
         if not 1<=page<=100000: raise ValidationError({'page':'Invalid page'})
         status=request.query_params.get('status','')
         if status not in ('','unpaid','paid','void','overdue','partial'): raise ValidationError({'status':'Invalid invoice status'})
-        today=timezone.localdate()
+        from .billing_time import billing_today
+        today=billing_today(membership.organization)
         rows=membership.organization.billing_invoices.select_related('payment').prefetch_related('entries','reminders').order_by('-issued_on','-created_at')
         counts=rows.aggregate(all=Count('pk'),unpaid=Count('pk',filter=Q(status='unpaid')),
             paid=Count('pk',filter=Q(status='paid')),void=Count('pk',filter=Q(status='void')),
             overdue=Count('pk',filter=Q(status='unpaid',due_on__lt=today)))
-        rows=workspace_invoice_filters(rows,request.query_params)
+        rows=workspace_invoice_filters(rows,request.query_params,today)
         offset=(page-1)*PAGE_SIZE
-        return Response({'items':[invoice_data(row,provider=False) for row in rows[offset:offset+PAGE_SIZE]],
+        return Response({'items':[invoice_data(row,provider=False,today=today) for row in rows[offset:offset+PAGE_SIZE]],
             'total':rows.count(),'page':page,'page_size':PAGE_SIZE,'totals':invoice_totals(membership.organization.billing_invoices.all()),
             'counts':counts,'today':today.isoformat()})
 

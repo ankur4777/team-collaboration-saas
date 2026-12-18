@@ -8,6 +8,7 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django.utils import timezone
 from .models import CompanyLicense
+from .billing_time import local_instant
 
 BLOCKED = {'unassigned', 'inactive', 'expired', 'scheduled', 'suspended', 'cancelled'}
 MODULES = ('teams', 'chats', 'search', 'email', 'meetings', 'calendar', 'files', 'reports')
@@ -31,14 +32,14 @@ def effective_status(row, today=None, now=None):
     today = local_now.date() if row.time_zone else (today or local_now.date())
     if row.status in ('active', 'trial'):
         if row.ends_on and row.ends_time:
-            ends_at = datetime.combine(row.ends_on, row.ends_time).replace(tzinfo=zone)
-            if local_now >= ends_at:
+            ends_at = local_instant(row.ends_on,row.ends_time,zone)
+            if now >= ends_at:
                 return 'expired'
         elif row.ends_on and row.ends_on < today:
             return 'expired'
         if row.starts_on and row.starts_time:
-            starts_at = datetime.combine(row.starts_on, row.starts_time).replace(tzinfo=zone)
-            if local_now < starts_at:
+            starts_at = local_instant(row.starts_on,row.starts_time,zone)
+            if now < starts_at:
                 return 'scheduled'
         elif row.starts_on and row.starts_on > today:
             return 'scheduled'
@@ -104,9 +105,9 @@ def expiry_summary(row, now=None):
     end = row.ends_on if row else None
     expires_at = None
     if end and row and row.ends_time:
-        expires_at = datetime.combine(end, row.ends_time).replace(tzinfo=zone)
+        expires_at = local_instant(end,row.ends_time,zone).astimezone(zone)
     elif end and end < date.max:
-        expires_at = datetime.combine(end + timedelta(days=1), time.min).replace(tzinfo=zone)
+        expires_at = local_instant(end+timedelta(days=1),time.min,zone).astimezone(zone)
     return {
         'server_now': now.isoformat(),
         'expires_at': expires_at.isoformat() if expires_at else None,

@@ -10,6 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 from .models import BillingSchedule, BillingReminder, BillingInvoice, Organization
 from .platform_admin import audit
+from .billing_time import local_instant, schedule_zone
 
 log=logging.getLogger(__name__)
 
@@ -22,11 +23,18 @@ def advance(day,cycle,anchor):
 
 
 @transaction.atomic
-def issue_due(company_id,today):
+def issue_due(company_id,today=None,now=None):
+    now=now or timezone.now()
     org=Organization.objects.select_for_update().get(pk=company_id)
     schedule=BillingSchedule.objects.select_for_update().select_related('source_invoice','actor').get(organization=org)
-    if org.deleted_at or not schedule.enabled or not schedule.next_on or schedule.next_on>today:
+    zone=schedule_zone(schedule)
+    # Explicit today remains supported by the existing date-based tests/caller.
+    local_today=today or timezone.localdate(now,zone)
+    if org.deleted_at or not schedule.enabled or not schedule.next_on or schedule.next_on>local_today:
         return False
+    if today is None and local_instant(schedule.next_on,schedule.next_time,zone)>now:
+        return False
+    today=local_today
     source=schedule.source_invoice
     if not source or source.status=='void' or not schedule.actor.is_active or not schedule.actor.is_superuser or not schedule.actor.is_staff:
         schedule.enabled=False
@@ -42,7 +50,7 @@ def issue_due(company_id,today):
         'issued_on':today,'due_on':today+timedelta(days=schedule.due_days)})
     next_on=advance(scheduled_on,schedule.cycle,schedule.anchor_day)
     skipped=0
-    while next_on<=today:
+    while next_on<today or (next_on==today and (now>=local_instant(next_on,schedule.next_time,zone))):
         next_on=advance(next_on,schedule.cycle,schedule.anchor_day)
         skipped+=1
     schedule.next_on=next_on
@@ -50,7 +58,7 @@ def issue_due(company_id,today):
     schedule.save(update_fields=['next_on','last_invoice','updated_at'])
     if created:
         audit(org,schedule.actor,'recurring_invoice_issued',{'invoice':invoice.number,'scheduled_on':scheduled_on.isoformat(),
-              'skipped_cycles':skipped,'amount':str(invoice.amount),'currency':invoice.currency})
+              'scheduled_time':schedule.next_time.isoformat(),'time_zone':str(zone),'skipped_cycles':skipped,'amount':str(invoice.amount),'currency':invoice.currency})
     return created
 
 
@@ -86,15 +94,19 @@ def send_reminder(company_id,invoice_id,stage,today):
     return sent
 
 
-def run_tick(today=None):
-    today=today or timezone.localdate()
+def run_tick(today=None,now=None):
+    now=now or timezone.now()
+    explicit_today=today
+    # Include dates one day ahead of UTC for zones east of the date boundary.
+    candidate_day=(today or timezone.localdate(now))+timedelta(days=1)
     issued=sent=0
     deadline=time.monotonic()+35
-    for company_id in BillingSchedule.objects.filter(enabled=True,next_on__lte=today,organization__deleted_at__isnull=True).values_list('organization_id',flat=True).iterator():
+    for company_id in BillingSchedule.objects.filter(enabled=True,next_on__lte=candidate_day,organization__deleted_at__isnull=True).values_list('organization_id',flat=True).iterator():
         if time.monotonic()>=deadline: return {'issued':issued,'sent':sent}
-        try: issued+=int(issue_due(company_id,today))
+        try: issued+=int(issue_due(company_id,explicit_today,now))
         except Exception: log.exception('Recurring invoice failed for %s',company_id)
     for schedule in BillingSchedule.objects.filter(reminders_enabled=True,organization__deleted_at__isnull=True).iterator():
+        today=explicit_today or timezone.localdate(now,schedule_zone(schedule))
         rows=BillingInvoice.objects.filter(organization_id=schedule.organization_id,status='unpaid',due_on__isnull=False).exclude(contact_email='')
         for stage,candidates in [('due',rows.filter(due_on__range=(today,today+timedelta(days=schedule.reminder_days)))),
                                  ('overdue',rows.filter(due_on__lt=today))]:

@@ -295,6 +295,11 @@ class SubscriptionChangeRequest(models.Model):
         indexes = [models.Index(fields=['organization','status'],name='subscription_request_idx')]
 
 
+def billing_midnight():
+    from datetime import time
+    return time(0,0)
+
+
 class BillingSchedule(models.Model):
     organization = models.OneToOneField(Organization, on_delete=models.PROTECT, related_name='billing_schedule')
     actor = models.ForeignKey(User, on_delete=models.PROTECT, related_name='billing_schedules')
@@ -302,6 +307,8 @@ class BillingSchedule(models.Model):
     enabled = models.BooleanField(default=False)
     cycle = models.CharField(max_length=10, choices=(('monthly','Monthly'),('yearly','Yearly')), default='monthly')
     next_on = models.DateField(null=True, blank=True)
+    next_time = models.TimeField(default=billing_midnight)
+    time_zone = models.CharField(max_length=64, blank=True, default='')
     anchor_day = models.PositiveSmallIntegerField(default=1)
     due_days = models.PositiveSmallIntegerField(default=14)
     reminders_enabled = models.BooleanField(default=False)

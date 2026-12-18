@@ -21,6 +21,7 @@ from rest_framework.views import APIView
 from .models import CompanyLicense, Invitation, Organization, OrganizationMember, PlatformAuditEntry, SubscriptionRenewal
 
 from .license_access import effective_status, expiry_summary, MODULES
+from .billing_time import valid_zone
 from .seat_limits import seat_available, seat_usage, SEAT_LIMIT_MESSAGE
 
 logger = logging.getLogger(__name__)
@@ -385,7 +386,7 @@ class CompanyRenewalView(PlatformView):
             return Response({'company': company_data(companies().get(pk=org.pk)),
                              'renewal': renewal_data(prior), 'replayed': True})
         row, _ = CompanyLicense.objects.get_or_create(organization=org)
-        today = timezone.localdate()
+        today = timezone.localdate(timezone.now(),valid_zone(row.time_zone))
         previous = license_data(row)
         try:
             if row.ends_on and row.ends_on >= today:

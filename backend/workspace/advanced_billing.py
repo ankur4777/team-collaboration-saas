@@ -10,6 +10,8 @@ from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
+from .billing_time import valid_zone, schedule_zone, local_instant, billing_today
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from .models import Organization, BillingInvoice, BillingPayment, BillingEntry, BillingSchedule
 from .platform_admin import PlatformView, audit
 from .platform_billing import METHODS, CURRENCIES, MAX_INVOICE_AMOUNT, locked_invoice, invoice_data
@@ -140,6 +142,8 @@ class ScheduleInput(serializers.Serializer):
     source_invoice=serializers.UUIDField(required=False,allow_null=True,default=None)
     cycle=serializers.ChoiceField(choices=('monthly','yearly'))
     next_on=serializers.DateField(required=False,allow_null=True,default=None)
+    next_time=serializers.TimeField(required=False)
+    time_zone=serializers.CharField(max_length=64,required=False)
     due_days=serializers.IntegerField(min_value=0,max_value=365)
     reminders_enabled=serializers.BooleanField()
     reminder_days=serializers.IntegerField(min_value=0,max_value=30)
@@ -147,14 +151,17 @@ class ScheduleInput(serializers.Serializer):
     def validate(self,data):
         if data['enabled'] and (not data['source_invoice'] or not data['next_on']):
             raise serializers.ValidationError('Choose a source invoice and next issue date.')
-        if data['enabled'] and data['next_on']<timezone.localdate():
-            raise serializers.ValidationError({'next_on':'Next issue date cannot be in the past.'})
+        if 'time_zone' in data:
+            try: ZoneInfo(data['time_zone'])
+            except (ZoneInfoNotFoundError,ValueError): raise serializers.ValidationError({'time_zone':'Choose a valid IANA time zone.'})
         return data
 
 
 def schedule_data(row):
     return {'enabled':row.enabled,'source_invoice':str(row.source_invoice_id) if row.source_invoice_id else None,
             'cycle':row.cycle,'next_on':row.next_on.isoformat() if row.next_on else None,
+            'next_time':row.next_time.isoformat(),'time_zone':row.time_zone or str(schedule_zone(row)),
+            'local_today':timezone.localdate(timezone.now(),schedule_zone(row)).isoformat(),
             'due_days':row.due_days,'reminders_enabled':row.reminders_enabled,'reminder_days':row.reminder_days,
             'last_invoice':row.last_invoice.number if row.last_invoice_id else None,
             'source_number':row.source_invoice.number if row.source_invoice_id else None}
@@ -164,7 +171,7 @@ class BillingScheduleView(PlatformView):
     def get(self,request,company_id):
         org=get_object_or_404(Organization,pk=company_id,deleted_at__isnull=True)
         row=BillingSchedule.objects.select_related('source_invoice','last_invoice').filter(organization=org).first()
-        return Response(schedule_data(row) if row else schedule_data(BillingSchedule(organization=org)))
+        return Response(schedule_data(row) if row else {**schedule_data(BillingSchedule(organization=org)), 'time_zone':getattr(getattr(org,'license',None),'time_zone','')})
 
     @transaction.atomic
     def post(self,request,company_id):
@@ -176,6 +183,9 @@ class BillingScheduleView(PlatformView):
         if source and source.status=='void':
             raise ValidationError('A void invoice cannot be used as a recurring template.')
         row,_=BillingSchedule.objects.select_for_update().get_or_create(organization=org,defaults={'actor':request.user})
+        zone=valid_zone(data.get('time_zone',row.time_zone))
+        if data['enabled'] and data['next_on']<timezone.localdate(timezone.now(),zone):
+            raise ValidationError({'next_on':'Next invoice date cannot be in the past in the selected time zone.'})
         # Preserve the original monthly anchor when saving an unchanged clamped date.
         if data['next_on'] and (row.next_on!=data['next_on'] or row.cycle!=data['cycle']):
             row.anchor_day=data['next_on'].day
@@ -203,7 +213,7 @@ class InvoiceExportView(PlatformView):
         if status not in ('','unpaid','paid','void','overdue') or currency not in ('',*CURRENCIES) or len(q)>300:
             raise ValidationError('Invalid export filters.')
         rows=org.billing_invoices.select_related('payment').prefetch_related('entries')
-        if status=='overdue': rows=rows.filter(status='unpaid',due_on__lt=timezone.localdate())
+        if status=='overdue': rows=rows.filter(status='unpaid',due_on__lt=billing_today(org))
         elif status: rows=rows.filter(status=status)
         if currency: rows=rows.filter(currency=currency)
         if q:
