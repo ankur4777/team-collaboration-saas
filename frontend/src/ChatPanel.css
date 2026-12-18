@@ -2699,3 +2699,26 @@
     height:34px;
   }
 }
+
+/* Icon buttons for creating conversations. */
+.app-layout .simple-chats .chat-section-toolbar .org-chat-heading-actions button {
+  width:32px;
+  height:32px;
+  min-height:32px;
+  padding:0;
+  border-radius:8px;
+}
+.app-layout .simple-chats .chat-section-toolbar .org-chat-heading-actions button svg {
+  flex-shrink:0;
+}
+.app-layout .simple-chats .chat-section-toolbar .org-chat-heading-actions button:focus-visible {
+  outline:2px solid var(--workspace-accent,#bd1728);
+  outline-offset:2px;
+}
+@media(max-width:760px) {
+  .app-layout .simple-chats .chat-section-toolbar .org-chat-heading-actions button {
+    width:36px;
+    height:36px;
+    min-height:36px;
+  }
+}

@@ -1376,19 +1376,21 @@ export default function ChatPanel({
               <button
                 className="outline-button"
                 type="button"
-                aria-label="Create project group"
+                aria-label="New group"
+                title="New group"
                 onClick={() => setMode("group")}
               >
-                <Users size={14} />
-                <span>New group</span>
+                <Users size={17} aria-hidden="true" />
               </button>
             )}
             <button
               className="primary-button"
               type="button"
+              aria-label="New chat"
+              title="New chat"
               onClick={() => setMode("direct")}
             >
-              <Plus size={15} /> New chat
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a9 9 0 0 1-9 9 9.5 9.5 0 0 1-4-.9L3 21l1.5-4.5A9 9 0 1 1 21 11.5Z"/><path d="M12 8v7m-3.5-3.5h7"/></svg>
             </button>
           </div>
       )}
