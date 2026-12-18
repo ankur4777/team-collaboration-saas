@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react';
 import {Download,FileText,RefreshCw} from 'lucide-react';
 import {api,type InvoicePage} from './api';
 import './CompanyInvoiceHistory.css';
+import './InvoiceLineItems.css';
 
 const message=(error:unknown)=>error instanceof Error?error.message:'Could not load invoice history.';
 
@@ -36,7 +37,7 @@ export default function CompanyInvoiceHistory(){
     {loading&&<p role="status">Loading invoice history…</p>}
     {!loading&&!error&&data?.items.length===0&&<p className="company-invoice-empty">{status?'No invoices match the selected status.':'No invoices have been issued for this workspace.'}</p>}
     {!loading&&!error&&data?.items.map(invoice=><article className="company-invoice-row" key={invoice.id}>
-      <div className="company-invoice-main"><strong>{invoice.description}</strong><small>{invoice.number} · Issued {invoice.issued_on}{invoice.due_on?` · Due ${invoice.due_on}`:''}</small><small>{invoice.company_name} · {invoice.contact_email||'Email not specified'}{invoice.contact_phone?' · '+invoice.contact_phone:''}</small>{invoice.transaction_id&&<small>Invoice transaction reference: {invoice.transaction_id}</small>}</div>
+      <div className="company-invoice-main"><strong>{invoice.description}</strong>{invoice.line_items&&invoice.line_items.length>1&&<details className="invoice-item-details"><summary>{invoice.line_items.length} invoice items</summary><ul>{invoice.line_items.map((item,i)=><li key={i}>{item.description} · {item.quantity} × {invoice.currency} {item.unit_price} = {invoice.currency} {item.amount}</li>)}</ul></details>}<small>{invoice.number} · Issued {invoice.issued_on}{invoice.due_on?` · Due ${invoice.due_on}`:''}</small><small>{invoice.company_name} · {invoice.contact_email||'Email not specified'}{invoice.contact_phone?' · '+invoice.contact_phone:''}</small>{invoice.transaction_id&&<small>Invoice transaction reference: {invoice.transaction_id}</small>}</div>
       <div className="company-invoice-amount"><strong>{invoice.currency} {invoice.amount}</strong><span className={`company-invoice-status ${invoice.overdue?'overdue':invoice.status}`}>{invoice.overdue?'Overdue':invoice.status}</span></div>
       {invoice.payment&&<small className="company-invoice-payment">Paid {invoice.payment.paid_on} · {invoice.payment.method.replace(/_/g,' ')} · Ref: {invoice.payment.reference}</small>}
       <div className="company-invoice-documents"><a className="outline-button" href={`/api/workspace/invoices/${invoice.id}/pdf/?document=invoice`} download aria-label={`Download invoice ${invoice.number}`}><Download size={15}/> Invoice PDF</a>{invoice.status==='paid'&&<a className="outline-button" href={`/api/workspace/invoices/${invoice.id}/pdf/?document=receipt`} download aria-label={`Download receipt ${invoice.number}`}><Download size={15}/> Receipt PDF</a>}</div>

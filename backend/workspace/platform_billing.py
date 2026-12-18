@@ -24,15 +24,48 @@ CURRENCIES = ('INR','CAD','AUD','USD','GBP','EUR')
 METHODS = ('bank_transfer','card','upi','cash','other')
 
 
+MAX_INVOICE_AMOUNT = Decimal('9999999999.99')
+
+
+class InvoiceLineInput(serializers.Serializer):
+    description = serializers.CharField(max_length=300)
+    quantity = serializers.IntegerField(min_value=1, max_value=1000000)
+    unit_price = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal('0.01'))
+
+
 class InvoiceInput(serializers.Serializer):
     request_id = serializers.UUIDField()
-    description = serializers.CharField(max_length=300)
+    description = serializers.CharField(max_length=300, required=False, allow_blank=True)
     currency = serializers.ChoiceField(choices=CURRENCIES)
-    amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal('0.01'))
+    amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal('0.01'), required=False)
+    line_items = InvoiceLineInput(many=True, required=False, allow_empty=False, max_length=50)
     due_on = serializers.DateField(required=False, allow_null=True, default=None)
     contact_email = serializers.EmailField(required=False, allow_blank=True)
     contact_phone = serializers.RegexField(regex=r'^[+0-9(). -]+$', max_length=32, required=False, allow_blank=True)
     transaction_id = serializers.CharField(max_length=120, required=False, allow_blank=True)
+
+    def validate(self, data):
+        if 'line_items' not in data:
+            # Keep existing clients and historic invoices compatible.
+            if not data.get('description') or 'amount' not in data:
+                raise serializers.ValidationError('Provide line items or a description and amount.')
+            data['line_items'] = []
+            return data
+        items = []
+        total = Decimal('0.00')
+        for item in data['line_items']:
+            amount = item['unit_price'] * item['quantity']
+            total += amount
+            if total > MAX_INVOICE_AMOUNT:
+                raise serializers.ValidationError({'line_items': 'Invoice total exceeds the supported limit.'})
+            items.append({'description': item['description'], 'quantity': item['quantity'],
+                          'unit_price': format(item['unit_price'], '.2f'), 'amount': format(amount, '.2f')})
+        if 'amount' in data and data['amount'] != total:
+            raise serializers.ValidationError({'amount': 'Amount must match the calculated line item total.'})
+        data['amount'] = total
+        data['description'] = data.get('description') or items[0]['description']
+        data['line_items'] = items
+        return data
 
 
 class PaymentInput(serializers.Serializer):
@@ -52,7 +85,7 @@ def invoice_data(row):
     return {'id': str(row.pk), 'number': row.number, 'company_name': row.company_name,
             'issuer_name': row.issuer_name, 'contact_email': row.contact_email,
             'contact_phone': row.contact_phone, 'transaction_id': row.transaction_id,
-            'description': row.description, 'amount': str(row.amount), 'currency': row.currency,
+            'description': row.description, 'line_items': row.billing_items, 'amount': str(row.amount), 'currency': row.currency,
             'issued_on': row.issued_on.isoformat(), 'due_on': row.due_on.isoformat() if row.due_on else None,
             'status': row.status, 'overdue': row.status == 'unpaid' and bool(row.due_on and row.due_on < timezone.localdate()),
             'receipt_number': f'RC-{row.number}' if payment else None,
@@ -99,7 +132,7 @@ class InvoiceListView(PlatformView):
             rows = rows.annotate(display_number=Concat(Value('TW-'),
                 Upper(Replace(Cast('pk',output_field=CharField()),Value('-'),Value(''))),
                 output_field=CharField())).filter(
-                    Q(display_number__icontains=q)|Q(description__icontains=q)|Q(payment__reference__icontains=q)|Q(transaction_id__icontains=q))
+                    Q(display_number__icontains=q)|Q(description__icontains=q)|Q(line_items__icontains=q)|Q(payment__reference__icontains=q)|Q(transaction_id__icontains=q))
         offset = (page-1)*PAGE_SIZE
         summary = {}
         for item in org.billing_invoices.exclude(status='void').values('currency','status').annotate(total=Sum('amount')):

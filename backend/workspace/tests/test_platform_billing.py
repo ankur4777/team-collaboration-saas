@@ -149,3 +149,60 @@ class BillingTests(TestCase):
             pdf = self.client.get('/api/workspace/invoices/'+row['id']+'/pdf/?document='+document)
             self.assertEqual(pdf.status_code, 200)
             self.assertTrue(b''.join(pdf.streaming_content).startswith(b'%PDF'))
+
+    def test_multi_item_invoice_snapshot_and_total(self):
+        items = [{'description':'Annual subscription','quantity':1,'unit_price':'5000.00'},
+                 {'description':'Additional seats','quantity':10,'unit_price':'200.00'},
+                 {'description':'Setup','quantity':1,'unit_price':'1500.00'}]
+        key = str(uuid.uuid4())
+        data = {'request_id':key,'currency':'CAD','line_items':items}
+        response = self.post(self.url,data)
+        self.assertEqual(response.status_code,201,response.content)
+        row = response.json()
+        self.assertEqual(row['amount'],'8500.00')
+        self.assertEqual(row['description'],'Annual subscription')
+        self.assertEqual([item['amount'] for item in row['line_items']],['5000.00','2000.00','1500.00'])
+        self.assertEqual(BillingInvoice.objects.get(pk=row['id']).line_items,row['line_items'])
+        self.assertEqual(self.post(self.url,data).status_code,200)
+        self.assertEqual(self.post(self.url,{**data,'line_items':items[:1]}).status_code,400)
+        self.assertEqual(self.client.get(self.url,{'q':'Additional seats'}).json()['total'],1)
+        path = self.url+row['id']+'/'
+        pdf = self.client.get(path+'pdf/?document=invoice')
+        self.assertEqual(pdf.status_code,200)
+        self.assertTrue(b''.join(pdf.streaming_content).startswith(b'%PDF'))
+        self.assertEqual(self.post(path+'payment/',{'paid_on':self.today.isoformat(),
+                         'method':'bank_transfer','reference':'MULTI-001'}).status_code,201)
+        receipt = self.client.get(path+'pdf/?document=receipt')
+        self.assertEqual(receipt.status_code,200)
+        self.assertTrue(b''.join(receipt.streaming_content).startswith(b'%PDF'))
+        self.client.force_login(self.owner)
+        session=self.client.session
+        session['active_organization_id']=str(self.org.pk)
+        session.save()
+        self.assertEqual(self.client.get('/api/workspace/invoices/').json()['items'][0]['line_items'],row['line_items'])
+
+    def test_multi_item_validation_and_legacy_compatibility(self):
+        item={'description':'Service','quantity':3,'unit_price':'0.10'}
+        def create(items, **extra):
+            return self.post(self.url,{'request_id':str(uuid.uuid4()),'currency':'INR','line_items':items,**extra})
+        self.assertEqual(create([item],amount='0.31').status_code,400)
+        self.assertEqual(create([]).status_code,400)
+        self.assertEqual(create([item]*51).status_code,400)
+        for invalid in ({'quantity':0},{'quantity':1.5},{'quantity':1000001},{'unit_price':'0.00'},
+                        {'unit_price':'0.001'},{'unit_price':'9999999999.99'},{'description':' '}):
+            self.assertEqual(create([{**item,**invalid}]).status_code,400)
+        self.assertEqual(BillingInvoice.objects.count(),0)
+        self.assertEqual(create([item]).json()['amount'],'0.30')
+        legacy=self.issue().json()
+        self.assertEqual(legacy['line_items'],[{'description':legacy['description'],'quantity':1,
+                          'unit_price':'125.50','amount':'125.50'}])
+        self.assertEqual(BillingInvoice.objects.get(pk=legacy['id']).line_items,[])
+
+    def test_multi_item_long_pdf(self):
+        items=[{'description':f'Service {i+1} '+('Long description & details. '*10),
+                'quantity':1,'unit_price':'10.00'} for i in range(50)]
+        row=self.post(self.url,{'request_id':str(uuid.uuid4()),'currency':'CAD','line_items':items})
+        self.assertEqual(row.status_code,201,row.content)
+        pdf=self.client.get(self.url+row.json()['id']+'/pdf/')
+        self.assertEqual(pdf.status_code,200)
+        self.assertTrue(b''.join(pdf.streaming_content).startswith(b'%PDF'))

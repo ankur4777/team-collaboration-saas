@@ -63,11 +63,23 @@ def build_document(row, today, document):
         details.append(p('Invoice reference: ' + row.transaction_id, small))
     elements += [table([[left, details]], [width*.49,width*.51],
                        [('BACKGROUND',(0,0),(-1,-1),pale),('BOX',(0,0),(-1,-1),.6,border)],padding=12), Spacer(1,22)]
-    elements += [p('BILLING DETAILS', label), Spacer(1,7),
-                 table([[p('Description',white),p('Amount',white_right)], [p(row.description),p(money(row.amount),right)]],
-                       [width*.69,width*.31], [('BACKGROUND',(0,0),(-1,0),navy),('LINEBELOW',(0,1),(-1,-1),.6,border)],repeat=1), Spacer(1,12)]
+
+    elements += [p('BILLING DETAILS', label), Spacer(1,7)]
+    if row.line_items:
+        elements += [p(row.description), Spacer(1,6)]
+    item_rows = [[p('Service / Description',white),p('Qty',white_right),
+                  p('Unit price',white_right),p('Amount',white_right)]]
+    number_style = style('item_number',9,navy,False,TA_RIGHT)
+    for item in row.billing_items:
+        item_rows.append([p(item['description']),p(item['quantity'],number_style),
+                          p(money(Decimal(item['unit_price'])),number_style),
+                          p(money(Decimal(item['amount'])),number_style)])
+    elements += [table(item_rows,[width*.43,width*.10,width*.235,width*.235],
+                      [('BACKGROUND',(0,0),(-1,0),navy),
+                       ('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,pale]),
+                       ('LINEBELOW',(0,1),(-1,-1),.4,border)],padding=7,repeat=1),Spacer(1,12)]
     zero = Decimal('0.00')
-    totals = [[p('Invoice total',label),p(money(row.amount),right)],
+    totals = [[p('Subtotal / Invoice total',label),p(money(row.amount),right)],
               [p('Payment received',label),p(money(row.amount if paid else zero),right)]]
     if void:
         totals.append([p('Voided amount',label),p(money(row.amount),right)])

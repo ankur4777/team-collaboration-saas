@@ -1,17 +1,35 @@
 import { useAutoDismissMessage } from './useAutoDismissMessage';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import {CheckCircle2,X} from 'lucide-react';
+import {CheckCircle2,X,Plus,Trash2} from 'lucide-react';
+import './InvoiceLineItems.css';
 import {api,type InvoicePage,type InvoiceInput,type BillingInvoice,type PaymentInput} from './api';
 
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Request failed';
 const today=()=>new Date().toISOString().slice(0,10);
 const blankPayment=(date=today()):PaymentInput=>({paid_on:date,method:'bank_transfer',reference:'',note:''});
 const currencyOptions=['INR','CAD','AUD','USD','GBP','EUR'];
+const maxCents=999999999999;
+const maxItems=50;
+type DraftItem={key:string;description:string;quantity:string;unit_price:string};
+const blankItem=():DraftItem=>({key:crypto.randomUUID(),description:'',quantity:'1',unit_price:''});
+function itemCents(item:DraftItem):number|null{
+  if(!/^[1-9]\d{0,6}$/.test(item.quantity)||Number(item.quantity)>1000000||!/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(item.unit_price))return null;
+  const [whole,fraction='']=item.unit_price.split('.');
+  const cents=Number(whole)*100+Number(fraction.padEnd(2,'0'));
+  const qty=Number(item.quantity);
+  if(cents<=0||cents>Math.floor(maxCents/qty))return null;
+  return cents*qty;
+}
+const moneyText=(cents:number)=> (cents/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 
 export default function BillingPanel({companyId,companyName,companyEmail,companyPhone,onChanged,defaultCurrency='CAD'}:{companyId:string;companyName:string;companyEmail:string;companyPhone:string;onChanged:()=>void;defaultCurrency?:string}){
   const [page,setPage]=useState(1),[version,setVersion]=useState(0),[rows,setRows]=useState<InvoicePage|null>(null),[loading,setLoading]=useState(true);
   const [query,setQuery]=useState(''),[search,setSearch]=useState(''),[status,setStatus]=useState(''),[filterCurrency,setFilterCurrency]=useState('');
-  const [description,setDescription]=useState(''),[amount,setAmount]=useState(''),[currency,setCurrency]=useState(defaultCurrency),[due,setDue]=useState('');
+  const [description,setDescription]=useState(''),[items,setItems]=useState<DraftItem[]>(()=>[blankItem()]),[currency,setCurrency]=useState(defaultCurrency),[due,setDue]=useState('');
+  const cents=items.map(itemCents);
+  const total=cents.reduce<number>((sum,value)=>sum+(value??0),0);
+  const validItems=items.every((item,i)=>item.description.trim()&&cents[i]!==null)&&total<=maxCents;
+  const updateItem=(key:string,changes:Partial<DraftItem>)=>setItems(old=>old.map(item=>item.key===key?{...item,...changes}:item));
   const [contactEmail,setContactEmail]=useState(companyEmail),[contactPhone,setContactPhone]=useState(companyPhone),[transactionId,setTransactionId]=useState('');
   const [selected,setSelected]=useState<BillingInvoice|null>(null),[payment,setPayment]=useState<PaymentInput>(blankPayment);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[success,setSuccess]=useState('');
@@ -23,16 +41,16 @@ export default function BillingPanel({companyId,companyName,companyEmail,company
   async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await fn();setVersion(v=>v+1);onChanged();}catch(e){setError(errorText(e));}finally{lock.current=false;setBusy(false);}}
   function issue(e:FormEvent){
     e.preventDefault();
-    if(!description.trim()||!/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(amount)||Number(amount)<=0){setError('Enter a description and a positive amount with up to two decimal places.');return;}
+    if(!validItems){setError('Enter each service, a whole quantity from 1 to 1,000,000, and a positive unit price with up to two decimal places. Invoice total must not exceed 9,999,999,999.99.');return;}
     if(!contactEmail.trim()||!contactPhone.trim()){setError('Enter the billing email and contact number.');return;}
     if(!window.confirm('Issue an invoice for '+companyName+'? Issued amounts cannot be edited. Payment must be confirmed separately.'))return;
     void run(async()=>{
-      const values={description:description.trim(),currency,amount,due_on:due||null,contact_email:contactEmail.trim(),contact_phone:contactPhone.trim(),transaction_id:transactionId.trim()};
+      const values={description:description.trim()||items[0].description.trim(),currency,amount:(total/100).toFixed(2),line_items:items.map(item=>({description:item.description.trim(),quantity:Number(item.quantity),unit_price:Number(item.unit_price).toFixed(2)})),due_on:due||null,contact_email:contactEmail.trim(),contact_phone:contactPhone.trim(),transaction_id:transactionId.trim()};
       const old=pending.current;
-      const input=old&&old.description===values.description&&old.currency===currency&&old.amount===amount&&old.due_on===values.due_on&&old.contact_email===values.contact_email&&old.contact_phone===values.contact_phone&&old.transaction_id===values.transaction_id?old:{...values,request_id:crypto.randomUUID()};
+      const input=old&&JSON.stringify({...old,request_id:undefined})===JSON.stringify(values)?old:{...values,request_id:crypto.randomUUID()};
       pending.current=input;
       const row=await api.createPlatformInvoice(companyId,input);
-      pending.current=null;setTransactionId('');setDescription('');setAmount('');setDue('');setPage(1);setStatus('');setFilterCurrency('');setSearch('');setQuery('');setNotice('');setSuccess('Invoice '+row.number+' created successfully and added to the company administrator’s invoice history.');
+      pending.current=null;setTransactionId('');setDescription('');setItems([blankItem()]);setDue('');setPage(1);setStatus('');setFilterCurrency('');setSearch('');setQuery('');setNotice('');setSuccess('Invoice '+row.number+' created successfully and added to the company administrator’s invoice history.');
     });
   }
   function settle(e:FormEvent){
@@ -51,8 +69,19 @@ export default function BillingPanel({companyId,companyName,companyEmail,company
   {error&&<p className="pa-error" role="alert">{error}</p>}{notice&&<p className="pa-info" role="status">{notice}</p>}
   <p className="pa-renewal-description">Company-wide balances (currencies shown separately, excluding void invoices).</p>
   {rows?.totals.map(t=><div key={t.currency} className="pa-bill-total"><strong>{t.currency}</strong><span>Paid: {t.paid} · Outstanding: {t.unpaid}</span></div>)}
-  <h3>Create invoice</h3><p className="pa-renewal-description">Issued invoices appear in the selected company’s Billing &amp; Invoices history. Email delivery is optional and separate.</p><form onSubmit={issue}><label>Company name<input value={companyName} readOnly aria-readonly="true"/></label><div className="pa-fields"><label>Contact number *<input type="tel" autoComplete="tel" maxLength={32} required disabled={busy} value={contactPhone} onChange={e=>setContactPhone(e.target.value)} placeholder="Company contact number"/></label><label>Email *<input type="email" autoComplete="email" maxLength={254} required disabled={busy} value={contactEmail} onChange={e=>setContactEmail(e.target.value)} placeholder="Billing email"/></label></div><label>Transaction ID (if available)<input maxLength={120} disabled={busy} value={transactionId} onChange={e=>setTransactionId(e.target.value)} placeholder="Bank / UPI / payment reference"/><small>Leave blank if payment is pending. Entering a reference does not confirm payment.</small></label><label>Description<input value={description} maxLength={300} required onChange={e=>setDescription(e.target.value)} placeholder="Subscription service / renewal"/></label>
-  <div className="pa-fields"><label>Currency<select value={currency} onChange={e=>setCurrency(e.target.value)}>{currencyOptions.map(c=><option key={c}>{c}</option>)}</select></label><label>Invoice amount<input type="number" min="0.01" max="9999999999.99" step="0.01" required value={amount} onChange={e=>setAmount(e.target.value)}/></label><label>Due date (optional)<input type="date" min={serverDate} value={due} onChange={e=>setDue(e.target.value)}/></label></div>
+  <h3>Create invoice</h3><p className="pa-renewal-description">Issued invoices appear in the selected company’s Billing &amp; Invoices history. Email delivery is optional and separate.</p><form onSubmit={issue}><label>Company name<input value={companyName} readOnly aria-readonly="true"/></label><div className="pa-fields"><label>Contact number *<input type="tel" autoComplete="tel" maxLength={32} required disabled={busy} value={contactPhone} onChange={e=>setContactPhone(e.target.value)} placeholder="Company contact number"/></label><label>Email *<input type="email" autoComplete="email" maxLength={254} required disabled={busy} value={contactEmail} onChange={e=>setContactEmail(e.target.value)} placeholder="Billing email"/></label></div><label>Transaction ID (if available)<input maxLength={120} disabled={busy} value={transactionId} onChange={e=>setTransactionId(e.target.value)} placeholder="Bank / UPI / payment reference"/><small>Leave blank if payment is pending. Entering a reference does not confirm payment.</small></label><label>Invoice title (optional)<input value={description} maxLength={300} disabled={busy} onChange={e=>setDescription(e.target.value)} placeholder="Subscription service / renewal"/></label>
+  <div className="pa-fields"><label>Currency<select value={currency} disabled={busy} onChange={e=>setCurrency(e.target.value)}>{currencyOptions.map(c=><option key={c}>{c}</option>)}</select></label><label>Due date (optional)<input type="date" min={serverDate} value={due} disabled={busy} onChange={e=>setDue(e.target.value)}/></label></div>
+  <div className="invoice-line-editor"><div className="invoice-line-heading"><strong>Invoice items</strong><button type="button" className="outline-button" disabled={busy||items.length>=maxItems} onClick={()=>setItems(old=>[...old,blankItem()])}><Plus size={15}/> Add item</button></div>
+    {items.map((item,i)=><div className="invoice-line-inputs" key={item.key}>
+      <label>Service / description *<input required disabled={busy} maxLength={300} value={item.description} onChange={e=>updateItem(item.key,{description:e.target.value})} placeholder="e.g. Annual subscription"/></label>
+      <label>Quantity *<input required disabled={busy} type="number" min="1" max="1000000" step="1" value={item.quantity} onChange={e=>updateItem(item.key,{quantity:e.target.value})}/></label>
+      <label>Unit price ({currency}) *<input required disabled={busy} type="number" min="0.01" max="9999999999.99" step="0.01" value={item.unit_price} onChange={e=>updateItem(item.key,{unit_price:e.target.value})}/></label>
+      <div className="invoice-line-amount"><span>Amount ({currency})</span><strong>{cents[i]===null?'—':moneyText(cents[i]!)}</strong></div>
+      <button type="button" className="outline-button invoice-line-remove" disabled={busy||items.length===1} aria-label={'Remove item '+(i+1)} title="Remove item" onClick={()=>setItems(old=>old.filter(row=>row.key!==item.key))}><Trash2 size={16}/></button>
+    </div>)}
+    <div className="invoice-line-total"><span>Subtotal / Grand total</span><strong>{validItems?currency+' '+moneyText(total):'—'}</strong></div>
+    <small>All items use the selected currency. Tax and discounts are not calculated.</small>
+  </div>
   <button type="submit" className="primary-button" disabled={busy}>{busy?'Please wait…':'Create invoice'}</button></form>
   <h3>Invoice &amp; payment history</h3>
   <div className="pa-metric-grid" aria-label="Company invoice totals">{([['','All invoices','all'],['unpaid','Unpaid','unpaid'],['paid','Paid','paid'],['overdue','Overdue','overdue'],['void','Void','void']] as const).map(([key,label,stat])=><button type="button" key={stat} className="pa-stat pa-stat-link" disabled={busy} aria-pressed={status===key} onClick={()=>changeFilter(()=>setStatus(key))}><span>{label}</span><strong>{rows?.counts?.[stat]??'—'}</strong></button>)}</div>
@@ -62,7 +91,7 @@ export default function BillingPanel({companyId,companyName,companyEmail,company
     <div className="pa-bill-actions"><button type="submit" className="outline-button" disabled={busy}>Search</button><button type="button" className="outline-button" disabled={busy} onClick={()=>changeFilter(()=>{setQuery('');setSearch('');setStatus('');setFilterCurrency('');})}>Clear filters</button><button type="button" className="outline-button" disabled={busy||loading} onClick={()=>setVersion(v=>v+1)}>Refresh</button></div>
   </form>
   {!loading&&rows&&<p className="pa-renewal-description">{rows.total} matching invoice(s). Overdue invoices are also included in unpaid totals.</p>}{loading&&<p role="status">Loading invoices…</p>}{!loading&&rows?.items.length===0&&<p>{status||filterCurrency||search?'No matching invoices.':'No invoices yet.'}</p>}
-  {!loading&&rows?.items.map(row=><article className="pa-bill-row" key={row.id}><strong>{row.description}</strong><small>{row.number}</small><small>{row.company_name} · {row.contact_email||'Email not specified'}{row.contact_phone?' · '+row.contact_phone:''}</small>{row.transaction_id&&<small>Invoice transaction reference: {row.transaction_id}</small>}<div className="pa-bill-status">{row.currency} {row.amount} · {row.overdue?'OVERDUE':row.status.toUpperCase()}</div><small>Issued {row.issued_on}{row.due_on?' · Due '+row.due_on:''}</small>
+  {!loading&&rows?.items.map(row=><article className="pa-bill-row" key={row.id}><strong>{row.description}</strong><small>{row.number}</small>{row.line_items&&row.line_items.length>1&&<details className="invoice-item-details"><summary>{row.line_items.length} invoice items</summary><ul>{row.line_items.map((item,i)=><li key={i}>{item.description} · {item.quantity} × {row.currency} {item.unit_price} = {row.currency} {item.amount}</li>)}</ul></details>}<small>{row.company_name} · {row.contact_email||'Email not specified'}{row.contact_phone?' · '+row.contact_phone:''}</small>{row.transaction_id&&<small>Invoice transaction reference: {row.transaction_id}</small>}<div className="pa-bill-status">{row.currency} {row.amount} · {row.overdue?'OVERDUE':row.status.toUpperCase()}</div><small>Issued {row.issued_on}{row.due_on?' · Due '+row.due_on:''}</small>
   {row.payment&&<small>Paid {row.payment.paid_on} · {row.payment.method.replace(/_/g,' ')} · Ref: {row.payment.reference}{row.payment.note?' · '+row.payment.note:''}</small>}
   <div className="pa-bill-actions"><a className="outline-button" href={'/api/platform/companies/'+companyId+'/invoices/'+row.id+'/pdf/?document=invoice'} download>Invoice PDF</a>{row.status==='paid'&&<a className="outline-button" href={'/api/platform/companies/'+companyId+'/invoices/'+row.id+'/pdf/?document=receipt'} download>Receipt PDF</a>}{row.status!=='void'&&<button type="button" className="outline-button" disabled={busy} onClick={()=>sendInvoice(row)}>{row.status==='paid'?'Send receipt':'Send invoice'}</button>}{row.status==='unpaid'&&<><button type="button" className="outline-button" disabled={busy} onClick={()=>{setSelected(row);setPayment({...blankPayment(serverDate),reference:row.transaction_id||''});}}>Record payment</button><button type="button" className="outline-button" disabled={busy} onClick={()=>voidInvoice(row)}>Void</button></>}</div>
   {selected?.id===row.id&&row.status==='unpaid'&&<form onSubmit={settle}><p className="pa-renewal-description">Record full payment: {row.currency} {row.amount}</p><label>Payment date<input type="date" required min={row.issued_on} max={serverDate} value={payment.paid_on} onChange={e=>setPayment(p=>({...p,paid_on:e.target.value}))}/></label>

@@ -198,6 +198,8 @@ class BillingInvoice(models.Model):
     transaction_id = models.CharField(max_length=120, blank=True, default='')
     issuer_name = models.CharField(max_length=140)
     description = models.CharField(max_length=300)
+    # Immutable item snapshots; an empty list denotes a legacy single-charge invoice.
+    line_items = models.JSONField(default=list, blank=True)
     currency = models.CharField(max_length=3)
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     issued_on = models.DateField()
@@ -212,6 +214,11 @@ class BillingInvoice(models.Model):
     @property
     def number(self):
         return 'TW-' + self.pk.hex.upper()
+
+    @property
+    def billing_items(self):
+        return self.line_items or [{'description': self.description, 'quantity': 1,
+                                    'unit_price': str(self.amount), 'amount': str(self.amount)}]
 
 
 class BillingPayment(models.Model):
