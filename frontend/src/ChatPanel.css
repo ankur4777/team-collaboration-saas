@@ -349,3 +349,7 @@
     font-size: 11px;
   }
 }
+
+/* Keep chat actions aligned after removing the page title. */
+.app-layout .simple-chats .private-chat-heading{justify-content:flex-end;padding:0 0 10px}
+.app-layout .simple-chats .org-chat-heading-actions{margin-left:auto}
