@@ -186,3 +186,18 @@
 .app-layout.workspace-shell .sidebar .workspace-announcements summary {color:var(--wo-ink)}
 .app-layout.workspace-shell .sidebar .workspace-announcements summary:hover {background:var(--workspace-accent-soft)}
 .app-layout.workspace-shell .sidebar :is(.profile-trigger,.profile > .icon-button) {background:#e8edf3!important;color:var(--wo-ink)!important}
+
+/* Compact workspace header */
+.app-layout.workspace-shell .top-bar {
+  flex: 0 0 48px;
+  height: 48px;
+  min-height: 48px;
+}
+.workspace-shell .profile-menu-header .top-avatar.profile-trigger {
+  width: 26px;
+  height: 26px;
+  font-size: 10px;
+}
+@media (max-width: 860px) {
+  .app-layout.workspace-shell { --mobile-header-height: 48px; }
+}
