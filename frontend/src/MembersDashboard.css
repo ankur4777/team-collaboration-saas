@@ -59,6 +59,7 @@
 .members-icon-action:disabled{opacity:.5;cursor:wait}
 .members-icon-action.deactivate{color:#b77720;border-color:#f1dfbf}.members-icon-action.deactivate:hover:not(:disabled){background:#fff8e9;border-color:#e6c68d;color:#945d0b}
 .members-icon-action.reactivate{color:#14815f;border-color:#cbe8dc}.members-icon-action.reactivate:hover:not(:disabled){background:#effaf5;border-color:#9bd3bb;color:#08754f}
+.members-icon-action.reset-password{color:#2563a8;border-color:#cfe0f3}.members-icon-action.reset-password:hover:not(:disabled){background:#eff6ff;border-color:#9fc1e4;color:#174b83}
 .members-status-badge{display:inline-flex;align-items:center;width:max-content;padding:4px 7px;border-radius:999px;font-size:9px;font-weight:650}
 .members-status-badge.active{background:#eaf8f0;color:#21835a}.members-status-badge.suspended{background:#fff5e7;color:#a96708}
 .member-suspended-row{background:#fffcf7}

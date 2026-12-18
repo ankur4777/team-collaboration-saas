@@ -432,6 +432,7 @@ export const api = {
   members: (id:string) => request<Member[]>(`organizations/${id}/members/`),
   updateMemberRole: (orgId:string, memberId:string, role:'admin'|'member') => request<Member>(`organizations/${orgId}/members/${memberId}/`, 'PATCH', {role}),
   updateMember: (orgId:string, memberId:string, data:{job_title?:string;department_id?:string|null;suspended_until?:string|null;suspension_reason?:string}) => request<Member>(`organizations/${orgId}/members/${memberId}/`, 'PATCH', data),
+  resetMemberPassword: (orgId:string, memberId:string) => post<{detail:string}>(`organizations/${orgId}/members/${memberId}/`, {}),
   removeMember: (orgId:string, memberId:string) => request<void>(`organizations/${orgId}/members/${memberId}/`, 'DELETE'),
   invite: (id:string, email:string, role: string, details?:{full_name?:string;job_title?:string;department_id?:string|null;team_id?:string|null}) => post<{detail:string; invitation_sent:boolean; email:string; development_invite_url?:string}>(`organizations/${id}/invitations/`, {email,role,...details}),
   previewInvite: (token:string) => request<InvitePreview>(`invitations/${encodeURIComponent(token)}/`),

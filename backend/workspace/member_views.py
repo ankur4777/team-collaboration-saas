@@ -5,6 +5,11 @@ Company administrators manage membership roles and removals. Self-removal
 and self-demotion are prohibited; team/group ownership protections remain.
 """
 from django.db import transaction
+from django.conf import settings
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
+from urllib.parse import quote
 from django.utils import timezone
 from rest_framework import status
 from rest_framework import serializers
@@ -17,6 +22,7 @@ from .permissions import get_active_membership
 from .chat_views import publish_chat_participants
 from .notification_events import publish_notification_refresh
 from .serializers import OrganizationMemberSerializer
+from .account_recovery import safe_send_mail
 
 
 class MemberAdminUpdateInput(serializers.Serializer):
@@ -124,6 +130,25 @@ class OrganizationMemberDetailView(APIView):
                     for group_id in new_group_ids:
                         transaction.on_commit(lambda group_id=group_id: publish_chat_participants(group_id))
         return Response(OrganizationMemberSerializer(target, context={'can_manage': True}).data)
+
+    def post(self, request, pk, member_id):
+        """Let a company admin send an employee a fresh password reset link."""
+        target = self._authorize(request, pk, member_id)
+        if target.role != OrganizationMember.Role.MEMBER:
+            raise ValidationError({'detail': 'Password reset is available for employees only.'})
+        if not target.user.is_active:
+            raise ValidationError({'detail': 'This employee account is inactive.'})
+        uid = urlsafe_base64_encode(force_bytes(target.user_id))
+        token = default_token_generator.make_token(target.user)
+        url = f'{settings.FRONTEND_ORIGIN}/reset-password?uid={quote(uid)}&token={quote(token)}'
+        safe_send_mail(
+            'Reset your TeamWorkspace password',
+            f'Your workspace administrator requested a password reset for your TeamWorkspace account.\n\n'
+            f'Open this link to choose a new password:\n{url}\n\n'
+            'The link expires automatically. If you did not expect this, contact your workspace administrator.',
+            target.user.email,
+        )
+        return Response({'detail': f'Password reset instructions sent to {target.user.email}.'})
 
     def before_remove(self, request, target):
         pass
