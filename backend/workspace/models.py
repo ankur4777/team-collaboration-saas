@@ -200,6 +200,10 @@ class BillingInvoice(models.Model):
     description = models.CharField(max_length=300)
     # Immutable item snapshots; an empty list denotes a legacy single-charge invoice.
     line_items = models.JSONField(default=list, blank=True)
+    billing_details = models.JSONField(default=dict, blank=True)
+    received_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    credit_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    refund_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     currency = models.CharField(max_length=3)
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     issued_on = models.DateField()
@@ -216,6 +220,14 @@ class BillingInvoice(models.Model):
         return 'TW-' + self.pk.hex.upper()
 
     @property
+    def balance_due(self):
+        return max(self.amount-self.credit_amount-self.received_amount+self.refund_amount, 0) if self.status != 'void' else 0
+
+    @property
+    def refundable_amount(self):
+        return max(self.received_amount-self.refund_amount-(self.amount-self.credit_amount), 0)
+
+    @property
     def billing_items(self):
         return self.line_items or [{'description': self.description, 'quantity': 1,
                                     'unit_price': str(self.amount), 'amount': str(self.amount)}]
@@ -229,6 +241,58 @@ class BillingPayment(models.Model):
     reference = models.CharField(max_length=120)
     note = models.CharField(max_length=300, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class BillingEntry(models.Model):
+    """Append-only financial entries. Only pending payment decisions can change."""
+    id = models.UUIDField(primary_key=True, default=make_id, editable=False)
+    invoice = models.ForeignKey(BillingInvoice, on_delete=models.PROTECT, related_name='entries')
+    actor = models.ForeignKey(User, on_delete=models.PROTECT, related_name='billing_entries')
+    reviewer = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name='reviewed_billing_entries')
+    kind = models.CharField(max_length=10, choices=(('payment','Payment'),('credit','Credit note'),('refund','Refund')))
+    status = models.CharField(max_length=10, choices=(('pending','Pending'),('approved','Approved'),('rejected','Rejected')))
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    occurred_on = models.DateField()
+    method = models.CharField(max_length=20, blank=True)
+    reference = models.CharField(max_length=120, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    decision_reason = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['created_at','pk']
+        indexes = [models.Index(fields=['status','kind','occurred_on'], name='billing_entry_report_idx')]
+
+    @property
+    def number(self):
+        return ('CN-' if self.kind == 'credit' else 'RF-' if self.kind == 'refund' else 'PM-') + self.pk.hex.upper()
+
+
+class BillingSchedule(models.Model):
+    organization = models.OneToOneField(Organization, on_delete=models.PROTECT, related_name='billing_schedule')
+    actor = models.ForeignKey(User, on_delete=models.PROTECT, related_name='billing_schedules')
+    source_invoice = models.ForeignKey(BillingInvoice, null=True, blank=True, on_delete=models.PROTECT, related_name='billing_schedules')
+    enabled = models.BooleanField(default=False)
+    cycle = models.CharField(max_length=10, choices=(('monthly','Monthly'),('yearly','Yearly')), default='monthly')
+    next_on = models.DateField(null=True, blank=True)
+    anchor_day = models.PositiveSmallIntegerField(default=1)
+    due_days = models.PositiveSmallIntegerField(default=14)
+    reminders_enabled = models.BooleanField(default=False)
+    reminder_days = models.PositiveSmallIntegerField(default=3)
+    last_invoice = models.ForeignKey(BillingInvoice, null=True, blank=True, on_delete=models.PROTECT, related_name='last_schedule_runs')
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class BillingReminder(models.Model):
+    invoice = models.ForeignKey(BillingInvoice, on_delete=models.PROTECT, related_name='reminders')
+    stage = models.CharField(max_length=10, choices=(('due','Upcoming due'),('overdue','Overdue')))
+    status = models.CharField(max_length=10, choices=(('sending','Sending'),('sent','Sent'),('failed','Failed')))
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['invoice','stage'], name='uq_invoice_reminder_stage')]
 
 
 class SupportTicket(models.Model):

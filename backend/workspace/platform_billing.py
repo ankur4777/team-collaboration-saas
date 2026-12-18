@@ -1,9 +1,9 @@
 """Manual provider-only invoice and payment records; never collects money."""
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from django.db import transaction
 from django.conf import settings
 from django.core.mail import EmailMessage
-from django.db.models import Sum, Q, Count, CharField, Value
+from django.db.models import Sum, Q, Count, CharField, Value, F, Case, When, DecimalField
 from django.db.models.functions import Cast, Concat, Replace, Upper
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
@@ -21,7 +21,7 @@ from .permissions import get_active_membership
 from .invoice_documents import build_document
 
 CURRENCIES = ('INR','CAD','AUD','USD','GBP','EUR')
-METHODS = ('bank_transfer','card','upi','cash','other')
+METHODS = ('bank_transfer','card','upi','cash','other','net_banking','credit_card','debit_card','wire_transfer','cheque')
 
 
 MAX_INVOICE_AMOUNT = Decimal('9999999999.99')
@@ -33,35 +33,73 @@ class InvoiceLineInput(serializers.Serializer):
     unit_price = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal('0.01'))
 
 
+class BillingDetailsInput(serializers.Serializer):
+    customer_address = serializers.CharField(max_length=500, required=False, allow_blank=True, default='')
+    customer_tax_id = serializers.CharField(max_length=60, required=False, allow_blank=True, default='')
+    issuer_address = serializers.CharField(max_length=500, required=False, allow_blank=True, default='')
+    issuer_tax_id = serializers.CharField(max_length=60, required=False, allow_blank=True, default='')
+    tax_label = serializers.CharField(max_length=30, required=False, allow_blank=True, default='Tax')
+    tax_rate = serializers.DecimalField(max_digits=5, decimal_places=2, min_value=Decimal('0'), max_value=Decimal('100'), required=False, default=Decimal('0'))
+    discount_type = serializers.ChoiceField(choices=('none','fixed','percent'), required=False, default='none')
+    discount_value = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal('0'), required=False, default=Decimal('0'))
+
+    def validate(self, data):
+        if data['discount_type'] == 'percent' and data['discount_value'] > 100:
+            raise serializers.ValidationError({'discount_value':'Percentage cannot exceed 100.'})
+        if data['discount_type'] == 'none' and data['discount_value']:
+            raise serializers.ValidationError({'discount_value':'Select a discount type.'})
+        if data['tax_rate'] and not data['tax_label']:
+            raise serializers.ValidationError({'tax_label':'Enter the tax name.'})
+        return data
+
+
 class InvoiceInput(serializers.Serializer):
     request_id = serializers.UUIDField()
     description = serializers.CharField(max_length=300, required=False, allow_blank=True)
     currency = serializers.ChoiceField(choices=CURRENCIES)
     amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal('0.01'), required=False)
     line_items = InvoiceLineInput(many=True, required=False, allow_empty=False, max_length=50)
+    billing_details = BillingDetailsInput(required=False)
     due_on = serializers.DateField(required=False, allow_null=True, default=None)
     contact_email = serializers.EmailField(required=False, allow_blank=True)
     contact_phone = serializers.RegexField(regex=r'^[+0-9(). -]+$', max_length=32, required=False, allow_blank=True)
     transaction_id = serializers.CharField(max_length=120, required=False, allow_blank=True)
 
     def validate(self, data):
+        details = data.pop('billing_details', None)
+        supplied_amount = data.get('amount')
         if 'line_items' not in data:
-            # Keep existing clients and historic invoices compatible.
-            if not data.get('description') or 'amount' not in data:
+            if details is not None:
+                raise serializers.ValidationError('Itemized invoices are required for tax or discounts.')
+            if not data.get('description') or supplied_amount is None:
                 raise serializers.ValidationError('Provide line items or a description and amount.')
             data['line_items'] = []
             return data
         items = []
-        total = Decimal('0.00')
+        subtotal = Decimal('0.00')
         for item in data['line_items']:
             amount = item['unit_price'] * item['quantity']
-            total += amount
-            if total > MAX_INVOICE_AMOUNT:
-                raise serializers.ValidationError({'line_items': 'Invoice total exceeds the supported limit.'})
+            subtotal += amount
+            if subtotal > MAX_INVOICE_AMOUNT:
+                raise serializers.ValidationError({'line_items': 'Invoice subtotal exceeds the supported limit.'})
             items.append({'description': item['description'], 'quantity': item['quantity'],
                           'unit_price': format(item['unit_price'], '.2f'), 'amount': format(amount, '.2f')})
-        if 'amount' in data and data['amount'] != total:
-            raise serializers.ValidationError({'amount': 'Amount must match the calculated line item total.'})
+        total = subtotal
+        if details is not None:
+            rounded = lambda value: value.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+            value = details['discount_value']
+            discount = rounded(subtotal*value/100) if details['discount_type']=='percent' else value
+            if discount > subtotal:
+                raise serializers.ValidationError({'billing_details':'Discount exceeds subtotal.'})
+            taxable = subtotal-discount
+            tax = rounded(taxable*details['tax_rate']/100)
+            total = taxable+tax
+            details.update(subtotal=subtotal, discount_amount=discount, taxable_amount=taxable, tax_amount=tax)
+            data['billing_details'] = {key:format(value,'.2f') if isinstance(value,Decimal) else value for key,value in details.items()}
+        if total <= 0 or total > MAX_INVOICE_AMOUNT:
+            raise serializers.ValidationError({'amount':'Invoice total must be positive and within the supported limit.'})
+        if supplied_amount is not None and supplied_amount != total:
+            raise serializers.ValidationError({'amount': 'Amount must match the calculated invoice total.'})
         data['amount'] = total
         data['description'] = data.get('description') or items[0]['description']
         data['line_items'] = items
@@ -80,15 +118,41 @@ class PaymentInput(serializers.Serializer):
         return value
 
 
-def invoice_data(row):
+def entry_data(entry, provider=True):
+    data = {'id':str(entry.pk),'number':entry.number,'kind':entry.kind,'status':entry.status,
+            'amount':str(entry.amount),'occurred_on':entry.occurred_on.isoformat(),'method':entry.method,
+            'reference':entry.reference,'note':entry.note}
+    if provider:
+        data['decision_reason'] = entry.decision_reason
+    return data
+
+
+def invoice_totals(rows):
+    money = DecimalField(max_digits=18, decimal_places=2)
+    net = F('received_amount')-F('refund_amount')
+    due = Case(When(status='unpaid', then=F('amount')-F('credit_amount')-net),
+               default=Value(Decimal('0.00')), output_field=money)
+    totals = rows.exclude(status='void').order_by().values('currency').annotate(paid=Sum(net),unpaid=Sum(due))
+    return [{'currency':r['currency'],'paid':format(r['paid'],'.2f'),'unpaid':format(r['unpaid'],'.2f')}
+            for r in sorted(totals,key=lambda r:r['currency'])]
+
+
+def invoice_data(row, provider=True):
     payment = getattr(row, 'payment', None)
+    entries = [entry_data(entry,provider) for entry in row.entries.all() if provider or entry.status=='approved']
     return {'id': str(row.pk), 'number': row.number, 'company_name': row.company_name,
             'issuer_name': row.issuer_name, 'contact_email': row.contact_email,
             'contact_phone': row.contact_phone, 'transaction_id': row.transaction_id,
             'description': row.description, 'line_items': row.billing_items, 'amount': str(row.amount), 'currency': row.currency,
             'issued_on': row.issued_on.isoformat(), 'due_on': row.due_on.isoformat() if row.due_on else None,
             'status': row.status, 'overdue': row.status == 'unpaid' and bool(row.due_on and row.due_on < timezone.localdate()),
-            'receipt_number': f'RC-{row.number}' if payment else None,
+            'receipt_number': f'RC-{row.number}' if row.received_amount > 0 else None,
+            'billing_details':row.billing_details,'received_amount':format(row.received_amount,'.2f'),
+            'credit_amount':format(row.credit_amount,'.2f'),'refund_amount':format(row.refund_amount,'.2f'),
+            'balance_due':format(row.balance_due,'.2f'),'refundable_amount':format(row.refundable_amount,'.2f'),
+            'display_status':'partial' if row.status=='unpaid' and row.received_amount>0 else row.status,
+            'entries':entries,
+            'reminders':[{'stage':r.stage,'status':r.status,'sent_at':r.sent_at.isoformat() if r.sent_at else None} for r in row.reminders.all()] if provider else [],
             'created_at': row.created_at.isoformat(),
             'payment': {'paid_on': payment.paid_on.isoformat(), 'method': payment.method,
                         'reference': payment.reference, 'note': payment.note} if payment else None}
@@ -119,7 +183,7 @@ class InvoiceListView(PlatformView):
         counts = all_rows.aggregate(all=Count('pk'),unpaid=Count('pk',filter=Q(status='unpaid')),
             paid=Count('pk',filter=Q(status='paid')),void=Count('pk',filter=Q(status='void')),
             overdue=Count('pk',filter=overdue))
-        rows = all_rows.select_related('payment')
+        rows = all_rows.select_related('payment').prefetch_related('entries','reminders')
         if status == 'overdue':
             rows = rows.filter(overdue)
         elif status:
@@ -132,22 +196,18 @@ class InvoiceListView(PlatformView):
             rows = rows.annotate(display_number=Concat(Value('TW-'),
                 Upper(Replace(Cast('pk',output_field=CharField()),Value('-'),Value(''))),
                 output_field=CharField())).filter(
-                    Q(display_number__icontains=q)|Q(description__icontains=q)|Q(line_items__icontains=q)|Q(payment__reference__icontains=q)|Q(transaction_id__icontains=q))
+                    Q(display_number__icontains=q)|Q(description__icontains=q)|Q(line_items__icontains=q)|Q(entries__reference__icontains=q)|Q(payment__reference__icontains=q)|Q(transaction_id__icontains=q)).distinct()
         offset = (page-1)*PAGE_SIZE
-        summary = {}
-        for item in org.billing_invoices.exclude(status='void').values('currency','status').annotate(total=Sum('amount')):
-            group = summary.setdefault(item['currency'], {'currency':item['currency'],'paid':'0.00','unpaid':'0.00'})
-            group[item['status']] = str(item['total'])
         return Response({'items':[invoice_data(row) for row in rows[offset:offset+PAGE_SIZE]],
                          'total':rows.count(),'page':page,'page_size':PAGE_SIZE,
-                         'totals':sorted(summary.values(),key=lambda item:item['currency']), 'counts':counts, 'today':today.isoformat()})
+                         'totals':invoice_totals(all_rows), 'counts':counts, 'today':today.isoformat()})
 
     @transaction.atomic
     def post(self, request, company_id):
         form = InvoiceInput(data=request.data)
         form.is_valid(raise_exception=True)
         data = dict(form.validated_data)
-        org = get_object_or_404(Organization.objects.select_for_update(), pk=company_id)
+        org = get_object_or_404(Organization.objects.select_for_update(), pk=company_id, deleted_at__isnull=True)
         old = org.billing_invoices.filter(request_id=data['request_id']).first()
         if old:
             if any(getattr(old, key) != value for key,value in data.items()):
@@ -159,6 +219,11 @@ class InvoiceListView(PlatformView):
         license_row = getattr(org,'license',None)
         data.setdefault('contact_email', (license_row.contact_email if license_row else '') or '')
         data.setdefault('contact_phone', (getattr(license_row, 'phone', '') if license_row else '') or '')
+        if 'billing_details' not in data:
+            data['billing_details'] = {
+                'customer_address':getattr(license_row,'address','') or '',
+                'customer_tax_id':getattr(license_row,'tax_number','') or '',
+            }
         row = BillingInvoice.objects.create(organization=org, actor=request.user,
             company_name=org.name, issuer_name=billing_issuer(),
             issued_on=today, **data)
@@ -174,17 +239,18 @@ class InvoicePaymentView(PlatformView):
         data=dict(form.validated_data)
         row=locked_invoice(company_id,invoice_id)
         if row.status == 'paid':
-            payment=row.payment
-            if all(getattr(payment,key)==value for key,value in data.items()):
+            payment=getattr(row,'payment',None)
+            if payment and all(getattr(payment,key)==value for key,value in data.items()):
                 return Response(invoice_data(row))
             raise ValidationError({'detail':'Payment already recorded; duplicate or conflicting payment is not allowed'})
-        if row.status != 'unpaid':
-            raise ValidationError({'detail':'Only unpaid invoices can be settled'})
+        if row.status != 'unpaid' or row.entries.exists():
+            raise ValidationError({'detail':'Use the payment verification workflow for adjusted or partially paid invoices.'})
         if data['paid_on'] < row.issued_on:
             raise ValidationError({'paid_on':'Payment date cannot precede invoice issue date'})
         BillingPayment.objects.create(invoice=row,actor=request.user,**data)
         row.status='paid'
-        row.save(update_fields=['status'])
+        row.received_amount=row.amount
+        row.save(update_fields=['status','received_amount'])
         audit(row.organization,request.user,'payment_recorded',{'invoice':row.number,'amount':str(row.amount),'currency':row.currency})
         return Response(invoice_data(BillingInvoice.objects.select_related('payment').get(pk=row.pk)),status=201)
 
@@ -195,8 +261,8 @@ class InvoiceVoidView(PlatformView):
         row=locked_invoice(company_id,invoice_id)
         if row.status=='void':
             return Response(invoice_data(row))
-        if row.status!='unpaid':
-            raise ValidationError({'detail':'Paid invoices cannot be voided here'})
+        if row.status!='unpaid' or row.entries.exclude(status='rejected').exists() or row.received_amount:
+            raise ValidationError({'detail':'Invoices with payments, pending verification or financial adjustments cannot be voided.'})
         row.status='void'
         row.save(update_fields=['status'])
         audit(row.organization,request.user,'invoice_voided',{'invoice':row.number})
@@ -211,14 +277,15 @@ class InvoiceSendView(PlatformView):
             raise ValidationError({'detail':'Voided invoices cannot be sent.'})
         if not row.contact_email:
             raise ValidationError({'detail':'Add a billing contact email to the company before sending this document.'})
-        pdf=invoice_pdf_response(row)
+        is_receipt=row.status=='paid' and row.received_amount>0
+        pdf=invoice_pdf_response(row, 'receipt' if is_receipt else 'invoice')
         attachment=pdf.file_to_stream.read()
-        is_receipt=row.status=='paid'
+        pdf.close()
         document='payment receipt' if is_receipt else 'invoice'
         subject=f'{document.title()} {row.number} from {row.issuer_name}'
         body=(f'Hello {row.company_name},\n\nPlease find the {document} for {row.currency} {row.amount} attached.\n'
               f'Invoice number: {row.number}\n'
-              +(f'Receipt number: RC-{row.number}\nPayment reference: {row.payment.reference}\n' if is_receipt else '')
+              +(f'Receipt number: RC-{row.number}\nPayment received: {row.currency} {row.received_amount}\n' if is_receipt else '')
               +'\nRegards,\n'+row.issuer_name)
         message=EmailMessage(subject,body,settings.DEFAULT_FROM_EMAIL,[row.contact_email])
         filename=f'RC-{row.number}.pdf' if is_receipt else f'{row.number}.pdf'
@@ -240,10 +307,10 @@ class InvoicePDFView(PlatformView):
 def invoice_pdf_response(row, document=None):
     # Keep the old default URL behavior: paid rows download a receipt.
     if document is None:
-        document = 'receipt' if row.status == 'paid' else 'invoice'
+        document = 'receipt' if row.status == 'paid' and row.received_amount > 0 else 'invoice'
     if document not in ('invoice', 'receipt'):
         raise ValidationError({'document': 'Choose invoice or receipt.'})
-    if document == 'receipt' and (row.status != 'paid' or not getattr(row, 'payment', None)):
+    if document == 'receipt' and row.received_amount <= 0:
         raise ValidationError({'document': 'A receipt requires a recorded payment.'})
     output, filename = build_document(row, timezone.localdate(), document)
     response = FileResponse(output, as_attachment=True, filename=filename, content_type='application/pdf')
@@ -270,21 +337,17 @@ class WorkspaceInvoiceHistoryView(APIView):
         status=request.query_params.get('status','')
         if status not in ('','unpaid','paid','void','overdue'): raise ValidationError({'status':'Invalid invoice status'})
         today=timezone.localdate()
-        rows=membership.organization.billing_invoices.select_related('payment').order_by('-issued_on','-created_at')
+        rows=membership.organization.billing_invoices.select_related('payment').prefetch_related('entries').order_by('-issued_on','-created_at')
         counts=rows.aggregate(all=Count('pk'),unpaid=Count('pk',filter=Q(status='unpaid')),
             paid=Count('pk',filter=Q(status='paid')),void=Count('pk',filter=Q(status='void')),
             overdue=Count('pk',filter=Q(status='unpaid',due_on__lt=today)))
         if status=='overdue': rows=rows.filter(status='unpaid',due_on__lt=today)
         elif status: rows=rows.filter(status=status)
         offset=(page-1)*PAGE_SIZE
-        totals=[]
-        for item in membership.organization.billing_invoices.exclude(status='void').values('currency','status').annotate(total=Sum('amount')):
-            group=next((value for value in totals if value['currency']==item['currency']),None)
-            if group is None: group={'currency':item['currency'],'paid':'0.00','unpaid':'0.00'};totals.append(group)
-            group[item['status']]=str(item['total'])
-        return Response({'items':[invoice_data(row) for row in rows[offset:offset+PAGE_SIZE]],
-            'total':rows.count(),'page':page,'page_size':PAGE_SIZE,'totals':sorted(totals,key=lambda item:item['currency']),
+        return Response({'items':[invoice_data(row,provider=False) for row in rows[offset:offset+PAGE_SIZE]],
+            'total':rows.count(),'page':page,'page_size':PAGE_SIZE,'totals':invoice_totals(membership.organization.billing_invoices.all()),
             'counts':counts,'today':today.isoformat()})
+
 
 
 class WorkspaceInvoicePDFView(APIView):

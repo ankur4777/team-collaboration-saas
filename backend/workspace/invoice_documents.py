@@ -15,7 +15,7 @@ def build_document(row, today, document):
     paid = row.status == 'paid'
     void = row.status == 'void'
     overdue = row.status == 'unpaid' and row.due_on and row.due_on < today
-    status = 'VOID' if void else 'PAID' if paid else 'OVERDUE' if overdue else 'UNPAID'
+    status = 'VOID' if void else 'PAID' if paid else 'OVERDUE' if overdue else 'PARTIALLY PAID' if row.received_amount > 0 else 'UNPAID'
     number = ('RC-' if receipt else '') + row.number
     title = 'PAYMENT RECEIPT' if receipt else 'INVOICE'
     navy, red, muted, border, pale = map(colors.HexColor, ('#172033', '#BD1728', '#526174', '#DFE4EB', '#F5F7FA'))
@@ -51,9 +51,21 @@ def build_document(row, today, document):
     elements = [table([[[p('TeamWorkspace', brand), p('Issued by', small), p(row.issuer_name)],
                         [p(title, head), p(status, style('status', 11, tone, True, TA_RIGHT))]]],
                       [width*.48,width*.52], padding=0), Spacer(1,20)]
+    billing = row.billing_details
+    issuer = []
+    if billing.get('issuer_address'):
+        issuer.append(p(billing['issuer_address'],small))
+    if billing.get('issuer_tax_id'):
+        issuer.append(p('Tax ID: '+billing['issuer_tax_id'],small))
+    if issuer:
+        elements += [*issuer,Spacer(1,8)]
     left = [p('BILLED TO', label), Spacer(1,5), p(row.company_name, style('customer',13,navy,True)),
             p('Email: ' + (row.contact_email or 'Not recorded on invoice'), small),
             p('Phone: ' + (row.contact_phone or 'Not recorded on invoice'), small)]
+    if billing.get('customer_address'):
+        left.append(p(billing['customer_address'],small))
+    if billing.get('customer_tax_id'):
+        left.append(p('Tax ID: '+billing['customer_tax_id'],small))
     details = [p('DOCUMENT DETAILS', label), Spacer(1,5), p(('Receipt no.: ' if receipt else 'Invoice no.: ') + number)]
     if receipt:
         details.append(p('Invoice no.: ' + row.number))
@@ -78,29 +90,42 @@ def build_document(row, today, document):
                       [('BACKGROUND',(0,0),(-1,0),navy),
                        ('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,pale]),
                        ('LINEBELOW',(0,1),(-1,-1),.4,border)],padding=7,repeat=1),Spacer(1,12)]
-    zero = Decimal('0.00')
-    totals = [[p('Subtotal / Invoice total',label),p(money(row.amount),right)],
-              [p('Payment received',label),p(money(row.amount if paid else zero),right)]]
+    totals = []
+    if 'subtotal' in billing:
+        totals += [[p('Subtotal',label),p(money(Decimal(billing['subtotal'])),right)],
+                   [p('Discount',label),p(money(Decimal(billing['discount_amount'])),right)],
+                   [p('Taxable amount',label),p(money(Decimal(billing['taxable_amount'])),right)],
+                   [p((billing.get('tax_label') or 'Tax')+' ('+billing['tax_rate']+'%)',label),p(money(Decimal(billing['tax_amount'])),right)]]
+    totals += [[p('Invoice total',label),p(money(row.amount),right)],
+               [p('Credit notes',label),p(money(row.credit_amount),right)],
+               [p('Payment received',label),p(money(row.received_amount),right)],
+               [p('Refunds recorded',label),p(money(row.refund_amount),right)]]
     if void:
         totals.append([p('Voided amount',label),p(money(row.amount),right)])
-    totals.append([p('BALANCE DUE',white),p(money(zero if paid or void else row.amount),white_right)])
+    if row.refundable_amount:
+        totals.append([p('Refundable credit balance',label),p(money(row.refundable_amount),right)])
+    totals.append([p('BALANCE DUE',white),p(money(row.balance_due),white_right)])
     elements += [KeepTogether([table(totals,[width*.69,width*.31],
-                         [('BACKGROUND',(0,0),(-1,-2),pale),('BACKGROUND',(0,-1),(-1,-1),red)],padding=9),Spacer(1,16)])]
-    if paid:
-        payment = row.payment
-        payment_rows = [[p('Payment date',label),p(date(payment.paid_on))],
-                        [p('Method',label),p(payment.method.replace('_',' ').title())],
-                        [p('Transaction reference',label),p(payment.reference)]]
-        elements += [p('PAYMENT CONFIRMATION',label),Spacer(1,6),
-                     table(payment_rows,[width*.35,width*.65],[('LINEBELOW',(0,0),(-1,-1),.5,border)],padding=6),Spacer(1,12)]
-        if payment.note:
-            elements += [p('Payment note',label),p(payment.note),Spacer(1,10)]
-        elements.append(p('Payment recorded by the provider. Thank you for your payment.',small))
-    elif void:
+                         [('BACKGROUND',(0,0),(-1,-2),pale),('BACKGROUND',(0,-1),(-1,-1),red)],padding=7),Spacer(1,16)])]
+    history = []
+    payment = getattr(row,'payment',None)
+    if payment:
+        history.append([p('Payment: '+payment.reference),p(date(payment.paid_on),small),
+                        p(money(row.amount),right)])
+    for entry in row.entries.filter(status='approved'):
+        history.append([p(entry.kind.title()+': '+(entry.reference or entry.number)),p(date(entry.occurred_on),small),p(money(entry.amount),right)])
+    if history:
+        elements += [p('CONFIRMED BILLING ACTIVITY',label),Spacer(1,6),
+                     table([[p('Type / reference',white),p('Date',white),p('Amount',white_right)],*history],
+                           [width*.50,width*.22,width*.28],[('BACKGROUND',(0,0),(-1,0),navy),
+                           ('LINEBELOW',(0,1),(-1,-1),.5,border)],padding=6,repeat=1),Spacer(1,12)]
+    if void:
         elements.append(p('This invoice is void. No payment is due against this document.',style('void',10,tone,True)))
+    elif row.balance_due:
+        elements.append(p('Outstanding balance is payable to the provider. Contact the provider for payment instructions.',small))
     else:
-        elements.append(p('Payment has not been recorded. Contact the provider for payment instructions.',small))
-    elements += [Spacer(1,10),p('Commercial billing record. Taxes are not separately calculated by TeamWorkspace; this is not a certified tax invoice.',small)]
+        elements.append(p('No outstanding invoice balance. Thank you.',small))
+    elements += [Spacer(1,10),p('Commercial billing record. Tax rates are entered by the provider; this document does not certify tax compliance.',small)]
     def page(canvas, doc):
         w,h = A4
         canvas.setFillColor(red); canvas.rect(0,h-8,w,8,fill=1,stroke=0)
@@ -111,3 +136,27 @@ def build_document(row, today, document):
     doc.build(elements,onFirstPage=page,onLaterPages=page)
     output.seek(0)
     return output, number + '.pdf'
+
+
+def build_credit_note(row, entry):
+    output = BytesIO()
+    doc = SimpleDocTemplate(output,pagesize=A4,leftMargin=42,rightMargin=42,topMargin=48,bottomMargin=48,
+                            title=entry.number,author=row.issuer_name)
+    navy=colors.HexColor('#172033')
+    red=colors.HexColor('#BD1728')
+    body=ParagraphStyle('credit_body',fontName='Helvetica',fontSize=11,leading=16,textColor=navy,splitLongWords=True)
+    heading=ParagraphStyle('credit_title',fontName='Helvetica-Bold',fontSize=21,leading=25,textColor=red)
+    def p(value,style=body):
+        return Paragraph(escape(str(value)).replace('\n','<br/>'),style)
+    rows=[('Credit note',entry.number),('Original invoice',row.number),('Issued on',entry.occurred_on.strftime('%d %b %Y')),
+          ('Issuer',row.issuer_name),('Billed to',row.company_name),('Customer tax ID',row.billing_details.get('customer_tax_id') or 'Not recorded'),
+          ('Issuer tax ID',row.billing_details.get('issuer_tax_id') or 'Not recorded'),
+          ('Reason',entry.note),('Credit amount',f'{row.currency} {entry.amount:,.2f}')]
+    table=Table([[p(k),p(v)] for k,v in rows],colWidths=[142,doc.width-154],hAlign='LEFT')
+    table.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),('BACKGROUND',(0,0),(0,-1),colors.HexColor('#F5F7FA')),
+                               ('LINEBELOW',(0,0),(-1,-1),.4,colors.HexColor('#DFE4EB')),('TOPPADDING',(0,0),(-1,-1),9),
+                               ('BOTTOMPADDING',(0,0),(-1,-1),9)]))
+    doc.build([p('TeamWorkspace',heading),Spacer(1,12),p('CREDIT NOTE',heading),Spacer(1,18),table,Spacer(1,18),
+               p('This credit reduces the original invoice balance. Any cash refund is recorded separately. Tax treatment must be reviewed by the provider.')])
+    output.seek(0)
+    return output,entry.number+'.pdf'
