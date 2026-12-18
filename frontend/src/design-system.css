@@ -897,7 +897,6 @@ textarea:focus-visible,
 /* Company Admin uses the same full-width masthead as Super Admin. */
 .company-admin-layout {
   padding-top: 60px;
-  --workspace-accent: var(--tw-primary);
 }
 
 .company-admin-layout .sidebar-header {
@@ -954,12 +953,12 @@ textarea:focus-visible,
   width: 33px;
   height: 33px;
   border-radius: 10px;
-  background: var(--tw-primary);
+  background: var(--workspace-accent);
   box-shadow: none;
 }
 
 .company-admin-layout .top-bar .brand-accent {
-  color: var(--tw-primary);
+  color: var(--workspace-accent);
 }
 
 .company-admin-layout .company-admin-signout {
