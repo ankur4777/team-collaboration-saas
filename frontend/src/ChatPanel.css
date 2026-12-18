@@ -353,3 +353,38 @@
 /* Keep chat actions aligned after removing the page title. */
 .app-layout .simple-chats .private-chat-heading{justify-content:flex-end;padding:0 0 10px}
 .app-layout .simple-chats .org-chat-heading-actions{margin-left:auto}
+
+/* Give the conversation panel room on shorter desktop screens. */
+@media (min-width:761px) {
+  .app-layout .main-panel:has(.private-chat-page.simple-chats) {
+    overflow-y:auto;
+    overflow-x:hidden;
+  }
+  .app-layout .simple-chats.private-chat-page {
+    flex:1 0 auto;
+    overflow:visible;
+  }
+  .app-layout .simple-chats .private-chat-layout {
+    flex:1 0 auto;
+    height:max(560px, calc(100dvh - 180px));
+    min-height:560px;
+  }
+}
+.app-layout .simple-chats .chat-welcome-actions {
+  gap:7px;
+  margin:6px 0 8px;
+}
+.app-layout .simple-chats .chat-welcome-actions button {
+  min-height:32px;
+  padding:6px 10px;
+  border-radius:7px;
+  font-size:11px;
+  gap:5px;
+}
+.app-layout .simple-chats .chat-welcome-actions button svg {
+  width:14px;
+  height:14px;
+}
+@media (max-width:760px) {
+  .app-layout .simple-chats .chat-welcome-actions button {min-height:36px}
+}
