@@ -10,6 +10,7 @@ import secrets
 import signal
 import subprocess
 import threading
+import time
 
 log = logging.getLogger('teamworkspace.backup')
 
@@ -109,9 +110,17 @@ def main():
         except BlockingIOError:
             parser.error('A backup agent already runs for this project')
         agent = Agent(project)
+        next_billing_tick = 0.0
         while not stop.is_set():
             try:
                 agent.tick()
+                # Run inside the API container only while it is available; never alongside backup/restore.
+                if time.monotonic() >= next_billing_tick and not options.once:
+                    next_billing_tick = time.monotonic() + 300
+                    try:
+                        agent.command(['exec', '-T', 'api', 'python', 'manage.py', 'billing_tick'], timeout=240)
+                    except Exception:
+                        log.warning('Billing scheduler did not finish; next scheduled poll will retry')
             except Exception:
                 log.error('Worker will retry its control poll; running jobs are never automatically replayed')
             if options.once:

@@ -11,7 +11,7 @@ from . import message_forwarding
 from . import message_pins
 from . import presence
 from . import conversation_tools
-from . import platform_admin, platform_billing, platform_reports, support, platform_users, platform_plans, platform_configuration, platform_notifications, platform_security, platform_audit
+from . import advanced_billing, platform_admin, platform_billing, platform_reports, support, platform_users, platform_plans, platform_configuration, platform_notifications, platform_security, platform_audit
 from . import auth_views, views, member_views, chat_views, channel_notifications, account_recovery, settings_views, session_views, message_search, mentions
 from . import deleted_group_history, workspace_reports, platform_workspace_reports
 
@@ -91,6 +91,11 @@ urlpatterns = [
     path('platform/companies/', platform_admin.CompanyListView.as_view()),
     path('platform/companies/<uuid:company_id>/', platform_admin.CompanyDetailView.as_view()),
     path('platform/companies/<uuid:company_id>/invoices/', platform_billing.InvoiceListView.as_view()),
+    path('platform/companies/<uuid:company_id>/billing-schedule/', advanced_billing.BillingScheduleView.as_view()),
+    path('platform/companies/<uuid:company_id>/invoices/export/', advanced_billing.InvoiceExportView.as_view()),
+    path('platform/companies/<uuid:company_id>/invoices/<uuid:invoice_id>/entries/', advanced_billing.BillingEntryView.as_view()),
+    path('platform/companies/<uuid:company_id>/invoices/<uuid:invoice_id>/entries/<uuid:entry_id>/decision/', advanced_billing.BillingDecisionView.as_view()),
+    path('platform/companies/<uuid:company_id>/invoices/<uuid:invoice_id>/entries/<uuid:entry_id>/credit-note/', advanced_billing.CreditNotePDFView.as_view()),
     path('platform/companies/<uuid:company_id>/invoices/<uuid:invoice_id>/payment/', platform_billing.InvoicePaymentView.as_view()),
     path('platform/companies/<uuid:company_id>/invoices/<uuid:invoice_id>/send/', platform_billing.InvoiceSendView.as_view()),
     path('platform/companies/<uuid:company_id>/invoices/<uuid:invoice_id>/void/', platform_billing.InvoiceVoidView.as_view()),

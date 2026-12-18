@@ -56,7 +56,7 @@ def records():
 def scoped_models(company):
     # Explicit allowlist: new models must be reviewed for tenant ownership.
     direct = (m.OrganizationMember, m.OrganizationTheme, m.CompanyLicense,
-              m.SubscriptionRenewal, m.BillingInvoice, m.SupportTicket,
+              m.SubscriptionRenewal, m.BillingInvoice, m.BillingSchedule, m.SupportTicket,
               m.PlatformAnnouncement, m.PlatformAuditEntry, m.Invitation,
               m.Department, m.Team, m.ChatConversation, m.DeletedGroupHistory,
               m.MentionNotification, m.PrivateAttachment, m.NotificationPreference,
@@ -66,6 +66,8 @@ def scoped_models(company):
         yield model, model.objects.filter(organization=company)
     nested = (
         (m.BillingPayment, 'invoice__organization'),
+        (m.BillingEntry, 'invoice__organization'),
+        (m.BillingReminder, 'invoice__organization'),
         (m.SupportReply, 'ticket__organization'),
         (m.TeamMember, 'team__organization'),
         (m.Channel, 'team__organization'),

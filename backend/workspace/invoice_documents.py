@@ -110,10 +110,10 @@ def build_document(row, today, document):
     history = []
     payment = getattr(row,'payment',None)
     if payment:
-        history.append([p('Payment: '+payment.reference),p(date(payment.paid_on),small),
+        history.append([p('Payment: '+payment.reference+' / '+payment.method.replace('_',' ')+(' / '+payment.note if payment.note else '')),p(date(payment.paid_on),small),
                         p(money(row.amount),right)])
     for entry in row.entries.filter(status='approved'):
-        history.append([p(entry.kind.title()+': '+(entry.reference or entry.number)),p(date(entry.occurred_on),small),p(money(entry.amount),right)])
+        history.append([p(entry.kind.title()+': '+(entry.reference or entry.number)+(' / '+entry.method.replace('_',' ') if entry.method else '')+(' / '+entry.note if entry.note else '')),p(date(entry.occurred_on),small),p(money(entry.amount),right)])
     if history:
         elements += [p('CONFIRMED BILLING ACTIVITY',label),Spacer(1,6),
                      table([[p('Type / reference',white),p('Date',white),p('Amount',white_right)],*history],

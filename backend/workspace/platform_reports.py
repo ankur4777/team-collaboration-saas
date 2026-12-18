@@ -11,7 +11,7 @@ from .platform_admin import PlatformView, companies, company_data
 from .platform_billing import CURRENCIES
 from .models import (Organization, OrganizationMember, Department, Team, Channel, Message, ChatConversation,
                      ChatMessage, Meeting, EmployeeTask, WorkspaceFile, PrivateAttachment, BillingInvoice, SupportTicket,
-                     PlatformAuditEntry)
+                     PlatformAuditEntry, BillingEntry)
 
 
 class PlatformOverviewView(PlatformView):
@@ -196,48 +196,48 @@ class RevenueView(PlatformView):
         currency = form.validated_data.get('currency')
         if currency:
             rows = rows.filter(currency=currency)
-        totals = {}
-        def group(currency):
-            return totals.setdefault(currency, {'currency':currency,'billed':Decimal('0.00'),
-                'received':Decimal('0.00'),'outstanding':Decimal('0.00'),'overdue':Decimal('0.00')})
-        billed=rows.filter(issued_on__range=(start,end))
-        paid=rows.filter(status='paid',payment__paid_on__range=(start,end))
-        open_rows=rows.filter(status='unpaid')
-        overdue = open_rows.filter(due_on__lt=timezone.localdate())
-        queries = [('billed',billed),('received',paid),('outstanding',open_rows),('overdue',overdue)]
-        for key,query in queries:
-            for row in query.order_by().values('currency').annotate(total=Sum('amount')):
-                group(row['currency'])[key]=row['total']
-        monthly=[]
-        for row in paid.order_by().annotate(month=TruncMonth('payment__paid_on')).values('month','currency').annotate(total=Sum('amount')).order_by('month','currency'):
-            monthly.append({'month':row['month'].strftime('%Y-%m'),'currency':row['currency'],'received':str(row['total'])})
-        customers=[{'company_id':str(row['organization_id']),'company':row['organization__name'],
-                    'currency':row['currency'],'received':str(row['total'])}
-                   for row in paid.order_by().values('organization_id','organization__name','currency').annotate(total=Sum('amount')).order_by('organization__name','currency')[:500]]
-        # Preserve the original received-only response; expose a separate complete
-        # set of financial metrics for the first 500 relevant company/currency pairs.
-        relevant = rows.filter(Q(issued_on__range=(start,end))|
-            Q(status='paid',payment__paid_on__range=(start,end))|Q(status='unpaid'))
-        pairs = list(relevant.order_by('organization__name','organization_id','currency').values(
-            'organization_id','organization__name','currency').distinct()[:501])
-        balances = {}
-        for row in pairs[:500]:
-            key=(row['organization_id'],row['currency'])
-            balances[key]={'company_id':str(key[0]),'company':row['organization__name'],'currency':key[1],
-                'billed':'0.00','received':'0.00','outstanding':'0.00','overdue':'0.00'}
-        if balances:
-            # Bound each aggregate to the displayed companies, then select exact pairs.
-            company_ids={key[0] for key in balances}
-            for field,query in queries:
-                for row in query.filter(organization_id__in=company_ids).order_by().values(
-                        'organization_id','currency').annotate(total=Sum('amount')):
-                    key=(row['organization_id'],row['currency'])
-                    if key in balances:
-                        balances[key][field]=format(row['total'],'.2f')
-        billed_monthly=[{'month':r['month'].strftime('%Y-%m'),'currency':r['currency'],'billed':format(r['total'],'.2f')}
-            for r in billed.order_by().annotate(month=TruncMonth('issued_on')).values('month','currency').annotate(total=Sum('amount')).order_by('month','currency')]
+        # Gross invoices and dated credit notes determine billed value; dated confirmed
+        # payments/refunds determine net cash received. Outstanding is current balance.
+        totals, monthly, billed_monthly, pairs, received_pairs = {}, {}, {}, {}, set()
+        def add(company_id, name, currency, field, value, day=None):
+            key=(str(company_id),currency)
+            pair=pairs.setdefault(key,{'company_id':key[0],'company':name,'currency':currency,
+                         **{k:Decimal('0.00') for k in ('billed','received','outstanding','overdue')}})
+            total=totals.setdefault(currency,{'currency':currency,
+                         **{k:Decimal('0.00') for k in ('billed','received','outstanding','overdue')}})
+            pair[field]+=value
+            total[field]+=value
+            if field=='received': received_pairs.add(key)
+            if day is not None and field in ('received','billed'):
+                target=monthly if field=='received' else billed_monthly
+                bucket=(day.strftime('%Y-%m'),currency)
+                target[bucket]=target.get(bucket,Decimal('0.00'))+value
+        for row in rows.select_related('organization','payment').iterator(chunk_size=500):
+            args=(row.organization_id,row.organization.name,row.currency)
+            if start<=row.issued_on<=end:
+                add(*args,'billed',row.amount,row.issued_on)
+            if row.balance_due:
+                add(*args,'outstanding',row.balance_due)
+                if row.due_on and row.due_on<timezone.localdate():
+                    add(*args,'overdue',row.balance_due)
+            payment=getattr(row,'payment',None)
+            if payment and start<=payment.paid_on<=end:
+                add(*args,'received',row.amount,payment.paid_on)
+        entries=BillingEntry.objects.filter(invoice__in=rows,status='approved',occurred_on__range=(start,end)).select_related('invoice__organization')
+        for entry in entries.iterator(chunk_size=500):
+            row=entry.invoice
+            field='billed' if entry.kind=='credit' else 'received'
+            sign=1 if entry.kind=='payment' else -1
+            add(row.organization_id,row.organization.name,row.currency,field,sign*entry.amount,entry.occurred_on)
+        def serialized(row):
+            return {key:format(value,'.2f') if isinstance(value,Decimal) else value for key,value in row.items()}
+        balances=sorted(pairs.values(),key=lambda r:(r['company'].lower(),r['company_id'],r['currency']))
+        customers=[{key:serialized(row)[key] for key in ('company_id','company','currency','received')}
+                   for row in balances if (row['company_id'],row['currency']) in received_pairs][:500]
         return Response({'start':start.isoformat(),'end':end.isoformat(),'as_of':timezone.localdate().isoformat(),
-                         'company_name':company_name,'currency':currency,'billed_monthly':billed_monthly,
-                         'company_balances':list(balances.values()),'balances_truncated':len(pairs)>500,
-                         'totals':[{k:str(v) for k,v in totals[c].items()} for c in sorted(totals)],
-                         'monthly':monthly,'customers':customers,'customers_limit':500})
+                         'company_name':company_name,'currency':currency,
+                         'billed_monthly':[{'month':m,'currency':c,'billed':format(v,'.2f')} for (m,c),v in sorted(billed_monthly.items())],
+                         'company_balances':[serialized(row) for row in balances[:500]],'balances_truncated':len(balances)>500,
+                         'totals':[serialized(totals[c]) for c in sorted(totals)],
+                         'monthly':[{'month':m,'currency':c,'received':format(v,'.2f')} for (m,c),v in sorted(monthly.items())],
+                         'customers':customers,'customers_limit':500})
