@@ -277,3 +277,56 @@ class BillingTests(TestCase):
             self.assertEqual(len(mail.outbox),1)
         self.assertEqual(BillingInvoice.objects.filter(organization=self.org).count(),2)
         self.assertGreater(self.client.get(path).json()['next_on'],self.today.isoformat())
+
+    def test_workspace_subscription_contact_proof_and_zip(self):
+        import zipfile
+        from io import BytesIO
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from workspace.models import CompanyLicense, SubscriptionPlan, BillingEntry
+        CompanyLicense.objects.create(organization=self.org,seat_limit=10)
+        plan=SubscriptionPlan.objects.create(name='Plus',currency='CAD',monthly_price='30.00',yearly_price='300.00',seat_limit=20)
+        SubscriptionPlan.objects.create(name='Inactive',currency='CAD',monthly_price='20.00',yearly_price='200.00',is_active=False)
+        invoice=self.issue(due_on=self.today.isoformat()).json()
+        self.client.force_login(self.owner)
+        session=self.client.session
+        session['active_organization_id']=str(self.org.pk);session.save()
+        self.assertEqual(self.client.get('/api/workspace/billing/plans/').json()['items'][0]['name'],'Plus')
+        contact={'contact_email':'billing@example.test','phone':'1234567890','address':'Test address','tax_number':'TEST-ID'}
+        self.assertEqual(self.post('/api/workspace/billing/contact/',contact).status_code,200)
+        self.assertEqual(CompanyLicense.objects.get(organization=self.org).seat_limit,10)
+        req={'request_id':str(uuid.uuid4()),'kind':'upgrade','plan_id':str(plan.pk),'billing_cycle':'monthly'}
+        result=self.post('/api/workspace/billing/requests/',req)
+        self.assertEqual(result.status_code,201,result.content)
+        request_id=result.json()['id']
+        self.assertEqual(self.post('/api/workspace/billing/requests/',req).status_code,200)
+        self.assertEqual(self.client.get('/api/workspace/billing/alerts/').json()['total'],1)
+        self.assertEqual(self.client.get('/api/workspace/invoices/',{'q':invoice['number'],'start':self.today.isoformat()}).json()['total'],1)
+        image=BytesIO();Image.new('RGB',(12,12),'white').save(image,format='PNG')
+        path='/api/workspace/invoices/'+invoice['id']+'/'
+        proof=self.client.post(path+'payment-proof/',{'request_id':str(uuid.uuid4()),'amount':'25.00','occurred_on':self.today.isoformat(),
+             'method':'upi','reference':'WORKSPACE-PROOF-001','proof':SimpleUploadedFile('proof.png',image.getvalue(),content_type='image/png')})
+        self.assertEqual(proof.status_code,201,proof.content)
+        self.assertEqual(proof.json()['received_amount'],'0.00')
+        self.assertEqual(proof.json()['entries'][0]['status'],'pending')
+        entry=proof.json()['entries'][0]['id']
+        archive=self.client.get('/api/workspace/invoices/archive/')
+        self.assertEqual(archive.status_code,200)
+        with zipfile.ZipFile(BytesIO(b''.join(archive.streaming_content))) as bundle:
+            self.assertIn(invoice['number']+'.pdf',bundle.namelist())
+        self.client.force_login(self.admin)
+        provider=f'/api/platform/companies/{self.org.pk}/'
+        self.assertEqual(self.post(provider+'subscription-requests/'+request_id+'/decision/',{'decision':'approve','reason':'Review completed'}).status_code,200)
+        self.assertEqual(CompanyLicense.objects.get(organization=self.org).seat_limit,10)
+        evidence=self.client.get(self.url+invoice['id']+'/entries/'+entry+'/proof/')
+        self.assertEqual(evidence.status_code,200)
+        self.assertTrue(b''.join(evidence.streaming_content).startswith(b'\xff\xd8'))
+        self.assertEqual(self.post(self.url+invoice['id']+'/entries/'+entry+'/decision/',{'decision':'approve'}).status_code,200)
+        self.assertEqual(BillingEntry.objects.get(pk=entry).status,'approved')
+        self.client.force_login(self.owner)
+        session=self.client.session;session['active_organization_id']=str(self.org.pk);session.save()
+        self.assertEqual(self.client.get('/api/workspace/invoices/').json()['items'][0]['received_amount'],'25.00')
+        self.assertEqual(self.client.get('/api/workspace/billing/requests/').json()['items'][0]['status'],'approved')
+        OrganizationMember.objects.filter(organization=self.org,user=self.owner).update(role='member')
+        for route in ('/api/workspace/billing/plans/','/api/workspace/billing/contact/','/api/workspace/invoices/archive/',path+'entries/'+entry+'/proof/'):
+            self.assertEqual(self.client.get(route).status_code,403)

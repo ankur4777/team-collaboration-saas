@@ -2,6 +2,7 @@ import { useAutoDismissMessage } from './useAutoDismissMessage';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {CheckCircle2,X,Plus,Trash2} from 'lucide-react';
 import './InvoiceLineItems.css';
+import {ProviderSubscriptionRequests} from './WorkspaceBillingTools';
 import {BillingActivity,BillingDetailsFields,BillingScheduleEditor,calculateBilling,initialBillingDetails} from './AdvancedBilling';
 import {api,type InvoicePage,type InvoiceInput,type BillingInvoice} from './api';
 
@@ -81,6 +82,7 @@ export default function BillingPanel({companyId,companyName,companyEmail,company
   </div>
   <BillingDetailsFields details={details} setDetails={setDetails} subtotal={total} currency={currency} busy={busy}/>
   <button type="submit" className="primary-button" disabled={busy}>{busy?'Please wait…':'Create invoice'}</button></form>
+  <ProviderSubscriptionRequests companyId={companyId}/>
   <BillingScheduleEditor companyId={companyId} template={template} rows={rows?.items||[]} serverDate={serverDate} busy={busy} run={run}/>
   <h3>Invoice &amp; payment history</h3>
   <div className="pa-metric-grid" aria-label="Company invoice totals">{([['','All invoices','all'],['unpaid','Unpaid','unpaid'],['paid','Paid','paid'],['overdue','Overdue','overdue'],['void','Void','void']] as const).map(([key,label,stat])=><button type="button" key={stat} className="pa-stat pa-stat-link" disabled={busy} aria-pressed={status===key} onClick={()=>changeFilter(()=>setStatus(key))}><span>{label}</span><strong>{rows?.counts?.[stat]??'—'}</strong></button>)}</div>

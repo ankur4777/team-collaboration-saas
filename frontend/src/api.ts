@@ -283,7 +283,12 @@ export interface SupportPage {items:SupportTicket[];total:number;page:number;pag
 export interface InvoiceLineInput {description:string;quantity:number;unit_price:string}
 export interface InvoiceLine extends InvoiceLineInput {amount:string}
 export interface InvoiceBillingDetails {customer_address:string;customer_tax_id:string;issuer_address:string;issuer_tax_id:string;tax_label:string;tax_rate:string;discount_type:'none'|'fixed'|'percent';discount_value:string;subtotal?:string;discount_amount?:string;taxable_amount?:string;tax_amount?:string}
-export interface BillingEntry {id:string;number:string;kind:'payment'|'credit'|'refund';status:'pending'|'approved'|'rejected';amount:string;occurred_on:string;method:string;reference:string;note:string;decision_reason?:string}
+export interface BillingContact {contact_email:string;phone:string;address:string;tax_number:string}
+export type SubscriptionRequestKind='renewal'|'upgrade'|'downgrade'|'seats';
+export interface SubscriptionChange {id:string;kind:SubscriptionRequestKind;status:'pending'|'approved'|'rejected';details:{current_plan?:string;current_expiry?:string|null;current_seat_limit?:number|null;plan_name?:string;billing_cycle?:string;additional_seats?:number|null;currency?:string;quoted_price?:string;target_seat_limit?:number|null};note:string;decision_reason:string;created_at:string;decided_at:string|null}
+export interface SubscriptionRequestPage {items:SubscriptionChange[];total:number;page:number;page_size:number}
+export interface BillingAlerts {items:{id:string;number:string;due_on:string;currency:string;balance_due:string;status:'overdue'|'due_soon'}[];total:number;email_reminders_enabled:boolean;reminder_days:number}
+export interface BillingEntry {id:string;number:string;kind:'payment'|'credit'|'refund';status:'pending'|'approved'|'rejected';amount:string;occurred_on:string;method:string;reference:string;note:string;decision_reason?:string;workspace_submitted?:boolean;has_proof?:boolean}
 export interface BillingEntryInput {request_id:string;kind:BillingEntry['kind'];amount:string;occurred_on:string;method?:string;reference?:string;note?:string}
 export interface BillingSchedule {enabled:boolean;source_invoice:string|null;cycle:'monthly'|'yearly';next_on:string|null;due_days:number;reminders_enabled:boolean;reminder_days:number;last_invoice?:string|null;source_number?:string|null}
 export interface InvoiceInput {request_id:string;description:string;currency:string;amount:string;line_items?:InvoiceLineInput[];billing_details?:InvoiceBillingDetails;due_on:string|null;contact_email?:string;contact_phone?:string;transaction_id?:string}
@@ -358,7 +363,16 @@ export const api = {
   addBillingEntry:(id:string,invoice:string,data:BillingEntryInput)=>post<BillingInvoice>(`platform/companies/${id}/invoices/${invoice}/entries/`,data),
   reviewBillingEntry:(id:string,invoice:string,entry:string,decision:'approve'|'reject',reason:string)=>post<BillingInvoice>(`platform/companies/${id}/invoices/${invoice}/entries/${entry}/decision/`,{decision,reason}),
   voidPlatformInvoice: (id:string,invoice:string) => post<BillingInvoice>(`platform/companies/${id}/invoices/${invoice}/void/`,{}),
-  workspaceInvoices:(page=1,status='')=>request<InvoicePage>(`workspace/invoices/?${new URLSearchParams({page:String(page),status})}`),
+  workspaceInvoices:(page=1,status='',filters:{q?:string;start?:string;end?:string}={})=>request<InvoicePage>(`workspace/invoices/?${new URLSearchParams({page:String(page),status,q:filters.q||'',start:filters.start||'',end:filters.end||''})}`),
+  workspaceBillingContact:()=>request<BillingContact>('workspace/billing/contact/'),
+  saveWorkspaceBillingContact:(data:BillingContact)=>post<BillingContact>('workspace/billing/contact/',data),
+  workspaceBillingPlans:()=>request<{items:SubscriptionPlan[]}>('workspace/billing/plans/'),
+  workspaceSubscriptionRequests:(page=1)=>request<SubscriptionRequestPage>(`workspace/billing/requests/?page=${page}`),
+  createWorkspaceSubscriptionRequest:(data:{request_id:string;kind:SubscriptionRequestKind;plan_id?:string|null;billing_cycle:'monthly'|'yearly';additional_seats?:number|null;note:string})=>post<SubscriptionChange>('workspace/billing/requests/',data),
+  platformSubscriptionRequests:(id:string,page=1,status='')=>request<SubscriptionRequestPage>(`platform/companies/${id}/subscription-requests/?${new URLSearchParams({page:String(page),status})}`),
+  reviewSubscriptionRequest:(id:string,requestId:string,decision:'approve'|'reject',reason:string)=>post<SubscriptionChange>(`platform/companies/${id}/subscription-requests/${requestId}/decision/`,{decision,reason}),
+  submitWorkspacePaymentProof:(invoiceId:string,data:FormData)=>post<BillingInvoice>(`workspace/invoices/${invoiceId}/payment-proof/`,data),
+  workspaceBillingAlerts:()=>request<BillingAlerts>('workspace/billing/alerts/'),
   platformRenewals: (id:string,page=1) => request<RenewalPage>(`platform/companies/${id}/renewals/?page=${page}`),
   renewPlatformCompany: (id:string,data:RenewalInput) => post<{company:PlatformCompany;renewal:SubscriptionRenewal;replayed:boolean}>(`platform/companies/${id}/renewals/`,data),
   platformCompanies: (q='',status='',page=1,pageSize=25,sort='newest',onboarding='') => request<PlatformCompanies>(`platform/companies/?${new URLSearchParams({q,status,page:String(page),page_size:String(pageSize),sort,onboarding})}`),

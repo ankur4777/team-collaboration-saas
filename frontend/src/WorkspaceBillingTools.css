@@ -1,0 +1,11 @@
+.workspace-billing-tools{display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}
+.workspace-billing-tools h2,.workspace-billing-tools h3,.workspace-billing-tools p{margin:0}
+.workspace-billing-form{display:grid;gap:10px;min-width:0;width:100%;box-sizing:border-box}
+.workspace-billing-grid,.workspace-plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;min-width:0}
+.workspace-billing-form label,.workspace-billing-tools label{display:grid;gap:5px;min-width:0;font-size:13px;font-weight:600}
+.workspace-billing-form input,.workspace-billing-form select,.workspace-billing-form textarea,.workspace-billing-tools select{width:100%;box-sizing:border-box;min-width:0;border:1px solid var(--border,#DFE4EB);border-radius:7px;padding:8px;font:inherit;background:var(--surface,#fff);color:inherit}
+.workspace-billing-form textarea{min-height:66px;resize:vertical}
+.workspace-plan-card,.workspace-request-card,.workspace-billing-entry{display:grid;gap:6px;min-width:0;border:1px solid #DFE4EB;border-radius:9px;padding:10px;overflow-wrap:anywhere}
+.workspace-plan-card span{font-size:14px;font-weight:600}.workspace-billing-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.workspace-payment-proof{grid-column:1/-1;min-width:0}.workspace-payment-proof form{border:1px solid #DFE4EB;border-radius:8px;padding:10px}
+.company-invoice-row .workspace-billing-entry{grid-column:1/-1}
