@@ -5197,6 +5197,12 @@ h4,
 .settings-option input[type="checkbox"] {
   accent-color: var(--workspace-accent);
 }
+.notification-settings .settings-card-head > svg {
+  color: #16a34a !important;
+}
+.notification-settings .settings-option input[type="checkbox"] {
+  accent-color: #16a34a;
+}
 .theme-settings {
   max-width: 1120px;
   margin-bottom: 20px;

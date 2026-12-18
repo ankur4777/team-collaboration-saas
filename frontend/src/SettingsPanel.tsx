@@ -179,7 +179,7 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
     </section>}
     {workspaceId&&<section className="settings-card support-settings"><SupportPanel key={workspaceId} provider={false}/></section>}
     <div className="settings-layout">
-      <section className="settings-card">
+      <section className="settings-card notification-settings">
         <div className="settings-card-head"><Bell size={19}/><div><h2>In-app notifications</h2><p>Choose what appears in your notification bell.</p></div></div>
         <form onSubmit={savePreferences}>
           <div className="settings-options">{options.map(option=><label className="settings-option" key={option.key}>
