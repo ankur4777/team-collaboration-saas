@@ -21,7 +21,7 @@ from .models import (Organization, OrganizationMember, CompanyLicense, Subscript
 from .permissions import get_active_membership
 from .platform_admin import PlatformView, audit
 from .platform_plans import PlanSerializer
-from .platform_billing import METHODS, locked_invoice, invoice_data, workspace_invoice_filters
+from .platform_billing import METHODS, invoice_data, workspace_invoice_filters
 from .invoice_documents import build_document
 
 MAX_PROOF=2*1024*1024

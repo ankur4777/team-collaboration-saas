@@ -255,7 +255,7 @@ class BillingTests(TestCase):
         self.assertEqual(self.client.get(self.url).json()['totals'][0]['paid'],'30.00')
         self.assertEqual(self.client.get(self.url).json()['totals'][0]['unpaid'],'0.00')
         self.assertEqual(self.client.get(self.url+'export/').status_code,200)
-        excel=self.client.get(self.url+'export/?format=xlsx')
+        excel=self.client.get(self.url+'export/?export_format=xlsx')
         self.assertEqual(excel.status_code,200)
         self.assertTrue(excel.content.startswith(b'PK'))
         self.assertEqual(BillingEntry.objects.filter(invoice_id=row['id']).count(),4)

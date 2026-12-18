@@ -213,7 +213,7 @@ class InvoiceExportView(PlatformView):
                 Q(display_number__icontains=q)|Q(description__icontains=q)|Q(line_items__icontains=q)|Q(entries__reference__icontains=q)|Q(payment__reference__icontains=q)|Q(transaction_id__icontains=q)).distinct()
         if rows.count()>20000:
             raise ValidationError('Export limited to 20,000 invoices; narrow the filters.')
-        export_format=request.query_params.get('format','csv')
+        export_format=request.query_params.get('export_format','csv')
         if export_format not in ('csv','xlsx'):
             raise ValidationError('Choose CSV or XLSX.')
         header=['Invoice','Organization','Description','Issued','Due','Currency','Status','Invoice total','Discount','Tax','Credit notes','Received','Refunded','Balance due','Contact email','Customer tax ID','Approved transaction references']

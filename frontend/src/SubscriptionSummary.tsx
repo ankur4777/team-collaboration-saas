@@ -30,7 +30,7 @@ function useRemaining(timing:SubscriptionTiming){
   return value;
 }
 
-export function SubscriptionSummary({subscription:sub,compact=false,onDetails}:{subscription:SubscriptionAccess;compact?:boolean;onDetails?:()=>void}){
+export function SubscriptionSummary({subscription:sub,compact=false,onDetails,hideRenewal=false}:{subscription:SubscriptionAccess;compact?:boolean;onDetails?:()=>void;hideRenewal?:boolean}){
   const remaining=useRemaining(sub);
   const [renewalSending,setRenewalSending]=useState(false);
   const [renewalSent,setRenewalSent]=useState(false);
@@ -61,7 +61,7 @@ export function SubscriptionSummary({subscription:sub,compact=false,onDetails}:{
     <div className="subscription-countdown"><Clock size={15}/><strong>{label}</strong></div>
     {!compact&&<dl className="subscription-details"><div><dt>Start date</dt><dd>{sub.starts_on?sub.starts_on+(sub.starts_time?' '+sub.starts_time.slice(0,5):''):'Not set'}</dd></div><div><dt>Valid through</dt><dd>{sub.ends_on?sub.ends_on+(sub.ends_time?' '+sub.ends_time.slice(0,5):''):'Not set'}{sub.ends_on&&(sub.time_zone||sub.subscription_timezone)?' ('+(sub.time_zone||sub.subscription_timezone)+')':''}</dd></div><div><dt>Seats used</dt><dd>{sub.seats_used??'—'} / {sub.seat_limit??'Unlimited'}</dd></div><div><dt>Enabled modules</dt><dd>{sub.modules?.length??'—'}</dd></div></dl>}
     {warning&&<p className="subscription-warning"><AlertCircle size={14}/><span>{remaining===0?'Checking subscription status.':urgent?'Subscription expires within 24 hours. Contact your administrator.':'Subscription expires within 7 days. Arrange renewal with your administrator.'}</span></p>}
-    {expired&&<div className="subscription-renewal-action">
+    {expired&&!hideRenewal&&<div className="subscription-renewal-action">
       <button type="button" className="primary-button subscription-renew-button" onClick={()=>setRenewalDialogOpen(true)} disabled={renewalSending||renewalSent}>
         <RefreshCw size={14}/>{renewalSending?'Sending…':renewalSent?'Request sent':'Request renewal'}
       </button>
@@ -69,7 +69,7 @@ export function SubscriptionSummary({subscription:sub,compact=false,onDetails}:{
       {renewalError&&<p className="subscription-renew-error" role="alert">{renewalError}</p>}
     </div>}
     {compact&&onDetails&&<button type="button" className="subscription-link" onClick={onDetails}>View subscription details</button>}
-    {expired&&renewalDialogOpen&&<div className="subscription-renewal-overlay">
+    {expired&&!hideRenewal&&renewalDialogOpen&&<div className="subscription-renewal-overlay">
       <section className="subscription-renewal-dialog" role="alertdialog" aria-modal="true" aria-labelledby="subscription-renewal-title">
         <button type="button" className="subscription-renewal-close" aria-label="Close renewal request" onClick={()=>setRenewalDialogOpen(false)}>×</button>
         <div className="subscription-renewal-icon"><RefreshCw size={19}/></div>
