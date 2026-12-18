@@ -2546,8 +2546,7 @@ export default function ChatPanel({
                       <small>{p.user.email}</small>
                       <PresenceStatus row={presence[p.user.id]} />
                     </div>
-                    {p.user.id === active.created_by.id ||
-                    p.is_workspace_admin ? (
+                    {p.user.id === active.created_by.id ? (
                       <span className="role-pill">
                         {p.user.id === active.created_by.id
                           ? "Group admin"
