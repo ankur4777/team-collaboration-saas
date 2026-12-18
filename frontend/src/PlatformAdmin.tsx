@@ -65,7 +65,7 @@ const title=(s:string)=>s.charAt(0).toUpperCase()+s.slice(1);
 const browserTimeZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
 const supportedTimeZones=(()=>{
   const intl=Intl as unknown as {supportedValuesOf?:(key:'timeZone')=>string[]};
-  return [...new Set(['UTC',browserTimeZone(),...(intl.supportedValuesOf?.('timeZone')||[])])].sort();
+  return [...new Set(['UTC',browserTimeZone(),'Asia/Kolkata','America/Toronto','America/Vancouver','America/Edmonton','America/Winnipeg','America/Halifax','America/St_Johns',...(intl.supportedValuesOf?.('timeZone')||[])])].sort();
 })();
 const localDateTime=(zone:string)=>{
   const parts=new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
@@ -205,7 +205,7 @@ function CompanyEditor({company,initialTab,defaultCurrency,onClose,onSaved}:{com
   <label>Start date<input type="date" value={values.starts_on||''} onChange={e=>update('starts_on',e.target.value||null)}/></label>
   <label>Start time<input type="time" value={values.starts_time?.slice(0,5)||''} onChange={e=>update('starts_time',e.target.value||null)}/></label>
   <label>End date<input type="date" min={values.starts_on||undefined} value={values.ends_on||''} onChange={e=>update('ends_on',e.target.value||null)}/></label>
-  <label>End time<input type="time" value={values.ends_time?.slice(0,5)||''} onChange={e=>update('ends_time',e.target.value||null)}/></label>
+  <label>End time<input type="time" value={values.ends_time?.slice(0,5)||''} onChange={e=>update('ends_time',e.target.value||null)}/><small>Leave blank for validity through the end of the selected date.</small></label>
   <label>Company time zone<select value={values.time_zone||browserTimeZone()} onChange={e=>changeTimeZone(e.target.value)}>{supportedTimeZones.map(zone=><option key={zone} value={zone}>{zone.replace(/_/g,' ')}</option>)}</select><small>Dates and times use this time zone.</small></label>
   </div></>}
   {(!company||tab==='modules')&&<ModuleAccessEditor value={values} disabled={busy} onChange={policy=>setValues(old=>({...old,...policy}))}/>}

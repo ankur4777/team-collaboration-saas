@@ -333,16 +333,13 @@ class BillingTests(TestCase):
 
     def test_recurring_local_time_and_dst(self):
         from datetime import datetime, timezone as utc
-        from django.test import override_settings
         from workspace.billing_scheduler import run_tick
         from workspace.billing_time import local_instant
         from zoneinfo import ZoneInfo
-        from unittest.mock import patch
         source=self.issue(contact_email='accounts@example.test').json()
         path=f'/api/platform/companies/{self.org.pk}/billing-schedule/'
         before=datetime(2030,1,20,13,59,tzinfo=utc.utc)
-        with patch('django.utils.timezone.now',return_value=before):
-            response=self.post(path,{'enabled':True,'source_invoice':source['id'],'cycle':'monthly','next_on':'2030-01-20',
+        response=self.post(path,{'enabled':True,'source_invoice':source['id'],'cycle':'monthly','next_on':'2030-01-20',
                 'next_time':'09:00','time_zone':'America/Toronto','due_days':3,'reminders_enabled':False,'reminder_days':3})
         self.assertEqual(response.status_code,200,response.content)
         self.assertEqual(run_tick(now=before)['issued'],0)

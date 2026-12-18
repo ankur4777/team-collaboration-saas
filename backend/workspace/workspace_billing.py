@@ -196,9 +196,6 @@ class ProofInput(serializers.Serializer):
     note=serializers.CharField(max_length=300,required=False,allow_blank=True,default='')
     proof=serializers.FileField(max_length=200)
 
-    def validate_occurred_on(self,value):
-        if value>timezone.localdate(): raise ValidationError('Payment date cannot be in the future.')
-        return value
 
 
 def normalize_proof(upload):
@@ -240,6 +237,9 @@ class WorkspacePaymentProofView(CustomerBillingView):
                 return Response(invoice_data(row,provider=False))
             if BillingEntry.objects.filter(pk=key).exists():
                 raise ValidationError('Request ID is already in use.')
+            from .billing_time import billing_today
+            if data['occurred_on']>billing_today(org):
+                raise ValidationError('Payment date cannot be in the future.')
             if row.status!='unpaid' or data['amount']>row.balance_due or data['occurred_on']<row.issued_on:
                 raise ValidationError('Payment must be within the outstanding amount and dated on or after invoice issue.')
             if BillingEntry.objects.filter(invoice__organization=org,kind='payment',reference__iexact=data['reference']).exclude(status='rejected').exists() or BillingPayment.objects.filter(invoice__organization=org,reference__iexact=data['reference']).exists():

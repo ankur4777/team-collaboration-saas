@@ -112,10 +112,6 @@ class PaymentInput(serializers.Serializer):
     reference = serializers.CharField(max_length=120)
     note = serializers.CharField(max_length=300, required=False, allow_blank=True, default='')
 
-    def validate_paid_on(self, value):
-        if value > timezone.localdate():
-            raise serializers.ValidationError('Payment date cannot be in the future')
-        return value
 
 
 def entry_data(entry, provider=True):
@@ -180,7 +176,7 @@ class InvoiceListView(PlatformView):
         currency = request.query_params.get('currency','')
         if len(q)>300 or status not in ('','unpaid','paid','void','overdue') or currency not in ('', *CURRENCIES):
             raise ValidationError({'detail':'Invalid invoice filters'})
-        from .billing_time import billing_today
+        from .billing_time import billing_today, organization_billing_zone
         today = billing_today(org)
         all_rows = org.billing_invoices.all()
         overdue = Q(status='unpaid',due_on__lt=today)
@@ -204,7 +200,7 @@ class InvoiceListView(PlatformView):
         offset = (page-1)*PAGE_SIZE
         return Response({'items':[invoice_data(row,today=today) for row in rows[offset:offset+PAGE_SIZE]],
                          'total':rows.count(),'page':page,'page_size':PAGE_SIZE,
-                         'totals':invoice_totals(all_rows), 'counts':counts, 'today':today.isoformat()})
+                         'totals':invoice_totals(all_rows), 'counts':counts, 'today':today.isoformat(), 'time_zone':str(organization_billing_zone(org))})
 
     @transaction.atomic
     def post(self, request, company_id):
@@ -243,6 +239,9 @@ class InvoicePaymentView(PlatformView):
         form.is_valid(raise_exception=True)
         data=dict(form.validated_data)
         row=locked_invoice(company_id,invoice_id)
+        from .billing_time import billing_today
+        if data['paid_on']>billing_today(row.organization):
+            raise ValidationError({'paid_on':'Payment date cannot be in the future'})
         if row.status == 'paid':
             payment=getattr(row,'payment',None)
             if payment and all(getattr(payment,key)==value for key,value in data.items()):
@@ -366,7 +365,7 @@ class WorkspaceInvoiceHistoryView(APIView):
         if not 1<=page<=100000: raise ValidationError({'page':'Invalid page'})
         status=request.query_params.get('status','')
         if status not in ('','unpaid','paid','void','overdue','partial'): raise ValidationError({'status':'Invalid invoice status'})
-        from .billing_time import billing_today
+        from .billing_time import billing_today, organization_billing_zone
         today=billing_today(membership.organization)
         rows=membership.organization.billing_invoices.select_related('payment').prefetch_related('entries','reminders').order_by('-issued_on','-created_at')
         counts=rows.aggregate(all=Count('pk'),unpaid=Count('pk',filter=Q(status='unpaid')),
@@ -376,7 +375,7 @@ class WorkspaceInvoiceHistoryView(APIView):
         offset=(page-1)*PAGE_SIZE
         return Response({'items':[invoice_data(row,provider=False,today=today) for row in rows[offset:offset+PAGE_SIZE]],
             'total':rows.count(),'page':page,'page_size':PAGE_SIZE,'totals':invoice_totals(membership.organization.billing_invoices.all()),
-            'counts':counts,'today':today.isoformat()})
+            'counts':counts,'today':today.isoformat(),'time_zone':str(organization_billing_zone(membership.organization))})
 
 
 

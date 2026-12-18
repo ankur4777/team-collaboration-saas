@@ -10,7 +10,7 @@ from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
-from .billing_time import valid_zone, schedule_zone, local_instant, billing_today
+from .billing_time import valid_zone, schedule_zone, billing_today
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from .models import Organization, BillingInvoice, BillingPayment, BillingEntry, BillingSchedule
 from .platform_admin import PlatformView, audit
@@ -28,8 +28,6 @@ class EntryInput(serializers.Serializer):
     note = serializers.CharField(max_length=300,required=False,allow_blank=True,default='')
 
     def validate(self,data):
-        if data['occurred_on'] > timezone.localdate():
-            raise serializers.ValidationError({'occurred_on':'Date cannot be in the future.'})
         if data['kind'] in ('payment','refund') and (not data['method'] or not data['reference']):
             raise serializers.ValidationError('Payment method and bank/transaction reference are required.')
         if data['kind'] in ('credit','refund') and not data['note']:
@@ -53,6 +51,8 @@ class BillingEntryView(PlatformView):
         data=dict(form.validated_data)
         key=data.pop('request_id')
         row=locked_invoice(company_id,invoice_id)
+        if data['occurred_on']>billing_today(row.organization):
+            raise ValidationError({'occurred_on':'Date cannot be in the future.'})
         existing=BillingEntry.objects.filter(pk=key).first()
         if existing:
             if existing.invoice_id != row.pk or any(getattr(existing,k)!=v for k,v in data.items()):
