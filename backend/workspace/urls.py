@@ -11,7 +11,7 @@ from . import message_forwarding
 from . import message_pins
 from . import presence
 from . import conversation_tools
-from . import advanced_billing, platform_admin, platform_billing, platform_reports, support, platform_users, platform_plans, platform_configuration, platform_notifications, platform_security, platform_audit
+from . import workspace_billing, advanced_billing, platform_admin, platform_billing, platform_reports, support, platform_users, platform_plans, platform_configuration, platform_notifications, platform_security, platform_audit
 from . import auth_views, views, member_views, chat_views, channel_notifications, account_recovery, settings_views, session_views, message_search, mentions
 from . import deleted_group_history, workspace_reports, platform_workspace_reports
 
@@ -100,6 +100,16 @@ urlpatterns = [
     path('platform/companies/<uuid:company_id>/invoices/<uuid:invoice_id>/send/', platform_billing.InvoiceSendView.as_view()),
     path('platform/companies/<uuid:company_id>/invoices/<uuid:invoice_id>/void/', platform_billing.InvoiceVoidView.as_view()),
     path('platform/companies/<uuid:company_id>/invoices/<uuid:invoice_id>/pdf/', platform_billing.InvoicePDFView.as_view()),
+    path('workspace/billing/contact/', workspace_billing.WorkspaceBillingContactView.as_view()),
+    path('workspace/billing/plans/', workspace_billing.WorkspacePlansView.as_view()),
+    path('workspace/billing/requests/', workspace_billing.WorkspaceSubscriptionRequestsView.as_view()),
+    path('workspace/billing/alerts/', workspace_billing.WorkspaceBillingAlertsView.as_view()),
+    path('platform/companies/<uuid:company_id>/subscription-requests/', workspace_billing.PlatformSubscriptionRequestsView.as_view()),
+    path('platform/companies/<uuid:company_id>/subscription-requests/<uuid:request_id>/decision/', workspace_billing.PlatformSubscriptionDecisionView.as_view()),
+    path('platform/companies/<uuid:company_id>/invoices/<uuid:invoice_id>/entries/<uuid:entry_id>/proof/', workspace_billing.PlatformProofDownloadView.as_view()),
+    path('workspace/invoices/archive/', workspace_billing.WorkspaceInvoiceArchiveView.as_view()),
+    path('workspace/invoices/<uuid:invoice_id>/payment-proof/', workspace_billing.WorkspacePaymentProofView.as_view()),
+    path('workspace/invoices/<uuid:invoice_id>/entries/<uuid:entry_id>/proof/', workspace_billing.WorkspaceProofDownloadView.as_view()),
     path('workspace/invoices/', platform_billing.WorkspaceInvoiceHistoryView.as_view()),
     path('workspace/invoices/<uuid:invoice_id>/pdf/', platform_billing.WorkspaceInvoicePDFView.as_view()),
     path('platform/companies/<uuid:company_id>/renewals/', platform_admin.CompanyRenewalView.as_view()),

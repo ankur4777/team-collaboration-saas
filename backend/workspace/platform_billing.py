@@ -121,8 +121,9 @@ class PaymentInput(serializers.Serializer):
 def entry_data(entry, provider=True):
     data = {'id':str(entry.pk),'number':entry.number,'kind':entry.kind,'status':entry.status,
             'amount':str(entry.amount),'occurred_on':entry.occurred_on.isoformat(),'method':entry.method,
-            'reference':entry.reference,'note':entry.note}
-    if provider:
+            'reference':entry.reference,'note':entry.note,'workspace_submitted':entry.workspace_submitted,
+            'has_proof':entry.workspace_submitted}
+    if provider or entry.workspace_submitted:
         data['decision_reason'] = entry.decision_reason
     return data
 
@@ -139,7 +140,7 @@ def invoice_totals(rows):
 
 def invoice_data(row, provider=True):
     payment = getattr(row, 'payment', None)
-    entries = [entry_data(entry,provider) for entry in row.entries.all() if provider or entry.status=='approved']
+    entries = [entry_data(entry,provider) for entry in row.entries.all() if provider or entry.status=='approved' or entry.workspace_submitted]
     return {'id': str(row.pk), 'number': row.number, 'company_name': row.company_name,
             'issuer_name': row.issuer_name, 'contact_email': row.contact_email,
             'contact_phone': row.contact_phone, 'transaction_id': row.transaction_id,
@@ -152,7 +153,7 @@ def invoice_data(row, provider=True):
             'balance_due':format(row.balance_due,'.2f'),'refundable_amount':format(row.refundable_amount,'.2f'),
             'display_status':'partial' if row.status=='unpaid' and row.received_amount>0 else row.status,
             'entries':entries,
-            'reminders':[{'stage':r.stage,'status':r.status,'sent_at':r.sent_at.isoformat() if r.sent_at else None} for r in row.reminders.all()] if provider else [],
+            'reminders':[{'stage':r.stage,'status':r.status,'sent_at':r.sent_at.isoformat() if r.sent_at else None} for r in row.reminders.all() if provider or r.status=='sent'],
             'created_at': row.created_at.isoformat(),
             'payment': {'paid_on': payment.paid_on.isoformat(), 'method': payment.method,
                         'reference': payment.reference, 'note': payment.note} if payment else None}
@@ -322,6 +323,27 @@ def invoice_pdf_response(row, document=None):
     return response
 
 
+def workspace_invoice_filters(rows, params):
+    status=params.get('status','')
+    q=params.get('q','').strip()
+    if status not in ('','unpaid','paid','void','overdue','partial') or len(q)>300:
+        raise ValidationError('Invalid invoice filters.')
+    if status=='overdue': rows=rows.filter(status='unpaid',due_on__lt=timezone.localdate())
+    elif status=='partial': rows=rows.filter(status='unpaid',received_amount__gt=0)
+    elif status: rows=rows.filter(status=status)
+    start=params.get('start')
+    end=params.get('end')
+    date_field=serializers.DateField()
+    if start: start=date_field.run_validation(start); rows=rows.filter(issued_on__gte=start)
+    if end: end=date_field.run_validation(end); rows=rows.filter(issued_on__lte=end)
+    if start and end and start>end:
+        raise ValidationError('Start date must not follow end date.')
+    if q:
+        rows=rows.annotate(display_number=Concat(Value('TW-'),Upper(Replace(Cast('pk',output_field=CharField()),Value('-'),Value(''))),output_field=CharField())).filter(
+            Q(display_number__icontains=q)|Q(description__icontains=q)|Q(line_items__icontains=q)|Q(transaction_id__icontains=q)|Q(payment__reference__icontains=q)|Q(entries__reference__icontains=q,entries__status='approved')|Q(entries__reference__icontains=q,entries__workspace_submitted=True)).distinct()
+    return rows
+
+
 class WorkspaceInvoiceHistoryView(APIView):
     permission_classes=[IsAuthenticated]
 
@@ -338,14 +360,13 @@ class WorkspaceInvoiceHistoryView(APIView):
         except (TypeError,ValueError): raise ValidationError({'page':'Invalid page'})
         if not 1<=page<=100000: raise ValidationError({'page':'Invalid page'})
         status=request.query_params.get('status','')
-        if status not in ('','unpaid','paid','void','overdue'): raise ValidationError({'status':'Invalid invoice status'})
+        if status not in ('','unpaid','paid','void','overdue','partial'): raise ValidationError({'status':'Invalid invoice status'})
         today=timezone.localdate()
-        rows=membership.organization.billing_invoices.select_related('payment').prefetch_related('entries').order_by('-issued_on','-created_at')
+        rows=membership.organization.billing_invoices.select_related('payment').prefetch_related('entries','reminders').order_by('-issued_on','-created_at')
         counts=rows.aggregate(all=Count('pk'),unpaid=Count('pk',filter=Q(status='unpaid')),
             paid=Count('pk',filter=Q(status='paid')),void=Count('pk',filter=Q(status='void')),
             overdue=Count('pk',filter=Q(status='unpaid',due_on__lt=today)))
-        if status=='overdue': rows=rows.filter(status='unpaid',due_on__lt=today)
-        elif status: rows=rows.filter(status=status)
+        rows=workspace_invoice_filters(rows,request.query_params)
         offset=(page-1)*PAGE_SIZE
         return Response({'items':[invoice_data(row,provider=False) for row in rows[offset:offset+PAGE_SIZE]],
             'total':rows.count(),'page':page,'page_size':PAGE_SIZE,'totals':invoice_totals(membership.organization.billing_invoices.all()),

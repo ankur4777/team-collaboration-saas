@@ -257,6 +257,7 @@ class BillingEntry(models.Model):
     reference = models.CharField(max_length=120, blank=True)
     note = models.CharField(max_length=300, blank=True)
     decision_reason = models.CharField(max_length=300, blank=True)
+    workspace_submitted = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     decided_at = models.DateTimeField(null=True, blank=True)
 
@@ -267,6 +268,31 @@ class BillingEntry(models.Model):
     @property
     def number(self):
         return ('CN-' if self.kind == 'credit' else 'RF-' if self.kind == 'refund' else 'PM-') + self.pk.hex.upper()
+
+
+class BillingPaymentProof(models.Model):
+    entry = models.OneToOneField(BillingEntry,on_delete=models.PROTECT,related_name='proof')
+    image = models.BinaryField()
+    sha256 = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class SubscriptionChangeRequest(models.Model):
+    id = models.UUIDField(primary_key=True,default=make_id,editable=False)
+    organization = models.ForeignKey(Organization,on_delete=models.PROTECT,related_name='subscription_requests')
+    requester = models.ForeignKey(User,on_delete=models.PROTECT,related_name='subscription_requests')
+    reviewer = models.ForeignKey(User,null=True,blank=True,on_delete=models.PROTECT,related_name='reviewed_subscription_requests')
+    kind = models.CharField(max_length=12,choices=(('renewal','Renewal'),('upgrade','Upgrade'),('downgrade','Downgrade'),('seats','Additional seats')))
+    status = models.CharField(max_length=10,choices=(('pending','Pending'),('approved','Approved'),('rejected','Rejected')),default='pending')
+    details = models.JSONField(default=dict)
+    note = models.CharField(max_length=500,blank=True)
+    decision_reason = models.CharField(max_length=500,blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True,blank=True)
+
+    class Meta:
+        ordering = ['-created_at','-pk']
+        indexes = [models.Index(fields=['organization','status'],name='subscription_request_idx')]
 
 
 class BillingSchedule(models.Model):
