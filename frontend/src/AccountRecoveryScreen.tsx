@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, CheckCircle, KeyRound, MailCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle, Eye, EyeOff, KeyRound, MailCheck } from 'lucide-react';
 import { api } from './api';
 import Brand from './Brand';
 
@@ -14,6 +14,8 @@ export default function AccountRecoveryScreen({mode}:Props) {
   const [email,setEmail]=useState('');
   const [password,setPassword]=useState('');
   const [confirm,setConfirm]=useState('');
+  const [showPassword,setShowPassword]=useState(false);
+  const [showConfirm,setShowConfirm]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [success,setSuccess]=useState('');
@@ -74,12 +76,12 @@ export default function AccountRecoveryScreen({mode}:Props) {
         </label>}
         {mode==='reset'&&<>
           <label>New password
-            <input type="password" autoComplete="new-password" minLength={10} required value={password}
-              onChange={e=>setPassword(e.target.value)} placeholder="At least 10 characters"/>
+            <span className="invite-password-field"><input id="recovery-new-password" type={showPassword?'text':'password'} autoComplete="new-password" minLength={10} required value={password}
+              onChange={e=>setPassword(e.target.value)} placeholder="At least 10 characters"/><button type="button" className="invite-password-toggle" aria-label={showPassword?'Hide password':'Show password'} title={showPassword?'Hide password':'Show password'} aria-controls="recovery-new-password" aria-pressed={showPassword} onClick={()=>setShowPassword(value=>!value)}>{showPassword?<EyeOff size={18} aria-hidden="true"/>:<Eye size={18} aria-hidden="true"/>}</button></span>
           </label>
           <label>Confirm new password
-            <input type="password" autoComplete="new-password" minLength={10} required value={confirm}
-              onChange={e=>setConfirm(e.target.value)} placeholder="Re-enter new password"/>
+            <span className="invite-password-field"><input id="recovery-confirm-password" type={showConfirm?'text':'password'} autoComplete="new-password" minLength={10} required value={confirm}
+              onChange={e=>setConfirm(e.target.value)} placeholder="Re-enter new password"/><button type="button" className="invite-password-toggle" aria-label={showConfirm?'Hide confirm password':'Show confirm password'} title={showConfirm?'Hide confirm password':'Show confirm password'} aria-controls="recovery-confirm-password" aria-pressed={showConfirm} onClick={()=>setShowConfirm(value=>!value)}>{showConfirm?<EyeOff size={18} aria-hidden="true"/>:<Eye size={18} aria-hidden="true"/>}</button></span>
           </label>
         </>}
         <button type="submit" className="primary-button wide" disabled={busy || (mode!=='forgot'&&!token)}>
