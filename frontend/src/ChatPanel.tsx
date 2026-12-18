@@ -22,6 +22,7 @@ import {
   Info,
   LogOut,
   MessageCircle,
+  MessageCirclePlus,
   Pin,
   PinOff,
   Plus,
@@ -1337,19 +1338,21 @@ export default function ChatPanel({
               <button
                 className="outline-button"
                 type="button"
-                aria-label="Create project group"
+                aria-label="New group"
+                title="New group"
                 onClick={() => setMode("group")}
               >
-                <Users size={14} />
-                <span>New group</span>
+                <Users size={17} aria-hidden="true" />
               </button>
             )}
             <button
               className="primary-button"
               type="button"
+              aria-label="New chat"
+              title="New chat"
               onClick={() => setMode("direct")}
             >
-              <Plus size={15} /> New chat
+              <MessageCirclePlus size={18} aria-hidden="true" />
             </button>
           </div>
       )}
