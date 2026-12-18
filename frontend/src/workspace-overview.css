@@ -201,3 +201,10 @@
 @media (max-width: 860px) {
   .app-layout.workspace-shell { --mobile-header-height: 48px; }
 }
+
+/* Remove decorative labels above workspace page titles. */
+.workspace-shell :is(div,header,section,main):has(> h1) > :is(.eyebrow,.members-dashboard-eyebrow,.wr-eyebrow,.email-eyebrow),
+.hod-main:has(> h1) > .eyebrow,
+.workspace-shell .chat-welcome-eyebrow {
+  display:none;
+}
