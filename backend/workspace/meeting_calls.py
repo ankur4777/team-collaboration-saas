@@ -14,7 +14,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Meeting, MeetingCallPeer, OrganizationMember
+from .models import Meeting, MeetingAttendee, MeetingCallPeer, OrganizationMember
 from .device_sessions import GENERATION_KEY, live_websocket_session
 from .meetings import get_meeting
 from .license_access import module_allowed
@@ -68,6 +68,7 @@ def register_peer(scope, meeting_id, channel_name):
         if MeetingCallPeer.objects.filter(meeting_id=meeting_id, user=scope['user']).exists():
             return {'error':4409}
         peer = MeetingCallPeer.objects.create(meeting_id=meeting_id, user=scope['user'], channel_name=channel_name, session_key=scope['session'].session_key)
+        MeetingAttendee.objects.filter(meeting_id=meeting_id, user=scope['user']).update(joined_at=timezone.now())
         peers = MeetingCallPeer.objects.filter(meeting_id=meeting_id).exclude(pk=peer.pk).select_related('user')
         return {'self':peer_data(peer), 'peers':[peer_data(p) for p in peers], 'stale':[str(v) for v in stale]}
 

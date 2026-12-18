@@ -35,10 +35,15 @@ def visible(request):
         chat_scope=Q(is_chat_call=False)|Q(chat_conversation__department__isnull=True)|Q(chat_conversation__department_id=membership.department_id)
     if head and not {'chats','meetings'}.issubset(effective_modules(head)):
         chat_scope &= Q(is_chat_call=False)
-    # A channel-linked meeting also requires current membership of that team.
-    return Meeting.objects.filter(organization_id=org, attendees__user=request.user, attendees__invited_at__gte=membership.joined_at).filter(
-        Q(channel__isnull=True) | Q(channel__team__members__user=request.user, channel__team__members__joined_at__lte=F('attendees__invited_at'))
-    ).filter(Q(department__isnull=True)|Q(department_id=membership.department_id)).filter(Q(is_chat_call=False) | Q(is_chat_call=True, chat_conversation__participants__user=request.user, chat_conversation__participants__deleted_at__isnull=True, chat_conversation__participants__joined_at__lte=F('starts_at'))).filter(chat_scope).distinct().annotate(organizer_in_call=Exists(MeetingCallPeer.objects.filter(meeting_id=OuterRef('pk'), user_id=OuterRef('organizer_id'), updated_at__gte=timezone.now()-timedelta(seconds=90)))).select_related('organizer', 'channel__team').prefetch_related(
+    # Employees see only their invitations. Company admins can review every
+    # meeting in the organization, including attendance for non-attendees.
+    rows = Meeting.objects.filter(organization_id=org)
+    if membership.role != OrganizationMember.Role.ADMIN:
+        rows = rows.filter(attendees__user=request.user, attendees__invited_at__gte=membership.joined_at).filter(
+            Q(channel__isnull=True) | Q(channel__team__members__user=request.user, channel__team__members__joined_at__lte=F('attendees__invited_at'))
+        )
+    department_scope = Q() if membership.role == OrganizationMember.Role.ADMIN else Q(department__isnull=True) | Q(department_id=membership.department_id)
+    return rows.filter(department_scope).filter(Q(is_chat_call=False) | Q(is_chat_call=True, chat_conversation__participants__user=request.user, chat_conversation__participants__deleted_at__isnull=True, chat_conversation__participants__joined_at__lte=F('starts_at'))).filter(chat_scope).distinct().annotate(organizer_in_call=Exists(MeetingCallPeer.objects.filter(meeting_id=OuterRef('pk'), user_id=OuterRef('organizer_id'), updated_at__gte=timezone.now()-timedelta(seconds=90)))).select_related('organizer', 'channel__team').prefetch_related(
         Prefetch('attendees', queryset=MeetingAttendee.objects.filter(user_id__in=active_users(org)).select_related('user')),
         'action_items',
     )
@@ -89,6 +94,10 @@ def person(user, organization_id):
 def serialize(row, user):
     attendees = list(row.attendees.all())
     allowed = {a.user_id for a in attendees}
+    is_company_admin = OrganizationMember.objects.filter(
+        organization_id=row.organization_id, user_id=user.pk,
+        role=OrganizationMember.Role.ADMIN,
+    ).exists()
     return {
         'id': str(row.pk), 'title': row.title, 'agenda': row.agenda, 'is_chat_call':row.is_chat_call,
         'starts_at': row.starts_at.isoformat(), 'ends_at': row.ends_at.isoformat(),
@@ -98,6 +107,11 @@ def serialize(row, user):
         'channel': {'id': str(row.channel_id), 'name': row.channel.name, 'team_id': str(row.channel.team_id), 'team_name': row.channel.team.name} if row.channel_id else None,
         'my_response': next((a.response for a in attendees if a.user_id == user.pk), 'pending'),
         'attendees': [{'user': person(a.user, row.organization_id), 'response': a.response} for a in attendees],
+        'attendance': ([{
+            'user': person(a.user, row.organization_id), 'response': a.response,
+            'joined_at': a.joined_at.isoformat() if a.joined_at else None,
+            'skip_reason': a.skip_reason,
+        } for a in attendees] if is_company_admin else None),
         'action_items': [{'id': str(t.pk), 'title': t.title, 'assignee_id': str(t.assignee_id) if t.assignee_id in allowed else None,
                           'due_date': t.due_date.isoformat() if t.due_date else None, 'done': t.done} for t in row.action_items.all()],
     }
@@ -300,13 +314,18 @@ class MeetingRSVPView(APIView):
         value = request.data.get('response')
         if value not in ('accepted', 'tentative', 'declined'):
             raise ValidationError({'response': 'Choose accepted, tentative or declined.'})
+        reason = str(request.data.get('reason', '')).strip()
+        if len(reason) > 500:
+            raise ValidationError({'reason': 'Keep the reason under 500 characters.'})
         with transaction.atomic():
             row = get_meeting(request, meeting_id, lock=True)
             if row.cancelled or row.ends_at <= timezone.now():
                 raise ValidationError('This meeting is cancelled or has ended.')
             if row.organizer_id == request.user.pk:
                 raise ValidationError('The organizer is already attending.')
-            row.attendees.filter(user=request.user).update(response=value, notice_read=True)
+            row.attendees.filter(user=request.user).update(
+                response=value, notice_read=True, skip_reason=reason if value == 'declined' else '',
+            )
             row.attendees.filter(user_id=row.organizer_id).update(notice_kind='response', notice_read=False)
             broadcast(row)
         return Response(serialize(get_meeting(request, meeting_id), request.user))

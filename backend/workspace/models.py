@@ -676,6 +676,8 @@ class MeetingAttendee(models.Model):
     notice_read = models.BooleanField(default=False)
     invited_at = models.DateTimeField(default=timezone.now)
     reminder_read_start = models.DateTimeField(null=True, blank=True)
+    joined_at = models.DateTimeField(null=True, blank=True)
+    skip_reason = models.CharField(max_length=500, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['meeting', 'user'], name='uq_meeting_attendee')]

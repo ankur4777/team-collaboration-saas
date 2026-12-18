@@ -509,6 +509,7 @@ export interface MeetingRecord {
   channel:{id:string;name:string;team_id:string;team_name:string}|null;
   my_response:'pending'|'accepted'|'tentative'|'declined';
   attendees:Array<{user:Pick<Person,'id'|'full_name'|'email'|'job_title'>;response:MeetingRecord['my_response']}>;
+  attendance?:Array<{user:Pick<Person,'id'|'full_name'|'email'|'job_title'>;response:MeetingRecord['my_response'];joined_at:string|null;skip_reason:string}>|null;
   action_items:MeetingActionItem[];
 }
 export interface MeetingPayload {
@@ -535,7 +536,7 @@ export const meetingsApi = {
   update:(id:string,data:MeetingPayload)=>request<MeetingRecord>(`meetings/${id}/`,'PATCH',data),
   remove:(id:string,revision:number)=>request<{status:string}>(`meetings/${id}/`,'DELETE',{revision}),
   cancel:(id:string,revision:number)=>post<MeetingRecord>(`meetings/${id}/cancel/`,{revision}),
-  rsvp:(id:string,response:string)=>post<MeetingRecord>(`meetings/${id}/rsvp/`,{response}),
+  rsvp:(id:string,response:string,reason='')=>post<MeetingRecord>(`meetings/${id}/rsvp/`,{response,...(reason?{reason}:{})}),
   notifications:()=>request<{results:MeetingNotice[]}>('meetings/notifications/'),
   read:(id:string)=>post<{status:string}>(`meetings/${id}/read/`,{}),
   addAction:(id:string,data:{title:string;assignee_id:string|null;due_date:string|null})=>post<MeetingRecord>(`meetings/${id}/actions/`,data),

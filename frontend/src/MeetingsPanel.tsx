@@ -1003,12 +1003,16 @@ export default function MeetingsPanel({
                       disabled={busy}
                       aria-pressed={selected.my_response === r}
                       key={r}
-                      onClick={() =>
+                      onClick={() => {
+                        const reason = r === 'declined'
+                          ? window.prompt('Why are you skipping this meeting? (Optional)')
+                          : '';
+                        if (r === 'declined' && reason === null) return;
                         void mutate(
-                          () => meetingsApi.rsvp(selected.id, r),
+                          () => meetingsApi.rsvp(selected.id, r, reason || ''),
                           'Your response was saved.',
-                        )
-                      }
+                        );
+                      }}
                     >
                       {r === 'accepted'
                         ? 'Accept'
@@ -1038,6 +1042,19 @@ export default function MeetingsPanel({
                   </div>
                 ))}
               </div>
+              {selected.attendance && <>
+                <h3>Attendance report</h3>
+                <div className="meeting-attendance-summary">
+                  <strong>{selected.attendance.filter(a => a.joined_at).length} joined</strong>
+                  <span>{selected.attendance.filter(a => !a.joined_at).length} did not join</span>
+                </div>
+                <div className="meeting-attendance-list">
+                  {selected.attendance.map(a => <div key={a.user.id}>
+                    <span><b>{a.user.full_name}</b><small>{a.user.email}</small></span>
+                    <span className={a.joined_at ? 'joined' : 'not-joined'}>{a.joined_at ? 'Joined' : 'Did not join'}{!a.joined_at && <small>{a.skip_reason || 'No reason provided'}</small>}</span>
+                  </div>)}
+                </div>
+              </>}
               <h3>Meeting notes</h3>
               <p className="meeting-prose">
                 {selected.notes ||
