@@ -182,6 +182,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const [channels,setChannels] = useState<Channel[]>([]);const [selectedChannel,setSelectedChannel] = useState<string|null>(null);
   const [pinVersion,setPinVersion]=useState(0);
   const [messages,setMessages] = useState<Message[]>([]); const [members,setMembers] = useState<Member[]>([]);
+  const [moduleCounts,setModuleCounts]=useState<Record<string,number>>({});
   const [newTeam,setNewTeam] = useState(''); const [newChannel,setNewChannel] = useState('');const [newChannelPrivate,setNewChannelPrivate]=useState(false);const [managePrivate,setManagePrivate]=useState(false);
   const [newTeamDepartmentId,setNewTeamDepartmentId]=useState('');const [teamDepartmentOptions,setTeamDepartmentOptions]=useState<Array<{id:string;name:string}>>([]);const [teamDepartmentsLoading,setTeamDepartmentsLoading]=useState(false);
   const [inviteEmail,setInviteEmail] = useState('');const [inviteName,setInviteName]=useState('');const [invitePosition,setInvitePosition]=useState('');const [inviteDepartmentId,setInviteDepartmentId]=useState('');
@@ -299,7 +300,20 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
       setTeams(rows);setSelectedTeam(old=>retainSelection(old,rows));
     }catch(e){if(currentOrgRef.current===orgId)setError(errorText(e));}
   },[teamsEnabled,writeDraft]);
-  useEffect(()=>{setTeams([]);setChannels([]);setMembers([]);setSelectedTeam(null);setSelectedChannel(null);setMessages([]);loadTeams();if(session.active_organization_id)api.members(session.active_organization_id).then(setMembers).catch(()=>{});},[session.active_organization_id,loadTeams]);
+  useEffect(()=>{
+    const organizationId=session.active_organization_id;
+    setTeams([]);setChannels([]);setMembers([]);setModuleCounts({});setSelectedTeam(null);setSelectedChannel(null);setMessages([]);loadTeams();
+    if(!organizationId)return;
+    void Promise.allSettled([api.members(organizationId),api.chats(),api.workspaceOverview(),api.chatDirectory(),api.workspaceFiles()]).then(([membersResult,chatsResult,overviewResult,directoryResult,filesResult])=>{
+      const counts:Record<string,number>={};
+      if(membersResult.status==='fulfilled'){setMembers(membersResult.value);counts.members=membersResult.value.length;}
+      if(chatsResult.status==='fulfilled')counts.chats=chatsResult.value.length;
+      if(overviewResult.status==='fulfilled')counts.tasks=overviewResult.value.open_tasks;
+      if(directoryResult.status==='fulfilled')counts.departments=directoryResult.value.departments.length;
+      if(filesResult.status==='fulfilled')counts.files=filesResult.value.total??filesResult.value.results.length;
+      setModuleCounts(counts);
+    });
+  },[session.active_organization_id,loadTeams]);
   useEffect(()=>{
     if(!session.active_organization_id||!teamsEnabled)return;
     const refresh=()=>{if(!document.hidden)void loadTeams();};

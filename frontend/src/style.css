@@ -5203,6 +5203,35 @@ h4,
 .notification-settings .settings-option input[type="checkbox"] {
   accent-color: #16a34a;
 }
+.call-ringtone-picker {
+  display: grid;
+  gap: 5px;
+  margin: 0 0 15px;
+  padding: 11px 0 15px;
+  border-bottom: 1px solid #f0e8e9;
+}
+.call-ringtone-picker > strong { font-size: 12px; color: #253247; }
+.call-ringtone-picker > small { font-size: 10px; color: #78908a; }
+.call-ringtone-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
+.call-ringtone-options button {
+  display: grid;
+  gap: 2px;
+  min-width: 92px;
+  padding: 8px 10px;
+  border: 1px solid #dce5df;
+  border-radius: 8px;
+  background: #fff;
+  color: #253247;
+  text-align: left;
+  cursor: pointer;
+}
+.call-ringtone-options button.selected {
+  border-color: #16a34a;
+  background: #effaf1;
+  color: #147a38;
+  box-shadow: 0 0 0 2px #16a34a22;
+}
+.call-ringtone-options button small { color: #78908a; font-size: 9px; }
 .theme-settings {
   max-width: 1120px;
   margin-bottom: 20px;

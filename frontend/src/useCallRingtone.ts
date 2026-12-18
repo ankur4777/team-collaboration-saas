@@ -1,6 +1,18 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 
-function makeRingBuffer(context:AudioContext,outgoing:boolean):AudioBuffer{
+export type CallRingtone='classic'|'chime'|'pulse';
+export const callRingtoneKey=(userId:string)=>`teamworkspace:call-ringtone:${userId}`;
+export const callRingtones:Array<{value:CallRingtone;label:string;description:string}>= [
+  {value:'classic',label:'Classic',description:'Clear double ring'},
+  {value:'chime',label:'Chime',description:'Soft rising tone'},
+  {value:'pulse',label:'Pulse',description:'Short attention ring'},
+];
+export function getCallRingtone(userId:string):CallRingtone{
+  try{const value=localStorage.getItem(callRingtoneKey(userId));if(value==='classic'||value==='chime'||value==='pulse')return value;}catch{}
+  return 'chime';
+}
+
+function makeRingBuffer(context:AudioContext,outgoing:boolean,tone:CallRingtone):AudioBuffer{
   const rate=context.sampleRate,seconds=outgoing?3:2.2;
   const buffer=context.createBuffer(1,Math.ceil(rate*seconds),rate);
   const samples=buffer.getChannelData(0);
@@ -12,10 +24,13 @@ function makeRingBuffer(context:AudioContext,outgoing:boolean):AudioBuffer{
       samples[i]=.08*envelope*(Math.sin(2*Math.PI*440*t)+Math.sin(2*Math.PI*480*t));
       continue;
     }
-    const offset=t<.32?t:t>=.4&&t<.72?t-.4:-1;
+    const first=tone==='pulse'?0.18:tone==='chime'?0.22:0.32;
+    const gap=tone==='pulse'?0.12:tone==='chime'?0.18:0.08;
+    const secondStart=first+gap;
+    const offset=t<first?t:t>=secondStart&&t<secondStart+first?t-secondStart:-1;
     if(offset<0)continue;
-    const envelope=Math.min(1,offset/.025,Math.max(0,(.32-offset)/.065));
-    const frequency=t<.32?520:660;
+    const envelope=Math.min(1,offset/.025,Math.max(0,(first-offset)/.065));
+    const frequency=tone==='chime'?(t<first?660:880):tone==='pulse'?740:(t<first?520:660);
     samples[i]=.12*envelope*(Math.sin(2*Math.PI*frequency*offset)+.18*Math.sin(4*Math.PI*frequency*offset));
   }
   return buffer;
@@ -25,11 +40,18 @@ export function useCallRingtone(callId:string|undefined,userId:string,enabled:bo
   const context=useRef<AudioContext|null>(null),media=useRef<HTMLAudioElement|null>(null);
   const mediaPlaying=useRef(false),priming=useRef(false),testSource=useRef<AudioBufferSourceNode|null>(null);
   const testTimer=useRef<number|undefined>(undefined);
+  const [ringTone,setRingTone]=useState<CallRingtone>(()=>getCallRingtone(userId));
   const [webReady,setWebReady]=useState(false),[mediaReady,setMediaReady]=useState(false);
   const stopTest=useCallback(()=>{
     if(testTimer.current!==undefined){window.clearTimeout(testTimer.current);testTimer.current=undefined;mediaPlaying.current=false;media.current?.pause();}
     if(testSource.current){try{testSource.current.stop();}catch{}testSource.current.disconnect();testSource.current=null;}
   },[]);
+  useEffect(()=>{
+    setRingTone(getCallRingtone(userId));
+    const update=()=>setRingTone(getCallRingtone(userId));
+    window.addEventListener('teamworkspace:ringtone-changed',update);
+    return()=>window.removeEventListener('teamworkspace:ringtone-changed',update);
+  },[userId]);
   const unlockSound=useCallback(async()=>{
     // Prime the same media element during the gesture for browsers that suspend Web Audio in background windows.
     const audio=media.current;
@@ -88,7 +110,7 @@ export function useCallRingtone(callId:string|undefined,userId:string,enabled:bo
     await unlockSound();
     const ctx=context.current;
     if(ctx?.state==='running'){
-      const source=ctx.createBufferSource();source.buffer=makeRingBuffer(ctx,false);source.loop=true;
+      const source=ctx.createBufferSource();source.buffer=makeRingBuffer(ctx,false,ringTone);source.loop=true;
       source.connect(ctx.destination);testSource.current=source;
       source.onended=()=>{source.disconnect();if(testSource.current===source)testSource.current=null;};
       source.start();source.stop(ctx.currentTime+4.4);
@@ -99,7 +121,7 @@ export function useCallRingtone(callId:string|undefined,userId:string,enabled:bo
         testTimer.current=window.setTimeout(()=>{mediaPlaying.current=false;audio.pause();audio.currentTime=0;testTimer.current=undefined;},4400);
       }catch{mediaPlaying.current=false;}
     }
-  },[stopTest,unlockSound]);
+  },[ringTone,stopTest,unlockSound]);
 
   useEffect(()=>{
     if(!enabled||!callId)return;
@@ -116,7 +138,7 @@ export function useCallRingtone(callId:string|undefined,userId:string,enabled:bo
     const play=()=>{
       if(stopped)return;
       if(useWeb&&ctx?.state==='running'){
-        source=ctx.createBufferSource();source.buffer=makeRingBuffer(ctx,outgoing);source.loop=true;
+        source=ctx.createBufferSource();source.buffer=makeRingBuffer(ctx,outgoing,ringTone);source.loop=true;
         source.connect(ctx.destination);source.start();
       }else if(useMedia&&audio){
         mediaPlaying.current=true;audio.currentTime=0;
@@ -136,7 +158,7 @@ export function useCallRingtone(callId:string|undefined,userId:string,enabled:bo
       }).catch(()=>{if(!stopped)play();});
     }else play();
     return()=>{stopped=true;controller.abort();stop();release?.();};
-  },[callId,userId,enabled,webReady,mediaReady,unlockSound,outgoing,stopTest]);
+  },[callId,userId,enabled,webReady,mediaReady,unlockSound,outgoing,stopTest,ringTone]);
 
   return {soundReady:webReady||(!outgoing&&mediaReady),unlockSound,testSound};
 }

@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react';
 import {BellRing} from 'lucide-react';
 import {useChatCalls} from './ChatCallProvider';
 import {callAlertKey,localCallAlertsEnabled} from './useLocalCallAlerts';
+import {callRingtoneKey,callRingtones,getCallRingtone,type CallRingtone} from './useCallRingtone';
 
 function keyBytes(value:string):Uint8Array<ArrayBuffer> {
   const raw=atob((value+'='.repeat((4-value.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));
@@ -26,8 +27,14 @@ export default function BackgroundCallsSettings({userId}:{userId:string}){
   const [localAlerts,setLocalAlerts]=useState(()=>localCallAlertsEnabled(userId));
   const [config,setConfig]=useState<{configured:boolean;public_key:string;subscribed:boolean}|null>(null);
   const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+  const [ringTone,setRingTone]=useState<CallRingtone>(()=>getCallRingtone(userId));
   const supported=typeof window!=='undefined'&&window.isSecureContext&&'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
   useEffect(()=>{let active=true;if(supported)void request().then(data=>{if(active)setConfig(data);}).catch(()=>{if(active)setMessage('Could not load background call settings.');});return()=>{active=false;};},[supported]);
+  function changeRingTone(value:CallRingtone){
+    setRingTone(value);
+    try{localStorage.setItem(callRingtoneKey(userId),value);}catch{}
+    window.dispatchEvent(new Event('teamworkspace:ringtone-changed'));
+  }
   async function toggleLocal(){
     setMessage('');
     try{
@@ -66,6 +73,9 @@ export default function BackgroundCallsSettings({userId}:{userId:string}){
   }
   return <section className="settings-card"><div className="settings-card-head"><BellRing size={19}/><div>
     <h2>Background call alerts</h2><p>Receive browser call notifications while using other apps or tabs. Enable this on each browser.</p>
+  </div></div>
+  <div className="call-ringtone-picker"><strong>Call ringtone</strong><small>Choose the sound used for incoming calls on this browser.</small><div className="call-ringtone-options" role="radiogroup" aria-label="Call ringtone">
+    {callRingtones.map(tone=><button type="button" key={tone.value} className={ringTone===tone.value?'selected':''} role="radio" aria-checked={ringTone===tone.value} onClick={()=>changeRingTone(tone.value)}>{tone.label}<small>{tone.description}</small></button>)}
   </div></div>
   <div className="settings-actions">
     {calls&&<button type="button" className="secondary-button" onClick={()=>void calls.testSound()}>Test call ringtone</button>}
