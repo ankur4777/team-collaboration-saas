@@ -1,5 +1,6 @@
 """Super-admin billing operations. No operation transfers money."""
 import csv
+from io import BytesIO
 from decimal import Decimal
 from django.db import transaction
 from django.db.models import Q
@@ -212,18 +213,48 @@ class InvoiceExportView(PlatformView):
                 Q(display_number__icontains=q)|Q(description__icontains=q)|Q(line_items__icontains=q)|Q(entries__reference__icontains=q)|Q(payment__reference__icontains=q)|Q(transaction_id__icontains=q)).distinct()
         if rows.count()>20000:
             raise ValidationError('Export limited to 20,000 invoices; narrow the filters.')
-        response=HttpResponse(content_type='text/csv; charset=utf-8')
-        response['Content-Disposition']='attachment; filename="invoice-history.csv"'
-        response.write('\ufeff')
-        writer=csv.writer(response)
-        writer.writerow(['Invoice','Organization','Description','Issued','Due','Currency','Status','Invoice total','Discount','Tax','Credit notes','Received','Refunded','Balance due','Contact email','Customer tax ID','Approved transaction references'])
-        for row in rows.iterator(chunk_size=200):
-            d=row.billing_details
-            refs=[entry.reference or entry.number for entry in row.entries.all() if entry.status=='approved']
-            if getattr(row,'payment',None): refs.insert(0,row.payment.reference)
-            writer.writerow([safe_csv(row.number),safe_csv(row.company_name),safe_csv(row.description),row.issued_on,row.due_on or '',
-                row.currency,'partial' if row.status=='unpaid' and row.received_amount else row.status,row.amount,
-                d.get('discount_amount','0.00'),d.get('tax_amount','0.00'),row.credit_amount,row.received_amount,row.refund_amount,
-                format(row.balance_due,'.2f'),safe_csv(row.contact_email),safe_csv(d.get('customer_tax_id','')),safe_csv('; '.join(refs))])
-        audit(org,request.user,'invoice_history_exported',{'status':status,'currency':currency,'search':q})
+        export_format=request.query_params.get('format','csv')
+        if export_format not in ('csv','xlsx'):
+            raise ValidationError('Choose CSV or XLSX.')
+        header=['Invoice','Organization','Description','Issued','Due','Currency','Status','Invoice total','Discount','Tax','Credit notes','Received','Refunded','Balance due','Contact email','Customer tax ID','Approved transaction references']
+        def records():
+            yield header
+            for row in rows.iterator(chunk_size=200):
+                d=row.billing_details
+                refs=[entry.reference or entry.number for entry in row.entries.all() if entry.status=='approved']
+                if getattr(row,'payment',None): refs.insert(0,row.payment.reference)
+                yield [row.number,row.company_name,row.description,row.issued_on,row.due_on or '',
+                    row.currency,'partial' if row.status=='unpaid' and row.received_amount else row.status,row.amount,
+                    Decimal(d.get('discount_amount','0.00')),Decimal(d.get('tax_amount','0.00')),row.credit_amount,row.received_amount,row.refund_amount,
+                    Decimal(row.balance_due),row.contact_email,d.get('customer_tax_id',''),'; '.join(refs)]
+        if export_format=='xlsx':
+            from openpyxl import Workbook
+            from openpyxl.cell import WriteOnlyCell
+            workbook=Workbook(write_only=True)
+            sheet=workbook.create_sheet('Invoice history')
+            sheet.freeze_panes='A2'
+            for i,record in enumerate(records()):
+                cells=[]
+                for value in record:
+                    if isinstance(value,str):
+                        cell=WriteOnlyCell(sheet,value=value)
+                        cell.data_type='s'
+                    else:
+                        cell=WriteOnlyCell(sheet,value=value)
+                        if isinstance(value,Decimal):
+                            cell.number_format='#,##0.00'
+                    cells.append(cell)
+                sheet.append(cells)
+            output=BytesIO()
+            workbook.save(output)
+            response=HttpResponse(output.getvalue(),content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            response['Content-Disposition']='attachment; filename="invoice-history.xlsx"'
+        else:
+            response=HttpResponse(content_type='text/csv; charset=utf-8')
+            response['Content-Disposition']='attachment; filename="invoice-history.csv"'
+            response.write('\ufeff')
+            writer=csv.writer(response)
+            for record in records():
+                writer.writerow([safe_csv(value) if isinstance(value,str) else value for value in record])
+        audit(org,request.user,'invoice_history_exported',{'status':status,'currency':currency,'search':q,'format':export_format})
         return response

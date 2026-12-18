@@ -2,9 +2,10 @@
 import calendar
 import logging
 import uuid
+import time
 from datetime import timedelta, date
 from django.conf import settings
-from django.core.mail import EmailMessage
+from django.core.mail import EmailMessage, get_connection
 from django.db import transaction
 from django.utils import timezone
 from .models import BillingSchedule, BillingReminder, BillingInvoice, Organization
@@ -72,7 +73,7 @@ def send_reminder(company_id,invoice_id,stage,today):
         message=EmailMessage(subject,
             f'Hello {row.company_name},\n\nInvoice {row.number} has an outstanding balance of {row.currency} {row.balance_due:,.2f}.\n'
             f'Due date: {row.due_on:%d %b %Y}.\nPlease contact {row.issuer_name} for payment instructions.\n\nRegards,\n{row.issuer_name}',
-            settings.DEFAULT_FROM_EMAIL,[row.contact_email])
+            settings.DEFAULT_FROM_EMAIL,[row.contact_email],connection=get_connection(timeout=10))
     try:
         sent=bool(message.send(fail_silently=False))
     except Exception:
@@ -88,7 +89,9 @@ def send_reminder(company_id,invoice_id,stage,today):
 def run_tick(today=None):
     today=today or timezone.localdate()
     issued=sent=0
+    deadline=time.monotonic()+35
     for company_id in BillingSchedule.objects.filter(enabled=True,next_on__lte=today,organization__deleted_at__isnull=True).values_list('organization_id',flat=True).iterator():
+        if time.monotonic()>=deadline: return {'issued':issued,'sent':sent}
         try: issued+=int(issue_due(company_id,today))
         except Exception: log.exception('Recurring invoice failed for %s',company_id)
     for schedule in BillingSchedule.objects.filter(reminders_enabled=True,organization__deleted_at__isnull=True).iterator():
@@ -96,6 +99,7 @@ def run_tick(today=None):
         for stage,candidates in [('due',rows.filter(due_on__range=(today,today+timedelta(days=schedule.reminder_days)))),
                                  ('overdue',rows.filter(due_on__lt=today))]:
             for pk in candidates.exclude(reminders__stage=stage).order_by('due_on','pk').values_list('pk',flat=True)[:100]:
+                if time.monotonic()>=deadline: return {'issued':issued,'sent':sent}
                 try: sent+=int(send_reminder(schedule.organization_id,pk,stage,today))
                 except Exception: log.exception('Billing reminder processing failed for %s',pk)
     return {'issued':issued,'sent':sent}

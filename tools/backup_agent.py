@@ -118,7 +118,7 @@ def main():
                 if time.monotonic() >= next_billing_tick and not options.once:
                     next_billing_tick = time.monotonic() + 300
                     try:
-                        agent.command(['exec', '-T', 'api', 'python', 'manage.py', 'billing_tick'], timeout=240)
+                        agent.command(['exec', '-T', 'api', 'python', 'manage.py', 'billing_tick'], timeout=90)
                     except Exception:
                         log.warning('Billing scheduler did not finish; next scheduled poll will retry')
             except Exception:

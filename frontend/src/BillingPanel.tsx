@@ -22,7 +22,7 @@ function itemCents(item:DraftItem):number|null{
 }
 const moneyText=(cents:number)=> (cents/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 
-export default function BillingPanel({companyId,companyName,companyEmail,companyPhone,onChanged,defaultCurrency='CAD'}:{companyId:string;companyName:string;companyEmail:string;companyPhone:string;onChanged:()=>void;defaultCurrency?:string}){
+export default function BillingPanel({companyId,companyName,companyEmail,companyPhone,companyAddress='',companyTaxId='',onChanged,defaultCurrency='CAD'}:{companyId:string;companyName:string;companyEmail:string;companyPhone:string;companyAddress?:string;companyTaxId?:string;onChanged:()=>void;defaultCurrency?:string}){
   const [page,setPage]=useState(1),[version,setVersion]=useState(0),[rows,setRows]=useState<InvoicePage|null>(null),[loading,setLoading]=useState(true);
   const [query,setQuery]=useState(''),[search,setSearch]=useState(''),[status,setStatus]=useState(''),[filterCurrency,setFilterCurrency]=useState('');
   const [description,setDescription]=useState(''),[items,setItems]=useState<DraftItem[]>(()=>[blankItem()]),[currency,setCurrency]=useState(defaultCurrency),[due,setDue]=useState('');
@@ -31,7 +31,7 @@ export default function BillingPanel({companyId,companyName,companyEmail,company
   const validItems=items.every((item,i)=>item.description.trim()&&cents[i]!==null)&&total<=maxCents;
   const updateItem=(key:string,changes:Partial<DraftItem>)=>setItems(old=>old.map(item=>item.key===key?{...item,...changes}:item));
   const [contactEmail,setContactEmail]=useState(companyEmail),[contactPhone,setContactPhone]=useState(companyPhone),[transactionId,setTransactionId]=useState('');
-  const [details,setDetails]=useState(initialBillingDetails),[template,setTemplate]=useState<BillingInvoice|null>(null);
+  const [details,setDetails]=useState(()=>({...initialBillingDetails(),customer_address:companyAddress,customer_tax_id:companyTaxId})),[template,setTemplate]=useState<BillingInvoice|null>(null);
   const computed=calculateBilling(total,details);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[success,setSuccess]=useState('');
   useAutoDismissMessage(success, setSuccess);
@@ -42,7 +42,8 @@ export default function BillingPanel({companyId,companyName,companyEmail,company
   async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await fn();setVersion(v=>v+1);onChanged();}catch(e){setError(errorText(e));}finally{lock.current=false;setBusy(false);}}
   function issue(e:FormEvent){
     e.preventDefault();
-    if(!validItems||!computed){setError('Enter each service, a whole quantity from 1 to 1,000,000, and a positive unit price with up to two decimal places. Invoice total must not exceed 9,999,999,999.99.');return;}
+    if(!validItems){setError('Enter a valid service, whole quantity and positive unit price for every item.');return;}
+    if(!computed){setError('Check the discount, tax rate and positive grand total (maximum 9,999,999,999.99).');return;}
     if(!contactEmail.trim()||!contactPhone.trim()){setError('Enter the billing email and contact number.');return;}
     if(!window.confirm('Issue an invoice for '+companyName+'? Issued amounts cannot be edited. Payment must be confirmed separately.'))return;
     void run(async()=>{
@@ -51,7 +52,7 @@ export default function BillingPanel({companyId,companyName,companyEmail,company
       const input=old&&JSON.stringify({...old,request_id:undefined})===JSON.stringify(values)?old:{...values,request_id:crypto.randomUUID()};
       pending.current=input;
       const row=await api.createPlatformInvoice(companyId,input);
-      pending.current=null;setTransactionId('');setDescription('');setItems([blankItem()]);setDetails(initialBillingDetails());setDue('');setPage(1);setStatus('');setFilterCurrency('');setSearch('');setQuery('');setNotice('');setSuccess('Invoice '+row.number+' created successfully and added to the company administrator’s invoice history.');
+      pending.current=null;setTransactionId('');setDescription('');setItems([blankItem()]);setDetails({...initialBillingDetails(),customer_address:companyAddress,customer_tax_id:companyTaxId});setDue('');setPage(1);setStatus('');setFilterCurrency('');setSearch('');setQuery('');setNotice('');setSuccess('Invoice '+row.number+' created successfully and added to the company administrator’s invoice history.');
     });
   }
   function voidInvoice(row:BillingInvoice){
@@ -86,7 +87,7 @@ export default function BillingPanel({companyId,companyName,companyEmail,company
   <form onSubmit={e=>{e.preventDefault();changeFilter(()=>setSearch(query.trim()));}}>
     <label>Search invoices<input value={query} maxLength={300} onChange={e=>setQuery(e.target.value)} placeholder="Invoice number, description or payment reference" disabled={busy}/></label>
     <div className="pa-fields"><label>Invoice status<select value={status} disabled={busy} onChange={e=>changeFilter(()=>setStatus(e.target.value))}><option value="">All statuses</option><option value="unpaid">Unpaid</option><option value="paid">Paid</option><option value="overdue">Overdue</option><option value="void">Void</option></select></label><label>Filter currency<select value={filterCurrency} disabled={busy} onChange={e=>changeFilter(()=>setFilterCurrency(e.target.value))}><option value="">All currencies</option>{currencyOptions.map(c=><option key={c}>{c}</option>)}</select></label></div>
-    <div className="pa-bill-actions"><button type="submit" className="outline-button" disabled={busy}>Search</button><button type="button" className="outline-button" disabled={busy} onClick={()=>changeFilter(()=>{setQuery('');setSearch('');setStatus('');setFilterCurrency('');})}>Clear filters</button><button type="button" className="outline-button" disabled={busy||loading} onClick={()=>setVersion(v=>v+1)}>Refresh</button><a className="outline-button" href={'/api/platform/companies/'+companyId+'/invoices/export/?'+new URLSearchParams({q:search,status,currency:filterCurrency})} download>Export CSV (Excel)</a></div>
+    <div className="pa-bill-actions"><button type="submit" className="outline-button" disabled={busy}>Search</button><button type="button" className="outline-button" disabled={busy} onClick={()=>changeFilter(()=>{setQuery('');setSearch('');setStatus('');setFilterCurrency('');})}>Clear filters</button><button type="button" className="outline-button" disabled={busy||loading} onClick={()=>setVersion(v=>v+1)}>Refresh</button><a className="outline-button" href={'/api/platform/companies/'+companyId+'/invoices/export/?'+new URLSearchParams({q:search,status,currency:filterCurrency})} download>Export CSV</a><a className="outline-button" href={'/api/platform/companies/'+companyId+'/invoices/export/?'+new URLSearchParams({q:search,status,currency:filterCurrency,format:'xlsx'})} download>Export Excel</a></div>
   </form>
   {!loading&&rows&&<p className="pa-renewal-description">{rows.total} matching invoice(s). Overdue invoices are also included in unpaid totals.</p>}{loading&&<p role="status">Loading invoices…</p>}{!loading&&rows?.items.length===0&&<p>{status||filterCurrency||search?'No matching invoices.':'No invoices yet.'}</p>}
   {!loading&&rows?.items.map(row=><article className="pa-bill-row" key={row.id}><strong>{row.description}</strong><small>{row.number}</small>{row.line_items&&row.line_items.length>1&&<details className="invoice-item-details"><summary>{row.line_items.length} invoice items</summary><ul>{row.line_items.map((item,i)=><li key={i}>{item.description} · {item.quantity} × {row.currency} {item.unit_price} = {row.currency} {item.amount}</li>)}</ul></details>}<small>{row.company_name} · {row.contact_email||'Email not specified'}{row.contact_phone?' · '+row.contact_phone:''}</small>{row.transaction_id&&<small>Invoice transaction reference: {row.transaction_id}</small>}<div className="pa-bill-status">{row.currency} {row.amount} · {row.overdue?'OVERDUE':(row.display_status||row.status).toUpperCase()}</div><small>Issued {row.issued_on}{row.due_on?' · Due '+row.due_on:''}</small>

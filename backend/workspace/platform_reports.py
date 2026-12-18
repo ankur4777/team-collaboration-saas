@@ -216,7 +216,7 @@ class RevenueView(PlatformView):
             args=(row.organization_id,row.organization.name,row.currency)
             if start<=row.issued_on<=end:
                 add(*args,'billed',row.amount,row.issued_on)
-            if row.balance_due:
+            if row.status=='unpaid' and row.balance_due:
                 add(*args,'outstanding',row.balance_due)
                 if row.due_on and row.due_on<timezone.localdate():
                     add(*args,'overdue',row.balance_due)
