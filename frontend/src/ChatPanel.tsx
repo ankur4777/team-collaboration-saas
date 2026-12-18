@@ -1306,30 +1306,7 @@ export default function ChatPanel({
           }}
         />
       )}
-      {section === "chats" && (
-      <div className="private-chat-heading">
-          <div className="org-chat-heading-actions">
-            {directory?.can_create_groups && (
-              <button
-                className="outline-button"
-                type="button"
-                aria-label="Create project group"
-                onClick={() => setMode("group")}
-              >
-                <Users size={16} />
-                <span>New group</span>
-              </button>
-            )}
-            <button
-              className="primary-button"
-              type="button"
-              onClick={() => setMode("direct")}
-            >
-              <Plus size={17} /> New chat
-            </button>
-          </div>
-      </div>
-      )}
+      <div className="chat-section-toolbar">
       <div
         className="org-chat-section-switch"
         role="group"
@@ -1353,6 +1330,29 @@ export default function ChatPanel({
           <CheckSquare size={16} />
           Tasks
         </button>
+      </div>
+      {section === "chats" && (
+          <div className="org-chat-heading-actions">
+            {directory?.can_create_groups && (
+              <button
+                className="outline-button"
+                type="button"
+                aria-label="Create project group"
+                onClick={() => setMode("group")}
+              >
+                <Users size={14} />
+                <span>New group</span>
+              </button>
+            )}
+            <button
+              className="primary-button"
+              type="button"
+              onClick={() => setMode("direct")}
+            >
+              <Plus size={15} /> New chat
+            </button>
+          </div>
+      )}
       </div>
       {error && (
         <div className="chat-alert" role="alert">
