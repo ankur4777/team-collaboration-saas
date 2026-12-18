@@ -2794,3 +2794,11 @@
 @media(max-width:760px) {
   .app-layout .main-panel > .private-chat-page.simple-chats {padding-top:4px}
 }
+
+/* Keep conversations directly below the workspace header. */
+.app-layout .main-panel:has(.private-chat-page.simple-chats) > .company-admin-breadcrumb {display:none}
+.app-layout .main-panel > .private-chat-page.simple-chats {padding-top:4px;margin-top:0;gap:4px}
+.app-layout .main-panel .simple-chats .chat-section-toolbar {margin:0}
+@media(max-width:760px) {
+  .app-layout .main-panel > .private-chat-page.simple-chats {padding-top:2px}
+}
