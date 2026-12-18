@@ -239,13 +239,19 @@ def company_schedules():
 
 
 def save_company_schedule(company_id, config):
-    clean = validate_policy({**DEFAULT_POLICY, **config})
     with locked() as root:
         schedules = company_schedules()
-        if clean['enabled']:
-            schedules[company_id] = {'policy': clean, 'next_run': next_run(clean).isoformat()}
-        else:
-            schedules.pop(company_id, None)
+        previous = schedules.get(company_id, {})
+        # Older clients/schedules did not opt into automatic company cleanup.
+        retention_fields = {'retention_days', 'keep_count'}
+        if retention_fields.intersection(config) and not retention_fields.issubset(config):
+            raise ValueError('Provide both retention days and minimum backup count')
+        clean = validate_policy({**DEFAULT_POLICY, **previous.get('policy', {}), **config})
+        schedules[company_id] = {
+            'policy': clean,
+            'next_run': next_run(clean).isoformat() if clean['enabled'] else None,
+            'retention_configured': retention_fields.issubset(config) or previous.get('retention_configured', False),
+        }
         write_json(root / 'company_schedules.json', schedules)
     return schedules
 
@@ -255,7 +261,7 @@ def claim_company_schedule(root):
     from .models import Organization
     schedules = company_schedules()
     due = sorted((value['next_run'], key) for key, value in schedules.items()
-                 if value.get('next_run') and datetime.fromisoformat(value['next_run']) <= now())
+                 if value.get('policy', {}).get('enabled') and value.get('next_run') and datetime.fromisoformat(value['next_run']) <= now())
     for _, key in due:
         if not Organization.objects.filter(pk=key, deleted_at__isnull=True).exists():
             schedules.pop(key)

@@ -101,6 +101,8 @@ class CompanyScheduleInput(serializers.Serializer):
     timezone = serializers.CharField(max_length=80)
     weekday = serializers.IntegerField(min_value=0,max_value=6)
     monthday = serializers.IntegerField(min_value=1,max_value=31,default=1)
+    retention_days = serializers.IntegerField(min_value=1,max_value=365,required=False)
+    keep_count = serializers.IntegerField(min_value=2,max_value=100,required=False)
 
 
 class CompanyScheduleView(PlatformView):

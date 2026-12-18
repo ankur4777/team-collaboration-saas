@@ -30,7 +30,28 @@ def execute(job_id, writers_stopped):
             result = complete_snapshot()
         elif kind == 'company_create':
             saved = company.create(backup_id, backup_type='scheduled' if row['actor'] == 'schedule' else 'manual')
+            company.verify(saved['id'])
             result = {'backup_id': saved['id'], 'company_id': saved['company_id'], 'message': 'Company backup created and verified'}
+            # Saving retention settings is explicit opt-in. Legacy schedules never
+            # start deleting archives merely because the application was upgraded.
+            schedule = control.company_schedules().get(saved['company_id'], {})
+            if schedule.get('retention_configured'):
+                protected = [saved['id']]
+                for job in control.jobs():
+                    if job['status'] in ('queued', 'running'):
+                        protected.extend(job.get('backup_ids') or [])
+                        if job.get('backup_id'):
+                            protected.append(job['backup_id'])
+                try:
+                    cleanup = company.prune(saved['company_id'], schedule['policy'], protected)
+                    result['retention_deleted_ids'] = cleanup['removed_ids']
+                    result['retention_failed_ids'] = cleanup['failed_ids']
+                    result['message'] += f"; retention removed {len(cleanup['removed_ids'])} expired backups"
+                    if cleanup['failed_ids']:
+                        result['message'] += f"; {len(cleanup['failed_ids'])} cleanup failures"
+                except (ValueError, OSError, KeyError, TypeError):
+                    logging.getLogger('workspace.backups').exception('Company retention cleanup failed')
+                    result['message'] += '; retention cleanup failed; inspect agent logs'
         elif kind == 'company_drill':
             result = {'backup_id': backup_id, **company_recovery.drill(backup_id), 'message': 'Company recovery test passed (database writes rolled back)'}
         elif kind == 'company_restore':

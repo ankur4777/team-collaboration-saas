@@ -200,8 +200,8 @@ export interface BackupJob {id:string;kind:BackupOperation;backup_id:string|null
 export interface BackupControl {policy:BackupPolicy;worker:{online:boolean;heartbeat?:string;blocked?:boolean};next_run:string|null;jobs:BackupJob[];offsite:{configured:boolean;ready:boolean;encryption_ready:boolean;provider:string;destination:string;configuration_error?:boolean}}
 
 export interface CompanyBackupRecord {id:string;company_id:string;company_name:string;created_at:string;size_bytes:number;verified_at:string|null;restorable:boolean;backup_type?:'manual'|'scheduled'|'safety';restore_source_id?:string|null;recovery_test?:{status:string;tested_at:string;eligible?:number;tasks?:number;messages?:number;skipped?:number}}
-export interface CompanySchedule {enabled:boolean;frequency:'daily'|'weekly'|'monthly';time:string;timezone:string;weekday:number;monthday?:number}
-export interface CompanyScheduleDirectory {[id:string]:{policy:CompanySchedule;next_run:string}}
+export interface CompanySchedule {enabled:boolean;frequency:'daily'|'weekly'|'monthly';time:string;timezone:string;weekday:number;monthday?:number;retention_days:number;keep_count:number}
+export interface CompanyScheduleDirectory {[id:string]:{policy:CompanySchedule;next_run:string|null;retention_configured?:boolean}}
 export interface CompanyBackupDirectory {companies:{id:string;name:string}[];items:CompanyBackupRecord[];schedules:CompanyScheduleDirectory}
 export interface BackupDirectory {items:BackupRecord[];total:number;page:number;page_size:number}
 export interface PlatformAuditRow extends PlatformAudit {id:string;company_id:string|null;company:string}
