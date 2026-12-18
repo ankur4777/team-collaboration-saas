@@ -1306,13 +1306,8 @@ export default function ChatPanel({
           }}
         />
       )}
+      {section === "chats" && (
       <div className="private-chat-heading">
-        <div className="chat-page-title">
-          <span className="chat-page-icon" aria-hidden="true"><MessageCircle size={24}/></span>
-          <div><h1>Chats &amp; Groups</h1>
-          <p>Stay connected with your team. Keep every conversation in one place.</p></div>
-        </div>
-        {section === "chats" && (
           <div className="org-chat-heading-actions">
             {directory?.can_create_groups && (
               <button
@@ -1333,8 +1328,8 @@ export default function ChatPanel({
               <Plus size={17} /> New chat
             </button>
           </div>
-        )}
       </div>
+      )}
       <div
         className="org-chat-section-switch"
         role="group"
