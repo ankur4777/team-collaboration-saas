@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type CSSProperties } from 'react';
 import { Bell, CheckCircle2, KeyRound, LockKeyhole, MailCheck, ShieldCheck, Laptop, RefreshCw, Palette, Trash2, ArrowRight, Receipt } from 'lucide-react';
 import { api, type AccountDeviceSession, type NotificationPreferences, type Person, type SubscriptionAccess } from './api';
 
@@ -61,22 +61,56 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
   const [themeMessage,setThemeMessage]=useState('');
   const [themeError,setThemeError]=useState('');
 
-  async function saveTheme(e:FormEvent){
-    e.preventDefault();if(themeSaving)return;
+  const themeRequest=useRef(0);
+  const themeQueue=useRef<Promise<void>>(Promise.resolve());
+  const themeWorkspace=useRef(workspaceId);
+  themeWorkspace.current=workspaceId;
+
+  function persistTheme(color:string){
+    if(!workspaceId)return;
+    const target=workspaceId, requestId=++themeRequest.current;
     setThemeSaving(true);setThemeError('');setThemeMessage('');
-    try{const result=await api.saveOrganizationTheme(themeColor);const color=result.primary_color.toLowerCase();setThemeColor(color);document.documentElement.style.setProperty('--workspace-accent',color);if(workspaceId){try{localStorage.setItem(workspaceAccentStorageKey(workspaceId),color);}catch{}}setThemeMessage('Company colors saved for this workspace.');}
-    catch(e){setThemeError(errorText(e));}
-    finally{setThemeSaving(false);}
+    themeQueue.current=themeQueue.current.catch(()=>{}).then(async()=>{
+      if(themeWorkspace.current!==target||requestId!==themeRequest.current)return;
+      try{
+        const result=await api.saveOrganizationTheme(color);
+        if(themeWorkspace.current!==target||requestId!==themeRequest.current)return;
+        const saved=result.primary_color.toLowerCase();
+        setThemeColor(saved);
+        document.documentElement.style.setProperty('--workspace-accent',saved);
+        try{localStorage.setItem(workspaceAccentStorageKey(target),saved);}catch{}
+        setThemeMessage('Company colors saved for this workspace.');
+      }catch(e){
+        if(themeWorkspace.current===target&&requestId===themeRequest.current)setThemeError(errorText(e));
+      }finally{
+        if(themeWorkspace.current===target&&requestId===themeRequest.current)setThemeSaving(false);
+      }
+    });
+  }
+
+  function saveTheme(e:FormEvent){
+    e.preventDefault();persistTheme(themeColor);
   }
 
   function previewTheme(color:string){
     setThemeColor(color);
-    setThemeMessage('');
-    setThemeError('');
-    // Preview the selected accent throughout this browser immediately. Saving
-    // persists it for every member of the organization.
     document.documentElement.style.setProperty('--workspace-accent',color);
+    persistTheme(color);
   }
+
+  useEffect(()=>{
+    let active=true;
+    const requestId=++themeRequest.current;
+    setThemeSaving(false);setThemeError('');setThemeMessage('');
+    if(workspaceId)void api.organizationTheme().then(theme=>{
+      if(!active||requestId!==themeRequest.current||!isWorkspaceAccent(theme.primary_color))return;
+      const saved=theme.primary_color.toLowerCase();
+      setThemeColor(saved);
+      document.documentElement.style.setProperty('--workspace-accent',saved);
+      try{localStorage.setItem(workspaceAccentStorageKey(workspaceId),saved);}catch{}
+    }).catch(e=>{if(active&&requestId===themeRequest.current)setThemeError(errorText(e));});
+    return()=>{active=false;};
+  },[workspaceId]);
 
   useEffect(()=>{
     let active=true;
@@ -163,7 +197,7 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
       <button type="button" className="outline-button" onClick={onOpenInvoiceHistory}>Open invoice history <ArrowRight size={16}/></button>
     </section>}
     {canManageTheme&&<section className="settings-card theme-settings">
-      <div className="settings-card-head"><Palette size={19}/><div><h2>Company color palette</h2><p>Choose the main accent color for {workspaceName}. It will appear across this workspace for all members.</p></div></div>
+      <div className="settings-card-head"><Palette size={19}/><div><h2>Company color palette</h2><p>Choose the main accent color for {workspaceName}. Changes are saved automatically for all workspace members.</p></div></div>
       <form onSubmit={saveTheme}>
         <div className="theme-palette" aria-label="Choose a company color">
           {[['#f00018','Red'],['#2563eb','Blue'],['#7c3aed','Violet'],['#059669','Green'],['#ea580c','Orange'],['#0f766e','Teal']].map(([color,label])=><button key={color} type="button" className={`theme-swatch${themeColor===color?' selected':''}`} style={{'--swatch':color} as CSSProperties} aria-label={`${label} color`} aria-pressed={themeColor===color} onClick={()=>previewTheme(color)}/>)}
