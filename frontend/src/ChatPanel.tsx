@@ -61,6 +61,7 @@ import ChatDetails from "./ChatDetails";
 import ChatAvatar from "./ChatAvatar";
 import ChatCallControls from "./ChatCallControls";
 import ChatCallHistory from "./ChatCallHistory";
+import HodTitle from "./HodTitle";
 import "./ChatPanel.css";
 import "./WhatsAppChat.css";
 
@@ -731,7 +732,7 @@ export default function ChatPanel({
       </span>
       <span className="group-person-details">
         <strong>
-          {m.user.full_name}
+          {m.user.full_name}<HodTitle person={m.user}/>
           {(m.job_title || m.user.job_title) && (
             <small className="employee-designation-inline">
               {" "}
@@ -1584,7 +1585,7 @@ export default function ChatPanel({
                                     </span>
                                     <span className="department-browser-person-copy">
                                       <span className="department-browser-person-name">
-                                        {person.user.full_name}
+                                        {person.user.full_name}<HodTitle person={person.user}/>
                                       </span>
                                       <small className="department-browser-person-position">
                                         {person.job_title ||
@@ -1663,6 +1664,7 @@ export default function ChatPanel({
                         <span className="chat-thread-details">
                           <strong>
                             {titleFor(thread, currentUser.id)}
+                            {thread.kind === "direct" && <HodTitle person={contactFor(thread, currentUser.id)}/>}
                             {thread.kind === "direct" &&
                               contactFor(thread, currentUser.id)?.job_title && (
                                 <small className="employee-designation-inline">
@@ -1675,6 +1677,7 @@ export default function ChatPanel({
                                 </small>
                               )}
                             {thread.kind === "direct" &&
+                              !contactFor(thread, currentUser.id)?.hod_department &&
                               contactFor(thread, currentUser.id)?.department && (
                                 <small className="employee-designation-inline">
                                   {" "}
@@ -1814,6 +1817,7 @@ export default function ChatPanel({
                     >
                       <h2>
                         {titleFor(active, currentUser.id)}
+                        {active.kind === "direct" && <HodTitle person={contactFor(active, currentUser.id)}/>}
                         {active.kind === "direct" &&
                           contactFor(active, currentUser.id)?.job_title && (
                             <small className="employee-designation-inline">
@@ -2031,7 +2035,7 @@ export default function ChatPanel({
                       >
                         <div className="private-message-meta">
                           <strong>
-                            {message.sender.full_name}
+                            {message.sender.full_name}<HodTitle person={message.sender}/>
                             {message.sender.job_title && (
                               <small className="employee-designation-inline">
                                 {" "}
@@ -2535,7 +2539,7 @@ export default function ChatPanel({
                     </div>
                     <div>
                       <strong>
-                        {p.user.full_name}
+                        {p.user.full_name}<HodTitle person={p.user}/>
                         {p.user.job_title && (
                           <small className="employee-designation-inline">
                             {" "}

@@ -16,3 +16,12 @@ def member_designation(organization_id, user_id):
         organization_id=organization_id, user_id=user_id,
     ).only('job_title', 'role').first()
     return display_designation(member)
+
+
+def hod_department_name(member):
+    """Display the verified, current HOD appointment without changing job_title."""
+    if member is None:
+        return ''
+    from .department_hod import head_department
+    department = head_department(member)
+    return department.name if department else ''

@@ -6,6 +6,7 @@ from .models import User, Organization, OrganizationMember, Team, Channel, Messa
 class UserSerializer(serializers.ModelSerializer):
     job_title = serializers.SerializerMethodField()
     department = serializers.SerializerMethodField()
+    hod_department = serializers.SerializerMethodField()
 
     def get_job_title(self, user):
         request = self.context.get('request')
@@ -41,9 +42,24 @@ class UserSerializer(serializers.ModelSerializer):
             cache[key] = name
         return cache[key]
 
+    def get_hod_department(self, user):
+        request = self.context.get('request')
+        org_id = self.context.get('organization_id')
+        if org_id is None and request is not None:
+            org_id = request.session.get('active_organization_id')
+        if not org_id:
+            return ''
+        cache = self.context.setdefault('_employee_hod_departments', {})
+        key = (str(org_id), str(user.pk))
+        if key not in cache:
+            from .designations import hod_department_name
+            member = OrganizationMember.objects.filter(organization_id=org_id, user_id=user.pk).select_related('user').first()
+            cache[key] = hod_department_name(member)
+        return cache[key]
+
     class Meta:
         model = User
-        fields = ('id', 'email', 'full_name', 'job_title', 'department')
+        fields = ('id', 'email', 'full_name', 'job_title', 'department', 'hod_department')
 
 class OrganizationSerializer(serializers.ModelSerializer):
     class Meta:
@@ -89,7 +105,7 @@ class ChatParticipantSerializer(serializers.ModelSerializer):
 
     def get_user(self, participant):
         user = participant.user
-        data = dict(UserSerializer(user, context=self.context).data)
+        data = dict(UserSerializer(user, context={**self.context, 'organization_id': participant.conversation.organization_id}).data)
         data['avatar_url'] = (
             f'/api/chats/{participant.conversation_id}/profiles/{user.pk}/avatar/'
             f'?v={Path(user.avatar.name).stem}'

@@ -280,3 +280,28 @@ class DepartmentHodTests(TestCase):
         self.assertEqual(self.hod_client.get('/api/tasks/').status_code,200)
         self.assertEqual(self.hod_client.get('/api/notification-preferences/').status_code,200)
         self.assertTrue(ChatMessage.objects.filter(conversation_id=chat_id,body='HOD personal chat').exists())
+
+
+    def test_hod_identity_labels_follow_current_department_appointment(self):
+        self.head.job_title = 'Software Engineer'
+        self.head.save(update_fields=['job_title'])
+        self.configure(['chats','employees'])
+        result = self.admin_client.post('/api/chats/', {'kind':'direct','email':self.head.user.email}, format='json')
+        self.assertIn(result.status_code,[200,201])
+        chat_id = result.json()['id']
+        def head_identity(rows):
+            return next(row['user'] for row in rows if row['user']['id']==str(self.head.user_id))
+        member = head_identity(self.admin_client.get(f'/api/organizations/{self.org.pk}/members/').json())
+        self.assertEqual(member['job_title'],'Software Engineer')
+        self.assertEqual(member['hod_department'],'Sales')
+        directory = head_identity(self.admin_client.get('/api/chat-directory/').json()['members'])
+        self.assertEqual(directory['hod_department'],'Sales')
+        chat = next(row for row in self.admin_client.get('/api/chats/').json() if row['id']==chat_id)
+        self.assertEqual(head_identity(chat['participants'])['hod_department'],'Sales')
+        msg = self.hod_client.post(f'/api/chats/{chat_id}/messages/', {'body':'Hello'}, format='json')
+        self.assertEqual(msg.status_code,201,msg.content)
+        self.assertEqual(msg.json()['sender']['hod_department'],'Sales')
+        self.configure(['chats'],member=self.staff)
+        chat = next(row for row in self.admin_client.get('/api/chats/').json() if row['id']==chat_id)
+        self.assertEqual(head_identity(chat['participants'])['hod_department'],'')
+        self.assertEqual(head_identity(chat['participants'])['job_title'],'Software Engineer')
