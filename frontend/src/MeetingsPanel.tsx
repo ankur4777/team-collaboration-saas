@@ -1,5 +1,5 @@
 import { useAutoDismissMessage } from './useAutoDismissMessage';
-import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
   CalendarDays,
@@ -74,7 +74,6 @@ function isChatCall(meeting: MeetingRecord) {
 }
 
 function MeetingEditor({
-  inline = false,
   meeting,
   now,
   initialStart,
@@ -83,7 +82,6 @@ function MeetingEditor({
   onClose,
   onSave,
 }: {
-  inline?: boolean;
   meeting: MeetingRecord | null;
   now: boolean;
   initialStart?: Date;
@@ -251,14 +249,14 @@ function MeetingEditor({
   const allCandidatesSelected =
     candidates.length > 0 && candidates.every((m) => attendees.includes(m.user.id));
   return (
-    <div className={inline ? 'meeting-inline-editor' : 'meeting-shade'}>
+    <div className="meeting-shade">
       <div
         ref={ref}
         className="meeting-modal"
-        role={inline ? 'region' : 'dialog'}
-        aria-modal={inline ? undefined : true}
+        role="dialog"
+        aria-modal="true"
         aria-labelledby="meeting-form-title"
-        onKeyDown={inline ? undefined : trap}
+        onKeyDown={trap}
       >
         <header>
           <div>
@@ -721,42 +719,187 @@ export default function MeetingsPanel({
     !selected.cancelled &&
     !selected.call_ended &&
     new Date(selected.ends_at).getTime() > now;
-  const editorContent = editor && (
-        <MeetingEditor
-          inline={!calendar}
-          meeting={editor.meeting}
-          now={editor.now}
-          initialStart={editor.startAt}
-          teams={teams}
-          members={members}
-          userId={userId}
-          onClose={() => setEditor(null)}
-          onSave={async (data) => {
-            const row = editor.meeting
-              ? await meetingsApi.update(editor.meeting.id, data)
-              : await meetingsApi.create(data);
-            setEditor(null);
-            setRows(old => [...old.filter(m => m.id !== row.id), row]);
-            setQuery('');
-            if (calendar) {
-              setDate(dayStart(new Date(row.starts_at)));
-              if (calendarMode === 'Work week' && [0, 6].includes(new Date(row.starts_at).getDay())) setCalendarMode('Month');
-            }
-            onMeetingSaved?.(row);
-            setSelectedId(row.id);
-            setSelected(row);
-            setVersion((v) => v + 1);
-            setNotice(
-              editor.meeting
-                ? 'Meeting updated.'
-                : 'Meeting created. Invitations are available in Notifications.' + (calendar || onOpenCalendar ? ' The meeting is available in Calendar.' : ''),
-            );
-            onChanged();
-          }}
-        />
-  );
-  const meetingDetail = (
-    <aside className="meeting-detail" aria-label="Meeting details">
+  return (
+    <section className={'meetings-shell' + (calendar ? ' calendar-shell' : '')}>
+      {!calendar && (
+        <header className="meetings-heading">
+          <div>
+            <span className="eyebrow">
+              YOUR WORKSPACE / {calendar ? 'CALENDAR' : 'MEETINGS'}
+            </span>
+            <h1>{calendar ? 'Calendar' : 'Meetings'}</h1>
+            <p>Plan together. Meet with purpose.</p>
+          </div>
+          <div className="meeting-heading-actions">
+            <button
+              className="primary-button"
+              onClick={() => setEditor({ meeting: null, now: false })}
+            >
+              <Plus size={16} />
+              Schedule meeting
+            </button>
+          </div>
+        </header>
+      )}
+      {error && (
+        <div className="meeting-feedback error-banner" role="alert">
+          {error}
+          <button
+            className="icon-button"
+            aria-label="Dismiss meeting error"
+            onClick={() => setError('')}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+      {notice && (
+        <div className="meeting-feedback success-note" role="status">
+          {notice}
+          <button
+            className="icon-button"
+            aria-label="Dismiss meeting notice"
+            onClick={() => setNotice('')}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+      {!calendar && (
+        <div className="meetings-controls">
+          <nav aria-label="Meeting filters">
+            {(['Today', 'Upcoming', 'Past', 'Cancelled'] as Tab[]).map((t) => (
+              <button
+                aria-pressed={tab === t}
+                key={t}
+                onClick={() => {
+                  setTab(t);
+                  setSelectedId('');
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </nav>
+          <input
+            aria-label="Search meetings"
+            placeholder="Search meetings"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <button
+            className="icon-button"
+            aria-label="Refresh meetings"
+            disabled={loading || busy}
+            onClick={() => setVersion((v) => v + 1)}
+          >
+            <RefreshCw size={17} />
+          </button>
+        </div>
+      )}
+      <div
+        className={
+          'meetings-layout' +
+          (selectedId ? ' meeting-selected' : '') +
+          (calendar ? ' calendar-layout' : '')
+        }
+      >
+        <div
+          className="meetings-list"
+          aria-label={calendar ? 'Meeting calendar' : 'Meeting list'}
+        >
+          {loading && rows.length === 0 && !calendar ? (
+            <p className="meeting-empty">Loading meetings…</p>
+          ) : calendar ? (
+            <WorkspaceCalendar
+              date={date}
+              mode={calendarMode}
+              events={filtered}
+              selectedId={selectedId}
+              userId={userId}
+              query={query}
+              loading={loading}
+              busy={busy}
+              onDate={setDate}
+              onMode={setCalendarMode}
+              onQuery={setQuery}
+              onOpen={select}
+              onCreate={(startAt) =>
+                setEditor({ meeting: null, now: false, startAt })
+              }
+              onRefresh={() => setVersion((v) => v + 1)}
+            />
+          ) : filtered.length === 0 ? (
+            <div className="meeting-empty">
+              <CalendarDays size={34} />
+              <h2>
+                {query
+                  ? 'No matching meetings'
+                  : 'No ' + tab.toLowerCase() + ' meetings'}
+              </h2>
+              <p>Schedule a meeting and invite your teammates.</p>
+              <small>
+                {tab === 'Past'
+                  ? 'Showing the past year.'
+                  : tab === 'Cancelled'
+                    ? 'Showing six months either side of today.'
+                    : tab === 'Upcoming'
+                      ? 'Showing the next year.'
+                      : ''}
+              </small>
+            </div>
+          ) : (
+            filtered.map((m) => (
+              <button
+                key={m.id}
+                disabled={busy}
+                className={
+                  'meeting-card' + (selectedId === m.id ? ' selected' : '')
+                }
+                onClick={() => select(m.id)}
+              >
+                <span className="meeting-date-tile">
+                  <b>
+                    {new Date(m.starts_at).toLocaleDateString(undefined, {
+                      month: 'short',
+                    })}
+                  </b>
+                  {new Date(m.starts_at).getDate()}
+                </span>
+                <span className="meeting-card-copy">
+                  <strong>{m.title}</strong>
+                  <small>
+                    <Clock size={13} />
+                    {when(m.starts_at)} ·{' '}
+                    {Math.round(
+                      (new Date(m.ends_at).getTime() -
+                        new Date(m.starts_at).getTime()) /
+                        60000,
+                    )}{' '}
+                    min
+                  </small>
+                  <small>
+                    {m.channel ? '#' + m.channel.name + ' · ' : ''}
+                    {m.organizer.full_name}{m.organizer.job_title&&` · ${m.organizer.job_title}`}
+                  </small>
+                </span>
+                <span
+                  className={
+                    'meeting-status ' +
+                    (m.cancelled ? 'cancelled' : m.my_response)
+                  }
+                >
+                  {m.cancelled
+                    ? 'Cancelled'
+                    : m.my_response === 'pending'
+                      ? 'Invited'
+                      : m.my_response}
+                </span>
+              </button>
+            ))
+          )}
+        </div>
+        <aside className="meeting-detail" aria-label="Meeting details">
           {selected ? (
             <>
               <button
@@ -1027,190 +1170,6 @@ export default function MeetingsPanel({
             </div>
           )}
         </aside>
-  );
-  return (
-    <section className={'meetings-shell' + (calendar ? ' calendar-shell' : '')}>
-      {!calendar && (
-        <header className="meetings-heading">
-          <div>
-            <h1>{calendar ? 'Calendar' : 'Meetings'}</h1>
-            <p>Plan together. Meet with purpose.</p>
-          </div>
-          <div className="meeting-heading-actions">
-            <button
-              className="primary-button"
-              onClick={() => setEditor({ meeting: null, now: false })}
-            >
-              <Plus size={16} />
-              Schedule meeting
-            </button>
-          </div>
-        </header>
-      )}
-      {error && (
-        <div className="meeting-feedback error-banner" role="alert">
-          {error}
-          <button
-            className="icon-button"
-            aria-label="Dismiss meeting error"
-            onClick={() => setError('')}
-          >
-            <X size={15} />
-          </button>
-        </div>
-      )}
-      {notice && (
-        <div className="meeting-feedback success-note" role="status">
-          {notice}
-          <button
-            className="icon-button"
-            aria-label="Dismiss meeting notice"
-            onClick={() => setNotice('')}
-          >
-            <X size={15} />
-          </button>
-        </div>
-      )}
-      {!calendar && (
-        <div className="meetings-controls">
-          <nav aria-label="Meeting filters">
-            {(['Today', 'Upcoming', 'Past', 'Cancelled'] as Tab[]).map((t) => (
-              <button
-                aria-pressed={tab === t}
-                key={t}
-                onClick={() => {
-                  setTab(t);
-                  setSelectedId('');
-                }}
-              >
-                {t}
-              </button>
-            ))}
-          </nav>
-          <input
-            aria-label="Search meetings"
-            placeholder="Search meetings"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <button
-            className="icon-button"
-            aria-label="Refresh meetings"
-            disabled={loading || busy}
-            onClick={() => setVersion((v) => v + 1)}
-          >
-            <RefreshCw size={17} />
-          </button>
-        </div>
-      )}
-      <div
-        className={
-          'meetings-layout' +
-          (selectedId ? ' meeting-selected' : '') +
-          (calendar ? ' calendar-layout' : '')
-        }
-      >
-        <div
-          className="meetings-list"
-          aria-label={calendar ? 'Meeting calendar' : 'Meeting list'}
-        >
-          {!calendar && editorContent}
-          {loading && rows.length === 0 && !calendar ? (
-            <p className="meeting-empty">Loading meetings…</p>
-          ) : calendar ? (
-            <WorkspaceCalendar
-              date={date}
-              mode={calendarMode}
-              events={filtered}
-              selectedId={selectedId}
-              userId={userId}
-              query={query}
-              loading={loading}
-              busy={busy}
-              onDate={setDate}
-              onMode={setCalendarMode}
-              onQuery={setQuery}
-              onOpen={select}
-              onCreate={(startAt) =>
-                setEditor({ meeting: null, now: false, startAt })
-              }
-              onRefresh={() => setVersion((v) => v + 1)}
-            />
-          ) : filtered.length === 0 ? (
-            <div className="meeting-empty">
-              <CalendarDays size={34} />
-              <h2>
-                {query
-                  ? 'No matching meetings'
-                  : 'No ' + tab.toLowerCase() + ' meetings'}
-              </h2>
-              <p>Schedule a meeting and invite your teammates.</p>
-              <small>
-                {tab === 'Past'
-                  ? 'Showing the past year.'
-                  : tab === 'Cancelled'
-                    ? 'Showing six months either side of today.'
-                    : tab === 'Upcoming'
-                      ? 'Showing the next year.'
-                      : ''}
-              </small>
-            </div>
-          ) : (
-            filtered.map((m) => (
-              <Fragment key={m.id}>
-              <button
-                disabled={busy}
-                className={
-                  'meeting-card' + (selectedId === m.id ? ' selected' : '')
-                }
-                onClick={() => select(m.id)}
-              >
-                <span className="meeting-date-tile">
-                  <b>
-                    {new Date(m.starts_at).toLocaleDateString(undefined, {
-                      month: 'short',
-                    })}
-                  </b>
-                  {new Date(m.starts_at).getDate()}
-                </span>
-                <span className="meeting-card-copy">
-                  <strong>{m.title}</strong>
-                  <small>
-                    <Clock size={13} />
-                    {when(m.starts_at)} ·{' '}
-                    {Math.round(
-                      (new Date(m.ends_at).getTime() -
-                        new Date(m.starts_at).getTime()) /
-                        60000,
-                    )}{' '}
-                    min
-                  </small>
-                  <small>
-                    {m.channel ? '#' + m.channel.name + ' · ' : ''}
-                    {m.organizer.full_name}{m.organizer.job_title&&` · ${m.organizer.job_title}`}
-                  </small>
-                </span>
-                <span
-                  className={
-                    'meeting-status ' +
-                    (m.cancelled ? 'cancelled' : m.my_response)
-                  }
-                >
-                  {m.cancelled
-                    ? 'Cancelled'
-                    : m.my_response === 'pending'
-                      ? 'Invited'
-                      : m.my_response}
-                </span>
-              </button>
-              {!calendar && selectedId === m.id && meetingDetail}
-              </Fragment>
-            ))
-          )}
-          {!calendar && selectedId && !filtered.some(m=>m.id===selectedId) && meetingDetail}
-        </div>
-        {calendar && meetingDetail}
-
       </div>
       {meetingAlert && (
         <div className="meeting-start-popup" role="status" aria-live="polite">
@@ -1223,7 +1182,39 @@ export default function MeetingsPanel({
             : <button className="primary-button" onClick={() => { dismissMeetingStart(meetingAlert.id); setCallMeeting(meetingAlert); }}>Join meeting</button>}
         </div>
       )}
-      {calendar && editorContent}
+      {editor && (
+        <MeetingEditor
+          meeting={editor.meeting}
+          now={editor.now}
+          initialStart={editor.startAt}
+          teams={teams}
+          members={members}
+          userId={userId}
+          onClose={() => setEditor(null)}
+          onSave={async (data) => {
+            const row = editor.meeting
+              ? await meetingsApi.update(editor.meeting.id, data)
+              : await meetingsApi.create(data);
+            setEditor(null);
+            setRows(old => [...old.filter(m => m.id !== row.id), row]);
+            setQuery('');
+            if (calendar) {
+              setDate(dayStart(new Date(row.starts_at)));
+              if (calendarMode === 'Work week' && [0, 6].includes(new Date(row.starts_at).getDay())) setCalendarMode('Month');
+            }
+            onMeetingSaved?.(row);
+            setSelectedId(row.id);
+            setSelected(row);
+            setVersion((v) => v + 1);
+            setNotice(
+              editor.meeting
+                ? 'Meeting updated.'
+                : 'Meeting created. Invitations are available in Notifications.' + (calendar || onOpenCalendar ? ' The meeting is available in Calendar.' : ''),
+            );
+            onChanged();
+          }}
+        />
+      )}
       {callsEnabled && callMeeting && (
         <CallRoom
           meeting={callMeeting}
