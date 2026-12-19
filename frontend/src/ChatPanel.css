@@ -2875,10 +2875,18 @@
   overscroll-behavior-y: contain;
 }
 .app-layout .simple-chats.private-chat-page:has(> .org-chat-tasks) > .org-chat-tasks,
-.app-layout .simple-chats.private-chat-page:has(> .org-chat-tasks) .org-tasks-page,
 .app-layout .simple-chats.private-chat-page:has(> .org-chat-tasks) .org-tasks-results {
   flex: 0 0 auto;
   min-height: 0;
+  width: 100%;
+  min-width: 0;
   overflow: visible;
   overscroll-behavior: auto;
+}
+.app-layout .simple-chats.private-chat-page:has(> .org-chat-tasks) .org-chat-tasks > .org-tasks-page {
+  flex: 1 1 0%;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
 }
