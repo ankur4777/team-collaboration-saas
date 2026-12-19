@@ -1,3 +1,5 @@
+import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
+import {useRef} from 'react';
 import {useEffect,useState,type ComponentType} from 'react';
 import {CalendarDays,CheckSquare,Mail,MessageCircle,Users,Video,ArrowRight,Layers,RefreshCw,Pencil} from 'lucide-react';
 import {api,meetingsApi,type WorkspaceOverviewData,type ChatThread,type EmployeeTask,type MeetingRecord} from './api';
@@ -25,13 +27,17 @@ export default function WorkspaceOverview({workspaceId,userId,admin,enabled,onNa
   const [mailState,setMailState]=useState<'loading'|'ready'|'disconnected'|'error'>('loading');
   const [failed,setFailed]=useState<string[]>([]);
   const [version,setVersion]=useState(0);
+  const summaryScope=useRef<string|null>(null),mailScope=useRef<string|null>(null);
+  useWorkspaceLiveRefresh(()=>setVersion(v=>v+1),Boolean(workspaceId));
   const [busyTask,setBusyTask]=useState('');
   const [taskError,setTaskError]=useState('');
   // A stable primitive list keeps requests independent of parent renders.
   const hasChats=enabled('chats'),hasMeetings=enabled('meetings')||enabled('calendar'),hasMail=enabled('email'),hasTasks=hasChats;
   useEffect(()=>{
     let active=true;
-    setSummary(null);setChats(null);setMeetings(null);setFailed([]);setTaskError('');
+    const scope=JSON.stringify([workspaceId,userId,admin,hasChats,hasMeetings,hasTasks]);
+    if(summaryScope.current!==scope){summaryScope.current=scope;setSummary(null);setChats(null);setMeetings(null);setTaskError('');}
+    setFailed([]);
     if(!workspaceId)return()=>{active=false;};
     const load=<T,>(name:string,promise:Promise<T>,save:(value:T)=>void)=>{
       void promise.then(value=>{if(active)save(value);}).catch(()=>{if(active)setFailed(old=>[...old,name]);});
@@ -47,7 +53,8 @@ export default function WorkspaceOverview({workspaceId,userId,admin,enabled,onNa
   },[workspaceId,userId,admin,hasChats,hasMeetings,hasTasks,version]);
   useEffect(()=>{
     let active=true;const controller=new AbortController();
-    setMail(null);setUnreadMail(null);setMailState('loading');
+    const scope=JSON.stringify([workspaceId,folder,hasMail]);
+    if(mailScope.current!==scope){mailScope.current=scope;setMail(null);setUnreadMail(null);setMailState('loading');}
     if(!workspaceId||!hasMail){setMailState('disconnected');return()=>controller.abort();}
     void mailApi.accounts(controller.signal).then(async accounts=>{
       const account=accounts.find(a=>!a.needs_reconnect);
