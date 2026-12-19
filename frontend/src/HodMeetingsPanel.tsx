@@ -4,7 +4,7 @@ import {hodApi,type HodEmployee,type HodMeeting,type HodMeetingInput} from './ap
 const toLocal=(value:string)=>{const date=new Date(value);return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);};
 const initial=()=>{const start=new Date(Date.now()+3600000);start.setSeconds(0,0);return {title:'',agenda:'',starts_at:toLocal(start.toISOString()),ends_at:toLocal(new Date(start.getTime()+3600000).toISOString()),attendee_ids:[] as string[]};};
 
-export default function HodMeetingsPanel({calendar,departmentId}:{calendar:boolean;departmentId:string}){
+export default function HodMeetingsPanel({calendar,departmentId,onOpenMeeting,userId}:{calendar:boolean;departmentId:string;onOpenMeeting?:(id:string)=>void;userId?:string}){
   const [rows,setRows]=useState<HodMeeting[]>([]),[employees,setEmployees]=useState<HodEmployee[]>([]),[draft,setDraft]=useState(initial),[editing,setEditing]=useState<HodMeeting|null>(null);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
   useEffect(()=>{
@@ -40,6 +40,7 @@ export default function HodMeetingsPanel({calendar,departmentId}:{calendar:boole
       <div className="department-dialog-actions">{editing&&<button type="button" className="outline-button" onClick={()=>{setEditing(null);setDraft(initial());}}>Cancel edit</button>}<button className="primary-button" disabled={busy||loading}>{editing?'Save meeting':'Schedule meeting'}</button></div>
     </form>}
     <div className="hod-list">{rows.map(row=><div className="hod-row" key={row.id}><div><strong>{row.title}</strong><small>{new Date(row.starts_at).toLocaleString()} – {new Date(row.ends_at).toLocaleString()}</small><small>{row.cancelled?'Cancelled':new Date(row.ends_at).getTime()<=Date.now()?'Ended':'Scheduled'} · {row.attendee_ids.length} attendees</small></div>
+      {onOpenMeeting&&userId&&row.attendee_ids.includes(userId)&&!row.cancelled&&new Date(row.ends_at).getTime()>Date.now()&&<button type="button" className="outline-button" onClick={()=>onOpenMeeting(row.id)}>Open meeting</button>}
       {!calendar&&!row.cancelled&&new Date(row.ends_at).getTime()>Date.now()&&<><button type="button" className="outline-button" disabled={busy} onClick={()=>{setEditing(row);setDraft({title:row.title,agenda:row.agenda,starts_at:toLocal(row.starts_at),ends_at:toLocal(row.ends_at),attendee_ids:row.attendee_ids});}}>Edit</button><button type="button" className="outline-button" disabled={busy} onClick={()=>{if(window.confirm('Cancel this department meeting?'))void mutate(()=>hodApi.cancelMeeting(row.id,row.revision));}}>Cancel meeting</button></>}
       {!calendar&&(row.cancelled||new Date(row.ends_at).getTime()<=Date.now())&&<button type="button" className="outline-button" disabled={busy} onClick={()=>{if(window.confirm('Delete this meeting?'))void mutate(()=>hodApi.deleteMeeting(row.id));}}>Delete</button>}
     </div>)}</div>{loading?<p>Loading meetings…</p>:!rows.length&&<p>No department meetings scheduled.</p>}</>;

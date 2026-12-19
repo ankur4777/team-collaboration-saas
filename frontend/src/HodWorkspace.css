@@ -29,3 +29,18 @@
 .hod-sidebar button{color:#172033}
 .hod-sidebar button:hover{background:#f0f3f7}
 .hod-sidebar button.active,.hod-sidebar button.active:hover{background:var(--workspace-accent);color:white}
+
+/* HOD management is part of the existing employee workspace, never a second shell. */
+.hod-embedded{min-width:0;min-height:0;flex:1;overflow:auto;padding:20px 24px;background:var(--workspace-background,#f5f7fa)}
+.hod-embedded-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.hod-embedded-heading h1{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:24px;color:var(--wo-ink,#172033)}
+.hod-embedded-heading h1 svg{color:var(--workspace-accent,#bd1728)}
+.hod-embedded-heading p{margin:0;color:var(--wo-muted,#64748b)}
+.hod-embedded-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 12px}
+.hod-embedded-tabs button.active{color:var(--workspace-accent,#bd1728);border-color:var(--workspace-accent,#bd1728);background:var(--workspace-accent-soft,#fff0f2)}
+.hod-embedded .hod-card{margin-top:12px}
+.hod-embedded .hod-card h2{font-size:18px}
+.hod-embedded .hod-access-switches input{accent-color:var(--workspace-accent,#bd1728)}
+.hod-embedded .hod-inline-form input[type=number]{width:90px}
+.hod-context-action{white-space:nowrap}
+@media(max-width:700px){.hod-embedded{padding:12px}.hod-context-action span{display:none}.hod-context-action{padding:8px}.hod-embedded-heading h1{font-size:20px}}
