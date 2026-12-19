@@ -122,7 +122,7 @@ async function request<T>(path: string, method = 'GET', data?: unknown, cache?: 
   const multipart = data instanceof FormData;
   const response = await fetch(`/api/${path}`, {
     method,
-    ...(cache ? { cache } : {}),
+    ...(method === 'GET' ? {cache:cache??'no-store'} : cache ? {cache} : {}),
     credentials: 'same-origin',
     headers: { ...(data === undefined || multipart ? {} : { 'Content-Type': 'application/json' }),
       ...(method === 'GET' ? {} : { 'X-CSRFToken': csrfToken }) },

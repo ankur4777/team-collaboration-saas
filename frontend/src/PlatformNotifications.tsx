@@ -1,3 +1,4 @@
+import {subscribeWorkspaceRefresh} from './useWorkspaceLiveRefresh';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {ArrowRight,BadgeAlert,CalendarClock,CheckCircle2,CreditCard,Globe2,LifeBuoy,Megaphone,Send} from 'lucide-react';
 import {api,type PlatformAlerts,type AnnouncementPage,type PlatformAnnouncement,type AnnouncementInput} from './api';
@@ -12,8 +13,8 @@ export default function PlatformNotifications({onNavigate}:{onNavigate:(section:
   const [values,setValues]=useState<AnnouncementInput>(empty),[audience,setAudience]=useState<'all'|'company'>('company'),[company,setCompany]=useState('');
   const [alertError,setAlertError]=useState(''),[historyError,setHistoryError]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
   const lock=useRef(false);
-  useEffect(()=>{let active=true;setAlertError('');api.platformAlerts().then(r=>{if(active)setAlerts(r);}).catch(e=>{if(active)setAlertError(errorText(e));});return()=>{active=false;};},[version]);
-  useEffect(()=>{let active=true;setHistoryError('');setHistory(null);api.platformAnnouncements(page).then(r=>{if(active)setHistory(r);}).catch(e=>{if(active)setHistoryError(errorText(e));});return()=>{active=false;};},[version,page]);
+  useEffect(()=>{let active=true;const refresh=async()=>{try{const r=await api.platformAlerts();if(active){setAlerts(r);setAlertError('');}}catch(e){if(active)setAlertError(errorText(e));}};void refresh();const stop=subscribeWorkspaceRefresh(refresh,20000);return()=>{active=false;stop();};},[version]);
+  useEffect(()=>{let active=true;const refresh=async()=>{try{const r=await api.platformAnnouncements(page);if(active){setHistory(r);setHistoryError('');}}catch(e){if(active)setHistoryError(errorText(e));}};void refresh();const stop=subscribeWorkspaceRefresh(refresh,20000);return()=>{active=false;stop();};},[version,page]);
   async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await fn();setVersion(v=>v+1);}catch(e){setError(errorText(e));}finally{lock.current=false;setBusy(false);}}
   function publish(e:FormEvent){e.preventDefault();if(audience==='company'&&!company){setError('Select the recipient company.');return;}if(!window.confirm(audience==='all'?'Publish this announcement to every company workspace?':'Publish this announcement to the selected company?'))return;void run(async()=>{await api.publishAnnouncement({...values,title:values.title.trim(),body:values.body.trim(),organization_id:audience==='all'?null:company});setValues(empty());setPage(1);setNotice('Announcement published.');});}
   function toggle(row:PlatformAnnouncement){if(!window.confirm((row.is_active?'Withdraw':'Republish')+' this announcement for '+row.company+'?'))return;void run(async()=>{await api.setAnnouncementActive(row.id,!row.is_active);setNotice('Announcement status updated.');});}

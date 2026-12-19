@@ -3,13 +3,14 @@ import {act,cleanup,render,screen,waitFor,within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ChatPanel from './ChatPanel';
 import {DraftProvider} from './conversationDrafts';
+import {WORKSPACE_LIVE_REFRESH} from './useWorkspaceLiveRefresh';
 import {api,type ChatThread,type Person,type Member} from './api';
 
 vi.mock('./api',async importOriginal=>{
   const actual=await importOriginal<typeof import('./api')>();
   return {...actual,api:{...actual.api,chats:vi.fn(),chatMessagePage:vi.fn(),chatAttachments:vi.fn(),chatPins:vi.fn(),messageContext:vi.fn()}};
 });
-vi.mock('./conversationSocket',()=>({connectConversationSocket:(_path:string,callbacks:{onAttempt:()=>void})=>{callbacks.onAttempt();return ()=>{};},mergeFreshHistory:(items:unknown[])=>items}));
+vi.mock('./conversationSocket',async importOriginal=>({...await importOriginal<typeof import('./conversationSocket')>(),connectConversationSocket:(_path:string,callbacks:{onAttempt:()=>void})=>{callbacks.onAttempt();return ()=>{};}}));
 const now='2026-01-01T12:00:00Z';
 const person=(id:string,name:string):Person=>({id,full_name:name,email:id+'@example.test',email_verified:true});
 const me=person('me','Owner');
@@ -371,4 +372,18 @@ describe('Read-only chat profiles', () => {
     await user.click(screen.getByRole('button', {name: 'Back to group info'}));
     expect(screen.getByRole('button', {name: 'View profile for Group colleague'})).toBeTruthy();
   });
+});
+
+it('receives missed socket messages in place without losing the typed draft',async()=>{
+  HTMLElement.prototype.scrollIntoView=vi.fn();
+  vi.spyOn(api,'markChatRead').mockResolvedValue({last_read_at:now});
+  const user=userEvent.setup();
+  render(<DraftProvider><ChatPanel workspaceId="org" currentUser={me} members={[]}/></DraftProvider>);
+  await user.click(await screen.findByRole('button',{name:/First colleague/}));
+  await waitFor(()=>expect(api.chatMessagePage).toHaveBeenCalledWith('one'));
+  await user.type(screen.getByRole('textbox',{name:'Write a message'}),'Unsent draft');
+  vi.mocked(api.chatMessagePage).mockResolvedValue({items:[{id:'new-reconcile',body:'Received without page reload',sender:person('one','First colleague'),created_at:now,edited_at:null,deleted_at:null,reactions:[]}],has_more:false,next_cursor:null});
+  await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));});
+  expect(await screen.findByText('Received without page reload')).toBeTruthy();
+  expect(screen.getByRole('textbox',{name:'Write a message'})).toHaveProperty('value','Unsent draft');
 });

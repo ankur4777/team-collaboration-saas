@@ -1,3 +1,5 @@
+import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
+import {connectConversationSocket} from './conversationSocket';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {androidAlertsSupported,queueAndroidAlert,countNewAndroidMessages} from './androidAlerts';
 import { AtSign, Bell, CheckSquare, Hash, Mail, MessageCircle, Video, X } from 'lucide-react';
@@ -6,6 +8,7 @@ import { api, meetingsApi, type MeetingNotice, type ChannelNotice, type ChatThre
 interface Props {
   workspaceId: string|null;
   enabledModules?: string[];
+  tasksEnabled?: boolean;
   userId: string;
   emailVerified: boolean;
   onOpenMeeting?: (meetingId:string)=>void;
@@ -23,9 +26,10 @@ function chatTitle(thread:ChatThread,userId:string) {
   return thread.participants.find(p=>p.user.id!==userId)?.user.full_name || 'Direct chat';
 }
 
-export default function ChatNotificationBell({workspaceId,enabledModules,userId,emailVerified,onOpenMeeting,onOpenChat,onOpenChannel,onOpenTasks,onRealtimeNotification,refreshVersion=0}:Props) {
+export default function ChatNotificationBell({workspaceId,enabledModules,tasksEnabled:taskAccess,userId,emailVerified,onOpenMeeting,onOpenChat,onOpenChannel,onOpenTasks,onRealtimeNotification,refreshVersion=0}:Props) {
   const chatsEnabled=!enabledModules||enabledModules.includes('chats');
   const teamsEnabled=!enabledModules||enabledModules.includes('teams');
+  const tasksEnabled=taskAccess??chatsEnabled;
   const schedulingEnabled=!enabledModules||enabledModules.includes('meetings')||enabledModules.includes('calendar');
   const [meetings,setMeetings] = useState<MeetingNotice[]>([]);
   const [threads,setThreads] = useState<ChatThread[]>([]);
@@ -56,6 +60,9 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
   const latestId = useRef(workspaceId);
   latestId.current = workspaceId;
   const knownAlerts=useRef<Set<string>|null>(null);
+  const scopeKey=JSON.stringify([workspaceId,userId,chatsEnabled,teamsEnabled,schedulingEnabled,tasksEnabled]);
+  const currentScope=useRef(scopeKey);currentScope.current=scopeKey;
+  const feed=useRef<{key:string;chatRows:ChatThread[];channelRows:ChannelNotice[];mentions:MentionNotification[];meetings:MeetingNotice[];tasks:EmployeeTask[];settings:NotificationPreferences;pending:Promise<void>|null}|null>(null);
 
   function alertForNewItems(items:string[], settings:NotificationPreferences){
     const current=new Set(items);
@@ -78,21 +85,33 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
   }
 
   const refresh = useCallback(async()=>{
-    if(!workspaceId){setThreads([]);setChannels([]);setMentions([]);setMeetings([]);setTasks([]);return;}
-    try{
-      const [chatRows,channelRows,settings,mentionRows,meetingRows,taskRows] = await Promise.all([chatsEnabled?api.chats():Promise.resolve([]),teamsEnabled?api.channelNotifications():Promise.resolve([]),api.notificationPreferences(),api.mentionNotifications(),schedulingEnabled?meetingsApi.notifications():Promise.resolve({results:[]}),chatsEnabled?api.employeeTasks('','all').then(data=>data.results).catch(()=>[]):Promise.resolve([])]);
-      if(latestId.current!==workspaceId)return;
-      setThreads(chatRows);
-      setChannels(channelRows);
-      setMentions(mentionRows.results);
-      setMeetings(meetingRows.results);
-      setTasks(taskRows);
-      setPreferences(settings);
+    if(!workspaceId)return;
+    if(feed.current?.key!==scopeKey)feed.current={key:scopeKey,chatRows:[],channelRows:[],mentions:[],meetings:[],tasks:[],settings:{direct_chats:true,group_chats:true,team_channels:true,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false},pending:null};
+    const snapshot=feed.current;
+    if(snapshot.pending)return snapshot.pending;
+    const read=async<T,>(fn:()=>Promise<T>,previous:T,empty:T):Promise<T>=>{
+      try{return await fn();}catch(e){
+        const status=(e as {status?:number})?.status;
+        return status===401||status===403?empty:previous;
+      }
+    };
+    const work=(async()=>{
+      const [chatRows,channelRows,settings,mentionRows,meetingRows,taskRows]=await Promise.all([
+        chatsEnabled?read(()=>api.chats(),snapshot.chatRows,[]):Promise.resolve([]),
+        teamsEnabled?read(()=>api.channelNotifications(),snapshot.channelRows,[]):Promise.resolve([]),
+        read(()=>api.notificationPreferences(),snapshot.settings,{...snapshot.settings,direct_chats:false,group_chats:false,team_channels:false,task_notifications:false,meeting_notifications:false}),
+        chatsEnabled||teamsEnabled?read(async()=> (await api.mentionNotifications()).results,snapshot.mentions,[]):Promise.resolve([]),
+        schedulingEnabled?read(async()=> (await meetingsApi.notifications()).results,snapshot.meetings,[]):Promise.resolve([]),
+        tasksEnabled?read(async()=> (await api.employeeTasks('','all')).results,snapshot.tasks,[]):Promise.resolve([]),
+      ]);
+      if(currentScope.current!==scopeKey||feed.current!==snapshot)return;
+      Object.assign(snapshot,{chatRows,channelRows,settings,mentions:mentionRows,meetings:meetingRows,tasks:taskRows});
+      setThreads(chatRows);setChannels(channelRows);setMentions(mentionRows);setMeetings(meetingRows);setTasks(taskRows);setPreferences(settings);
       const alertKeys=[
         ...chatRows.filter(t=>t.unread_count>0&&!t.is_muted&&(t.kind==='direct'?settings.direct_chats:settings.group_chats)).map(t=>`chat:${t.id}:${t.unread_count}`),
         ...channelRows.filter(c=>c.unread_count>0&&!c.is_muted&&settings.team_channels).map(c=>`channel:${c.channel_id}:${c.unread_count}`),
-        ...mentionRows.results.filter(m=>!m.read_at&&(m.kind==='channel'?settings.team_channels:m.chat_kind==='group'?settings.group_chats:settings.direct_chats)).map(m=>`mention:${m.id}`),
-        ...(settings.meeting_notifications?meetingRows.results.map(m=>`meeting:${m.id}`):[]),
+        ...mentionRows.filter(m=>!m.read_at&&(m.kind==='channel'?settings.team_channels:m.chat_kind==='group'?settings.group_chats:settings.direct_chats)).map(m=>`mention:${m.id}`),
+        ...(settings.meeting_notifications?meetingRows.map(m=>`meeting:${m.id}`):[]),
         ...(settings.task_notifications?taskRows.flatMap(task=>[
           ...(task.assignee.id===userId&&task.assigned_by.id!==userId&&!task.seen_at&&!task.assignment_dismissed_at?[`task:assigned:${task.id}`]:[]),
           ...(task.assigned_by.id===userId&&task.assignee.id!==userId&&task.seen_at&&!task.seen_notification_dismissed_at?[`task:viewed:${task.id}`]:[]),
@@ -100,10 +119,10 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
       ];
       alertForNewItems(alertKeys,settings);
       setError('');
-    }catch(e){
-      if(latestId.current===workspaceId)setError(e instanceof Error?e.message:'Could not load notifications');
-    }
-  },[workspaceId,chatsEnabled,teamsEnabled,schedulingEnabled]);
+    })();
+    snapshot.pending=work;
+    try{await work;}finally{snapshot.pending=null;}
+  },[scopeKey,workspaceId,chatsEnabled,teamsEnabled,schedulingEnabled,tasksEnabled,userId]);
 
   useEffect(()=>{
     setMeetings([]);
@@ -116,12 +135,10 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
     queueAndroidAlert({kind:'clear-messages'});
     setOpen(false);
     void refresh();
-    const interval = window.setInterval(()=>{void refresh();},20000);
-    const onFocus=()=>{void refresh();};
-    window.addEventListener('focus',onFocus);
-    return ()=>{window.clearInterval(interval);window.removeEventListener('focus',onFocus);queueAndroidAlert({kind:'clear-messages'});};
+    return ()=>{feed.current=null;queueAndroidAlert({kind:'clear-messages'});};
   },[refresh]);
 
+  useWorkspaceLiveRefresh(refresh,Boolean(workspaceId),10000);
   useEffect(()=>{if(refreshVersion>0)void refresh();},[refreshVersion,refresh]);
   useEffect(()=>{
     const refreshReadState=()=>{void refresh();};
@@ -131,44 +148,22 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
 
   useEffect(()=>{
     if(!workspaceId){setLive(false);return;}
-    let active=true;
-    let socket:WebSocket|null=null;
-    let reconnect:ReturnType<typeof setTimeout>|undefined;
-    let debounce:ReturnType<typeof setTimeout>|undefined;
-    let failures=0;
-    function connect(){
-      if(!active)return;
-      const protocol=location.protocol==='https:'?'wss:':'ws:';
-      socket=new WebSocket(`${protocol}//${location.host}/ws/notifications/`);
-      socket.onopen=()=>{if(active){failures=0;setLive(true);void refresh();}};
-      socket.onmessage=event=>{
-        try{
-          const message=JSON.parse(event.data) as {type:string};
-          if(message.type!=='refresh'||!active)return;
-          if(debounce)clearTimeout(debounce);
-          debounce=setTimeout(()=>{
-            if(!active)return;
-            void refresh();
-            onRealtimeRef.current?.();
-          },200);
-        }catch{/* Ignore unrecognized socket messages. */}
-      };
-      socket.onerror=()=>socket?.close();
-      socket.onclose=event=>{
-        if(!active)return;
-        setLive(false);
-        if(event.code===4401||event.code===4403)return;
-        failures=Math.min(failures+1,5);
-        reconnect=setTimeout(connect,Math.min(15000,1000*2**(failures-1)));
-      };
-    }
-    connect();
-    return()=>{
-      active=false;
-      if(reconnect)clearTimeout(reconnect);
-      if(debounce)clearTimeout(debounce);
-      socket?.close();
+    let active=true,debounce:ReturnType<typeof setTimeout>|undefined;
+    const signal=()=>{
+      if(!active||debounce!==undefined)return;
+      debounce=setTimeout(()=>{
+        debounce=undefined;
+        if(active){void refresh();onRealtimeRef.current?.();}
+      },150);
     };
+    const stop=connectConversationSocket('/ws/notifications/',{
+      onAttempt:()=>{void refresh();},
+      onOpen:()=>{if(active){setLive(true);signal();}},
+      onMessage:event=>{try{if(JSON.parse(event.data).type==='refresh')signal();}catch{/* Ignore invalid events. */}},
+      onDisconnected:()=>{if(active)setLive(false);},
+      onDenied:()=>{if(active)setLive(false);},
+    });
+    return()=>{active=false;clearTimeout(debounce);stop();setLive(false);};
   },[workspaceId,refresh]);
 
   const unreadChats=threads.filter(t=>t.unread_count>0 && !t.is_muted && (t.kind==='direct'?preferences.direct_chats:preferences.group_chats));
@@ -236,7 +231,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
           <Hash size={18}/><span><strong>#{c.channel_name}</strong><small>{c.team_name} · Team channel</small></span><b>{c.unread_count}</b>
         </button>)}
       </div> : <div className="notification-empty">No new task, mention, meeting, or conversation notifications.</div>}
-      <div className="notification-foot">{live?'Live notifications connected':'Checking for updates every 20 seconds'} · Manage alerts in Settings.</div>
+      <div className="notification-foot">{live?'Live notifications connected':'Checking for updates automatically'} · Manage alerts in Settings.</div>
     </div>}
   </div>;
 }

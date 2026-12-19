@@ -1,3 +1,4 @@
+import {subscribeWorkspaceRefresh} from './useWorkspaceLiveRefresh';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {api,type SubscriptionPlan,type SubscriptionPlanInput,type PlatformCompany} from './api';
 import ModuleAccessEditor,{moduleOptions,effectiveModuleKeys} from './ModuleAccessEditor';
@@ -15,7 +16,7 @@ export default function SubscriptionPlans({defaultCurrency='CAD'}:{defaultCurren
   const lock=useRef(false);
   const editorRef=useRef<HTMLElement>(null);
   useEffect(()=>{if(edit)editorRef.current?.scrollIntoView({block:'start'});},[edit]);
-  useEffect(()=>{let active=true;setLoading(true);api.subscriptionPlans().then(r=>{if(active)setPlans(r.items);}).catch(e=>{if(active)setError(errorText(e));}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[version]);
+  useEffect(()=>{let active=true;setLoading(true);const refresh=async()=>{try{const r=await api.subscriptionPlans();if(active)setPlans(r.items);}catch(e){if(active)setError(errorText(e));}finally{if(active)setLoading(false);}};void refresh();const stop=subscribeWorkspaceRefresh(refresh,30000);return()=>{active=false;stop();};},[version]);
   useEffect(()=>{let active=true;setCompany(null);setCompanyError('');if(companyId)api.platformCompany(companyId).then(r=>{if(active)setCompany(r.company);}).catch(e=>{if(active)setCompanyError(errorText(e));});return()=>{active=false;};},[companyId]);
   const update=<K extends keyof SubscriptionPlanInput>(key:K,value:SubscriptionPlanInput[K])=>setValues(old=>({...old,[key]:value}));
   async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await fn();setVersion(v=>v+1);}catch(e){setError(errorText(e));}finally{lock.current=false;setBusy(false);}}

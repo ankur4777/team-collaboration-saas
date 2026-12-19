@@ -397,3 +397,14 @@ class DepartmentHodTests(TestCase):
         self.staff.save(update_fields=['department_module_overrides'])
         self.assertEqual(staff_client.get(url).status_code,200)
         self.assertEqual(staff_client.get(f'{url}{ticket_id}/').status_code,404)
+
+
+    def test_task_assignment_emits_recipient_scoped_refresh_after_commit(self):
+        from unittest.mock import patch
+        self.configure(['tasks'])
+        payload={'title':'Live task','assignment_type':'employee','assignee_id':str(self.staff.user_id)}
+        with patch('workspace.notification_events.publish_notification_refresh') as refresh:
+            with self.captureOnCommitCallbacks(execute=True):
+                response=self.hod_client.post('/api/tasks/',payload,format='json')
+                self.assertEqual(response.status_code,201,response.content)
+            refresh.assert_called_with(self.org.pk,{self.head.user_id,self.staff.user_id})

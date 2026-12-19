@@ -1,3 +1,4 @@
+import {subscribeWorkspaceRefresh} from './useWorkspaceLiveRefresh';
 import {useEffect,useState} from 'react';
 import {Building2,Users,ShieldCheck,CalendarClock,Headset,RefreshCw,Plus,ArrowUpRight,Wallet,AlertCircle} from 'lucide-react';
 import {api,type PlatformOverview,type PlatformCompany,type RevenueReport} from './api';
@@ -13,15 +14,15 @@ export default function ProviderOverview({onNavigate,onNew,onManage,onRenewals}:
   const [revenue,setRevenue]=useState<RevenueReport|null>(null),[revenueError,setRevenueError]=useState('');
   const [currency,setCurrency]=useState('');
   useEffect(()=>{
-    let active=true;setLoading(true);setError('');setRevenueError('');setRevenue(null);setData(null);
-    api.platformOverview().then(row=>{
-      if(!active)return;
-      setData(row);setLoading(false);
-      return api.revenueReport(row.today.slice(0,7)+'-01',row.today).then(report=>{
-        if(active){setRevenue(report);setCurrency(old=>report.totals.some(t=>t.currency===old)?old:report.totals[0]?.currency||'');}
-      }).catch(e=>{if(active)setRevenueError(errorText(e));});
-    }).catch(e=>{if(active){setError(errorText(e));setLoading(false);}});
-    return()=>{active=false;};
+    let active=true;setLoading(true);setError('');setRevenueError('');
+    const refresh=async()=>{try{
+      const row=await api.platformOverview();if(!active)return;
+      setData(row);setError('');setLoading(false);
+      try{const report=await api.revenueReport(row.today.slice(0,7)+'-01',row.today);if(active){setRevenue(report);setRevenueError('');setCurrency(old=>report.totals.some(t=>t.currency===old)?old:report.totals[0]?.currency||'');}}catch(e){if(active)setRevenueError(errorText(e));}
+    }catch(e){if(active){setError(errorText(e));setLoading(false);}}};
+    let pending:Promise<void>|null=refresh();void pending.finally(()=>{pending=null;});
+    const stop=subscribeWorkspaceRefresh(()=>pending??refresh(),20000);
+    return()=>{active=false;stop();};
   },[version]);
   const s=data?.stats;
   const metrics=[

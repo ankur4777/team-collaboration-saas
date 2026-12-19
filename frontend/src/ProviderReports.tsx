@@ -1,3 +1,4 @@
+import {subscribeWorkspaceRefresh} from './useWorkspaceLiveRefresh';
 import {useEffect,useState,type FormEvent} from 'react';
 import {api,type CompanyUsage,type RevenueReport} from './api';
 import './PlatformAdmin.css';
@@ -9,7 +10,7 @@ const yearStart=()=>today().slice(0,4)+'-01-01';
 
 export function CompanyUsagePanel({companyId}:{companyId:string}){
   const [usage,setUsage]=useState<CompanyUsage|null>(null),[error,setError]=useState(''),[version,setVersion]=useState(0),[days,setDays]=useState(30),[trend,setTrend]=useState<'messages'|'meetings'|'files'>('messages');
-  useEffect(()=>{let active=true;setError('');setUsage(null);api.companyUsage(companyId,days).then(r=>{if(active)setUsage(r);}).catch(e=>{if(active)setError(errorText(e));});return()=>{active=false;};},[companyId,version,days]);
+  useEffect(()=>{let active=true;setError('');setUsage(null);const refresh=async()=>{try{const r=await api.companyUsage(companyId,days);if(active){setUsage(r);setError('');}}catch(e){if(active)setError(errorText(e));}};void refresh();const stop=subscribeWorkspaceRefresh(refresh,30000);return()=>{active=false;stop();};},[companyId,version,days]);
   const groups=usage?[
     {title:'Employees & presence',metrics:[['Employees',usage.members],['Active accounts',usage.active_accounts??'—'],['Inactive accounts',usage.inactive_accounts??'—'],['Seen in last '+usage.window_days+' days',usage.recent_members],['Online (90 seconds)',usage.online_members]]},
     {title:'Collaboration',metrics:[['Teams',usage.teams],['Channels',usage.channels],['Conversations',usage.conversations],['Channel messages',usage.channel_messages],['Chat messages',usage.chat_messages],['Messages in selected period',usage.recent_messages],['Meetings',usage.meetings],['Meetings created in selected period',usage.recent_meetings]]},
@@ -37,7 +38,7 @@ export function CompanyUsagePanel({companyId}:{companyId:string}){
 export function RevenuePanel(){
   const [start,setStart]=useState(yearStart),[end,setEnd]=useState(today),[company,setCompany]=useState(''),[filterCurrency,setFilterCurrency]=useState('');
   const [range,setRange]=useState({start:yearStart(),end:today(),company:'',currency:''}),[data,setData]=useState<RevenueReport|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(false),[currency,setCurrency]=useState('');
-  useEffect(()=>{let active=true;setLoading(true);setError('');setData(null);api.revenueReport(range.start,range.end,range.company,range.currency).then(r=>{if(active){setData(r);setCurrency(old=>r.totals.some(t=>t.currency===old)?old:r.totals[0]?.currency||'');}}).catch(e=>{if(active)setError(errorText(e));}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[range]);
+  useEffect(()=>{let active=true;setLoading(true);setError('');setData(null);const refresh=async()=>{try{const r=await api.revenueReport(range.start,range.end,range.company,range.currency);if(active){setData(r);setError('');setCurrency(old=>r.totals.some(t=>t.currency===old)?old:r.totals[0]?.currency||'');}}catch(e){if(active)setError(errorText(e));}finally{if(active)setLoading(false);}};void refresh();const stop=subscribeWorkspaceRefresh(refresh,30000);return()=>{active=false;stop();};},[range]);
   function search(e:FormEvent){e.preventDefault();setRange({start,end,company,currency:filterCurrency});}
   const monthly=new Map<string,{month:string;received:string;billed:string}>();
   for(const row of data?.monthly||[])if(row.currency===currency)monthly.set(row.month,{month:row.month,received:row.received,billed:'0.00'});

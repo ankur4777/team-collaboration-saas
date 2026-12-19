@@ -32,7 +32,7 @@ export default function WorkspaceOverview({workspaceId,userId,admin,enabled,onNa
   const [busyTask,setBusyTask]=useState('');
   const [taskError,setTaskError]=useState('');
   // A stable primitive list keeps requests independent of parent renders.
-  const hasChats=enabled('chats'),hasMeetings=enabled('meetings')||enabled('calendar'),hasMail=enabled('email'),hasTasks=hasChats;
+  const hasChats=enabled('chats'),hasMeetings=enabled('meetings')||enabled('calendar'),hasMail=enabled('email'),hasTasks=enabled('tasks');
   useEffect(()=>{
     let active=true;
     const scope=JSON.stringify([workspaceId,userId,admin,hasChats,hasMeetings,hasTasks]);
