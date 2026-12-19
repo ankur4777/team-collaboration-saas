@@ -121,6 +121,11 @@ def head_employee_route_allowed(member, path, method):
 def request_allowed(member, path, method):
     if not member:
         return True
+    # Customer support is a personal account service, not a delegated
+    # department module. The support views enforce tenant and requester scope.
+    # Never exempt provider/platform support endpoints.
+    if method in ('GET', 'POST') and (path == 'support/' or re.fullmatch(rf'support/{_UUID}/', path)):
+        return True
     if is_head(member):
         return head_employee_route_allowed(member, path, method)
     if member.role == OrganizationMember.Role.ADMIN:

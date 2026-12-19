@@ -363,3 +363,37 @@ class DepartmentHodTests(TestCase):
         self.configure(['employees'])
         self.assertEqual(self.hod_client.post(url,payload,format='json').status_code,403)
         self.assertEqual(self.hod_client.get(url).status_code,403)
+
+
+    def test_hod_customer_support_remains_available_and_private(self):
+        self.configure([])
+        url='/api/support/'
+        payload={'subject':'Need help with workspace','priority':'normal','body':'Please help with my account.'}
+        staff_client=self.client_for(self.staff.user)
+        other=staff_client.post(url,{**payload,'subject':'Private staff ticket'},format='json')
+        self.assertEqual(other.status_code,201,other.content)
+        created=self.hod_client.post(url,payload,format='json')
+        self.assertEqual(created.status_code,201,created.content)
+        ticket_id=created.json()['id']
+        other_id=other.json()['id']
+        response=self.hod_client.get(url)
+        self.assertEqual(response.status_code,200,response.content)
+        self.assertEqual([row['id'] for row in response.json()['items']],[ticket_id])
+        detail=self.hod_client.get(f'{url}{ticket_id}/')
+        self.assertEqual(detail.status_code,200,detail.content)
+        self.assertEqual(detail.json()['replies'][0]['body'],payload['body'])
+        reply=self.hod_client.post(f'{url}{ticket_id}/',{'body':'Additional information'},format='json')
+        self.assertEqual(reply.status_code,200,reply.content)
+        self.assertEqual(len(reply.json()['replies']),2)
+        self.assertEqual(self.hod_client.get(f'{url}{other_id}/').status_code,404)
+        self.assertEqual(self.hod_client.post(f'{url}{other_id}/',{'body':'Unauthorized'},format='json').status_code,404)
+        self.assertEqual(self.hod_client.post(f'{url}{ticket_id}/',{'body':'Change status','status':'closed'},format='json').status_code,400)
+        self.assertEqual(self.hod_client.get('/api/platform/support/').status_code,403)
+        self.assertEqual(self.hod_client.get('/api/tasks/').status_code,403)
+        self.assertEqual(staff_client.get(f'{url}{ticket_id}/').status_code,404)
+        self.assertEqual(self.admin_client.get(url).json()['total'],2)
+        # Ordinary staff retain support access even when a department module is disabled.
+        self.staff.department_module_overrides={'chats':False}
+        self.staff.save(update_fields=['department_module_overrides'])
+        self.assertEqual(staff_client.get(url).status_code,200)
+        self.assertEqual(staff_client.get(f'{url}{ticket_id}/').status_code,404)
