@@ -249,3 +249,11 @@
   .app-layout.workspace-shell.sidebar-collapsed .sidebar { display: none !important; }
   .app-layout.workspace-shell.sidebar-collapsed .main-panel { flex: 1 1 0; min-width: 0; width: auto; }
 }
+
+/* Align the navigation scrollbar with the outer edge of the sidebar. */
+@media (min-width: 861px) {
+  .app-layout.workspace-shell .sidebar .sidebar-scroll {
+    margin-right: -12px;
+    padding-right: 8px;
+  }
+}
