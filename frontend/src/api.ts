@@ -1,6 +1,6 @@
 export interface Presence { user_id:string; online:boolean; last_seen_at:string|null }
 export type PresenceMap = Record<string,Presence>;
-export interface Person { id: string; email: string; full_name: string; job_title?:string; department?:string; email_verified: boolean; is_platform_admin?: boolean; avatar_url?:string|null }
+export interface Person { id: string; email: string; full_name: string; job_title?:string; department?:string; hod_department?:string; email_verified: boolean; is_platform_admin?: boolean; avatar_url?:string|null }
 export interface NotificationPreferences { direct_chats: boolean; group_chats: boolean; team_channels: boolean; task_notifications:boolean; meeting_notifications:boolean; sound_enabled:boolean; desktop_notifications:boolean }
 export interface OrganizationTheme { primary_color:string }
 export interface AccountDeviceSession {
@@ -93,7 +93,7 @@ export interface MessageSearchFilters {sender?:string;start?:string;end?:string;
 
 
 export interface Member { id: string; role: string; joined_at: string; job_title?:string; department_id?:string|null; suspended_until?:string|null; suspension_reason?:string; user: Person }
-export interface DirectoryMember {id:string;role:string;job_title:string;position_rank:number;is_senior:boolean;department_id?:string|null;suspended_until?:string|null;user:Pick<Person,'id'|'email'|'full_name'|'job_title'>}
+export interface DirectoryMember {id:string;role:string;job_title:string;position_rank:number;is_senior:boolean;department_id?:string|null;suspended_until?:string|null;user:Pick<Person,'id'|'email'|'full_name'|'job_title'|'hod_department'>}
 export interface DirectoryTeam {id:string;name:string;department_id:string|null;members:DirectoryMember[]}
 export interface ChatDirectoryData {departments:{id:string;name:string;head_name?:string;head_member_id?:string|null}[];teams:DirectoryTeam[];members:DirectoryMember[];can_manage:boolean;can_create_groups:boolean;can_assign_tasks:boolean}
 export type TaskStatus='todo'|'in_progress'|'done';
