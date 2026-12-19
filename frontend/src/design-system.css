@@ -1131,3 +1131,66 @@ textarea:focus-visible,
   .pa-admin-shell .pa-global-brand>strong,.pa-admin-shell .pa-global-user>span:first-child{display:none}
   .pa-admin-shell .pa-global-brand .brand{font-size:14px}
 }
+
+/* Subtle scrollbars across the workspace. Keep them usable on hover. */
+@supports not selector(::-webkit-scrollbar) {
+  html, .app-layout * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(100 116 139 / 38%) transparent;
+  }
+}
+@supports selector(::-webkit-scrollbar) {
+  html::-webkit-scrollbar,
+  .app-layout *::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  html::-webkit-scrollbar-track,
+  .app-layout *::-webkit-scrollbar-track,
+  html::-webkit-scrollbar-corner,
+  .app-layout *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  html::-webkit-scrollbar-thumb,
+  .app-layout *::-webkit-scrollbar-thumb {
+    background: rgb(100 116 139 / 38%);
+    border-radius: 8px;
+  }
+  html::-webkit-scrollbar-thumb:hover,
+  .app-layout *::-webkit-scrollbar-thumb:hover {
+    background: rgb(100 116 139 / 60%);
+  }
+}
+/* The navigation has older, more specific scrollbar rules. */
+.app-layout .sidebar .sidebar-scroll {
+  overflow-y: auto !important;
+  scrollbar-gutter: auto !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: rgb(100 116 139 / 38%) transparent !important;
+}
+@supports selector(::-webkit-scrollbar) {
+  .app-layout .sidebar .sidebar-scroll {
+    scrollbar-width: auto !important;
+    scrollbar-color: auto !important;
+  }
+  .app-layout .sidebar .sidebar-scroll::-webkit-scrollbar {
+    display: block !important;
+    width: 4px !important;
+    height: 4px !important;
+  }
+  .app-layout .sidebar .sidebar-scroll::-webkit-scrollbar-track,
+  .app-layout .sidebar .sidebar-scroll::-webkit-scrollbar-corner {
+    background: transparent !important;
+  }
+  .app-layout .sidebar .sidebar-scroll::-webkit-scrollbar-thumb {
+    background: rgb(100 116 139 / 38%) !important;
+    border: 0 !important;
+    border-radius: 8px;
+  }
+  .app-layout .sidebar .sidebar-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgb(100 116 139 / 60%) !important;
+  }
+}
+@media (forced-colors: active) {
+  .app-layout .sidebar .sidebar-scroll { scrollbar-color: auto !important; }
+}
