@@ -244,7 +244,8 @@ class DepartmentHodTests(TestCase):
         self.assertEqual(self.hod_client.patch(f'/api/hod/employees/{self.head.pk}/modules/',
             {'modules':{'tasks':False}},format='json').status_code,404)
         self.assertEqual(self.hod_client.get('/api/departments/').status_code,403)
-        self.assertEqual(self.hod_client.get('/api/files/').status_code,403)
+        # Enabled files are now available in the integrated employee portal.
+        self.assertEqual(self.hod_client.get('/api/files/').status_code,200)
         data=self.hod_client.get('/api/hod/overview/').json()
         self.assertEqual(data['department_id'],str(self.sales.pk))
         self.assertEqual(data['stats']['employees'],2)
