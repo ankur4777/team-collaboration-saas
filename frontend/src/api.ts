@@ -537,7 +537,7 @@ export interface MeetingPayload {
 }
 export interface MeetingNotice {id:string;title:string;starts_at:string;kind:string}
 export interface ChatVideoCall {
-  id:string;chat_id:string;caller:string;caller_id:string;title:string;started_at:string;ended_at:string|null;
+  id:string;chat_id:string;caller:string;caller_id:string;title:string;started_at:string;ended_at:string|null;duration_seconds?:number|null;
   state:'ringing'|'connected'|'completed'|'declined'|'missed';response:'pending'|'accepted'|'declined'|'tentative';
   meeting?:MeetingRecord;
 }
