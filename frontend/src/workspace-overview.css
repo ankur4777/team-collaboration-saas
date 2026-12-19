@@ -258,7 +258,7 @@
   }
 }
 
-/* Preview collapsed navigation from the workspace grid button. */
+/* Peek at collapsed navigation while hovering over the shortcut rail. */
 @media (min-width: 861px) and (hover: hover) {
   .app-layout.workspace-shell.sidebar-collapsed.sidebar-preview .sidebar {
     display: flex !important;
@@ -293,5 +293,3 @@
     background: rgb(100 116 139 / 60%);
   }
 }
-
-.workspace-rail button.rail-unavailable {opacity:.55;cursor:not-allowed}
