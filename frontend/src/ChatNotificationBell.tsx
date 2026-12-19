@@ -88,7 +88,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
         ...mentionRows.results.filter(m=>!m.read_at&&(m.kind==='channel'?settings.team_channels:m.chat_kind==='group'?settings.group_chats:settings.direct_chats)).map(m=>`mention:${m.id}`),
         ...(settings.meeting_notifications?meetingRows.results.map(m=>`meeting:${m.id}`):[]),
         ...(settings.task_notifications?taskRows.flatMap(task=>[
-          ...(task.assignee.id===userId&&task.assigned_by.id!==userId&&!task.assignment_dismissed_at?[`task:assigned:${task.id}`]:[]),
+          ...(task.assignee.id===userId&&task.assigned_by.id!==userId&&!task.seen_at&&!task.assignment_dismissed_at?[`task:assigned:${task.id}`]:[]),
           ...(task.assigned_by.id===userId&&task.assignee.id!==userId&&task.seen_at&&!task.seen_notification_dismissed_at?[`task:viewed:${task.id}`]:[]),
         ]):[]),
       ];
@@ -116,6 +116,11 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
   },[refresh]);
 
   useEffect(()=>{if(refreshVersion>0)void refresh();},[refreshVersion,refresh]);
+  useEffect(()=>{
+    const refreshReadState=()=>{void refresh();};
+    window.addEventListener('workspace-read-state-changed',refreshReadState);
+    return()=>window.removeEventListener('workspace-read-state-changed',refreshReadState);
+  },[refresh]);
 
   useEffect(()=>{
     if(!workspaceId){setLive(false);return;}
