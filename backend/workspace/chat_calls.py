@@ -41,11 +41,18 @@ def summary(row, user):
         state = 'declined' if all(a.response == 'declined' for a in attendees if a.user_id != row.organizer_id) else 'missed'
     else:
         state = 'ringing'
+    # The call clock starts on the first acceptance, not on the ring.
+    # Use the saved end timestamp for history and cap at the room expiry.
+    # For group calls this is the room duration, not individual attendance.
+    duration = None
+    if row.chat_answered_at and (response == 'accepted' or row.organizer_id == user.pk):
+        end = min(row.call_ended_at or now, row.ends_at, now)
+        duration = max(0, int((end - row.chat_answered_at).total_seconds()))
     return {'id':str(row.pk), 'chat_id':str(row.chat_conversation_id),
         'caller':row.organizer.full_name, 'caller_id':str(row.organizer_id),
         'title':row.title, 'started_at':row.starts_at.isoformat(),
         'ended_at':row.call_ended_at.isoformat() if row.call_ended_at else None,
-        'state':state, 'response':response}
+        'duration_seconds':duration, 'state':state, 'response':response}
 
 
 class ChatCallsView(APIView):

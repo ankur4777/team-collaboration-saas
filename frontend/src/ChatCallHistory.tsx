@@ -39,15 +39,22 @@ export function chatTimeline(messages:ChatMessage[],calls:ChatVideoCall[]):ChatT
   return items.sort((a,b)=>new Date(a.at).getTime()-new Date(b.at).getTime());
 }
 
+export function formatCallDuration(seconds:number):string {
+  const total=Math.max(0,Math.floor(seconds));
+  const hours=Math.floor(total/3600),minutes=Math.floor(total%3600/60),remaining=total%60;
+  return hours ? `${hours}h ${minutes}m ${remaining}s` : minutes ? `${minutes}m ${remaining}s` : `${remaining}s`;
+}
+
 export function ChatCallEntry({call,userId}:{call:ChatVideoCall;userId:string}){
   const mine=call.caller_id===userId;
   const state=!mine&&call.response==='declined'?'declined':!mine&&call.response==='pending'&&call.state==='completed'?'missed':call.state;
   const status=({ringing:'Ringing',connected:'In progress',completed:'Ended',declined:'Declined',missed:'Missed / unanswered'})[state];
+  const duration=(state==='completed'||state==='connected')&&typeof call.duration_seconds==='number'&&Number.isFinite(call.duration_seconds)?formatCallDuration(call.duration_seconds):null;
   const time=new Date(call.started_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
   return <div className={`chat-call-entry ${mine?'mine':''}`}>
     <div className={`chat-call-entry-card ${state}`}>
       {state==='missed'||state==='declined'?<PhoneMissed size={19}/>:<Video size={19}/>}
-      <div><strong>{mine?'Outgoing video call':'Incoming video call'}</strong><small>{status}</small></div>
+      <div><strong>{mine?'Outgoing video call':'Incoming video call'}</strong><small>{status}{duration!==null&&<> · <span className="chat-call-duration" title="Call duration from answer to end (group calls show room duration)">{duration}</span></>}</small></div>
       <time dateTime={call.started_at}>{time}</time>
     </div>
   </div>;

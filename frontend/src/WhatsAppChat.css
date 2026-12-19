@@ -103,3 +103,5 @@
 .simple-chats .chat-call-entry-card small,
 .simple-chats .chat-call-entry-card time { color: #64748b; font-size: 10px; }
 .simple-chats .chat-call-entry-card time { white-space: nowrap; margin-left: 8px; }
+
+.simple-chats .chat-call-duration { font-variant-numeric: tabular-nums; font-weight: 600; }

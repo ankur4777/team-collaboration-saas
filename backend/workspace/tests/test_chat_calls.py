@@ -3,7 +3,7 @@ from unittest.mock import patch
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
-from workspace.models import ChatConversation, ChatParticipant, CompanyLicense, Organization, OrganizationMember, User
+from workspace.models import ChatConversation, ChatParticipant, CompanyLicense, Meeting, Organization, OrganizationMember, User
 
 
 class ChatCallTests(TestCase):
@@ -75,3 +75,37 @@ class ChatCallTests(TestCase):
         ChatParticipant.objects.filter(conversation=self.chat,user=self.member).delete()
         self.assertEqual(self.receiver.get('/api/chats/calls/incoming/').json()['results'],[])
         self.assertEqual(self.receiver.post(f'/api/chats/calls/{call_id}/',{'action':'accept'},format='json').status_code,404)
+
+
+    def test_history_duration_excludes_ringing_and_remains_fixed_after_end(self):
+        call_id=self.start()
+        detail=f'/api/chats/calls/{call_id}/'
+        row=Meeting.objects.get(pk=call_id)
+        answered=row.starts_at+timedelta(seconds=12)
+        ended=answered+timedelta(seconds=184)
+        self.assertIsNone(self.caller.get(detail).json()['duration_seconds'])
+        with patch('workspace.chat_calls.timezone.now',return_value=answered):
+            accepted=self.receiver.post(detail,{'action':'accept'},format='json')
+            self.assertEqual(accepted.status_code,200,accepted.content)
+            self.assertEqual(accepted.json()['duration_seconds'],0)
+        # Simulate recorded call timestamps without relying on wall-clock sleeps.
+        Meeting.objects.filter(pk=call_id).update(chat_answered_at=answered,call_ended_at=ended)
+        with patch('workspace.chat_calls.timezone.now',return_value=ended+timedelta(minutes=10)):
+            for client in (self.caller,self.receiver):
+                history=client.get(self.url).json()['results'][0]
+                self.assertEqual(history['state'],'completed')
+                self.assertEqual(history['duration_seconds'],184)
+        unanswered=self.start()
+        self.caller.post(f'/api/chats/calls/{unanswered}/',{'action':'end'},format='json')
+        self.assertIsNone(self.caller.get(f'/api/chats/calls/{unanswered}/').json()['duration_seconds'])
+
+    def test_live_answered_call_reports_elapsed_duration(self):
+        call_id=self.start()
+        row=Meeting.objects.get(pk=call_id)
+        answered=row.starts_at+timedelta(seconds=5)
+        with patch('workspace.chat_calls.timezone.now',return_value=answered):
+            self.assertEqual(self.receiver.post(f'/api/chats/calls/{call_id}/',{'action':'accept'},format='json').status_code,200)
+        with patch('workspace.chat_calls.timezone.now',return_value=answered+timedelta(seconds=37)):
+            result=self.caller.get(self.url).json()['results'][0]
+            self.assertEqual(result['state'],'connected')
+            self.assertEqual(result['duration_seconds'],37)
