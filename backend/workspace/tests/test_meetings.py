@@ -37,6 +37,30 @@ class MeetingTests(TestCase):
         self.assertEqual(r.status_code,200,r.content);self.assertEqual(r.json()['my_response'],'tentative')
         self.assertEqual(self.client.get('/api/meetings/notifications/').json()['results'],[])
         self.login(self.owner);self.assertEqual(self.client.get('/api/meetings/notifications/').json()['results'][0]['kind'],'response')
+    def test_decline_reason_visible_to_self_and_organizer_not_other_invitees(self):
+        row=self.create(attendee_ids=[str(self.member.pk),str(self.stranger.pk)])
+        path=f"/api/meetings/{row['id']}/"
+        self.login(self.member)
+        result=self.client.post(path+'rsvp/',{'response':'declined','reason':'Unavailable today'},format='json')
+        self.assertEqual(result.status_code,200,result.content)
+        for actor, visible in [(self.member,True),(self.owner,True),(self.stranger,False)]:
+            self.login(actor)
+            data=self.client.get(path)
+            self.assertEqual(data.status_code,200,data.content)
+            record=next(a for a in data.json()['attendees'] if a['user']['id']==str(self.member.pk))
+            self.assertEqual(record['response'],'declined')
+            if visible:
+                self.assertEqual(record['skip_reason'],'Unavailable today')
+            else:
+                self.assertNotIn('skip_reason',record)
+                self.assertIsNone(data.json()['attendance'])
+        self.login(self.other,self.org_b)
+        self.assertEqual(self.client.get(path).status_code,404)
+        self.login(self.member)
+        result=self.client.post(path+'rsvp/',{'response':'accepted'},format='json')
+        self.assertEqual(result.status_code,200,result.content)
+        self.assertNotIn('skip_reason',next(a for a in result.json()['attendees'] if a['user']['id']==str(self.member.pk)))
+
     def test_tenant_and_invitee_access(self):
         row=self.create()
         for user,org in [(self.stranger,self.org),(self.other,self.org_b)]:

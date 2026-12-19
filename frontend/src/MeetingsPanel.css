@@ -784,3 +784,26 @@
 .meeting-decline-actions{margin-top:2px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .meeting-decline-actions button{min-height:42px;width:100%;justify-content:center;white-space:normal}
 @media(max-width:600px){.org-work-dialog:has(.meeting-decline-form)>header{padding:14px 16px}.org-work-dialog:has(.meeting-decline-form) .org-work-dialog-body{padding:16px;max-height:calc(100dvh - 100px)}}
+
+/* Separate the navigation, invitation label and title. */
+.meeting-detail-header{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:0 0 14px;min-width:0}
+.meeting-detail-header .meeting-back{align-items:center;gap:6px;margin:0 0 4px;padding:4px 0;color:var(--workspace-accent,#bd1728);white-space:normal}
+.meeting-detail-kind{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#64748b;font-weight:650}
+.meeting-detail .meeting-detail-header h2{margin:0;font-size:23px;line-height:1.35;overflow-wrap:anywhere}
+.meeting-own-decline{margin:10px 0 16px;padding:12px;background:#f5f7fa;border:1px solid #dfe4eb;border-radius:9px;font-size:12px;color:#172033;overflow-wrap:anywhere}
+.meeting-own-decline>strong{font-size:13px}.meeting-own-decline>strong span{color:#bd1728}
+.meeting-own-decline p{margin:6px 0 0;line-height:1.55;white-space:pre-wrap;color:#526174}
+.meeting-attendees>div:has(.meeting-participant-reason){flex-wrap:wrap}
+.meeting-attendees .meeting-participant-reason{flex:0 0 100%;min-width:0;padding:7px 9px;background:#f5f7fa;border-radius:6px;color:#526174;font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.meeting-participant-reason strong{color:#172033;font-weight:650}
+.meeting-attendees .meeting-participant-response{display:inline-flex;align-items:center;flex-shrink:0;padding:4px 7px;border-radius:5px;background:#eef1f5;color:#526174;font-weight:650}
+.meeting-attendees .meeting-participant-response.accepted{background:#e3f6e8;color:#08752f}
+.meeting-attendees .meeting-participant-response.declined{background:#fce6e9;color:#bc1630}
+.meeting-attendees .meeting-participant-response.tentative{background:#fff1da;color:#925508}
+@media(max-width:950px){
+  .meetings-shell:not(.calendar-shell).meeting-detail-open>.meetings-heading,
+  .meetings-shell:not(.calendar-shell).meeting-detail-open>.meetings-controls{display:none}
+  .meetings-shell:not(.calendar-shell).meeting-detail-open .meeting-detail{border-left:0}
+  .meeting-detail-header .meeting-back{display:inline-flex;min-height:34px}
+  .meetings-shell:not(.calendar-shell).meeting-detail-open .meeting-detail-header h2{font-size:21px}
+}

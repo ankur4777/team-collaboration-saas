@@ -321,3 +321,31 @@ describe('Skip meeting dialog',()=>{
     expect(within(dialog).getByRole('textbox')).toHaveProperty('value','Another appointment');
   });
 });
+
+
+describe('Meeting response details',()=>{
+  const declined={...meeting,my_response:'declined' as const,attendees:[{...meeting.attendees[0],response:'declined' as const,skip_reason:'Unavailable today'}]};
+  it('shows the saved decline reason and pre-fills it when editing',async()=>{
+    vi.mocked(meetingsApi.detail).mockResolvedValue(declined);
+    const user=userEvent.setup();mount();
+    await user.click(await screen.findByRole('button',{name:/Project review/}));
+    const summary=await screen.findByLabelText('Your meeting response');
+    expect(summary.textContent).toContain('Unavailable today');
+    await user.click(screen.getByRole('button',{name:'Decline'}));
+    expect(within(screen.getByRole('dialog',{name:'Skip meeting?'})).getByRole('textbox')).toHaveProperty('value','Unavailable today');
+  });
+  it('shows a permitted decline reason in the organizer participant list',async()=>{
+    vi.mocked(meetingsApi.detail).mockResolvedValue({...declined,my_response:'accepted'});
+    const user=userEvent.setup();mount('owner');
+    await user.click(await screen.findByRole('button',{name:/Project review/}));
+    expect(await screen.findByText('Decline reason:')).toBeTruthy();
+    expect(screen.getByText('Unavailable today',{exact:false})).toBeTruthy();
+  });
+  it('does not display another attendee reason when the API omits it',async()=>{
+    vi.mocked(meetingsApi.detail).mockResolvedValue({...meeting,attendees:[{user:{id:'other-member',full_name:'Other attendee',email:'other@example.test'},response:'declined'}]});
+    const user=userEvent.setup();mount();
+    await user.click(await screen.findByRole('button',{name:/Project review/}));
+    await screen.findByText('Other attendee');
+    expect(screen.queryByText('Decline reason:')).toBeNull();
+  });
+});

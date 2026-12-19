@@ -549,7 +549,7 @@ export interface MeetingRecord {
   notes:string;call_ended:boolean;organizer_in_call:boolean;cancelled:boolean;revision:number;organizer:Pick<Person,'id'|'full_name'|'email'|'job_title'>;
   channel:{id:string;name:string;team_id:string;team_name:string}|null;
   my_response:'pending'|'accepted'|'tentative'|'declined';
-  attendees:Array<{user:Pick<Person,'id'|'full_name'|'email'|'job_title'>;response:MeetingRecord['my_response']}>;
+  attendees:Array<{user:Pick<Person,'id'|'full_name'|'email'|'job_title'>;response:MeetingRecord['my_response'];skip_reason?:string}>;
   attendance?:Array<{user:Pick<Person,'id'|'full_name'|'email'|'job_title'>;response:MeetingRecord['my_response'];joined_at:string|null;skip_reason:string}>|null;
   action_items:MeetingActionItem[];
 }

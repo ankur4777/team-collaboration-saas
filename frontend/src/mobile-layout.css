@@ -496,3 +496,16 @@
   .task-assignment-popup-actions { flex-wrap: wrap; }
   .task-assignment-popup-actions button { min-height: 36px; font-size: 11px; }
 }
+
+/* Mobile meeting list: search and refresh share a row; details use full height. */
+@media(max-width:860px){
+  .app-layout .meetings-shell:not(.calendar-shell) .meetings-controls{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:8px;padding:8px 12px}
+  .app-layout .meetings-shell:not(.calendar-shell) .meetings-controls nav{grid-column:1/-1;width:100%;display:flex;gap:4px}
+  .app-layout .meetings-shell:not(.calendar-shell) .meetings-controls nav button{flex:1;min-width:0;padding:6px 3px}
+  .app-layout .meetings-shell:not(.calendar-shell) .meetings-controls>input{grid-column:1;min-width:0;width:100%;margin:0;min-height:38px}
+  .app-layout .meetings-shell:not(.calendar-shell) .meeting-refresh{grid-column:2;display:grid;place-items:center;width:40px;height:38px;margin:0;border:1px solid #dfe4eb;border-radius:8px}
+  .app-layout .meetings-shell:not(.calendar-shell).meeting-detail-open>.meetings-controls,.app-layout .meetings-shell:not(.calendar-shell).meeting-detail-open>.meetings-heading{display:none}
+  .app-layout .meetings-shell:not(.calendar-shell).meeting-detail-open .meeting-detail{padding:12px 14px 20px}
+  .app-layout .meeting-detail-header{gap:5px;margin-bottom:10px}
+  .app-layout .meeting-attendees>div>.meeting-participant-reason{flex:0 0 100%}
+}

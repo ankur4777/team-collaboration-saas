@@ -114,7 +114,14 @@ def serialize(row, user):
         'organizer_in_call': row.organizer_in_call and not row.cancelled and not row.call_ended_at and row.ends_at > timezone.now(),
         'channel': {'id': str(row.channel_id), 'name': row.channel.name, 'team_id': str(row.channel.team_id), 'team_name': row.channel.team.name} if row.channel_id else None,
         'my_response': next((a.response for a in attendees if a.user_id == user.pk), 'pending'),
-        'attendees': [{'user': person(a.user, row.organization_id), 'response': a.response} for a in attendees],
+        # A decline reason is private to its author, organizer and the existing
+        # authorized company-admin audience. Other invitees see only the RSVP.
+        'attendees': [{
+            'user': person(a.user, row.organization_id), 'response': a.response,
+            **({'skip_reason': a.skip_reason} if a.response == 'declined' and (
+                a.user_id == user.pk or row.organizer_id == user.pk or is_company_admin
+            ) else {}),
+        } for a in attendees],
         'attendance': ([{
             'user': person(a.user, row.organization_id), 'response': a.response,
             'joined_at': a.joined_at.isoformat() if a.joined_at else None,

@@ -731,7 +731,7 @@ export default function MeetingsPanel({
     !selected.call_ended &&
     new Date(selected.ends_at).getTime() > now;
   return (
-    <section className={'meetings-shell' + (calendar ? ' calendar-shell' : '')}>
+    <section className={'meetings-shell' + (calendar ? ' calendar-shell' : '') + (selectedId ? ' meeting-detail-open' : '')}>
       {!calendar && (
         <header className="meetings-heading">
           <div>
@@ -799,7 +799,8 @@ export default function MeetingsPanel({
             onChange={(e) => setQuery(e.target.value)}
           />
           <button
-            className="icon-button"
+            type="button"
+            className="icon-button meeting-refresh"
             aria-label="Refresh meetings"
             disabled={loading || busy}
             onClick={() => setVersion((v) => v + 1)}
@@ -913,21 +914,16 @@ export default function MeetingsPanel({
         <aside className="meeting-detail" aria-label="Meeting details">
           {selected ? (
             <>
-              <button
-                className="meeting-back text-link"
-                onClick={() => setSelectedId('')}
-              >
-                <ArrowLeft size={16} />
-                {calendar ? 'Back to calendar' : 'Back to meetings'}
-              </button>
-              <span className="eyebrow">
-                {selected.cancelled
-                  ? 'CANCELLED'
-                  : organizer
-                    ? 'YOU ARE THE ORGANIZER'
-                    : 'MEETING INVITATION'}
-              </span>
-              <h2>{selected.title}</h2>
+              <div className="meeting-detail-header">
+                <button type="button" className="meeting-back text-link" onClick={() => setSelectedId('')}>
+                  <ArrowLeft size={16} />
+                  {calendar ? 'Back to calendar' : 'Back to meetings'}
+                </button>
+                <span className="meeting-detail-kind">
+                  {selected.cancelled ? 'Cancelled meeting' : organizer ? 'Your meeting' : 'Meeting invitation'}
+                </span>
+                <h2>{selected.title}</h2>
+              </div>
               <p className="meeting-detail-time">
                 <Clock size={16} />
                 {when(selected.starts_at)} –{' '}
@@ -1016,7 +1012,7 @@ export default function MeetingsPanel({
                       key={r}
                       onClick={() => {
                         if(r==='declined'){
-                          setDeclineReason('');setDeclineError('');setDeclineMeeting(selected);
+                          setDeclineReason(selected.attendees.find(a=>a.user.id===userId)?.skip_reason||'');setDeclineError('');setDeclineMeeting(selected);
                           return;
                         }
                         void mutate(
@@ -1034,6 +1030,12 @@ export default function MeetingsPanel({
                   ))}
                 </div>
               )}
+              {!organizer && selected.my_response==='declined' && (
+                <div className="meeting-own-decline" aria-label="Your meeting response">
+                  <strong>Your response: <span>Declined</span></strong>
+                  <p><b>Reason:</b> {selected.attendees.find(a=>a.user.id===userId)?.skip_reason||'No reason provided'}</p>
+                </div>
+              )}
               <h3>Agenda</h3>
               <p className="meeting-prose">
                 {selected.agenda || 'No agenda added yet.'}
@@ -1049,7 +1051,10 @@ export default function MeetingsPanel({
                       {a.user.full_name}{a.user.job_title&&<small className="employee-designation-inline"> · {a.user.job_title}</small>}
                       <small>{a.user.email}</small>
                     </span>
-                    <b>{a.response === 'pending' ? 'Invited' : a.response}</b>
+                    <b className={'meeting-participant-response '+a.response}>{a.response === 'pending' ? 'Invited' : a.response}</b>
+                    {a.response==='declined' && a.user.id!==userId && typeof a.skip_reason==='string' && (
+                      <div className="meeting-participant-reason"><strong>Decline reason:</strong> {a.skip_reason||'No reason provided'}</div>
+                    )}
                   </div>
                 ))}
               </div>
