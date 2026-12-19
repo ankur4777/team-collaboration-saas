@@ -1,4 +1,5 @@
-import {useCallback,useEffect,useMemo,useState,type FormEvent} from 'react';
+import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
+import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import {Building2,Eye,KeyRound,Mail,Pause,Play,Plus,RefreshCw,Search,ShieldCheck,Trash2,Users,Pencil,X} from 'lucide-react';
 import {api,type ChatDirectoryData,type Member} from './api';
 import './MembersDashboard.css';
@@ -34,6 +35,12 @@ export default function MembersDashboard({workspaceId,members,currentUserId,canM
   const [departmentId,setDepartmentId]=useState('');
   const [suspensionDays,setSuspensionDays]=useState('7');
   const [suspensionReason,setSuspensionReason]=useState('');
+  const liveScope=useRef(workspaceId);liveScope.current=workspaceId;
+  useWorkspaceLiveRefresh(async()=>{
+    if(!workspaceId)return;
+    const rows=await api.chatDirectory();
+    if(liveScope.current===workspaceId)setDirectory(old=>JSON.stringify(old)===JSON.stringify(rows)?old:rows);
+  },Boolean(workspaceId));
   const load=useCallback(async()=>{
     if(!workspaceId){setDirectory(null);setLoading(false);return;}
     setLoading(true);setError('');
