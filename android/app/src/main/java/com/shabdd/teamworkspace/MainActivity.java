@@ -7,6 +7,9 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.media.AudioAttributes;
+import android.media.MediaRecorder;
+import android.os.SystemClock;
+import android.util.Base64;
 import android.media.RingtoneManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -75,6 +78,15 @@ public class MainActivity extends Activity {
     private boolean readingBlob;
     private AlertDialog pdfDialog;
     private static final String FILE_ACTION = "/__teamworkspace_android_file";
+    private static final String VOICE_ACTION = "/__teamworkspace_android_voice";
+    private static final int VOICE_PERMISSION=104;
+    private MediaRecorder voiceRecorder;
+    private AlertDialog voiceDialog;
+    private File voiceFile;
+    private String voiceRequestId;
+    private int voiceGeneration;
+    private long voiceStarted;
+    private final Runnable voiceLimit=()->finishVoice(true,null);
     private PermissionRequest mediaRequest;
     private View fullScreenVideo;
     private WebChromeClient.CustomViewCallback fullScreenCallback;
@@ -134,7 +146,7 @@ public class MainActivity extends Activity {
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         web = new WebView(this); content.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings settings = web.getSettings();
-        settings.setUserAgentString(settings.getUserAgentString()+" TeamWorkspaceAndroid/1.2");
+        settings.setUserAgentString(settings.getUserAgentString()+" TeamWorkspaceAndroid/1.3");
         settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -144,6 +156,14 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri=request.getUrl();
+                if(trusted(uri)&&VOICE_ACTION.equals(uri.getPath())) {
+                    if(request.isForMainFrame()&&trusted(Uri.parse(view.getUrl()==null?"":view.getUrl()))) {
+                        String id=uri.getQueryParameter("id"),action=uri.getQueryParameter("action");
+                        if("start".equals(action)&&id!=null&&id.matches("[0-9a-fA-F-]{36}"))requestVoice(id);
+                        else if("cancel".equals(action)&&id!=null&&id.equals(voiceRequestId))finishVoice(false,null);
+                    }
+                    return true;
+                }
                 if(trusted(uri)&&FILE_ACTION.equals(uri.getPath())) {
                     if(request.isForMainFrame() && trusted(Uri.parse(view.getUrl()==null?"":view.getUrl()))) {
                         String action=uri.getQueryParameter("action"), blob=uri.getQueryParameter("blob");
@@ -157,7 +177,7 @@ public class MainActivity extends Activity {
                 return true;
             }
             @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon) {
-                pageGeneration++;clearPhoneAlerts();
+                pageGeneration++;clearPhoneAlerts();finishVoice(false,null);
                 if (mediaRequest != null) { mediaRequest.deny(); mediaRequest = null; }
                 progress.setVisibility(View.VISIBLE);
             }
@@ -414,6 +434,76 @@ public class MainActivity extends Activity {
     }
     private void showOffline() { progress.setVisibility(View.GONE); offline.setVisibility(View.VISIBLE); }
     private void retry() { offline.setVisibility(View.GONE); if(web.getUrl() == null) web.loadUrl(HOME); else web.reload(); }
+    // Native recorder is deliberately user-confirmed and foreground-only.
+    // No raw microphone bridge or external recording URL is exposed.
+    private void requestVoice(String id) {
+        if(voiceRequestId!=null){voiceResult(id,pageGeneration,"error",null,"Finish the current voice recording first.");return;}
+        voiceRequestId=id;voiceGeneration=pageGeneration;
+        voiceDialog=new AlertDialog.Builder(this).setTitle("Record voice note")
+            .setMessage("Start recording with your phone microphone. You can preview the recording before sending.")
+            .setPositiveButton("Start",(dialog,which)->{
+                voiceDialog=null;
+                if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},VOICE_PERMISSION);
+                else startVoice();
+            }).setNegativeButton("Cancel",(dialog,which)->finishVoice(false,null))
+            .setOnCancelListener(dialog->finishVoice(false,null)).create();
+        voiceDialog.show();
+    }
+    private void startVoice() {
+        if(voiceRequestId==null||voiceGeneration!=pageGeneration||isFinishing()||isDestroyed()) {finishVoice(false,null);return;}
+        if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) {
+            finishVoice(false,"Allow microphone access in Android app settings and try again.");return;
+        }
+        try {
+            voiceFile=File.createTempFile("voice-",".m4a",getCacheDir());
+            voiceRecorder=Build.VERSION.SDK_INT>=31?new MediaRecorder(this):new MediaRecorder();
+            voiceRecorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            voiceRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            voiceRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            voiceRecorder.setAudioChannels(1);
+            voiceRecorder.setAudioEncodingBitRate(64000);
+            voiceRecorder.setAudioSamplingRate(44100);
+            voiceRecorder.setOutputFile(voiceFile.getAbsolutePath());
+            voiceRecorder.setOnErrorListener((recorder,what,extra)->finishVoice(false,"Recording stopped unexpectedly. Check microphone access and retry."));
+            voiceRecorder.prepare();voiceRecorder.start();voiceStarted=SystemClock.elapsedRealtime();
+            voiceDialog=new AlertDialog.Builder(this).setTitle("Recording voice note")
+                .setMessage("Recording… Tap Stop to preview. Maximum duration: 2 minutes.")
+                .setPositiveButton("Stop & preview",(dialog,which)->finishVoice(true,null))
+                .setNegativeButton("Cancel",(dialog,which)->finishVoice(false,null))
+                .setOnCancelListener(dialog->finishVoice(false,null)).create();
+            voiceDialog.show();alertHandler.postDelayed(voiceLimit,120000);
+        }catch(Exception e){finishVoice(false,"Could not start the microphone. Close other calls or recording apps, enable microphone access and try again.");}
+    }
+    private void finishVoice(boolean keep,String error) {
+        String id=voiceRequestId;int generation=voiceGeneration;
+        voiceRequestId=null;alertHandler.removeCallbacks(voiceLimit);
+        AlertDialog dialog=voiceDialog;voiceDialog=null;
+        if(dialog!=null)dialog.dismiss();
+        MediaRecorder recorder=voiceRecorder;voiceRecorder=null;
+        File file=voiceFile;voiceFile=null;
+        if(recorder!=null){
+            try{recorder.stop();}catch(Exception e){if(keep)error="Recording was too short or the microphone was unavailable.";keep=false;}
+            finally{try{recorder.release();}catch(Exception ignored){}}
+        }
+        if(id==null){if(file!=null)file.delete();return;}
+        try {
+            if(keep&&file!=null&&file.length()>0&&file.length()<=5L*1024*1024&&SystemClock.elapsedRealtime()-voiceStarted>=300){
+                byte[] bytes=java.nio.file.Files.readAllBytes(file.toPath());
+                voiceResult(id,generation,"ready",Base64.encodeToString(bytes,Base64.NO_WRAP),null);
+            }else if(keep||error!=null)voiceResult(id,generation,"error",null,error==null?"Record a longer voice note and try again.":error);
+            else voiceResult(id,generation,"cancelled",null,null);
+        }catch(Exception e){voiceResult(id,generation,"error",null,"Could not prepare the recording.");}
+        finally{if(file!=null)file.delete();}
+    }
+    private void voiceResult(String id,int generation,String state,String data,String error) {
+        if(web==null||isFinishing()||isDestroyed()||generation!=pageGeneration||!trusted(Uri.parse(web.getUrl()==null?"":web.getUrl())))return;
+        try{
+            JSONObject result=new JSONObject();result.put("id",id);result.put("state",state);
+            if(data!=null)result.put("data",data);if(error!=null)result.put("error",error);
+            web.evaluateJavascript("window.dispatchEvent(new CustomEvent('teamworkspace:android-voice',{detail:"+result.toString()+"}))",null);
+        }catch(Exception ignored){}
+    }
     private void askForMedia(PermissionRequest request) {
         if(!trusted(request.getOrigin()) || !trusted(Uri.parse(web.getUrl() == null ? "" : web.getUrl())) || mediaRequest != null) { request.deny(); return; }
         mediaRequest=request;
@@ -435,7 +525,7 @@ public class MainActivity extends Activity {
         if(resources.isEmpty()) mediaRequest.deny(); else mediaRequest.grant(resources.toArray(new String[0]));
         mediaRequest=null;
     }
-    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants) { super.onRequestPermissionsResult(code,permissions,grants); if(code==MEDIA_PERMISSION) grantMedia(); }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants) { super.onRequestPermissionsResult(code,permissions,grants); if(code==MEDIA_PERMISSION) grantMedia(); else if(code==VOICE_PERMISSION){if(voiceRequestId!=null)startVoice();} }
     @Override public void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
         if(request==SAVE_FILE) {
@@ -462,7 +552,9 @@ public class MainActivity extends Activity {
     @Override public void onSaveInstanceState(Bundle state) { web.saveState(state); super.onSaveInstanceState(state); }
     @Override protected void onPause() { CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); if(web!=null)web.onResume(); }
+    @Override protected void onStop(){if(voiceRecorder!=null)finishVoice(false,"Recording stopped because the app went into the background.");super.onStop();}
     @Override protected void onDestroy() {
+        finishVoice(false,null);
         alertHandler.removeCallbacks(alertPoll);clearPhoneAlerts();
         if(pdfDialog!=null)pdfDialog.dismiss();
         if(mediaRequest!=null)mediaRequest.deny();
