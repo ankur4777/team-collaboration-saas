@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { MeetingRecord } from './api';
 import './WorkspaceCalendar.css';
+import {buildCalendarPrintHtml,requestCalendarPrint} from './calendarPrint';
 export type CalendarMode = 'Day' | 'Work week' | 'Week' | 'Month';
 const startDay = (d: Date) =>
   new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -164,6 +165,7 @@ export default function WorkspaceCalendar({
     [showCancelled, setShowCancelled] = useState(true),
     [filters, setFilters] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
+  const [printNotice,setPrintNotice]=useState('');
   const { from, to } = calendarRange(date, mode);
   const length =
     mode === 'Month' ? 42 : mode === 'Day' ? 1 : mode === 'Work week' ? 5 : 7;
@@ -343,7 +345,11 @@ export default function WorkspaceCalendar({
               </div>
             )}
           </div>
-          <button onClick={() => window.print()} title="Print current calendar">
+          <button type="button" disabled={loading||busy} onClick={()=>{
+            setPrintNotice('');
+            try{if(requestCalendarPrint(buildCalendarPrintHtml(label,mode,from,to,visible,userId))==='upgrade')setPrintNotice('Update TeamWorkspace to version 1.4 or open Calendar in your browser to print.');}
+            catch{setPrintNotice('Could not open printing. Please try again.');}
+          }} title="Print current calendar">
             <Printer size={15} />
             Print
           </button>
@@ -356,6 +362,7 @@ export default function WorkspaceCalendar({
           </button>
         </div>
       </div>
+      {printNotice&&<div className="wc-print-notice" role="status"><span>{printNotice}</span><button type="button" aria-label="Dismiss print message" onClick={()=>setPrintNotice('')}><X size={14}/></button></div>}
       <div className="wc-body">
         {sidebar && (
           <aside className="wc-sidebar" aria-label="Calendar sidebar">

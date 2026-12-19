@@ -19,6 +19,12 @@ import android.app.AlertDialog;
 import android.graphics.Bitmap;
 import android.graphics.pdf.PdfRenderer;
 import android.os.ParcelFileDescriptor;
+import android.os.CancellationSignal;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintManager;
+import android.print.PageRange;
+import android.print.PrintJob;
 import android.widget.ImageView;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -79,6 +85,11 @@ public class MainActivity extends Activity {
     private AlertDialog pdfDialog;
     private static final String FILE_ACTION = "/__teamworkspace_android_file";
     private static final String VOICE_ACTION = "/__teamworkspace_android_voice";
+    private static final String PRINT_ACTION = "/__teamworkspace_android_print";
+    private WebView printView;
+    private PrintJob calendarPrintJob;
+    private boolean calendarPrintLoading;
+    private final Runnable printTimeout=()->{if(calendarPrintLoading){releasePrintView();message("Could not prepare calendar printing. Try again.");}};
     private static final int VOICE_PERMISSION=104;
     private MediaRecorder voiceRecorder;
     private AlertDialog voiceDialog;
@@ -146,7 +157,7 @@ public class MainActivity extends Activity {
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         web = new WebView(this); content.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings settings = web.getSettings();
-        settings.setUserAgentString(settings.getUserAgentString()+" TeamWorkspaceAndroid/1.3");
+        settings.setUserAgentString(settings.getUserAgentString()+" TeamWorkspaceAndroid/1.4");
         settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -156,6 +167,13 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri=request.getUrl();
+                if(trusted(uri)&&PRINT_ACTION.equals(uri.getPath())) {
+                    if(request.isForMainFrame()&&trusted(Uri.parse(view.getUrl()==null?"":view.getUrl()))) {
+                        String id=uri.getQueryParameter("id");
+                        if(id!=null&&id.matches("[0-9a-fA-F-]{36}"))readCalendarPrint(id);
+                    }
+                    return true;
+                }
                 if(trusted(uri)&&VOICE_ACTION.equals(uri.getPath())) {
                     if(request.isForMainFrame()&&trusted(Uri.parse(view.getUrl()==null?"":view.getUrl()))) {
                         String id=uri.getQueryParameter("id"),action=uri.getQueryParameter("action");
@@ -504,6 +522,58 @@ public class MainActivity extends Activity {
             web.evaluateJavascript("window.dispatchEvent(new CustomEvent('teamworkspace:android-voice',{detail:"+result.toString()+"}))",null);
         }catch(Exception ignored){}
     }
+    // Print only a user-requested, local calendar snapshot. The dedicated
+    // WebView cannot execute scripts or fetch external resources.
+    private void readCalendarPrint(String id) {
+        if(calendarPrintLoading){message("Preparing calendar printing.");return;}
+        if(calendarPrintJob!=null&&!calendarPrintJob.isCompleted()&&!calendarPrintJob.isCancelled()&&!calendarPrintJob.isFailed()){
+            message("Finish the current calendar print job first.");return;
+        }
+        releasePrintView();calendarPrintLoading=true;
+        final int generation=pageGeneration;
+        alertHandler.postDelayed(printTimeout,15000);
+        String script="(()=>{const p=window.__twCalendarPrint;if(!p||p.id!=="+JSONObject.quote(id)+")return null;delete window.__twCalendarPrint;return p.html;})()";
+        web.evaluateJavascript(script,result->{
+            if(!calendarPrintLoading||isFinishing()||isDestroyed())return;
+            if(generation!=pageGeneration||!trusted(Uri.parse(web.getUrl()==null?"":web.getUrl()))){releasePrintView();return;}
+            try{
+                Object value=new org.json.JSONTokener(result).nextValue();
+                if(!(value instanceof String)||((String)value).length()>1024*1024)throw new IllegalArgumentException("Invalid print snapshot");
+                prepareCalendarPrint((String)value,generation);
+            }catch(Exception e){releasePrintView();message("Could not prepare calendar printing. Try again.");}
+        });
+    }
+    private void prepareCalendarPrint(String html,int generation) {
+        WebView snapshot=new WebView(this);printView=snapshot;
+        WebSettings config=snapshot.getSettings();
+        config.setJavaScriptEnabled(false);config.setAllowFileAccess(false);config.setAllowContentAccess(false);config.setBlockNetworkLoads(true);
+        snapshot.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){return true;}
+            @Override public void onPageFinished(WebView view,String url){
+                if(view!=printView||!calendarPrintLoading)return;
+                if(generation!=pageGeneration||isFinishing()||isDestroyed()){releasePrintView();return;}
+                calendarPrintLoading=false;alertHandler.removeCallbacks(printTimeout);
+                try{
+                    PrintManager manager=(PrintManager)getSystemService(PRINT_SERVICE);
+                    if(manager==null)throw new IllegalStateException("Print service unavailable");
+                    PrintDocumentAdapter delegate=snapshot.createPrintDocumentAdapter("TeamWorkspace Calendar");
+                    PrintDocumentAdapter adapter=new PrintDocumentAdapter(){
+                        @Override public void onStart(){delegate.onStart();}
+                        @Override public void onLayout(PrintAttributes oldAttributes,PrintAttributes newAttributes,CancellationSignal cancellationSignal,LayoutResultCallback callback,Bundle extras){delegate.onLayout(oldAttributes,newAttributes,cancellationSignal,callback,extras);}
+                        @Override public void onWrite(PageRange[] pages,ParcelFileDescriptor destination,CancellationSignal cancellationSignal,WriteResultCallback callback){delegate.onWrite(pages,destination,cancellationSignal,callback);}
+                        @Override public void onFinish(){try{delegate.onFinish();}finally{alertHandler.post(()->{if(printView==snapshot)releasePrintView();});}}
+                    };
+                    calendarPrintJob=manager.print("TeamWorkspace Calendar",adapter,new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
+                }catch(Exception e){releasePrintView();message("Android print service is unavailable. Check phone printing settings.");}
+            }
+        });
+        snapshot.loadDataWithBaseURL(null,html,"text/html","UTF-8",null);
+    }
+    private void releasePrintView(){
+        calendarPrintLoading=false;alertHandler.removeCallbacks(printTimeout);
+        WebView snapshot=printView;printView=null;
+        if(snapshot!=null){snapshot.stopLoading();snapshot.destroy();}
+    }
     private void askForMedia(PermissionRequest request) {
         if(!trusted(request.getOrigin()) || !trusted(Uri.parse(web.getUrl() == null ? "" : web.getUrl())) || mediaRequest != null) { request.deny(); return; }
         mediaRequest=request;
@@ -555,6 +625,7 @@ public class MainActivity extends Activity {
     @Override protected void onStop(){if(voiceRecorder!=null)finishVoice(false,"Recording stopped because the app went into the background.");super.onStop();}
     @Override protected void onDestroy() {
         finishVoice(false,null);
+        releasePrintView();
         alertHandler.removeCallbacks(alertPoll);clearPhoneAlerts();
         if(pdfDialog!=null)pdfDialog.dismiss();
         if(mediaRequest!=null)mediaRequest.deny();

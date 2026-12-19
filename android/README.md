@@ -86,3 +86,7 @@ Allow Android notification permission at first launch (or use Alerts in the nati
 ## Voice notes (1.3.0)
 
 Android uses the native foreground AAC/M4A recorder, with an explicit Start confirmation, Stop & preview and Cancel. Recording is limited to two minutes and 5 MB; temporary audio is removed after completion/cancellation. The matching frontend receives only the result for its own pending recording request and still requires the user to send it. The web recorder remains unchanged apart from clearer microphone errors. Android microphone permission, system microphone privacy toggle and available microphone hardware are required. Device testing remains necessary.
+
+## Calendar printing (1.4.0)
+
+Deploy the matching frontend and install the updated APK. The Calendar Print action opens Android's print dialog with a readable agenda for the current calendar view and filters, including meeting title, local start/end date and status. Select Save as PDF or an available printer. A dedicated local WebView renders the snapshot with script, file and network access disabled. No additional print permission or server data storage is needed. Older Android WebViews show an upgrade/browser fallback message. Desktop browser printing is unchanged. Actual Android print preview and printer availability must be tested on a device.

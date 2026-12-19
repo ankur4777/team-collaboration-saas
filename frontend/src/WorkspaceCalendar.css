@@ -955,3 +955,5 @@
 .wc-mobile-event small{color:#64748b;font-size:10px;font-weight:400}
 .workspace-calendar .wc-mobile-day-view{align-self:flex-end;background:transparent;border:0;color:var(--workspace-accent,#bd1728);padding:5px;font-size:11px}
 @media print{.wc-mobile-agenda{break-inside:avoid}}
+
+.wc-print-notice{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#f5f7fa;border-bottom:1px solid #dfe4eb;color:#526174;font-size:12px;flex-shrink:0}.wc-print-notice button{padding:4px;flex-shrink:0}@media print{.wc-print-notice{display:none!important}}

@@ -9,6 +9,7 @@ import WorkspaceCalendar, {
 } from './WorkspaceCalendar';
 import { api, meetingsApi, type MeetingRecord } from './api';
 import MeetingsPanel from './MeetingsPanel';
+import {buildCalendarPrintHtml,requestCalendarPrint} from './calendarPrint';
 const date = new Date(2026, 10, 20);
 const record = (id: string, start: Date, end: Date): MeetingRecord => ({
   id,
@@ -288,5 +289,27 @@ describe('Mobile month agenda',()=>{
       await user.click(within(agenda).getByRole('button',{name:'Open day view'}));
       expect(p.onMode).toHaveBeenCalledWith('Day');
     }finally{vi.unstubAllGlobals();}
+  });
+});
+
+
+describe('Calendar printing',()=>{
+  it('prints a local-time schedule within the displayed range with safe text and status',()=>{
+    const range=calendarRange(date,'Day');
+    const cancelled={...meeting,id:'cancelled',title:'<script>unsafe</script>',cancelled:true};
+    const outside=record('outside',new Date(2026,10,22,10),new Date(2026,10,22,11));
+    const html=buildCalendarPrintHtml('20 November','Day',range.from,range.to,[meeting,cancelled,outside],'owner');
+    expect(html).toContain('Planning A');expect(html).toContain('Cancelled');
+    expect(html).toContain('&lt;script&gt;unsafe&lt;/script&gt;');expect(html).not.toContain('<script>');
+    expect(html).not.toContain('Planning outside');expect(html).toContain('2 meetings in this view');
+  });
+  it('keeps the existing browser print action',async()=>{
+    const print=vi.spyOn(window,'print').mockImplementation(()=>{});
+    const user=userEvent.setup();render(<WorkspaceCalendar {...props()}/>);
+    await user.click(screen.getByRole('button',{name:'Print'}));expect(print).toHaveBeenCalledOnce();
+  });
+  it('does not navigate unsupported Android versions to a missing native endpoint',()=>{
+    const ua=vi.spyOn(navigator,'userAgent','get').mockReturnValue('Android TeamWorkspaceAndroid/1.3');
+    try{expect(requestCalendarPrint('<html></html>')).toBe('upgrade');}finally{ua.mockRestore();}
   });
 });
