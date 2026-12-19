@@ -4,6 +4,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as PasswordValidationError
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from django.db import transaction
 from django.http import JsonResponse
 from rest_framework.exceptions import ValidationError
@@ -58,6 +60,7 @@ class NotificationPreferencesView(APIView):
         return Response(values)
 
 
+@method_decorator(never_cache, name='dispatch')
 class OrganizationThemeView(APIView):
     """Read company branding; only company admins may change it."""
 
