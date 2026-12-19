@@ -241,6 +241,10 @@ export default function ChatPanel({
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(false);
   const [filter, setFilter] = useState("");
+  const [searchOpen,setSearchOpen]=useState(false);
+  const searchInputRef=useRef<HTMLInputElement>(null);
+  useEffect(()=>{if(searchOpen)searchInputRef.current?.focus();},[searchOpen]);
+  function closeConversationSearch(){setSearchOpen(false);setFilter("");}
   const bottomRef = useRef<HTMLDivElement>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const lastTypingAtRef = useRef(0);
@@ -1453,7 +1457,18 @@ export default function ChatPanel({
                   )}
                   <button
                     type="button"
-                    className="icon-button"
+                    className="icon-button chat-search-toggle"
+                    aria-label={searchOpen ? "Close conversation search" : "Search conversations"}
+                    title={searchOpen ? "Close search" : "Search conversations"}
+                    aria-expanded={searchOpen}
+                    aria-controls="conversation-search-field"
+                    onClick={()=>searchOpen?closeConversationSearch():setSearchOpen(true)}
+                  >
+                    {searchOpen?<X size={16}/>:<Search size={16}/>}
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button chat-refresh-toggle"
                     aria-label="Refresh chats"
                     title="Refresh chats"
                     onClick={() => void loadThreads()}
@@ -1461,9 +1476,11 @@ export default function ChatPanel({
                     <RefreshCw size={16} />
                   </button>
                 </div>
-                <div className="chat-search-field">
+                {searchOpen&&<div className="chat-search-field" id="conversation-search-field">
                   <Search size={16} aria-hidden="true" />
                   <input
+                    ref={searchInputRef}
+                    onKeyDown={e=>{if(e.key==="Escape")closeConversationSearch();}}
                     className="chat-filter"
                     aria-label="Search conversations"
                     placeholder="Search by name"
@@ -1480,7 +1497,7 @@ export default function ChatPanel({
                       <X size={14} />
                     </button>
                   )}
-                </div>
+                </div>}
                 <div
                   className="org-chat-kind-filter"
                   role="group"
