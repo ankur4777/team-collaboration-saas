@@ -13,7 +13,7 @@ self.addEventListener('push', event => {
       if (!call) return;
       await self.registration.showNotification(call.caller || 'TeamWorkspace', {
         body:'Incoming video call', icon:'/call-notification.svg', badge:'/call-notification.svg',
-        tag:'teamworkspace-call-' + data.call_id, renotify:true, requireInteraction:true,
+        tag:'teamworkspace-call-' + data.call_id, renotify:false, requireInteraction:true,
         actions:[{action:'accept',title:'Accept'},{action:'decline',title:'Decline'}],
         data:{callId:data.call_id}
       });
