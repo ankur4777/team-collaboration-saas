@@ -836,6 +836,7 @@ class WorkspaceFile(models.Model):
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='workspace_files')
     department = models.ForeignKey(Department, null=True, blank=True, on_delete=models.PROTECT, related_name='shared_files')
     share_scope = models.CharField(max_length=12, choices=ShareScope.choices, default=ShareScope.WORKSPACE)
+    read_by = models.ManyToManyField(User, blank=True, related_name='workspace_files_read')
     shared_members = models.ManyToManyField(OrganizationMember, blank=True, related_name='received_workspace_files')
     shared_departments = models.ManyToManyField(Department, blank=True, related_name='received_workspace_files')
     uploaded_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name='workspace_files_uploaded')
