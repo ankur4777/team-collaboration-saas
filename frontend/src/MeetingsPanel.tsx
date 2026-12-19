@@ -1,3 +1,4 @@
+import {subscribeWorkspaceRefresh} from './useWorkspaceLiveRefresh';
 import { useAutoDismissMessage } from './useAutoDismissMessage';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
@@ -537,6 +538,7 @@ export default function MeetingsPanel({
   const [taskTitle, setTaskTitle] = useState('');
   const [assignee, setAssignee] = useState('');
   const [due, setDue] = useState('');
+  const refreshPaused=useRef(false);refreshPaused.current=Boolean(editor||busy);
   const current = useRef(selectedId);
   current.current = selectedId;
   let from: Date, to: Date;
@@ -565,52 +567,40 @@ export default function MeetingsPanel({
   // Stable range keys avoid re-fetching on every state update in Upcoming/Past views.
   const rangeKey = calendar ? `${dayKey(date)}:${calendarMode}` : tab;
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError('');
-    meetingsApi
-      .list(fromISO, toISO)
-      .then((data) => {
-        if (active) {
-          setRows(data.results);
-          if (data.results.length === data.limit)
-            setNotice(
-              'Showing the first 500 meetings in this range. Use Calendar to narrow the dates.',
-            );
-        }
-      })
-      .catch((e) => {
-        if (active) setError(errorText(e));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
+    let active=true,initial=true;
+    const refresh=async()=>{
+      if(!initial&&refreshPaused.current)return;
+      const first=initial;initial=false;
+      if(first){setLoading(true);setError('');}
+      try{
+        const data=await meetingsApi.list(fromISO,toISO);
+        if(!active)return;
+        setRows(data.results);
+        if(data.results.length===data.limit&&first)setNotice('Showing the first 500 meetings in this range. Use Calendar to narrow the dates.');
+      }catch(e){if(active&&first)setError(errorText(e));}
+      finally{if(active&&first)setLoading(false);}
     };
-  }, [workspaceId, rangeKey, version, calendar]);
-  useEffect(() => {
-    if (!selectedId) {
-      setSelected(null);
-      return;
-    }
-    let active = true;
-    setSelected((existing) => (existing?.id === selectedId ? existing : null));
-    meetingsApi
-      .detail(selectedId)
-      .then((m) => {
-        if (active) setSelected(m);
-      })
-      .catch((e) => {
-        if (active) {
-          setError(errorText(e));
-          setSelectedId('');
-        }
-      });
-    return () => {
-      active = false;
+    // Serialize the first load and background loads to avoid stale overwrites.
+    let pending:Promise<void>|null=refresh();
+    void pending.finally(()=>{pending=null;});
+    const stop=subscribeWorkspaceRefresh(()=>pending??refresh(),10000);
+    return()=>{active=false;stop();};
+  },[workspaceId,rangeKey,version,calendar]);
+  useEffect(()=>{
+    if(!selectedId){setSelected(null);return;}
+    let active=true,initial=true;
+    setSelected(existing=>existing?.id===selectedId?existing:null);
+    const refresh=async()=>{
+      if(!initial&&refreshPaused.current)return;
+      const first=initial;initial=false;
+      try{const row=await meetingsApi.detail(selectedId);if(active)setSelected(row);}
+      catch(e){if(active&&(first||[401,403,404].includes(Number((e as {status?:number})?.status)))){setError(errorText(e));setSelectedId('');}}
     };
-  }, [selectedId, version, workspaceId]);
+    let pending:Promise<void>|null=refresh();
+    void pending.finally(()=>{pending=null;});
+    const stop=subscribeWorkspaceRefresh(()=>pending??refresh(),10000);
+    return()=>{active=false;stop();};
+  },[selectedId,version,workspaceId]);
   useEffect(() => {
     if (requestedMeeting) {
       setSelectedId(requestedMeeting.id);
@@ -625,19 +615,6 @@ export default function MeetingsPanel({
       setVersion((v) => v + 1);
     }
   }, [requestedMeeting?.nonce, workspaceId, calendar]);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (!document.hidden && !editor && !busy) setVersion((v) => v + 1);
-    }, 20000);
-    const focus = () => {
-      if (!editor && !busy) setVersion((v) => v + 1);
-    };
-    window.addEventListener('focus', focus);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('focus', focus);
-    };
-  }, [Boolean(editor), busy]);
   function select(id: string) {
     setSelectedId(id);
     setTaskTitle('');

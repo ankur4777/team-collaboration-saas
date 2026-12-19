@@ -1,3 +1,4 @@
+import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {BellRing,X} from 'lucide-react';
 import {api,type EmployeeTask} from './api';
@@ -33,11 +34,8 @@ export default function TaskAssignmentNotifier({workspaceId,currentUserId,isAdmi
   useEffect(()=>{
     try{dismissed.current=new Set(JSON.parse(localStorage.getItem(storageKey)||'[]') as string[]);}catch{dismissed.current=new Set();}
     setQueue([]);void refresh();
-    const update=()=>{if(!document.hidden)void refresh();};
-    const timer=window.setInterval(update,8000);
-    window.addEventListener('focus',update);document.addEventListener('visibilitychange',update);
-    return()=>{window.clearInterval(timer);window.removeEventListener('focus',update);document.removeEventListener('visibilitychange',update);};
   },[refresh,storageKey]);
+  useWorkspaceLiveRefresh(refresh,Boolean(workspaceId&&currentUserId),8000);
   const event=queue[0];
   const acknowledge=useCallback(async(event:TaskEvent)=>{const key=eventKey(event);dismissed.current.add(key);try{localStorage.setItem(storageKey,JSON.stringify([...dismissed.current].slice(-200)));}catch{}setQueue(current=>current.slice(1));try{await api.dismissEmployeeTaskNotification(event.task.id,event.kind);}catch{/* Local dismissal still keeps the popup from repeating in this browser. */}},[storageKey]);
   const currentEventKey=event?eventKey(event):null;

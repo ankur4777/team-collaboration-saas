@@ -1,3 +1,4 @@
+import {useWorkspaceLiveRefresh,subscribeWorkspaceRefresh} from './useWorkspaceLiveRefresh';
 import { useAutoDismissMessage } from './useAutoDismissMessage';
 import {
   useCallback,
@@ -152,10 +153,10 @@ export default function ChatPanel({
     string | null
   >(null);
   const directoryRun = useRef(0);
-  const loadDirectory = useCallback(async () => {
+  const loadDirectory = useCallback(async (silent=false) => {
     const run = ++directoryRun.current;
     if (!workspaceId) return;
-    setDirectoryLoading(true);
+    if(!silent)setDirectoryLoading(true);
     try {
       const rows = await api.chatDirectory();
       if (run === directoryRun.current) setDirectory(rows);
@@ -261,14 +262,14 @@ export default function ChatPanel({
   requestedChatRef.current = requestedChat;
 
   const listRequest = useRef(0);
-  const loadThreads = useCallback(async () => {
+  const loadThreads = useCallback(async (silent=false) => {
     const run = ++listRequest.current;
     const org = scopeRef.current.workspaceId;
     if (!org) {
       setThreadsLoading(false);
       return;
     }
-    setThreadsLoading(true);
+    if(!silent)setThreadsLoading(true);
     try {
       const rows = await api.chats();
       if (run !== listRequest.current || scopeRef.current.workspaceId !== org)
@@ -302,25 +303,9 @@ export default function ChatPanel({
     };
   }, [workspaceId, loadThreads]);
 
+  useWorkspaceLiveRefresh(()=>Promise.all([loadThreads(true),loadDirectory(true)]),Boolean(workspaceId),10000);
   useEffect(() => {
-    if (!workspaceId) return;
-    const refresh = () => {
-      if (!document.hidden) {
-        void loadThreads();
-        void loadDirectory();
-      }
-    };
-    const timer = window.setInterval(refresh, 15000);
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [workspaceId, loadThreads, loadDirectory]);
-  useEffect(() => {
-    if (notificationVersion > 0 && workspaceId) void loadThreads();
+    if (notificationVersion > 0 && workspaceId) void loadThreads(true);
   }, [notificationVersion, workspaceId, loadThreads]);
 
   useEffect(() => {
@@ -381,6 +366,7 @@ export default function ChatPanel({
       syncing = false,
       stopSocket = () => {};
     const live = new Map<string, ChatMessage>();
+    let reconciliation:Map<string,ChatMessage>|null=null;
     function denied() {
       if (!valid) return;
       valid = false;
@@ -468,6 +454,7 @@ export default function ChatPanel({
             )
           )
             live.set(payload.message.id, payload.message);
+          if(reconciliation&&payload.message&&['message','message.updated','message.deleted'].includes(payload.type))reconciliation.set(payload.message.id,payload.message);
           if (
             payload.type === "typing" &&
             payload.user_id &&
@@ -542,20 +529,21 @@ export default function ChatPanel({
         }
       },
     });
-    let fallbackBusy=false;
-    const fallback=window.setInterval(()=>{
-      if(!valid||document.hidden||!navigator.onLine||socketRef.current||syncing||fallbackBusy)return;
-      fallbackBusy=true;
-      void api.chatMessagePage(selected!).then(page=>{
-        if(!valid||socketRef.current)return;
-        setMessages(old=>mergeFreshHistory(old,new Map(page.items.map(row=>[row.id,row]))));
+    const stopReconciliation=subscribeWorkspaceRefresh(async()=>{
+      if(!valid||syncing)return;
+      const run=revision,events=new Map<string,ChatMessage>();
+      reconciliation=events;
+      try{
+        const page=await api.chatMessagePage(selected!);
+        if(!valid||revision!==run)return;
+        setMessages(old=>mergeFreshHistory(mergeFreshHistory(old,new Map(page.items.map(row=>[row.id,row]))),events));
         setLoadedChatId(selected);
-      }).catch(e=>{if(valid&&e instanceof ApiError&&[401,403,404].includes(e.status))denied();})
-        .finally(()=>{fallbackBusy=false;});
-    },15000);
+      }catch(e){if(valid&&revision===run&&e instanceof ApiError&&[401,403,404].includes(e.status))denied();}
+      finally{if(reconciliation===events)reconciliation=null;}
+    },10000);
     if (!navigator.onLine) void refresh();
     return () => {
-      window.clearInterval(fallback);
+      stopReconciliation();
       valid = false;
       revision++;
       historyRequestRef.current++;

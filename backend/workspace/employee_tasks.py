@@ -113,6 +113,12 @@ def validated_changes(request, actor, partial=False):
     return data
 
 
+def notify_task_change(organization_id, user_ids):
+    from .notification_events import publish_notification_refresh
+    recipients = set(user_ids)
+    transaction.on_commit(lambda: publish_notification_refresh(organization_id, recipients))
+
+
 class EmployeeTasksView(APIView):
     def get(self, request):
         actor = get_active_membership(request)
@@ -176,6 +182,7 @@ class EmployeeTasksView(APIView):
             for user_id in user_ids
         ])
         audit_hod_task(actor, department_scope, 'task.created', batch_id, assignment_type=assignment_type, created_count=len(user_ids))
+        notify_task_change(actor.organization_id, [actor.user_id, *user_ids])
         return Response({'created_count': len(user_ids)}, status=201)
 
 
@@ -189,6 +196,7 @@ class EmployeeTaskDetailView(APIView):
         can_update_status = row.assignee_id == request.user.pk or department_task_status(row, actor, department)
         if not can_manage and (not can_update_status or set(request.data) != {'status'}):
             raise PermissionDenied('Employees can update only the status of their assigned tasks.')
+        recipients = {actor.user_id, row.assigned_by_id, row.assignee_id}
         data = validated_changes(request, actor, partial=True)
         if not data:
             raise ValidationError({'detail': 'Provide a task change.'})
@@ -198,6 +206,7 @@ class EmployeeTaskDetailView(APIView):
             batch = EmployeeTask.objects.filter(organization_id=actor.organization_id, assignment_batch_id=row.assignment_batch_id)
             if department:
                 batch = batch.filter(assignee_id__in=department_employees(actor, department).values('user_id'))
+            recipients.update(batch.values_list('assignee_id', flat=True))
             batch.update(**data, updated_at=timezone.now())
             row.refresh_from_db()
         else:
@@ -205,6 +214,7 @@ class EmployeeTaskDetailView(APIView):
                 setattr(row, key, value)
             row.save()
         audit_hod_task(actor, department, 'task.updated', row.pk)
+        notify_task_change(actor.organization_id, recipients | {row.assignee_id})
         return Response(task_row(row, actor))
 
     @transaction.atomic
@@ -214,14 +224,17 @@ class EmployeeTaskDetailView(APIView):
         row = get_object_or_404(visible_tasks(actor).select_for_update(), pk=task_id)
         if not can_manage_task(row, actor, department):
             raise PermissionDenied('You cannot delete this assignment.')
+        recipients = {actor.user_id, row.assigned_by_id, row.assignee_id}
         audit_hod_task(actor, department, 'task.deleted', row.pk)
         if row.assignment_type in {'team', 'department'}:
             batch = EmployeeTask.objects.filter(organization_id=actor.organization_id, assignment_batch_id=row.assignment_batch_id)
             if department:
                 batch = batch.filter(assignee_id__in=department_employees(actor, department).values('user_id'))
+            recipients.update(batch.values_list('assignee_id', flat=True))
             batch.delete()
         else:
             row.delete()
+        notify_task_change(actor.organization_id, recipients)
         return Response(status=204)
 
 
@@ -240,6 +253,7 @@ class EmployeeTaskSeenView(APIView):
         if row.seen_at is None:
             row.seen_at = timezone.now()
             row.save(update_fields=['seen_at'])
+            notify_task_change(actor.organization_id, [row.assigned_by_id, row.assignee_id])
         return Response({'task_id': str(row.pk), 'seen_at': row.seen_at})
 
 
@@ -265,4 +279,5 @@ class EmployeeTaskNotificationDismissView(APIView):
         if getattr(row, field) is None:
             setattr(row, field, timezone.now())
             row.save(update_fields=[field])
+            notify_task_change(actor.organization_id, [actor.user_id])
         return Response({'task_id': str(row.pk), 'kind': kind, 'dismissed_at': getattr(row, field)})
