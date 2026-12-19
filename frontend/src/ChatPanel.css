@@ -2802,3 +2802,68 @@
 @media(max-width:760px) {
   .app-layout .main-panel > .private-chat-page.simple-chats {padding-top:2px}
 }
+
+/* Compact conversation filters with underline feedback. */
+.app-layout .simple-chats .private-chat-list-heading > .chat-search-toggle {
+  margin-left: auto;
+}
+.app-layout .simple-chats .private-chat-list-heading > .chat-refresh-toggle {
+  margin-left: 0;
+}
+.app-layout .simple-chats .org-chat-kind-filter {
+  flex-wrap: nowrap;
+  gap: 5px;
+  margin: 6px 0 0;
+  border-bottom: 1px solid var(--tw-border, #dfe4eb);
+}
+.app-layout .simple-chats .org-chat-kind-filter button,
+.app-layout .simple-chats .org-chat-kind-filter button:hover,
+.app-layout .simple-chats .org-chat-kind-filter button[aria-pressed="true"] {
+  flex: 1 1 auto;
+  min-height: 30px;
+  padding: 5px 3px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--tw-muted, #64748b);
+  transition: color .15s ease, border-color .15s ease;
+}
+.app-layout .simple-chats .org-chat-kind-filter button:hover,
+.app-layout .simple-chats .org-chat-kind-filter button:focus-visible {
+  border-bottom-color: #a9b4c1;
+  color: var(--tw-navy, #172033);
+}
+.app-layout .simple-chats .org-chat-kind-filter button[aria-pressed="true"] {
+  border-bottom-color: var(--workspace-accent);
+  color: var(--workspace-accent);
+  font-weight: 600;
+}
+.app-layout .simple-chats :is(.chat-thread-scroll, .private-chat-history) {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(100 116 139 / 38%) transparent;
+}
+@supports selector(::-webkit-scrollbar) {
+  .app-layout .simple-chats :is(.chat-thread-scroll, .private-chat-history) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  .app-layout .simple-chats :is(.chat-thread-scroll, .private-chat-history)::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  .app-layout .simple-chats :is(.chat-thread-scroll, .private-chat-history)::-webkit-scrollbar-track,
+  .app-layout .simple-chats :is(.chat-thread-scroll, .private-chat-history)::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  .app-layout .simple-chats :is(.chat-thread-scroll, .private-chat-history)::-webkit-scrollbar-thumb {
+    background: rgb(100 116 139 / 38%);
+    border-radius: 8px;
+  }
+  .app-layout .simple-chats :is(.chat-thread-scroll, .private-chat-history)::-webkit-scrollbar-thumb:hover {
+    background: rgb(100 116 139 / 60%);
+  }
+}
