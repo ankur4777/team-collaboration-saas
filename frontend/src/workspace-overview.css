@@ -257,3 +257,10 @@
     padding-right: 8px;
   }
 }
+
+/* Peek at collapsed navigation while hovering over the shortcut rail. */
+@media (min-width: 861px) and (hover: hover) {
+  .app-layout.workspace-shell.sidebar-collapsed.sidebar-preview .sidebar {
+    display: flex !important;
+  }
+}
