@@ -1,3 +1,4 @@
+import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {CheckSquare,Plus,RefreshCw,Pencil,Trash2,Search,X,SlidersHorizontal} from 'lucide-react';
 import {api,type DirectoryMember,type EmployeeTask,type TaskInput,type TaskStatus} from './api';
@@ -27,10 +28,10 @@ export default function TasksPanel({workspaceId,currentUserId}:{workspaceId:stri
   const [search,setSearch]=useState('');
   const [editing,setEditing]=useState<EmployeeTask|null|undefined>(undefined),[busy,setBusy]=useState(false);
   const generation=useRef(0),markingSeen=useRef(new Set<string>());
-  const load=useCallback(async()=>{
+  const load=useCallback(async(silent=false)=>{
     const run=++generation.current;
     if(!workspaceId){setTasks([]);setLoading(false);return;}
-    setLoading(true);
+    if(!silent)setLoading(true);
     try{const data=await api.employeeTasks(status,scope);if(run!==generation.current)return;setTasks(data.results);setCanAssign(data.can_assign);setError('');
       for(const task of data.results){
         if(task.assignee.id===currentUserId&&!task.seen_at&&!markingSeen.current.has(task.id)){
@@ -41,7 +42,8 @@ export default function TasksPanel({workspaceId,currentUserId}:{workspaceId:stri
     catch(e){if(run===generation.current)setError(e instanceof Error?e.message:'Could not load tasks');}
     finally{if(run===generation.current)setLoading(false);}
   },[workspaceId,status,scope,currentUserId]);
-  useEffect(()=>{void load();const refresh=()=>{if(!document.hidden)void load();};const timer=window.setInterval(refresh,15000);window.addEventListener('focus',refresh);return()=>{generation.current++;window.clearInterval(timer);window.removeEventListener('focus',refresh);};},[load]);
+  useEffect(()=>{void load();return()=>{generation.current++;};},[load]);
+  useWorkspaceLiveRefresh(()=>load(true),Boolean(workspaceId));
   async function openForm(task:EmployeeTask|null){setFormError('');try{const directory=await api.chatDirectory();setPeople(directory.members);setDepartments(directory.departments);setTeams(directory.teams);setEditing(task);}catch(e){setError(e instanceof Error?e.message:'Could not load employees');}}
   async function save(data:TaskInput){if(busy)return;setBusy(true);setFormError('');try{if(editing)await api.updateEmployeeTask(editing.id,data);else await api.createEmployeeTask(data);setEditing(undefined);void load();}catch(e){setFormError(e instanceof Error?e.message:'Could not save task');}finally{setBusy(false);}}
   async function changeStatus(task:EmployeeTask,value:TaskStatus){if(busy)return;setBusy(true);setError('');try{await api.updateEmployeeTask(task.id,{status:value});await load();}catch(e){setError(e instanceof Error?e.message:'Could not update task');}finally{setBusy(false);}}
