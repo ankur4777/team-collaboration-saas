@@ -35,7 +35,7 @@ export default function TasksPanel({workspaceId,currentUserId}:{workspaceId:stri
       for(const task of data.results){
         if(task.assignee.id===currentUserId&&!task.seen_at&&!markingSeen.current.has(task.id)){
           markingSeen.current.add(task.id);
-          void api.markEmployeeTaskSeen(task.id).then(receipt=>setTasks(current=>current.map(row=>row.id===task.id?{...row,seen_at:receipt.seen_at}:row))).catch(()=>{markingSeen.current.delete(task.id);});
+          void api.markEmployeeTaskSeen(task.id).then(receipt=>{setTasks(current=>current.map(row=>row.id===task.id?{...row,seen_at:receipt.seen_at}:row));window.dispatchEvent(new Event('workspace-read-state-changed'));}).catch(()=>{markingSeen.current.delete(task.id);});
         }
       }}
     catch(e){if(run===generation.current)setError(e instanceof Error?e.message:'Could not load tasks');}
