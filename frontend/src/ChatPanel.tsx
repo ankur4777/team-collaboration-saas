@@ -538,8 +538,20 @@ export default function ChatPanel({
         }
       },
     });
+    let fallbackBusy=false;
+    const fallback=window.setInterval(()=>{
+      if(!valid||document.hidden||!navigator.onLine||socketRef.current||syncing||fallbackBusy)return;
+      fallbackBusy=true;
+      void api.chatMessagePage(selected!).then(page=>{
+        if(!valid||socketRef.current)return;
+        setMessages(old=>mergeFreshHistory(old,new Map(page.items.map(row=>[row.id,row]))));
+        setLoadedChatId(selected);
+      }).catch(e=>{if(valid&&e instanceof ApiError&&[401,403,404].includes(e.status))denied();})
+        .finally(()=>{fallbackBusy=false;});
+    },15000);
     if (!navigator.onLine) void refresh();
     return () => {
+      window.clearInterval(fallback);
       valid = false;
       revision++;
       historyRequestRef.current++;
