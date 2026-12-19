@@ -94,3 +94,7 @@ Deploy the matching frontend and install the updated APK. The Calendar Print act
 ## Android Back navigation (1.5.0)
 
 Deploy the matching frontend and install the updated APK. System Back is sent to the trusted workspace page. Open dialogs and active calls are protected, chat and meeting details return to their list, and workspace modules return to the previous visited module or Overview. At Overview (or if the old frontend does not handle Back), an exit confirmation offers Stay or moving the app to the background. Android handles the on-screen keyboard and native dialogs separately. No additional permissions or database migration are needed. Verify with gesture and three-button navigation on actual Android hardware.
+
+## Inline voice recording (1.6.0)
+
+Deploy the matching web frontend and install the updated APK. Tapping the microphone starts the native recorder with a user gesture, without the additional confirmation or recording popup. Android permission prompts still appear when required. The chat composer displays elapsed time, live microphone levels, discard and stop controls. Stop produces an audio preview; sending remains explicit. Back, navigation, backgrounding and cancel release the microphone. Older frontend/APK combinations retain the previous recorder behavior. Real-device testing is still required.

@@ -97,6 +97,12 @@ public class MainActivity extends Activity {
     private String voiceRequestId;
     private int voiceGeneration;
     private long voiceStarted;
+    private boolean inlineVoice;
+    private final Runnable voiceMeter=new Runnable(){@Override public void run(){
+        if(!inlineVoice||voiceRecorder==null||voiceRequestId==null)return;
+        try{int level=Math.max(0,Math.min(32767,voiceRecorder.getMaxAmplitude()));voiceEvent(voiceRequestId,voiceGeneration,"level",null,null,level/32767.0);}catch(Exception ignored){}
+        if(inlineVoice&&voiceRecorder!=null)alertHandler.postDelayed(this,180);
+    }};
     private final Runnable voiceLimit=()->finishVoice(true,null);
     private PermissionRequest mediaRequest;
     private View fullScreenVideo;
@@ -157,7 +163,7 @@ public class MainActivity extends Activity {
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         web = new WebView(this); content.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings settings = web.getSettings();
-        settings.setUserAgentString(settings.getUserAgentString()+" TeamWorkspaceAndroid/1.5");
+        settings.setUserAgentString(settings.getUserAgentString()+" TeamWorkspaceAndroid/1.6");
         settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -177,8 +183,20 @@ public class MainActivity extends Activity {
                 if(trusted(uri)&&VOICE_ACTION.equals(uri.getPath())) {
                     if(request.isForMainFrame()&&trusted(Uri.parse(view.getUrl()==null?"":view.getUrl()))) {
                         String id=uri.getQueryParameter("id"),action=uri.getQueryParameter("action");
-                        if("start".equals(action)&&id!=null&&id.matches("[0-9a-fA-F-]{36}"))requestVoice(id);
-                        else if("cancel".equals(action)&&id!=null&&id.equals(voiceRequestId))finishVoice(false,null);
+                        if("start".equals(action)&&id!=null&&id.matches("[0-9a-fA-F-]{36}")){
+                            boolean inline="1".equals(uri.getQueryParameter("inline"));
+                            if(inline&&!request.hasGesture()){
+                                // Some WebView versions omit hasGesture on script navigation.
+                                // Require a current user activation from the trusted page instead.
+                                final int generation=pageGeneration;
+                                view.evaluateJavascript("Boolean(navigator.userActivation&&navigator.userActivation.isActive)",active->{
+                                    if(generation!=pageGeneration||isFinishing()||isDestroyed()||!trusted(Uri.parse(view.getUrl()==null?"":view.getUrl())))return;
+                                    if("true".equals(active))requestVoice(id,true);
+                                    else voiceResult(id,generation,"error",null,"Tap the microphone to start recording.");
+                                });
+                            }else requestVoice(id,inline);
+                        }else if("cancel".equals(action)&&id!=null&&id.equals(voiceRequestId))finishVoice(false,null);
+                        else if("stop".equals(action)&&id!=null&&id.equals(voiceRequestId)&&inlineVoice&&voiceRecorder!=null)finishVoice(true,null);
                     }
                     return true;
                 }
@@ -452,11 +470,18 @@ public class MainActivity extends Activity {
     }
     private void showOffline() { progress.setVisibility(View.GONE); offline.setVisibility(View.VISIBLE); }
     private void retry() { offline.setVisibility(View.GONE); if(web.getUrl() == null) web.loadUrl(HOME); else web.reload(); }
-    // Native recorder is deliberately user-confirmed and foreground-only.
+    // Native recorder requires a user gesture (or legacy confirmation) and is foreground-only.
     // No raw microphone bridge or external recording URL is exposed.
-    private void requestVoice(String id) {
+    private void requestVoice(String id,boolean inline) {
         if(voiceRequestId!=null){voiceResult(id,pageGeneration,"error",null,"Finish the current voice recording first.");return;}
-        voiceRequestId=id;voiceGeneration=pageGeneration;
+        voiceRequestId=id;voiceGeneration=pageGeneration;inlineVoice=inline;
+        if(inline){
+            if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},VOICE_PERMISSION);
+            else startVoice();
+            return;
+        }
+        // Retain the old dialog only for older deployed web frontends.
         voiceDialog=new AlertDialog.Builder(this).setTitle("Record voice note")
             .setMessage("Start recording with your phone microphone. You can preview the recording before sending.")
             .setPositiveButton("Start",(dialog,which)->{
@@ -485,6 +510,12 @@ public class MainActivity extends Activity {
             voiceRecorder.setOutputFile(voiceFile.getAbsolutePath());
             voiceRecorder.setOnErrorListener((recorder,what,extra)->finishVoice(false,"Recording stopped unexpectedly. Check microphone access and retry."));
             voiceRecorder.prepare();voiceRecorder.start();voiceStarted=SystemClock.elapsedRealtime();
+            if(inlineVoice){
+                voiceResult(voiceRequestId,voiceGeneration,"started",null,null);
+                alertHandler.postDelayed(voiceMeter,180);
+                alertHandler.postDelayed(voiceLimit,120000);
+                return;
+            }
             voiceDialog=new AlertDialog.Builder(this).setTitle("Recording voice note")
                 .setMessage("Recording… Tap Stop to preview. Maximum duration: 2 minutes.")
                 .setPositiveButton("Stop & preview",(dialog,which)->finishVoice(true,null))
@@ -495,7 +526,7 @@ public class MainActivity extends Activity {
     }
     private void finishVoice(boolean keep,String error) {
         String id=voiceRequestId;int generation=voiceGeneration;
-        voiceRequestId=null;alertHandler.removeCallbacks(voiceLimit);
+        voiceRequestId=null;inlineVoice=false;alertHandler.removeCallbacks(voiceLimit);alertHandler.removeCallbacks(voiceMeter);
         AlertDialog dialog=voiceDialog;voiceDialog=null;
         if(dialog!=null)dialog.dismiss();
         MediaRecorder recorder=voiceRecorder;voiceRecorder=null;
@@ -515,10 +546,13 @@ public class MainActivity extends Activity {
         finally{if(file!=null)file.delete();}
     }
     private void voiceResult(String id,int generation,String state,String data,String error) {
+        voiceEvent(id,generation,state,data,error,null);
+    }
+    private void voiceEvent(String id,int generation,String state,String data,String error,Double level) {
         if(web==null||isFinishing()||isDestroyed()||generation!=pageGeneration||!trusted(Uri.parse(web.getUrl()==null?"":web.getUrl())))return;
         try{
             JSONObject result=new JSONObject();result.put("id",id);result.put("state",state);
-            if(data!=null)result.put("data",data);if(error!=null)result.put("error",error);
+            if(data!=null)result.put("data",data);if(error!=null)result.put("error",error);if(level!=null)result.put("level",level);
             web.evaluateJavascript("window.dispatchEvent(new CustomEvent('teamworkspace:android-voice',{detail:"+result.toString()+"}))",null);
         }catch(Exception ignored){}
     }
@@ -630,7 +664,7 @@ public class MainActivity extends Activity {
     }
     @Override public void onBackPressed() {
         if(fullScreenVideo!=null){closeVideo();return;}
-        if(voiceDialog!=null){finishVoice(false,null);return;}
+        if(voiceRequestId!=null){finishVoice(false,null);return;}
         if(pdfDialog!=null){pdfDialog.dismiss();return;}
         if(backInProgress||exitDialog!=null)return;
         if(web==null||!trusted(Uri.parse(web.getUrl()==null?"":web.getUrl()))){confirmExit();return;}

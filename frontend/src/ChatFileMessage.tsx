@@ -5,6 +5,8 @@ import {api,type Person,type PrivateAttachment} from './api';
 import MentionInput from './MentionInput';
 import WorkspaceDialog from './WorkspaceDialog';
 import VoiceNoteRecorder from './VoiceNoteRecorder';
+import {inlineNativeRecorderSupported} from './androidVoice';
+import {Trash2} from 'lucide-react';
 import './ChatFileMessage.css';
 
 function sizeLabel(bytes:number){return bytes<1024*1024?`${Math.ceil(bytes/1024)} KB`:`${(bytes/(1024*1024)).toFixed(1)} MB`;}
@@ -16,7 +18,6 @@ export function ChatFileMessage({file}:{file:PrivateAttachment}){
   async function download(){if(downloading)return;setDownloading(true);setError('');try{await api.downloadPrivateAttachment(file);}catch(reason){setError(reason instanceof Error?reason.message:'File could not be downloaded.');}finally{setDownloading(false);}}
   async function previewPdf(){setError('');try{const response=await fetch(source,{credentials:'same-origin',cache:'no-store'});if(!response.ok)throw new Error('File unavailable or access denied');const blob=await response.blob();const url=URL.createObjectURL(new Blob([blob],{type:'application/pdf'}));if(nativeFileAction(url,file.name,'application/pdf','preview'))window.setTimeout(()=>URL.revokeObjectURL(url),60000);else URL.revokeObjectURL(url);}catch(reason){setError(reason instanceof Error?reason.message:'Could not preview PDF');}}
   return <div className={`chat-file-message${image?' is-image':''}`}>
-    {file.content_type.startsWith('audio/')&&<audio controls preload="none" src={source} aria-label={`Play ${file.name}`}/>}
     {image&&!failedImage&&<button type="button" className="chat-file-image" aria-label={`Preview ${file.name}`} onClick={()=>setExpanded(true)}><img loading="lazy" src={source} alt={file.name} onError={()=>setFailedImage(true)}/><span><Maximize2 size={18}/></span></button>}
     {file.content_type.startsWith('audio/')&&<audio controls preload="none" src={source} aria-label={`Play ${file.name}`}/>}
     <div className="chat-file-document"><span className="chat-file-type">{image?<ImageIcon size={21}/>:<FileText size={23}/>}</span><div><strong title={file.name}>{file.name}</strong><small>{sizeLabel(file.size)} · {file.name.split('.').pop()?.toUpperCase()}</small></div>{isAndroidClient()&&file.content_type==='application/pdf'&&<button type="button" className="icon-button" aria-label={`Preview ${file.name}`} title="Preview PDF" onClick={()=>void previewPdf()}><Maximize2 size={18}/></button>}<button type="button" className="icon-button" disabled={downloading} aria-label={`Download ${file.name}`} title="Download" onClick={()=>void download()}><Download size={18}/></button></div>
@@ -41,7 +42,13 @@ export function ChatComposer({draft,onDraft,onBlur,people,busy,onSendText,onSend
     catch(reason){if(live.current)setError(reason instanceof Error?reason.message:'File could not be sent. Try again.');}
     finally{sending.current=false;}
   }
-  return <form ref={form} className="private-chat-compose chat-file-compose" onSubmit={event=>void submit(event)}>
+  const inlineVoice=inlineNativeRecorderSupported();
+  const voicePreview=inlineVoice&&file?.type.startsWith('audio/')&&file.name.startsWith('Voice note ');
+  if(voicePreview&&file)return <form ref={form} className="private-chat-compose chat-file-compose chat-voice-preview-compose" onSubmit={event=>void submit(event)}>
+    <div className="chat-voice-preview-row" role="group" aria-label="Attachment preview"><button type="button" className="icon-button chat-record-discard" disabled={busy} aria-label="Remove attachment" onClick={()=>{setFile(null);setError('');}}><Trash2 size={20}/></button><AudioDraft file={file}/><button className="send-button" aria-label="Send message" title="Send voice note" disabled={busy}><Send size={20}/></button></div>
+    {error&&<p className="chat-file-error" role="alert">{error}</p>}{busy&&<small role="status">Sending voice note…</small>}
+  </form>;
+  return <form ref={form} className={'private-chat-compose chat-file-compose'+(inlineVoice&&recording?' chat-inline-voice-active':'')} onSubmit={event=>void submit(event)}>
     {file&&<div className="chat-pending-file" role="group" aria-label="Attachment preview">
       <div className="chat-pending-heading"><strong>Ready to send</strong><button type="button" className="icon-button" disabled={busy} aria-label="Remove attachment" onClick={()=>{setFile(null);setError('');}}><X size={18}/></button></div>
       {preview?<img src={preview} alt={`Preview ${file.name}`}/>:file.type.startsWith('audio/')?<AudioDraft file={file}/>:<div className="chat-pending-document"><FileText size={32}/><span>{file.name.split('.').pop()?.toUpperCase()} document</span></div>}
@@ -58,7 +65,7 @@ export function ChatComposer({draft,onDraft,onBlur,people,busy,onSendText,onSend
       <button type="button" className="chat-paperclip icon-button" aria-label="Attach a file" title="Attach a file" disabled={recording} onClick={()=>input.current?.click()}><Paperclip size={21}/></button>
       <div ref={emojiRoot} className="chat-compose-emoji"><button type="button" className="icon-button" aria-label="Choose emoji" aria-expanded={emojiOpen} onClick={()=>setEmojiOpen(value=>!value)}><Smile size={21}/></button>{emojiOpen&&<div className="chat-compose-emoji-picker" role="group" aria-label="Emoji picker">{['😀','😃','😊','🙂','😂','😍','🥰','😎','🤔','😢','😭','😮','👍','👎','👏','🙏','🤝','👌','❤️','💙','💚','🎉','🎊','✨','✅','💯','🔥','💡','👀','🙌','👋','🚀'].map(emoji=><button type="button" key={emoji} aria-label={`Insert ${emoji}`} onClick={()=>{const start=textarea.current?.selectionStart??draft.length,end=textarea.current?.selectionEnd??draft.length;if(draft.length-(end-start)+emoji.length>4000)return;onDraft(draft.slice(0,start)+emoji+draft.slice(end));setEmojiOpen(false);window.setTimeout(()=>{textarea.current?.focus();textarea.current?.setSelectionRange(start+emoji.length,start+emoji.length);},0);}}>{emoji}</button>)}</div>}</div>
       <MentionInput multiline textareaRef={textarea} onEnterSend={()=>form.current?.requestSubmit()} disabled={recording||busy} ariaLabel="Write a message" value={draft} placeholder={file?'Add a caption…':'Write a message…'} people={people} onChange={onDraft} onBlur={onBlur}/>
-      {!file&&<VoiceNoteRecorder disabled={busy||Boolean(draft.trim())} onRecordingChange={setRecording} onReady={note=>{setFile(note);setError('');}}/>}
+      {!file&&<VoiceNoteRecorder disabled={busy||Boolean(draft.trim())} onRecordingChange={active=>{setRecording(active);if(active)setEmojiOpen(false);}} onReady={note=>{setFile(note);setError('');}}/>}
       <button className="send-button" aria-label="Send message" title={file?'Send attachment':'Send message'} disabled={busy||recording||(!file&&!draft.trim())}><Send size={18}/></button>
     </fieldset>
     {busy&&file&&<small className="chat-file-sending" role="status">Sending attachment…</small>}
