@@ -1,0 +1,41 @@
+import {act,cleanup,renderHook} from '@testing-library/react';
+import {afterEach,describe,expect,it,vi} from 'vitest';
+import {useWorkspaceLiveRefresh,WORKSPACE_LIVE_REFRESH} from './useWorkspaceLiveRefresh';
+afterEach(()=>{cleanup();vi.useRealTimers();vi.restoreAllMocks();});
+describe('background workspace refresh',()=>{
+  it('polls in a hidden tab and refreshes on reconnect, focus and live event',async()=>{
+    vi.useFakeTimers();
+    vi.spyOn(document,'hidden','get').mockReturnValue(true);
+    vi.spyOn(navigator,'onLine','get').mockReturnValue(true);
+    const refresh=vi.fn(async()=>{});
+    const {unmount}=renderHook(()=>useWorkspaceLiveRefresh(refresh,true,10000));
+    await act(async()=>{await vi.advanceTimersByTimeAsync(10000);});
+    expect(refresh).toHaveBeenCalledTimes(1);
+    await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));});
+    expect(refresh).toHaveBeenCalledTimes(2);
+    await act(async()=>{window.dispatchEvent(new Event('online'));});
+    expect(refresh).toHaveBeenCalledTimes(3);
+    await act(async()=>{window.dispatchEvent(new Event('focus'));});
+    expect(refresh).toHaveBeenCalledTimes(4);
+    unmount();
+    await act(async()=>{await vi.advanceTimersByTimeAsync(30000);});
+    expect(refresh).toHaveBeenCalledTimes(4);
+  });
+  it('coalesces overlapping requests and retries after failure',async()=>{
+    const online=vi.spyOn(navigator,'onLine','get').mockReturnValue(true);
+    let finish!:(value?:unknown)=>void;
+    const refresh=vi.fn<()=>Promise<unknown>>().mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;})).mockRejectedValueOnce(new Error('Temporary network failure')).mockResolvedValue(undefined);
+    const {unmount}=renderHook(()=>useWorkspaceLiveRefresh(refresh,true,10000));
+    await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));window.dispatchEvent(new Event('focus'));});
+    expect(refresh).toHaveBeenCalledTimes(1);
+    await act(async()=>finish());
+    expect(refresh).toHaveBeenCalledTimes(2);
+    online.mockReturnValue(false);
+    await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));});
+    expect(refresh).toHaveBeenCalledTimes(2);
+    online.mockReturnValue(true);
+    await act(async()=>{window.dispatchEvent(new Event('online'));});
+    expect(refresh).toHaveBeenCalledTimes(3);
+    unmount();
+  });
+});

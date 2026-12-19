@@ -1,15 +1,17 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
-import {cleanup,render,screen,waitFor} from '@testing-library/react';
+import {act,cleanup,render,screen,waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ChatNotificationBell from './ChatNotificationBell';
-import {api,meetingsApi} from './api';
+import {api,meetingsApi,type EmployeeTask,type ChatThread} from './api';
+import {WORKSPACE_LIVE_REFRESH} from './useWorkspaceLiveRefresh';
 
-vi.mock('./api',()=>({api:{chats:vi.fn(),channelNotifications:vi.fn(),notificationPreferences:vi.fn(),mentionNotifications:vi.fn(),resendVerification:vi.fn()},meetingsApi:{notifications:vi.fn(),read:vi.fn()}}));
+vi.mock('./api',()=>({api:{chats:vi.fn(),channelNotifications:vi.fn(),notificationPreferences:vi.fn(),mentionNotifications:vi.fn(),employeeTasks:vi.fn(),resendVerification:vi.fn()},meetingsApi:{notifications:vi.fn(),read:vi.fn()}}));
 beforeEach(()=>{
   vi.mocked(meetingsApi.notifications).mockResolvedValue({results:[]});
   vi.mocked(meetingsApi.read).mockResolvedValue({status:'read'});
   vi.stubGlobal('WebSocket',class {close(){}});
   vi.mocked(api.chats).mockResolvedValue([]);
+  vi.mocked(api.employeeTasks).mockResolvedValue({results:[],can_assign:false,limit:200});
   vi.mocked(api.channelNotifications).mockResolvedValue([]);
   vi.mocked(api.mentionNotifications).mockResolvedValue({results:[]});
   vi.mocked(api.notificationPreferences).mockResolvedValue({direct_chats:false,group_chats:false,team_channels:false,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false});
@@ -70,3 +72,28 @@ describe('Email verification in notifications',()=>{
 
 });
 
+
+describe('Independent automatic notification feeds',()=>{
+  it('receives new meetings and messages even if a different endpoint fails',async()=>{
+    vi.mocked(api.mentionNotifications).mockRejectedValue(Object.assign(new Error('Restricted'),{status:403}));
+    vi.mocked(api.notificationPreferences).mockResolvedValue({direct_chats:true,group_chats:true,team_channels:false,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false});
+    mount(true);
+    await waitFor(()=>expect(meetingsApi.notifications).toHaveBeenCalled());
+    await act(async()=>{});
+    vi.mocked(api.chats).mockResolvedValue([{id:'chat',kind:'direct',unread_count:2,participants:[]} as unknown as ChatThread]);
+    vi.mocked(meetingsApi.notifications).mockResolvedValue({results:[{id:'meeting-new',title:'New meeting',starts_at:new Date().toISOString(),kind:'invited'}]});
+    await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));});
+    expect(await screen.findByRole('button',{name:'Notifications, 3 unread notifications'})).toBeTruthy();
+    vi.mocked(meetingsApi.notifications).mockRejectedValueOnce(new Error('Network'));
+    await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));});
+    expect(screen.getByRole('button',{name:'Notifications, 3 unread notifications'})).toBeTruthy();
+  });
+  it('loads task alerts for a task-only HOD without querying disabled chat or mention routes',async()=>{
+    vi.mocked(api.employeeTasks).mockResolvedValue({results:[{id:'task',title:'New task',assignee:{id:'user-1'},assigned_by:{id:'manager'},assignment_dismissed_at:null,seen_at:null} as unknown as EmployeeTask],can_assign:false,limit:200});
+    render(<ChatNotificationBell workspaceId="org-1" userId="user-1" emailVerified enabledModules={[]} tasksEnabled onOpenChat={()=>{}} onOpenChannel={()=>{}}/>);
+    expect(await screen.findByRole('button',{name:'Notifications, 1 unread notifications'})).toBeTruthy();
+    expect(api.chats).not.toHaveBeenCalled();
+    expect(api.mentionNotifications).not.toHaveBeenCalled();
+    expect(meetingsApi.notifications).not.toHaveBeenCalled();
+  });
+});
