@@ -1,3 +1,5 @@
+import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
+import {WORKSPACE_LIVE_REFRESH} from './useWorkspaceLiveRefresh';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Hash, Inbox, MessageCircle,
   LayoutGrid, LockKeyhole, LogOut, Mail, Menu, Plus, Send,
@@ -304,6 +306,12 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
       setTeams(rows);setSelectedTeam(old=>retainSelection(old,rows));
     }catch(e){if(currentOrgRef.current===orgId)setError(errorText(e));}
   },[teamsEnabled,writeDraft]);
+  useWorkspaceLiveRefresh(async()=>{
+    const orgId=session.active_organization_id;
+    if(!orgId)return;
+    const rows=await api.members(orgId);
+    if(currentOrgRef.current===orgId)setMembers(old=>JSON.stringify(old)===JSON.stringify(rows)?old:rows);
+  },Boolean(session.active_organization_id));
   useEffect(()=>{
     const organizationId=session.active_organization_id;
     let active=true;
@@ -354,7 +362,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     setMessages([]);setLoadedChannelId(null);setConnected(false);
     if(!selectedChannel)return;
     const channelId=selectedChannel;
-    let valid=true,revision=0,syncing=false,stopSocket=()=>{};
+    let valid=true,revision=0,syncing=false,liveConnected=false,stopSocket=()=>{};
     const live=new Map<string,Message>();
     function denied(){
       if(!valid)return;valid=false;revision++;channelHistoryGeneration.current++;
@@ -379,8 +387,8 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     }
     stopSocket=connectConversationSocket(`/ws/channels/${channelId}/`,{
       onAttempt:()=>{void refresh();},
-      onOpen:()=>{if(valid){setConnected(true);void refresh();void loadChannelNotices();}},
-      onDisconnected:()=>{if(valid)setConnected(false);},
+      onOpen:()=>{if(valid){liveConnected=true;setConnected(true);void refresh();void loadChannelNotices();}},
+      onDisconnected:()=>{liveConnected=false;if(valid)setConnected(false);},
       onDenied:denied,
       onMessage:event=>{try{
         if(!valid)return;
@@ -393,8 +401,19 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
       }catch{/* Ignore malformed events. */}},
     });
     // REST history remains available even when the network/socket is initially offline.
+    let fallbackBusy=false;
+    const fallback=window.setInterval(()=>{
+      if(!valid||document.hidden||!navigator.onLine||liveConnected||syncing||fallbackBusy)return;
+      fallbackBusy=true;
+      void api.channelMessagePage(channelId).then(page=>{
+        if(!valid||liveConnected)return;
+        setMessages(old=>mergeFreshHistory(old,new Map(page.items.map(row=>[row.id,row]))));
+        setLoadedChannelId(channelId);
+      }).catch(e=>{if(valid&&e instanceof ApiError&&[401,403,404].includes(e.status))denied();})
+        .finally(()=>{fallbackBusy=false;});
+    },15000);
     if(!navigator.onLine)void refresh();
-    return()=>{valid=false;revision++;channelHistoryGeneration.current++;stopSocket();};
+    return()=>{window.clearInterval(fallback);valid=false;revision++;channelHistoryGeneration.current++;stopSocket();};
   },[selectedChannel,session.active_organization_id,loadTeams,loadChannelNotices,writeDraft]);
   useLayoutEffect(()=>{
     const area=channelScrollRef.current;
@@ -629,7 +648,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     <div className="sidebar-bottom"><div className="profile"><ProfileMenu variant="sidebar" user={session.user} onSaved={user=>onSession({...session,user})} onOpenSettings={activeOrg?.role==='admin'?()=>setView('settings'):undefined}/><div className="profile-name"><strong>{session.user.full_name}</strong><small>{session.user.email}</small></div><button className="icon-button" aria-label="Log out" title="Log out" onClick={signOut}><LogOut size={18}/></button></div></div>
   </aside>
   {sidebarOpen&&<div className="mobile-shade" onClick={()=>setSidebarOpen(false)}/>}
-  <main className={"main-panel"+(view==='meetings'||view==='calendar'?' meetings-main':'')}><header className="top-bar"><div className="top-bar-left"><button className="mobile-menu icon-button" aria-label="Open navigation" aria-controls="workspace-navigation" aria-expanded={sidebarOpen} onClick={()=>{setSidebarOpen(true);requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('.mobile-close')?.focus());}}><Menu/></button>{<span className="crumb">{activeOrg?.role==='admin'?'Workspace':'My Workspace'}</span>}<span className="crumb-divider">/</span><strong>{currentViewLabel}</strong></div><div className="top-bar-right">{departmentShortcut&&<button type="button" className="outline-button hod-context-action" title="Manage department" aria-label="Manage department" onClick={()=>navigateWorkspace(departmentShortcut)}><Building2 size={16}/><span>Manage department</span></button>}{view==='overview'&&moduleEnabled('search')&&<form className="wo-top-search" onSubmit={e=>{e.preventDefault();const query=dashboardSearch.trim();if(query.length>=2){setSearchSeed(query);setView('search');}}}><Search size={17}/><input type="search" aria-label="Search messages" placeholder="Search messages..." value={dashboardSearch} onChange={e=>setDashboardSearch(e.target.value)} minLength={2} maxLength={100}/></form>}{(teamsEnabled||moduleEnabled('chats')||moduleEnabled('meetings')||moduleEnabled('calendar'))&&<ChatNotificationBell enabledModules={workspaceNotificationModules} workspaceId={session.active_organization_id} userId={session.user.id} emailVerified={session.user.email_verified} onOpenMeeting={id=>{setOpenMeetingRequest({id,nonce:Date.now()});setView(meetingsEnabled?'meetings':'calendar');setSidebarOpen(false);}} refreshVersion={notificationRefresh} onRealtimeNotification={()=>{void loadChannelNotices();void loadTeams();setChatNotificationVersion(v=>v+1);}}
+  <main className={"main-panel"+(view==='meetings'||view==='calendar'?' meetings-main':'')}><header className="top-bar"><div className="top-bar-left"><button className="mobile-menu icon-button" aria-label="Open navigation" aria-controls="workspace-navigation" aria-expanded={sidebarOpen} onClick={()=>{setSidebarOpen(true);requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('.mobile-close')?.focus());}}><Menu/></button>{<span className="crumb">{activeOrg?.role==='admin'?'Workspace':'My Workspace'}</span>}<span className="crumb-divider">/</span><strong>{currentViewLabel}</strong></div><div className="top-bar-right">{departmentShortcut&&<button type="button" className="outline-button hod-context-action" title="Manage department" aria-label="Manage department" onClick={()=>navigateWorkspace(departmentShortcut)}><Building2 size={16}/><span>Manage department</span></button>}{view==='overview'&&moduleEnabled('search')&&<form className="wo-top-search" onSubmit={e=>{e.preventDefault();const query=dashboardSearch.trim();if(query.length>=2){setSearchSeed(query);setView('search');}}}><Search size={17}/><input type="search" aria-label="Search messages" placeholder="Search messages..." value={dashboardSearch} onChange={e=>setDashboardSearch(e.target.value)} minLength={2} maxLength={100}/></form>}{(teamsEnabled||moduleEnabled('chats')||moduleEnabled('meetings')||moduleEnabled('calendar'))&&<ChatNotificationBell enabledModules={workspaceNotificationModules} workspaceId={session.active_organization_id} userId={session.user.id} emailVerified={session.user.email_verified} onOpenMeeting={id=>{setOpenMeetingRequest({id,nonce:Date.now()});setView(meetingsEnabled?'meetings':'calendar');setSidebarOpen(false);}} refreshVersion={notificationRefresh} onRealtimeNotification={()=>{void loadChannelNotices();void loadTeams();setChatNotificationVersion(v=>v+1);window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));}}
           onOpenChat={id=>{setOpenChatRequest({id,nonce:Date.now()});setView('chats');setSidebarOpen(false);}}
           onOpenChannel={(teamId,channelId)=>openChannel(teamId,channelId)} onOpenTasks={()=>{setOpenTasksRequest({nonce:Date.now()});setView('chats');setSidebarOpen(false);}}/>}<ProfileMenu user={session.user} onSaved={user=>onSession({...session,user})} onOpenSettings={activeOrg?.role==='admin'?()=>setView('settings'):undefined}/>{activeOrg?.role==='admin'&&<button type="button" className="outline-button company-admin-signout" aria-label="Sign out" title="Sign out" onClick={signOut}><LogOut size={15} aria-hidden="true"/><span className="company-admin-signout-label">Sign out</span></button>}</div></header>
   {error&&<div className="floating-error"><ErrorBanner message={error} onClose={()=>setError('')}/></div>}
