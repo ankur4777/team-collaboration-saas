@@ -2,6 +2,16 @@ package com.shabdd.teamworkspace;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.os.Handler;
+import android.os.Looper;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.app.AlertDialog;
 import android.graphics.Bitmap;
 import android.graphics.pdf.PdfRenderer;
@@ -48,7 +58,14 @@ import java.util.List;
 /** Live HTTPS client. No credentials, privileged sessions or JavaScript bridge are embedded. */
 public class MainActivity extends Activity {
     private static final String HOME = "https://chat.shabddtechnology.in/";
-    private static final int FILE_PICKER = 100, MEDIA_PERMISSION = 101, SAVE_FILE = 102;
+    private static final int FILE_PICKER = 100, MEDIA_PERMISSION = 101, SAVE_FILE = 102, NOTIFICATION_PERMISSION = 103;
+    private static final String MESSAGE_CHANNEL="workspace_messages", SILENT_CHANNEL="workspace_messages_silent", CALL_CHANNEL="workspace_calls";
+    private static final int MESSAGE_NOTICE=200, CALL_NOTICE=201;
+    private final Handler alertHandler=new Handler(Looper.getMainLooper());
+    private boolean alertReadInProgress=false;
+    private int pageGeneration=0;
+    private String currentCallId=null;
+    private final Runnable alertPoll=new Runnable(){@Override public void run(){readWorkspaceAlerts(); if(!isFinishing()&&!isDestroyed())alertHandler.postDelayed(this,1000);}};
     private WebView web;
     private ProgressBar progress;
     private FrameLayout content;
@@ -76,6 +93,7 @@ public class MainActivity extends Activity {
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        createNotificationChannels();
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.rgb(23,32,51));
@@ -107,6 +125,8 @@ public class MainActivity extends Activity {
             external(Uri.parse(trusted(Uri.parse(current)) ? current : HOME));
         });
         toolbar.addView(browser);
+        Button alerts=new Button(this);alerts.setText("Alerts");alerts.setTextColor(Color.WHITE);alerts.setBackgroundColor(Color.TRANSPARENT);
+        alerts.setContentDescription("Manage phone notifications");alerts.setOnClickListener(v->enablePhoneAlerts());toolbar.addView(alerts);
         root.addView(toolbar, new LinearLayout.LayoutParams(-1,dp(48)));
         progress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100); root.addView(progress,new LinearLayout.LayoutParams(-1,dp(3)));
@@ -114,7 +134,7 @@ public class MainActivity extends Activity {
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         web = new WebView(this); content.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings settings = web.getSettings();
-        settings.setUserAgentString(settings.getUserAgentString()+" TeamWorkspaceAndroid/1.1");
+        settings.setUserAgentString(settings.getUserAgentString()+" TeamWorkspaceAndroid/1.2");
         settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -137,6 +157,7 @@ public class MainActivity extends Activity {
                 return true;
             }
             @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon) {
+                pageGeneration++;clearPhoneAlerts();
                 if (mediaRequest != null) { mediaRequest.deny(); mediaRequest = null; }
                 progress.setVisibility(View.VISIBLE);
             }
@@ -196,7 +217,87 @@ public class MainActivity extends Activity {
         offline.setVisibility(View.GONE); content.addView(offline,new FrameLayout.LayoutParams(-1,-1));
         setContentView(root);
         if(state == null || web.restoreState(state) == null) web.loadUrl(HOME);
+        alertHandler.post(alertPoll);
+        if(Build.VERSION.SDK_INT>=33&&!getPreferences(MODE_PRIVATE).getBoolean("asked_alerts",false)){
+            getPreferences(MODE_PRIVATE).edit().putBoolean("asked_alerts",true).apply();
+            if(checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFICATION_PERMISSION);
+        }
     }
+    private NotificationManager notifications(){return getSystemService(NotificationManager.class);}
+    private void createNotificationChannels(){
+        NotificationManager manager=notifications();
+        NotificationChannel messages=new NotificationChannel(MESSAGE_CHANNEL,"Workspace messages",NotificationManager.IMPORTANCE_HIGH);
+        messages.enableVibration(true);
+        NotificationChannel silent=new NotificationChannel(SILENT_CHANNEL,"Silent workspace messages",NotificationManager.IMPORTANCE_HIGH);
+        silent.setSound(null,null);silent.enableVibration(false);
+        NotificationChannel calls=new NotificationChannel(CALL_CHANNEL,"Incoming calls",NotificationManager.IMPORTANCE_HIGH);
+        calls.enableVibration(true);calls.setVibrationPattern(new long[]{0,500,300,500});
+        calls.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+            new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build());
+        manager.createNotificationChannels(Arrays.asList(messages,silent,calls));
+    }
+    private boolean canNotify(){
+        return (Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
+            &&notifications().areNotificationsEnabled();
+    }
+    private void enablePhoneAlerts(){
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED
+                &&shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)){
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFICATION_PERMISSION);return;
+        }
+        Intent settings=new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+        settings.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName());startActivity(settings);
+    }
+    private void clearPhoneAlerts(){
+        notifications().cancel(MESSAGE_NOTICE);notifications().cancel(CALL_NOTICE);currentCallId=null;
+    }
+    private PendingIntent openWorkspace(){
+        Intent intent=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(this,0,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+    }
+    // Pull a bounded queue from the trusted top-level page. No privileged JavaScript
+    // interface is exposed to embedded frames. This is a live-session transport,
+    // not a push service, and cannot wake a stopped Android process.
+    private void readWorkspaceAlerts(){
+        if(web==null||alertReadInProgress||!trusted(Uri.parse(web.getUrl()==null?"":web.getUrl())))return;
+        alertReadInProgress=true;final int generation=pageGeneration;
+        web.evaluateJavascript("(()=>{const q=window.__twAndroidAlerts;return Array.isArray(q)?q.splice(0,32):[]})()",result->{
+            alertReadInProgress=false;
+            if(isFinishing()||isDestroyed()||generation!=pageGeneration||!trusted(Uri.parse(web.getUrl()==null?"":web.getUrl())))return;
+            try{
+                JSONArray events=new JSONArray(result);
+                for(int i=0;i<Math.min(events.length(),32);i++){
+                    JSONObject event=events.optJSONObject(i);if(event==null)continue;
+                    String kind=event.optString("kind"), id=event.optString("id");
+                    if("clear".equals(kind)){clearPhoneAlerts();continue;}
+                    if("clear-messages".equals(kind)){notifications().cancel(MESSAGE_NOTICE);continue;}
+                    if("call-end".equals(kind)){if(id.equals(currentCallId)){notifications().cancel(CALL_NOTICE);currentCallId=null;}continue;}
+                    if(!canNotify())continue;
+                    if("message".equals(kind)){
+                        int count=Math.max(1,Math.min(event.optInt("count",1),999));
+                        Notification notice=new Notification.Builder(this,event.optBoolean("sound")?MESSAGE_CHANNEL:SILENT_CHANNEL)
+                            .setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle("TeamWorkspace")
+                            .setContentText(count==1?"New workspace message":"New workspace messages ("+count+")")
+                            .setCategory(Notification.CATEGORY_MESSAGE).setVisibility(Notification.VISIBILITY_PRIVATE)
+                            .setContentIntent(openWorkspace()).setAutoCancel(true).build();
+                        notifications().notify(MESSAGE_NOTICE,notice);
+                    }else if("call".equals(kind)&&id.matches("[0-9a-fA-F-]{36}")){
+                        long remaining=Math.min(45000L,event.optLong("expiresAt")-System.currentTimeMillis());
+                        if(remaining<=0||id.equals(currentCallId))continue;
+                        currentCallId=id;
+                        Notification notice=new Notification.Builder(this,CALL_CHANNEL)
+                            .setSmallIcon(android.R.drawable.stat_sys_phone_call).setContentTitle("Incoming video call")
+                            .setContentText("Open TeamWorkspace to answer or decline")
+                            .setCategory(Notification.CATEGORY_CALL).setVisibility(Notification.VISIBILITY_PRIVATE)
+                            .setContentIntent(openWorkspace()).setTimeoutAfter(remaining).setAutoCancel(true).build();
+                        notifications().notify(CALL_NOTICE,notice);
+                    }
+                }
+            }catch(Exception ignored){/* Ignore malformed or stale page events. */}
+        });
+    }
+
     // Read an object URL only inside the trusted top-level document; no native
     // JavaScript interface is exposed to this page or to embedded frames.
     private void saveBlob(String url, String mime, String disposition, String name, boolean preview) {
@@ -362,6 +463,7 @@ public class MainActivity extends Activity {
     @Override protected void onPause() { CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); if(web!=null)web.onResume(); }
     @Override protected void onDestroy() {
+        alertHandler.removeCallbacks(alertPoll);clearPhoneAlerts();
         if(pdfDialog!=null)pdfDialog.dismiss();
         if(mediaRequest!=null)mediaRequest.deny();
         if(fileCallback!=null)fileCallback.onReceiveValue(null);

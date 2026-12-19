@@ -24,6 +24,6 @@ jobs:
         run: bash gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: TeamWorkspace-1.1.0-debug
+          name: TeamWorkspace-1.2.0-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

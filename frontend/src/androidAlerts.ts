@@ -1,0 +1,29 @@
+type AndroidAlert={kind:'message';count:number;sound:boolean}|{kind:'call';id:string;expiresAt:number}|{kind:'call-end';id:string}|{kind:'clear'|'clear-messages'};
+type AlertWindow=Window&{__twAndroidAlerts?:AndroidAlert[]};
+export function androidAlertsSupported(){
+  return /TeamWorkspaceAndroid\/(?:1\.(?:[2-9]|[1-9]\d+)|[2-9]\d*\.\d+)(?:\s|$)/.test(navigator.userAgent);
+}
+export function queueAndroidAlert(event:AndroidAlert){
+  if(!androidAlertsSupported())return;
+  const target=window as AlertWindow;
+  const queue=target.__twAndroidAlerts??(target.__twAndroidAlerts=[]);
+  if(event.kind==='clear')queue.length=0;
+  queue.push(event);
+  if(queue.length>32)queue.splice(0,queue.length-32);
+}
+// A decreasing unread count means messages were read, not a new message.
+// Grouping by conversation also avoids duplicate mention notifications.
+export function countNewAndroidMessages(previous:Set<string>,current:Set<string>){
+  const counts=(keys:Set<string>)=>{
+    const result=new Map<string,number>();
+    for(const key of keys){
+      if(!/^(chat|channel):/.test(key))continue;
+      const split=key.lastIndexOf(':');const count=Number(key.slice(split+1));
+      if(Number.isFinite(count)&&count>0)result.set(key.slice(0,split),count);
+    }
+    return result;
+  };
+  const old=counts(previous);let fresh=0;
+  for(const [id,count] of counts(current))fresh+=Math.max(0,count-(old.get(id)||0));
+  return fresh;
+}

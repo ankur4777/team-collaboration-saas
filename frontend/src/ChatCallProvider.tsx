@@ -3,6 +3,7 @@ import {Video,PhoneOff,Volume2,X} from 'lucide-react';
 import {chatCallsApi,type ChatVideoCall,type MeetingRecord} from './api';
 import CallRoom from './CallRoom';
 import {useCallRingtone} from './useCallRingtone';
+import {androidAlertsSupported,queueAndroidAlert} from './androidAlerts';
 import {useLocalCallAlerts,callAlertKey,localCallAlertsEnabled} from './useLocalCallAlerts';
 import './ChatCalls.css';
 
@@ -23,6 +24,12 @@ export default function ChatCallProvider({enabled,userId,refreshVersion=0,childr
   const ringingId=outgoingRinging?'outgoing:'+active.id:!activeId?incoming?.id:undefined;
   const {soundReady,unlockSound,testSound}=useCallRingtone(ringingId,userId,enabled,outgoingRinging);
   useLocalCallAlerts(!activeId?incoming?.id:undefined,userId,enabled,incoming?.caller,alertVersion);
+  useEffect(()=>{
+    if(!androidAlertsSupported()||!enabled||activeId||!incoming||ringExpired(incoming))return;
+    const id=incoming.id;
+    queueAndroidAlert({kind:'call',id,expiresAt:Date.parse(incoming.started_at)+45000});
+    return()=>queueAndroidAlert({kind:'call-end',id});
+  },[enabled,activeId,incoming?.id,incoming?.started_at,userId]);
   useEffect(()=>{
     const desktop=window.teamWorkspaceDesktop;
     if(!desktop?.isDesktop)return;
@@ -140,7 +147,7 @@ export default function ChatCallProvider({enabled,userId,refreshVersion=0,childr
         <strong>{incoming.caller||'A colleague'}</strong><p><Video size={15}/> Incoming video call</p>
         <div className="chat-call-popup-actions"><button type="button" className="chat-call-accept" disabled={busy} onClick={()=>void answer('accept')}>Accept</button><button type="button" className="chat-call-decline" disabled={busy} onClick={()=>void answer('decline')}>Decline</button></div>
         {!soundReady&&<button type="button" className="chat-call-sound" onClick={()=>void unlockSound()}><Volume2 size={15}/> Enable ringtone</button>}
-        {'Notification' in window&&!window.teamWorkspaceDesktop?.isDesktop&&Notification.permission!=='denied'&&(!localCallAlertsEnabled(userId)||!alertVersion&&Notification.permission!=='granted')&&
+        {'Notification' in window&&!androidAlertsSupported()&&!window.teamWorkspaceDesktop?.isDesktop&&Notification.permission!=='denied'&&(!localCallAlertsEnabled(userId)||!alertVersion&&Notification.permission!=='granted')&&
           <button type="button" className="chat-call-sound" onClick={()=>void enableAlerts()}>Enable desktop alerts</button>}
       </div>
     </section>}

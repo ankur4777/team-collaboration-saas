@@ -1,4 +1,5 @@
 import {useEffect} from 'react';
+import {androidAlertsSupported} from './androidAlerts';
 
 export const callAlertKey=(userId:string)=>'teamworkspace:desktop-call-alerts:'+userId;
 export function localCallAlertsEnabled(userId:string){
@@ -9,7 +10,7 @@ export function localCallAlertsEnabled(userId:string){
 // when permission is blocked or the operating system suppresses notifications.
 export function useLocalCallAlerts(callId:string|undefined,userId:string,enabled:boolean,caller?:string,settingsVersion=0){
   useEffect(()=>{
-    if(window.teamWorkspaceDesktop?.isDesktop||!enabled||!callId||!('Notification'in window)||Notification.permission!=='granted'||!localCallAlertsEnabled(userId))return;
+    if(androidAlertsSupported()||window.teamWorkspaceDesktop?.isDesktop||!enabled||!callId||!('Notification'in window)||Notification.permission!=='granted'||!localCallAlertsEnabled(userId))return;
     let live=true,notification:Notification|undefined,registration:ServiceWorkerRegistration|undefined;
     const tag='teamworkspace-call-'+callId;
     async function close(){

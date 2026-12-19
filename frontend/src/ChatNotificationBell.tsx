@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {androidAlertsSupported,queueAndroidAlert,countNewAndroidMessages} from './androidAlerts';
 import { AtSign, Bell, CheckSquare, Hash, Mail, MessageCircle, Video, X } from 'lucide-react';
 import { api, meetingsApi, type MeetingNotice, type ChannelNotice, type ChatThread, type MentionNotification, type NotificationPreferences, type EmployeeTask } from './api';
 
@@ -60,6 +61,11 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
     const current=new Set(items);
     const previous=knownAlerts.current;
     knownAlerts.current=current;
+    if(androidAlertsSupported()){
+      if(![...current].some(key=>/^(chat|channel):/.test(key)))queueAndroidAlert({kind:'clear-messages'});
+      if(previous){const count=countNewAndroidMessages(previous,current);if(count>0)queueAndroidAlert({kind:'message',count,sound:settings.sound_enabled});}
+      return; // Native channels handle sound and phone notifications, not desktop APIs.
+    }
     if(!previous)return;
     const fresh=[...current].filter(key=>!previous.has(key));
     if(!fresh.length)return;
@@ -107,12 +113,13 @@ export default function ChatNotificationBell({workspaceId,enabledModules,userId,
     setTasks([]);
     setPreferences({direct_chats:true,group_chats:true,team_channels:true,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false});
     knownAlerts.current=null;
+    queueAndroidAlert({kind:'clear-messages'});
     setOpen(false);
     void refresh();
     const interval = window.setInterval(()=>{void refresh();},20000);
     const onFocus=()=>{void refresh();};
     window.addEventListener('focus',onFocus);
-    return ()=>{window.clearInterval(interval);window.removeEventListener('focus',onFocus);};
+    return ()=>{window.clearInterval(interval);window.removeEventListener('focus',onFocus);queueAndroidAlert({kind:'clear-messages'});};
   },[refresh]);
 
   useEffect(()=>{if(refreshVersion>0)void refresh();},[refreshVersion,refresh]);
