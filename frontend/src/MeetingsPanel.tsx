@@ -1,3 +1,4 @@
+import {useAndroidBack} from './useAndroidBack';
 import {subscribeWorkspaceRefresh} from './useWorkspaceLiveRefresh';
 import { useAutoDismissMessage } from './useAutoDismissMessage';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -557,6 +558,12 @@ export default function MeetingsPanel({
   const [taskTitle, setTaskTitle] = useState('');
   const [assignee, setAssignee] = useState('');
   const [due, setDue] = useState('');
+  useAndroidBack(20,()=>{
+    if(callMeeting||busy||editor||declineMeeting)return true;
+    if(selectedId){setSelectedId('');return true;}
+    if(calendar&&calendarMode!=='Month'){setCalendarMode('Month');return true;}
+    return false;
+  });
   const refreshPaused=useRef(false);refreshPaused.current=Boolean(editor||busy||declineMeeting);
   const current = useRef(selectedId);
   current.current = selectedId;

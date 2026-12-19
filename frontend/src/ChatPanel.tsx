@@ -1,3 +1,4 @@
+import {useAndroidBack} from './useAndroidBack';
 import {useWorkspaceLiveRefresh,subscribeWorkspaceRefresh} from './useWorkspaceLiveRefresh';
 import { useAutoDismissMessage } from './useAutoDismissMessage';
 import {
@@ -623,6 +624,13 @@ export default function ChatPanel({
   }
 
   const active = threads.find((thread) => thread.id === selected);
+  useAndroidBack(20,()=>{
+    if(details){setDetails(null);return true;}
+    if(selected){setSelected(null);return true;}
+    if(searchOpen){setSearchOpen(false);setFilter('');return true;}
+    if(showArchived){setShowArchived(false);return true;}
+    return false;
+  });
   const departmentTargetGroup = threads.find(
     (thread) =>
       thread.id === departmentTargetGroupId && thread.kind === "group",

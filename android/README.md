@@ -90,3 +90,7 @@ Android uses the native foreground AAC/M4A recorder, with an explicit Start conf
 ## Calendar printing (1.4.0)
 
 Deploy the matching frontend and install the updated APK. The Calendar Print action opens Android's print dialog with a readable agenda for the current calendar view and filters, including meeting title, local start/end date and status. Select Save as PDF or an available printer. A dedicated local WebView renders the snapshot with script, file and network access disabled. No additional print permission or server data storage is needed. Older Android WebViews show an upgrade/browser fallback message. Desktop browser printing is unchanged. Actual Android print preview and printer availability must be tested on a device.
+
+## Android Back navigation (1.5.0)
+
+Deploy the matching frontend and install the updated APK. System Back is sent to the trusted workspace page. Open dialogs and active calls are protected, chat and meeting details return to their list, and workspace modules return to the previous visited module or Overview. At Overview (or if the old frontend does not handle Back), an exit confirmation offers Stay or moving the app to the background. Android handles the on-screen keyboard and native dialogs separately. No additional permissions or database migration are needed. Verify with gesture and three-button navigation on actual Android hardware.

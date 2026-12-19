@@ -157,7 +157,7 @@ public class MainActivity extends Activity {
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         web = new WebView(this); content.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings settings = web.getSettings();
-        settings.setUserAgentString(settings.getUserAgentString()+" TeamWorkspaceAndroid/1.4");
+        settings.setUserAgentString(settings.getUserAgentString()+" TeamWorkspaceAndroid/1.5");
         settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -618,13 +618,38 @@ public class MainActivity extends Activity {
         web.setVisibility(View.VISIBLE); toolbar.setVisibility(View.VISIBLE);
         if(fullScreenCallback!=null) fullScreenCallback.onCustomViewHidden(); fullScreenCallback=null;
     }
-    @Override public void onBackPressed() { if(fullScreenVideo!=null) closeVideo(); else if(web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+    private boolean backInProgress;
+    private AlertDialog exitDialog;
+    private void confirmExit(){
+        if(isFinishing()||isDestroyed()||exitDialog!=null)return;
+        exitDialog=new AlertDialog.Builder(this).setTitle("Leave TeamWorkspace?")
+            .setMessage("The app will move to the background. You can return to your workspace at any time.")
+            .setNegativeButton("Stay",null).setPositiveButton("Exit",(dialog,which)->moveTaskToBack(true)).create();
+        exitDialog.setOnDismissListener(dialog->exitDialog=null);
+        exitDialog.show();
+    }
+    @Override public void onBackPressed() {
+        if(fullScreenVideo!=null){closeVideo();return;}
+        if(voiceDialog!=null){finishVoice(false,null);return;}
+        if(pdfDialog!=null){pdfDialog.dismiss();return;}
+        if(backInProgress||exitDialog!=null)return;
+        if(web==null||!trusted(Uri.parse(web.getUrl()==null?"":web.getUrl()))){confirmExit();return;}
+        backInProgress=true;final int generation=pageGeneration;
+        // React navigation uses component state rather than browser history.
+        // Never accidentally finish the Activity or revisit a stale login page.
+        web.evaluateJavascript("!window.dispatchEvent(new Event('teamworkspace:android-back',{cancelable:true}))",result->{
+            backInProgress=false;
+            if(isFinishing()||isDestroyed()||generation!=pageGeneration)return;
+            if(!"true".equals(result))confirmExit();
+        });
+    }
     @Override public void onSaveInstanceState(Bundle state) { web.saveState(state); super.onSaveInstanceState(state); }
     @Override protected void onPause() { CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); if(web!=null)web.onResume(); }
     @Override protected void onStop(){if(voiceRecorder!=null)finishVoice(false,"Recording stopped because the app went into the background.");super.onStop();}
     @Override protected void onDestroy() {
         finishVoice(false,null);
+        if(exitDialog!=null)exitDialog.dismiss();
         releasePrintView();
         alertHandler.removeCallbacks(alertPoll);clearPhoneAlerts();
         if(pdfDialog!=null)pdfDialog.dismiss();

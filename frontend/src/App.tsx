@@ -1,3 +1,4 @@
+import {useAndroidBack} from './useAndroidBack';
 import FileSharedNotifications from './FileSharedNotifications';
 import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
 import {WORKSPACE_LIVE_REFRESH} from './useWorkspaceLiveRefresh';
@@ -207,6 +208,23 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const myTeamRole=teamRoster.find(row=>row.user.id===session.user.id)?.role;
   const [error,setError] = useState('');const [modal,setModal] = useState<null|'team'|'channel'|'invite'|'members'>(null);
   const [sidebarOpen,setSidebarOpen] = useState(false);
+  const backStack=useRef<string[]>([]);
+  const backView=useRef(view);
+  const backWorkspace=useRef(session.active_organization_id);
+  useEffect(()=>{
+    if(backWorkspace.current!==session.active_organization_id){backWorkspace.current=session.active_organization_id;backStack.current=[];backView.current=view;return;}
+    if(backView.current!==view){backStack.current.push(backView.current);if(backStack.current.length>20)backStack.current.shift();backView.current=view;}
+  },[view,session.active_organization_id]);
+  useAndroidBack(100,()=>{if(!sidebarOpen)return false;setSidebarOpen(false);return true;});
+  useAndroidBack(0,()=>{
+    if(view==='chats'&&chatSection==='tasks'){setChatSection('chats');return true;}
+    if(view==='overview'){backStack.current=[];return false;}
+    let target=backStack.current.pop()||'overview';
+    while(target===view&&backStack.current.length)target=backStack.current.pop()!;
+    if(target===view)target='overview';
+    if(target.startsWith('hod-')?!hodTabForView(activeHod,target):!['overview','settings','members','deleted-groups'].includes(target)&&!moduleEnabled(target))target='overview';
+    backView.current=target;setOpenChatRequest(null);setOpenMeetingRequest(null);setView(target);return true;
+  });
   const [sidebarPreview,setSidebarPreview]=useState(false);
   const sidebarHoverTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   useEffect(()=>()=>clearTimeout(sidebarHoverTimer.current),[]);
