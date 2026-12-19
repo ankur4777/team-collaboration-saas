@@ -204,6 +204,7 @@ urlpatterns = [
     path('files/recipients/', shared_files.WorkspaceFileRecipientsView.as_view()),
     path('files/<uuid:file_id>/', shared_files.WorkspaceFileDetailView.as_view()),
     path('files/<uuid:file_id>/download/', shared_files.WorkspaceFileDownloadView.as_view()),
+    path('files/<uuid:file_id>/read/', shared_files.WorkspaceFileReadView.as_view()),
 ]
 
 
