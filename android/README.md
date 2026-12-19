@@ -98,3 +98,7 @@ Deploy the matching frontend and install the updated APK. System Back is sent to
 ## Inline voice recording (1.6.0)
 
 Deploy the matching web frontend and install the updated APK. Tapping the microphone starts the native recorder with a user gesture, without the additional confirmation or recording popup. Android permission prompts still appear when required. The chat composer displays elapsed time, live microphone levels, discard and stop controls. Stop produces an audio preview; sending remains explicit. Back, navigation, backgrounding and cancel release the microphone. Older frontend/APK combinations retain the previous recorder behavior. Real-device testing is still required.
+
+## Branded phone notifications (1.7.0)
+
+Install the matching APK and deploy the latest frontend. Native notification channels cover incoming calls, chat messages, meeting invitations/reminders/updates, task updates, shared files and mentions. The status-bar small icon uses the TeamWorkspace four-square mark in monochrome; supported Android versions also show the colored launcher icon in expanded notices. Android controls system styling, sound, vibration and channel permissions. The settings page has a Test phone notification action. Alerts use generic text rather than exposing private message/file/task contents on the lock screen. The live WebView session must be running; background delivery is best-effort. Reliable closed-process delivery still requires a configured native push provider. No schema migration or new permission is required.

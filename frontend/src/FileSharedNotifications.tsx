@@ -1,4 +1,5 @@
 import {WorkspaceToast} from './WorkspaceToastStack';
+import {queueAndroidAlert,extendedAndroidAlertsSupported} from './androidAlerts';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {BellRing,X} from 'lucide-react';
 import {api} from './api';
@@ -15,11 +16,14 @@ export default function FileSharedNotifications({workspaceId,userId,onOpen}:{
   const storageKey='teamworkspace:seen-shared-files:'+workspaceId+':'+userId;
   const seen=useRef<Set<string>>(new Set());
   const initialized=useRef(false);
+  const activeScope=useRef<string|null>(storageKey);
   const context=useRef<AudioContext|null>(null);
   const [queue,setQueue]=useState<SharedNotice[]>([]);
   const current=queue[0];
 
   useEffect(()=>{
+    activeScope.current=storageKey;
+    initialized.current=false;seen.current=new Set();setQueue([]);
     try{
       const saved=JSON.parse(localStorage.getItem(storageKey)||'[]');
       if(Array.isArray(saved))seen.current=new Set(saved.filter((id:unknown)=>typeof id==='string'));
@@ -42,6 +46,7 @@ export default function FileSharedNotifications({workspaceId,userId,onOpen}:{
     window.addEventListener('touchend',unlock,true);
     if(navigator.userActivation?.hasBeenActive||window.teamWorkspaceDesktop?.isDesktop)unlock();
     return()=>{
+      activeScope.current=null;
       window.removeEventListener('storage',sync);
       window.removeEventListener('pointerdown',unlock,true);
       window.removeEventListener('keydown',unlock,true);
@@ -56,7 +61,7 @@ export default function FileSharedNotifications({workspaceId,userId,onOpen}:{
       const response=await fetch('/api/files/?notifications=1',{credentials:'same-origin',cache:'no-store'});
       if(!response.ok)return;
       const data=await response.json() as {results:SharedNotice[]};
-      if(!Array.isArray(data.results))return;
+      if(!Array.isArray(data.results)||activeScope.current!==storageKey)return;
       if(!initialized.current){
         initialized.current=true;
         let firstVisit=false;
@@ -76,6 +81,14 @@ export default function FileSharedNotifications({workspaceId,userId,onOpen}:{
       for(const row of fresh)seen.current.add(row.id);
       try{localStorage.setItem(storageKey,JSON.stringify([...seen.current].slice(-500)));}catch{}
       setQueue(existing=>[...existing,...fresh]);
+      if(extendedAndroidAlertsSupported()){
+        // Preserve the selected in-app file ringtone. In background use the
+        // system sound preference instead of starting a second web audio player.
+        const background=document.hidden;
+        let sound=false;
+        if(background)try{sound=(await api.notificationPreferences()).sound_enabled;}catch{}
+        if(activeScope.current===storageKey)queueAndroidAlert({kind:'file',count:fresh.length,sound});
+      }
     }catch{/* Retry on the next live update or polling interval. */}
   },[storageKey]);
   useEffect(()=>{
@@ -106,7 +119,7 @@ export default function FileSharedNotifications({workspaceId,userId,onOpen}:{
     document.addEventListener('visibilitychange',schedule);
     const ctx=context.current;
     let cancelled=false,source:AudioBufferSourceNode|undefined;
-    if(ctx?.state==='running'){
+    if(ctx?.state==='running'&&(!extendedAndroidAlertsSupported()||!document.hidden)){
       const play=async()=>{
         try{
           const tone=getCallRingtone(userId);

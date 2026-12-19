@@ -3,7 +3,7 @@ import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
 import {connectConversationSocket} from './conversationSocket';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import './FileSharedNotifications.css';
-import {androidAlertsSupported,queueAndroidAlert,countNewAndroidMessages} from './androidAlerts';
+import {androidAlertsSupported,queueAndroidAlert,countNewAndroidMessages,collectNewWorkspaceAlerts} from './androidAlerts';
 import { AtSign, Bell, CheckSquare, Hash, Mail, MessageCircle, Video, X } from 'lucide-react';
 import { api, meetingsApi, type MeetingNotice, type ChannelNotice, type ChatThread, type MentionNotification, type NotificationPreferences, type EmployeeTask } from './api';
 
@@ -104,6 +104,11 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
       const channelCount=previous?countNewAndroidMessages(channelKeys(previous),channelKeys(current)):0;
       const count=newChatCount+channelCount;
       if(count>0)queueAndroidAlert({kind:'message',count,sound:settings.sound_enabled});
+      const other=collectNewWorkspaceAlerts(previous,current);
+      if(other.meeting)queueAndroidAlert({kind:'meeting',count:other.meeting,sound:settings.sound_enabled});
+      if(other.task)queueAndroidAlert({kind:'task',count:other.task,sound:settings.sound_enabled});
+      // A mention in a message already notified should not ring twice.
+      if(other.mention&&!count)queueAndroidAlert({kind:'mention',count:other.mention,sound:settings.sound_enabled});
       return; // Native channels handle sound and phone notifications, not desktop APIs.
     }
     if(!previous)return;

@@ -69,7 +69,8 @@ public class MainActivity extends Activity {
     private static final String HOME = "https://chat.shabddtechnology.in/";
     private static final int FILE_PICKER = 100, MEDIA_PERMISSION = 101, SAVE_FILE = 102, NOTIFICATION_PERMISSION = 103;
     private static final String MESSAGE_CHANNEL="workspace_messages", SILENT_CHANNEL="workspace_messages_silent", CALL_CHANNEL="workspace_calls";
-    private static final int MESSAGE_NOTICE=200, CALL_NOTICE=201;
+    private static final int MESSAGE_NOTICE=200, CALL_NOTICE=201, MEETING_NOTICE=202, TASK_NOTICE=203, FILE_NOTICE=204, MENTION_NOTICE=205, TEST_NOTICE=206;
+    private Bitmap notificationBrand;
     private final Handler alertHandler=new Handler(Looper.getMainLooper());
     private boolean alertReadInProgress=false;
     private int pageGeneration=0;
@@ -163,7 +164,7 @@ public class MainActivity extends Activity {
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         web = new WebView(this); content.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings settings = web.getSettings();
-        settings.setUserAgentString(settings.getUserAgentString()+" TeamWorkspaceAndroid/1.6");
+        settings.setUserAgentString(settings.getUserAgentString()+" TeamWorkspaceAndroid/1.7");
         settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -292,6 +293,17 @@ public class MainActivity extends Activity {
         calls.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
             new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build());
         manager.createNotificationChannels(Arrays.asList(messages,silent,calls));
+        createAlertChannels("workspace_meetings","Meeting invitations and reminders");
+        createAlertChannels("workspace_tasks","Task updates");
+        createAlertChannels("workspace_files","Shared files");
+        createAlertChannels("workspace_mentions","Mentions");
+    }
+    private void createAlertChannels(String id,String label){
+        NotificationChannel audible=new NotificationChannel(id,label,NotificationManager.IMPORTANCE_HIGH);
+        audible.enableVibration(true);
+        NotificationChannel quiet=new NotificationChannel(id+"_silent",label+" (silent)",NotificationManager.IMPORTANCE_HIGH);
+        quiet.setSound(null,null);quiet.enableVibration(false);
+        notifications().createNotificationChannels(Arrays.asList(audible,quiet));
     }
     private boolean canNotify(){
         return (Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
@@ -306,7 +318,35 @@ public class MainActivity extends Activity {
         settings.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName());startActivity(settings);
     }
     private void clearPhoneAlerts(){
-        notifications().cancel(MESSAGE_NOTICE);notifications().cancel(CALL_NOTICE);currentCallId=null;
+        clearNonCallAlerts();notifications().cancel(CALL_NOTICE);currentCallId=null;
+    }
+    private void clearNonCallAlerts(){
+        for(int id:new int[]{MESSAGE_NOTICE,MEETING_NOTICE,TASK_NOTICE,FILE_NOTICE,MENTION_NOTICE,TEST_NOTICE})notifications().cancel(id);
+    }
+    private Notification.Builder brandedNotice(String channel){
+        if(notificationBrand==null){
+            android.graphics.drawable.Drawable logo=getDrawable(R.drawable.ic_launcher);
+            if(logo!=null){notificationBrand=Bitmap.createBitmap(dp(48),dp(48),Bitmap.Config.ARGB_8888);
+                android.graphics.Canvas canvas=new android.graphics.Canvas(notificationBrand);logo.setBounds(0,0,canvas.getWidth(),canvas.getHeight());logo.draw(canvas);}
+        }
+        Notification.Builder builder=new Notification.Builder(this,channel).setSmallIcon(R.drawable.ic_notification).setColor(Color.rgb(189,23,40))
+            .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(openWorkspace()).setAutoCancel(true);
+        if(notificationBrand!=null)builder.setLargeIcon(notificationBrand);
+        return builder;
+    }
+    private void postWorkspaceNotice(String kind,int count,boolean sound){
+        String title,body,channel,category;int id;
+        switch(kind){
+            case "meeting": title="Meeting update";body=count==1?"New meeting invitation, reminder or response":count+" meeting updates";channel="workspace_meetings";id=MEETING_NOTICE;category=Notification.CATEGORY_EVENT;break;
+            case "task": title="Task update";body=count==1?"You have a new task update":count+" task updates";channel="workspace_tasks";id=TASK_NOTICE;category=Notification.CATEGORY_REMINDER;break;
+            case "file": title="File shared";body=count==1?"A workspace member shared a file with you":count+" new shared files";channel="workspace_files";id=FILE_NOTICE;category=Notification.CATEGORY_SOCIAL;break;
+            case "mention": title="New mention";body=count==1?"You were mentioned in a conversation":count+" new mentions";channel="workspace_mentions";id=MENTION_NOTICE;category=Notification.CATEGORY_MESSAGE;break;
+            case "test": title="TeamWorkspace notification test";body="Phone notifications are working.";channel=MESSAGE_CHANNEL;id=TEST_NOTICE;category=Notification.CATEGORY_STATUS;break;
+            default: title="New message";body=count==1?"New workspace message":count+" new workspace messages";channel=MESSAGE_CHANNEL;id=MESSAGE_NOTICE;category=Notification.CATEGORY_MESSAGE;
+        }
+        if(!sound)channel=channel.equals(MESSAGE_CHANNEL)?SILENT_CHANNEL:channel+"_silent";
+        Notification notice=brandedNotice(channel).setContentTitle(title).setContentText(body).setCategory(category).setNumber(count).build();
+        notifications().notify(id,notice);
     }
     private PendingIntent openWorkspace(){
         Intent intent=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -327,23 +367,18 @@ public class MainActivity extends Activity {
                     JSONObject event=events.optJSONObject(i);if(event==null)continue;
                     String kind=event.optString("kind"), id=event.optString("id");
                     if("clear".equals(kind)){clearPhoneAlerts();continue;}
-                    if("clear-messages".equals(kind)){notifications().cancel(MESSAGE_NOTICE);continue;}
+                    if("clear-messages".equals(kind)){clearNonCallAlerts();continue;}
                     if("call-end".equals(kind)){if(id.equals(currentCallId)){notifications().cancel(CALL_NOTICE);currentCallId=null;}continue;}
                     if(!canNotify())continue;
-                    if("message".equals(kind)){
+                    if(Arrays.asList("message","meeting","task","file","mention","test").contains(kind)){
                         int count=Math.max(1,Math.min(event.optInt("count",1),999));
-                        Notification notice=new Notification.Builder(this,event.optBoolean("sound")?MESSAGE_CHANNEL:SILENT_CHANNEL)
-                            .setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle("TeamWorkspace")
-                            .setContentText(count==1?"New workspace message":"New workspace messages ("+count+")")
-                            .setCategory(Notification.CATEGORY_MESSAGE).setVisibility(Notification.VISIBILITY_PRIVATE)
-                            .setContentIntent(openWorkspace()).setAutoCancel(true).build();
-                        notifications().notify(MESSAGE_NOTICE,notice);
+                        postWorkspaceNotice(kind,count,"test".equals(kind)||event.optBoolean("sound"));
                     }else if("call".equals(kind)&&id.matches("[0-9a-fA-F-]{36}")){
                         long remaining=Math.min(45000L,event.optLong("expiresAt")-System.currentTimeMillis());
                         if(remaining<=0||id.equals(currentCallId))continue;
                         currentCallId=id;
-                        Notification notice=new Notification.Builder(this,CALL_CHANNEL)
-                            .setSmallIcon(android.R.drawable.stat_sys_phone_call).setContentTitle("Incoming video call")
+                        Notification notice=brandedNotice(CALL_CHANNEL)
+                            .setContentTitle("Incoming video call")
                             .setContentText("Open TeamWorkspace to answer or decline")
                             .setCategory(Notification.CATEGORY_CALL).setVisibility(Notification.VISIBILITY_PRIVATE)
                             .setContentIntent(openWorkspace()).setTimeoutAfter(remaining).setAutoCancel(true).build();
