@@ -1,3 +1,4 @@
+import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
 import {useCallback,useEffect,useState,type FormEvent} from 'react';
 import {RefreshCw,ShieldCheck} from 'lucide-react';
 import {hodApi,type HodInfo,type HodEmployee,type HodTask,type Session} from './api';
@@ -17,15 +18,16 @@ export default function HodDepartmentPanel({session,info,tab,onNavigate,onOpenCh
   const [report,setReport]=useState<Awaited<ReturnType<typeof hodApi.reports>>|null>(null);
   const [assignees,setAssignees]=useState<HodEmployee[]>([]),[busy,setBusy]=useState(false);
   const [title,setTitle]=useState(''),[assignee,setAssignee]=useState('');
-  const load=useCallback(async()=>{
-    setError('');
+  const load=useCallback(async(silent=false)=>{
+    if(!silent)setError('');
     try{
       if(tab==='employees')setEmployees((await hodApi.employees()).results);
       else if(tab==='tasks'){const data=await hodApi.tasks();setTasks(data.results);setAssignees(data.employees);}
       else if(tab==='reports')setReport(await hodApi.reports());
-    }catch(e){setEmployees([]);setTasks([]);setAssignees([]);setReport(null);setError(message(e));}
+    }catch(e){if(!silent){setEmployees([]);setTasks([]);setAssignees([]);setReport(null);setError(message(e));}}
   },[tab]);
   useEffect(()=>{setEmployees([]);setTasks([]);setAssignees([]);setReport(null);if(tab)void load();},[load,tab]);
+  useWorkspaceLiveRefresh(()=>load(true),Boolean(tab&&['employees','tasks','reports'].includes(tab)));
   async function mutate(action:()=>Promise<unknown>){
     if(busy)return;setBusy(true);setError('');
     try{await action();await load();}
