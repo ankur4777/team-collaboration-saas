@@ -250,9 +250,10 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     const storageKey=workspaceAccentStorageKey(workspaceId);
     let cachedColor:string|null=null;
     try{cachedColor=localStorage.getItem(storageKey);}catch{}
-    document.documentElement.style.setProperty('--workspace-accent',isWorkspaceAccent(cachedColor)?cachedColor:'#f00018');
+    const initialColor=isWorkspaceAccent(cachedColor)?cachedColor:'#f00018';
+    document.documentElement.style.setProperty('--workspace-accent',initialColor);
     void api.organizationTheme().then(theme=>{
-      if(!active||!isWorkspaceAccent(theme.primary_color))return;
+      if(!active||!isWorkspaceAccent(theme.primary_color)||document.documentElement.style.getPropertyValue('--workspace-accent').trim()!==initialColor)return;
       const color=theme.primary_color.toLowerCase();
       document.documentElement.style.setProperty('--workspace-accent',color);
       try{localStorage.setItem(storageKey,color);}catch{}
