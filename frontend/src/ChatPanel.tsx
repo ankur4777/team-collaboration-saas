@@ -60,7 +60,7 @@ import ChatOptionsMenu from "./ChatOptionsMenu";
 import ChatDetails from "./ChatDetails";
 import ChatAvatar from "./ChatAvatar";
 import ChatCallControls from "./ChatCallControls";
-import ChatCallHistory from "./ChatCallHistory";
+import { ChatCallEntry, chatTimeline, useChatCallHistory } from "./ChatCallHistory";
 import HodTitle from "./HodTitle";
 import "./ChatPanel.css";
 import "./WhatsAppChat.css";
@@ -188,6 +188,8 @@ export default function ChatPanel({
   }, [selected]);
   const [pinVersion, setPinVersion] = useState(0);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const callHistory = useChatCallHistory(section === "chats" ? selected : null);
+  const timeline = chatTimeline(messages, callHistory.rows);
   const [historyCursor, setHistoryCursor] =
     useState<ChannelMessageCursor | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -551,10 +553,14 @@ export default function ChatPanel({
 
   const latest = messages[messages.length - 1];
   const latestId = latest?.id;
+  const lastTimelineItem = timeline[timeline.length - 1];
+  const latestTimelineKey = lastTimelineItem
+    ? lastTimelineItem.kind === "message" ? "message:" + lastTimelineItem.message.id : "call:" + lastTimelineItem.call.id
+    : null;
   useEffect(() => {
-    if (latestId && section === "chats")
+    if (latestTimelineKey && section === "chats")
       bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [selected, latestId, section]);
+  }, [selected, latestTimelineKey, section]);
   useLayoutEffect(() => {
     const old = scrollRestoreRef.current;
     if (old && historyRef.current) {
@@ -2004,12 +2010,7 @@ export default function ChatPanel({
                       </button>
                     </div>
                   )}
-                  <ChatCallHistory
-                    key={active.id}
-                    chatId={active.id}
-                    userId={currentUser.id}
-                  />
-                  {messages.length === 0 && (
+                  {timeline.length === 0 && (
                     <div className="private-chat-welcome">
                       <MessageCircle size={30} />
                       <h3>Start the conversation</h3>
@@ -2019,15 +2020,21 @@ export default function ChatPanel({
                       </p>
                     </div>
                   )}
-                  {messages.map((message, index) => (
+                  {timeline.map((item, index) => {
+                    const dayBreak = index === 0 ||
+                      new Date(timeline[index - 1].at).toDateString() !== new Date(item.at).toDateString();
+                    if (item.kind === "call") return (
+                      <div key={"call:" + item.call.id} className="chat-timeline-entry">
+                        {dayBreak && <div className="chat-day-label"><span>{dayLabel(item.at)}</span></div>}
+                        <ChatCallEntry call={item.call} userId={currentUser.id} />
+                      </div>
+                    );
+                    const { message } = item;
+                    return (
                     <div key={message.id} className="chat-timeline-entry">
-                      {(index === 0 ||
-                        new Date(
-                          messages[index - 1].created_at,
-                        ).toDateString() !==
-                          new Date(message.created_at).toDateString()) && (
+                      {dayBreak && (
                         <div className="chat-day-label">
-                          <span>{dayLabel(message.created_at)}</span>
+                          <span>{dayLabel(item.at)}</span>
                         </div>
                       )}
                       <div
@@ -2197,7 +2204,7 @@ export default function ChatPanel({
                         />
                       </div>
                     </div>
-                  ))}
+                  );})}
                   <div ref={bottomRef} />
                 </div>
                 {Object.keys(typingUsers).length > 0 && (
