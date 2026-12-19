@@ -42,6 +42,7 @@ type Props = {
 };
 type Tab = 'Today' | 'Upcoming' | 'Past' | 'Cancelled';
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+const displayZone = (timeZone:string) => timeZone === 'Asia/Calcutta' ? 'Asia/Kolkata' : timeZone;
 const errorText = (e: unknown) =>
   e instanceof Error ? e.message : 'Could not complete the meeting request.';
 function localInput(value: Date) {
@@ -308,7 +309,7 @@ function MeetingEditor({
             </div>
             <p className="meeting-hint">
               <Clock size={14} />
-              Times use your browser time zone: {zone()}.
+              Times use your browser time zone: {displayZone(zone())}.
             </p>
             <p className="meeting-hint">
               <Video size={14} />
@@ -926,7 +927,7 @@ export default function MeetingsPanel({
                 })}
               </p>
               <p className="meeting-hint">
-                Displayed in {zone()} · Scheduled in {selected.time_zone}
+                Displayed in {displayZone(zone())} · Scheduled in {displayZone(selected.time_zone)}
               </p>
               <p className="meeting-hint">
                 Organized by {selected.organizer.full_name}{selected.organizer.job_title&&` · ${selected.organizer.job_title}`}
