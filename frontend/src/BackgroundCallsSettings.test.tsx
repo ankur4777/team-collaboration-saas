@@ -11,7 +11,7 @@ describe('Device-specific call settings',()=>{
     vi.spyOn(navigator,'userAgent','get').mockReturnValue('Android TeamWorkspaceAndroid/1.4');
     render(<BackgroundCallsSettings userId="user"/>);
     expect(screen.getByRole('heading',{name:'Phone call alerts'})).toBeTruthy();
-    expect(screen.getByText(/Use Alerts in the app/)).toBeTruthy();
+    expect(screen.getByText(/Open phone Settings/)).toBeTruthy();
     expect(screen.queryByRole('button',{name:/desktop call alerts/i})).toBeNull();
     expect(screen.getByRole('button',{name:'Test call ringtone'})).toBeTruthy();
     expect(screen.getByText(/closed-app push notifications are not configured/)).toBeTruthy();
@@ -30,4 +30,14 @@ describe('Device-specific call settings',()=>{
     expect(screen.getByRole('heading',{name:'Background call alerts'})).toBeTruthy();
     expect(screen.getByRole('button',{name:'Enable desktop call alerts'})).toBeTruthy();
   });
+});
+
+it('offers native notification settings inside Settings on APK 1.8, not older versions',()=>{
+  const ua=vi.spyOn(navigator,'userAgent','get').mockReturnValue('Android TeamWorkspaceAndroid/1.7');
+  const view=render(<BackgroundCallsSettings userId="user"/>);
+  expect(screen.queryByRole('button',{name:'Manage phone notifications'})).toBeNull();
+  ua.mockReturnValue('Android TeamWorkspaceAndroid/1.8');
+  view.rerender(<BackgroundCallsSettings userId="user"/>);
+  expect(screen.getByRole('button',{name:'Manage phone notifications'})).toBeTruthy();
+  expect(screen.getByRole('button',{name:'Test phone notification'})).toBeTruthy();
 });

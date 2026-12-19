@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {BellRing,Smartphone} from 'lucide-react';
-import {isAndroidWorkspaceApp,androidAlertsSupported,extendedAndroidAlertsSupported,queueAndroidAlert} from './androidAlerts';
+import {isAndroidWorkspaceApp,androidAlertsSupported,extendedAndroidAlertsSupported,queueAndroidAlert,androidNotificationSettingsSupported} from './androidAlerts';
 import './BackgroundCallsSettings.css';
 import {useChatCalls} from './ChatCallProvider';
 import {callAlertKey,localCallAlertsEnabled} from './useLocalCallAlerts';
@@ -126,7 +126,7 @@ export default function BackgroundCallsSettings({userId}:{userId:string}){
   </div>
   {android?<div className="android-call-help">
     <strong>Phone notifications</strong>
-    {nativeAlerts?<><p>Use Alerts in the app's top bar, or open phone Settings → Apps → TeamWorkspace → Notifications. Allow notifications and enable Incoming calls and Workspace messages.</p><p>Android controls the notification channel's sound and vibration separately from the in-app ringtone.</p>{extendedAndroidAlertsSupported()&&<><p>Messages, calls, meetings, tasks and shared files have phone notification support. Mentions also receive alerts.</p><button type="button" className="outline-button" onClick={()=>{queueAndroidAlert({kind:'test'});setMessage('Test alert requested. Check your Android notification panel and permissions.');}}>Test phone notification</button></>}</>:<p>Update to the latest TeamWorkspace APK to enable native phone notifications.</p>}
+    {nativeAlerts?<><p>Open phone Settings → Apps → TeamWorkspace → Notifications. Allow notifications and enable the notification categories you need.</p>{androidNotificationSettingsSupported()&&<button type="button" className="outline-button" onClick={()=>window.location.assign('/__teamworkspace_android_notification_settings')}>Manage phone notifications</button>}<p>Android controls the notification channel's sound and vibration separately from the in-app ringtone.</p>{extendedAndroidAlertsSupported()&&<><p>Messages, calls, meetings, tasks and shared files have phone notification support. Mentions also receive alerts.</p><button type="button" className="outline-button" onClick={()=>{queueAndroidAlert({kind:'test'});setMessage('Test alert requested. Check your Android notification panel and permissions.');}}>Test phone notification</button></>}</>:<p>Update to the latest TeamWorkspace APK to enable native phone notifications.</p>}
     <small>Keep the app signed in and running. Background delivery depends on Android restrictions; closed-app push notifications are not configured.</small>
   </div>:<>
     <p>Keep TeamWorkspace open and signed in for repeating sound. Allow browser and OS notification sounds.</p>

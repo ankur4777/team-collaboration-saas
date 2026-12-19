@@ -87,6 +87,7 @@ public class MainActivity extends Activity {
     private static final String FILE_ACTION = "/__teamworkspace_android_file";
     private static final String VOICE_ACTION = "/__teamworkspace_android_voice";
     private static final String PRINT_ACTION = "/__teamworkspace_android_print";
+    private static final String NOTIFICATION_SETTINGS_ACTION = "/__teamworkspace_android_notification_settings";
     private WebView printView;
     private PrintJob calendarPrintJob;
     private boolean calendarPrintLoading;
@@ -155,8 +156,6 @@ public class MainActivity extends Activity {
             external(Uri.parse(trusted(Uri.parse(current)) ? current : HOME));
         });
         toolbar.addView(browser);
-        Button alerts=new Button(this);alerts.setText("Alerts");alerts.setTextColor(Color.WHITE);alerts.setBackgroundColor(Color.TRANSPARENT);
-        alerts.setContentDescription("Manage phone notifications");alerts.setOnClickListener(v->enablePhoneAlerts());toolbar.addView(alerts);
         root.addView(toolbar, new LinearLayout.LayoutParams(-1,dp(48)));
         progress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100); root.addView(progress,new LinearLayout.LayoutParams(-1,dp(3)));
@@ -164,7 +163,7 @@ public class MainActivity extends Activity {
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         web = new WebView(this); content.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings settings = web.getSettings();
-        settings.setUserAgentString(settings.getUserAgentString()+" TeamWorkspaceAndroid/1.7");
+        settings.setUserAgentString(settings.getUserAgentString()+" TeamWorkspaceAndroid/1.8");
         settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -174,6 +173,18 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri=request.getUrl();
+                if(trusted(uri)&&NOTIFICATION_SETTINGS_ACTION.equals(uri.getPath())) {
+                    if(request.isForMainFrame()&&trusted(Uri.parse(view.getUrl()==null?"":view.getUrl()))){
+                        if(request.hasGesture())enablePhoneAlerts();
+                        else {
+                            final int generation=pageGeneration;
+                            view.evaluateJavascript("Boolean(navigator.userActivation&&navigator.userActivation.isActive)",active->{
+                                if("true".equals(active)&&generation==pageGeneration&&!isFinishing()&&!isDestroyed()&&trusted(Uri.parse(view.getUrl()==null?"":view.getUrl())))enablePhoneAlerts();
+                            });
+                        }
+                    }
+                    return true;
+                }
                 if(trusted(uri)&&PRINT_ACTION.equals(uri.getPath())) {
                     if(request.isForMainFrame()&&trusted(Uri.parse(view.getUrl()==null?"":view.getUrl()))) {
                         String id=uri.getQueryParameter("id");

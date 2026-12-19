@@ -102,3 +102,7 @@ Deploy the matching web frontend and install the updated APK. Tapping the microp
 ## Branded phone notifications (1.7.0)
 
 Install the matching APK and deploy the latest frontend. Native notification channels cover incoming calls, chat messages, meeting invitations/reminders/updates, task updates, shared files and mentions. The status-bar small icon uses the TeamWorkspace four-square mark in monochrome; supported Android versions also show the colored launcher icon in expanded notices. Android controls system styling, sound, vibration and channel permissions. The settings page has a Test phone notification action. Alerts use generic text rather than exposing private message/file/task contents on the lock screen. The live WebView session must be running; background delivery is best-effort. Reliable closed-process delivery still requires a configured native push provider. No schema migration or new permission is required.
+
+## Cleaner native toolbar (1.8.0)
+
+The Alerts toolbar button is removed. Use workspace Settings → Phone call alerts → Manage phone notifications to open Android's app notification settings, or use Android Settings directly. The first-launch permission prompt, existing notification channels, branded icons and test notification action are unchanged. Install the updated APK and deploy the matching frontend.

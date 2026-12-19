@@ -9,6 +9,9 @@ export function isAndroidWorkspaceApp(){
 export function androidAlertsSupported(){
   return /TeamWorkspaceAndroid\/(?:1\.(?:[2-9]|[1-9]\d+)|[2-9]\d*\.\d+)(?:\s|$)/.test(navigator.userAgent);
 }
+export function androidNotificationSettingsSupported(){
+  return /TeamWorkspaceAndroid\/(?:1\.(?:[8-9]|[1-9]\d+)|[2-9]\d*\.\d+)(?:\s|$)/.test(navigator.userAgent);
+}
 export function extendedAndroidAlertsSupported(){
   return /TeamWorkspaceAndroid\/(?:1\.(?:[7-9]|[1-9]\d+)|[2-9]\d*\.\d+)(?:\s|$)/.test(navigator.userAgent);
 }
