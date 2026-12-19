@@ -89,6 +89,41 @@ describe('Independent automatic notification feeds',()=>{
     await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));});
     expect(screen.getByRole('button',{name:'Notifications, 3 unread notifications'})).toBeTruthy();
   });
+  it('shows a new direct-message popup, opens its chat, and does not replay on refresh',async()=>{
+    vi.mocked(api.notificationPreferences).mockResolvedValue({direct_chats:true,group_chats:true,team_channels:false,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false});
+    const onOpenChat=vi.fn();
+    const user=userEvent.setup();
+    const thread={id:'chat-1',kind:'direct',unread_count:0,participants:[{user:{id:'sender',full_name:'Ankur'}}]} as unknown as ChatThread;
+    vi.mocked(api.chats).mockResolvedValue([thread]);
+    render(<ChatNotificationBell workspaceId="org-1" userId="user-1" emailVerified onOpenChat={onOpenChat} onOpenChannel={()=>{}}/>);
+    await waitFor(()=>expect(api.chats).toHaveBeenCalled());
+    await act(async()=>{});
+    vi.mocked(api.chats).mockResolvedValue([{...thread,unread_count:1}]);
+    await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));});
+    const popup=await screen.findByRole('status',{name:'Chat message notification'});
+    expect(popup.textContent).toContain('Ankur');
+    await user.click(screen.getByRole('button',{name:/Ankur New message/}));
+    expect(onOpenChat).toHaveBeenCalledWith('chat-1');
+    await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));});
+    expect(screen.queryByRole('status',{name:'Chat message notification'})).toBeNull();
+    vi.mocked(api.chats).mockResolvedValue([{...thread,unread_count:0}]);
+    await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));});
+    expect(screen.queryByRole('status',{name:'Chat message notification'})).toBeNull();
+  });
+  it('does not pop up muted chats and does show new group messages',async()=>{
+    vi.mocked(api.notificationPreferences).mockResolvedValue({direct_chats:true,group_chats:true,team_channels:false,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false});
+    mount(true);
+    await waitFor(()=>expect(api.chats).toHaveBeenCalled());
+    await act(async()=>{});
+    vi.mocked(api.chats).mockResolvedValue([
+      {id:'muted',kind:'direct',is_muted:true,unread_count:1,participants:[]} as unknown as ChatThread,
+      {id:'group',kind:'group',title:'Engineering',unread_count:2,participants:[]} as unknown as ChatThread,
+    ]);
+    await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));});
+    const popup=await screen.findByRole('status',{name:'Chat message notification'});
+    expect(popup.textContent).toContain('Engineering');
+    expect(popup.textContent).toContain('2 new messages');
+  });
   it('loads task alerts for a task-only HOD without querying disabled chat or mention routes',async()=>{
     vi.mocked(api.employeeTasks).mockResolvedValue({results:[{id:'task',title:'New task',assignee:{id:'user-1'},assigned_by:{id:'manager'},assignment_dismissed_at:null,seen_at:null} as unknown as EmployeeTask],can_assign:false,limit:200});
     render(<ChatNotificationBell workspaceId="org-1" userId="user-1" emailVerified enabledModules={[]} tasksEnabled onOpenChat={()=>{}} onOpenChannel={()=>{}}/>);

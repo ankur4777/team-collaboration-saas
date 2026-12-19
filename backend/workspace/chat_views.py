@@ -517,7 +517,7 @@ class ChatMessagesView(APIView):
             message = ChatMessage.objects.create(conversation=chat, sender=request.user, body=body, reply_to_id=reply_id)
             ChatConversation.objects.filter(pk=chat.pk).update(updated_at=timezone.now())
             payload = ChatMessageSerializer(message, context={'request': request}).data
-            transaction.on_commit(lambda: publish_chat_message(chat.pk, payload))
+            transaction.on_commit(lambda: publish_chat_message(chat.pk, payload), robust=True)
             active_participants = list(ChatParticipant.objects.filter(
                 conversation=chat,
                 user__organization_memberships__organization_id=chat.organization_id,
@@ -530,7 +530,7 @@ class ChatMessagesView(APIView):
             )
             recipients = [participant.user_id for participant in active_participants]
             transaction.on_commit(
-                lambda: publish_notification_refresh(chat.organization_id, recipients)
+                lambda: publish_notification_refresh(chat.organization_id, recipients), robust=True
             )
         return Response(payload, status=status.HTTP_201_CREATED)
 

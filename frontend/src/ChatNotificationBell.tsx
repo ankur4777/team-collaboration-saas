@@ -21,6 +21,7 @@ interface Props {
 }
 
 type TaskNotice={task:EmployeeTask;kind:'assigned'|'viewed'};
+type ChatPopup={id:string;title:string;kind:ChatThread['kind'];count:number};
 
 function chatTitle(thread:ChatThread,userId:string) {
   if (thread.kind === 'group') return thread.title;
@@ -47,6 +48,19 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
     document.addEventListener('visibilitychange',schedule);
     return()=>{if(timer!==undefined)window.clearTimeout(timer);document.removeEventListener('visibilitychange',schedule);};
   },[meetingPopup]);
+  const [chatPopups,setChatPopups] = useState<ChatPopup[]>([]);
+  const chatPopup=chatPopups[0];
+  useEffect(()=>{
+    if(!chatPopup)return;
+    let timer:number|undefined;
+    const schedule=()=>{
+      if(timer!==undefined)window.clearTimeout(timer);
+      if(!document.hidden)timer=window.setTimeout(()=>setChatPopups(rows=>rows.slice(1)),3000);
+    };
+    schedule();
+    document.addEventListener('visibilitychange',schedule);
+    return()=>{if(timer!==undefined)window.clearTimeout(timer);document.removeEventListener('visibilitychange',schedule);};
+  },[chatPopup]);
   const [threads,setThreads] = useState<ChatThread[]>([]);
   const [channels,setChannels] = useState<ChannelNotice[]>([]);
   const [mentions,setMentions] = useState<MentionNotification[]>([]);
@@ -120,6 +134,18 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
         tasksEnabled?read(async()=> (await api.employeeTasks('','all')).results,snapshot.tasks,[]):Promise.resolve([]),
       ]);
       if(currentScope.current!==scopeKey||feed.current!==snapshot)return;
+      // The API counts only unread incoming messages. Compare counts before
+      // replacing the snapshot so reads or unchanged refreshes cannot trigger alerts.
+      if(knownAlerts.current!==null){
+        const previousCounts=new Map(snapshot.chatRows.map(t=>[t.id,t.unread_count]));
+        const fresh:ChatPopup[]=chatRows.filter(t=>!t.is_muted&&
+          (t.kind==='direct'?settings.direct_chats:settings.group_chats))
+          .flatMap(t=>{
+            const count=t.unread_count-(previousCounts.get(t.id)||0);
+            return count>0?[{id:t.id,title:chatTitle(t,userId),kind:t.kind,count}]:[];
+          });
+        if(fresh.length)setChatPopups(rows=>[...rows,...fresh.reverse()]);
+      }
       Object.assign(snapshot,{chatRows,channelRows,settings,mentions:mentionRows,meetings:meetingRows,tasks:taskRows});
       setThreads(chatRows);setChannels(channelRows);setMentions(mentionRows);setMeetings(meetingRows);setTasks(taskRows);setPreferences(settings);
       const alertKeys=[
@@ -155,6 +181,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
     knownAlerts.current=null;
     popupSeen.current.clear();
     setMeetingPopups([]);
+    setChatPopups([]);
     queueAndroidAlert({kind:'clear-messages'});
     setOpen(false);
     void refresh();
@@ -222,6 +249,16 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
   }
 
   return <div className="notification-bell">
+    {chatPopup&&<aside className="file-shared-toast chat-message-toast" role="status" aria-live="polite" aria-label="Chat message notification">
+      <span className="file-shared-toast-icon" aria-hidden="true"><MessageCircle size={21}/></span>
+      <button type="button" className="file-shared-toast-body" onClick={()=>{
+        const id=chatPopup.id;
+        setChatPopups(rows=>rows.slice(1));
+        setOpen(false);
+        onOpenChat(id);
+      }}><strong>{chatPopup.title}</strong><span>{chatPopup.count===1?'New message':chatPopup.count+' new messages'}{chatPopup.kind==='group'?' · Group chat':''}</span></button>
+      <button type="button" className="file-shared-toast-close" aria-label="Dismiss chat notification" onClick={()=>setChatPopups(rows=>rows.slice(1))}><X size={17}/></button>
+    </aside>}
     {meetingPopup&&<aside className="file-shared-toast meeting-invitation-toast" role="status" aria-live="polite" aria-label="Meeting notification">
       <span className="file-shared-toast-icon" aria-hidden="true"><Video size={21}/></span>
       <button type="button" className="file-shared-toast-body" onClick={()=>{

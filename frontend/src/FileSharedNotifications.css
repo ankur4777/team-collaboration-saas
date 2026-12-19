@@ -28,3 +28,7 @@
 /* Keep simultaneous file and meeting alerts from covering each other. */
 .meeting-invitation-toast{bottom:112px}
 @media(max-width:640px){.meeting-invitation-toast{bottom:100px}}
+
+/* Chat alerts use a separate slot from shared-file and meeting alerts. */
+.chat-message-toast{bottom:200px}
+@media(max-width:640px){.chat-message-toast{bottom:188px}}
