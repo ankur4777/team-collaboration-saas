@@ -2,6 +2,15 @@ package com.shabdd.teamworkspace;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.graphics.Bitmap;
+import android.graphics.pdf.PdfRenderer;
+import android.os.ParcelFileDescriptor;
+import android.widget.ImageView;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.Locale;
+import android.webkit.MimeTypeMap;
 import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -46,6 +55,9 @@ public class MainActivity extends Activity {
     private LinearLayout root, offline, toolbar;
     private ValueCallback<Uri[]> fileCallback;
     private byte[] pendingDownload;
+    private boolean readingBlob;
+    private AlertDialog pdfDialog;
+    private static final String FILE_ACTION = "/__teamworkspace_android_file";
     private PermissionRequest mediaRequest;
     private View fullScreenVideo;
     private WebChromeClient.CustomViewCallback fullScreenCallback;
@@ -102,6 +114,7 @@ public class MainActivity extends Activity {
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         web = new WebView(this); content.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings settings = web.getSettings();
+        settings.setUserAgentString(settings.getUserAgentString()+" TeamWorkspaceAndroid/1.1");
         settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -110,7 +123,16 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                if (trusted(request.getUrl())) return false;
+                Uri uri=request.getUrl();
+                if(trusted(uri)&&FILE_ACTION.equals(uri.getPath())) {
+                    if(request.isForMainFrame() && trusted(Uri.parse(view.getUrl()==null?"":view.getUrl()))) {
+                        String action=uri.getQueryParameter("action"), blob=uri.getQueryParameter("blob");
+                        if(blob!=null && ("preview".equals(action)||"download".equals(action)))
+                            saveBlob(blob,uri.getQueryParameter("mime"),null,uri.getQueryParameter("name"),"preview".equals(action));
+                    }
+                    return true;
+                }
+                if (trusted(uri)) return false;
                 if (request.isForMainFrame()) external(request.getUrl());
                 return true;
             }
@@ -148,15 +170,18 @@ public class MainActivity extends Activity {
         });
         web.setDownloadListener((url,userAgent,disposition,mime,length) -> {
             Uri uri=Uri.parse(url);
-            if("blob".equals(uri.getScheme())) { saveBlob(url, mime, disposition); return; }
+            if("blob".equals(uri.getScheme())) { saveBlob(url, mime, disposition,null,false); return; }
             if(!trusted(uri)) { message("For this download, use the Browser button."); return; }
             try {
                 DownloadManager.Request request=new DownloadManager.Request(uri);
                 String cookie=CookieManager.getInstance().getCookie(url);
                 if(cookie!=null) request.addRequestHeader("Cookie",cookie);
                 request.addRequestHeader("User-Agent",userAgent);
-                request.setMimeType(mime); request.setTitle(URLUtil.guessFileName(url,disposition,mime));
-                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,URLUtil.guessFileName(url,disposition,mime));
+                String name=URLUtil.guessFileName(url,disposition,mime);
+                String type=resolveMime(mime,name,null);
+                name=safeName(name,type);
+                request.setMimeType(type); request.setTitle(name);
+                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,name);
                 request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
                 ((DownloadManager)getSystemService(DOWNLOAD_SERVICE)).enqueue(request);
                 message("Download started. Check Downloads.");
@@ -174,34 +199,117 @@ public class MainActivity extends Activity {
     }
     // Read an object URL only inside the trusted top-level document; no native
     // JavaScript interface is exposed to this page or to embedded frames.
-    private void saveBlob(String url, String mime, String disposition) {
-        if(pendingDownload != null) { message("Finish saving the current file first."); return; }
+    private void saveBlob(String url, String mime, String disposition, String name, boolean preview) {
+        if(readingBlob || pendingDownload != null || pdfDialog!=null) { message("Finish saving the current file first."); return; }
         if(!trusted(Uri.parse(web.getUrl() == null ? "" : web.getUrl())) || !url.startsWith("blob:"+HOME.substring(0,HOME.length()-1)+"/")) return;
+        readingBlob=true;
         String script="(async()=>{try{const b=await(await fetch("+org.json.JSONObject.quote(url)+")).blob();if(b.size>20971520)return '';return await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=()=>r('');f.readAsDataURL(b)})}catch(e){return ''}})()";
         // evaluateJavascript does not await Promises, so use a bounded poll of a
         // document-local result. The page receives no privileged native bridge.
         String token="__twDownload"+System.nanoTime();
         web.evaluateJavascript("window["+org.json.JSONObject.quote(token)+"]=null;"+script+".then(v=>window["+org.json.JSONObject.quote(token)+"]=v);",null);
-        pollBlob(token,mime,disposition,0,web.getUrl());
+        pollBlob(token,mime,disposition,name,preview,0,web.getUrl());
     }
-    private void pollBlob(String token,String mime,String disposition,int attempts,String pageUrl) {
+    private void pollBlob(String token,String mime,String disposition,String name,boolean preview,int attempts,String pageUrl) {
         web.postDelayed(()->{
-            if(isFinishing()||isDestroyed()||!java.util.Objects.equals(pageUrl,web.getUrl())) return;
+            if(isFinishing()||isDestroyed()||!java.util.Objects.equals(pageUrl,web.getUrl())) { readingBlob=false; return; }
             web.evaluateJavascript("window["+org.json.JSONObject.quote(token)+"]", result->{
-                if("null".equals(result)) { if(attempts<150)pollBlob(token,mime,disposition,attempts+1,pageUrl);else message("Download took too long. Try Browser."); return; }
+                if("null".equals(result)) { if(attempts<150)pollBlob(token,mime,disposition,name,preview,attempts+1,pageUrl);else {readingBlob=false; web.evaluateJavascript("delete window["+org.json.JSONObject.quote(token)+"]",null);message("File took too long. Try again.");} return; }
+                readingBlob=false;
                 web.evaluateJavascript("delete window["+org.json.JSONObject.quote(token)+"]",null);
                 try {
                     String data=(String)new org.json.JSONTokener(result).nextValue();
                     if(!data.startsWith("data:")) { message("Use Browser for files larger than 20 MB."); return; }
                     int comma=data.indexOf(',');
-                    pendingDownload=android.util.Base64.decode(data.substring(comma+1),android.util.Base64.DEFAULT);
-                    String type=mime==null||mime.isEmpty()?"application/octet-stream":mime;
+                    byte[] bytes=android.util.Base64.decode(data.substring(comma+1),android.util.Base64.DEFAULT);
+                    if(bytes.length==0||bytes.length>20971520)throw new java.io.IOException("Invalid file size");
+                    String blobType=data.substring(5,comma).split(";",2)[0];
+                    String suggested=name==null||name.isEmpty()?URLUtil.guessFileName("https://files.invalid/download",disposition,mime):name;
+                    String type=resolveMime(blobType,suggested,bytes);
+                    if("application/octet-stream".equals(type))type=resolveMime(mime,suggested,bytes);
+                    String filename=safeName(suggested,type);
+                    if(preview) {
+                        if(!isPdf(bytes)) { message("This file is not a supported PDF."); return; }
+                        showPdf(bytes,filename); return;
+                    }
+                    pendingDownload=bytes;
                     Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type);
-                    intent.putExtra(Intent.EXTRA_TITLE,URLUtil.guessFileName("https://files.invalid/download",disposition,type));
+                    intent.putExtra(Intent.EXTRA_TITLE,filename);
                     startActivityForResult(intent,SAVE_FILE);
                 } catch(Exception e) { pendingDownload=null; message("Could not save file. Try Browser."); }
             });
         },200);
+    }
+    private boolean isPdf(byte[] bytes) {
+        return bytes!=null&&bytes.length>=5&&bytes[0]=='%'&&bytes[1]=='P'&&bytes[2]=='D'&&bytes[3]=='F'&&bytes[4]=='-';
+    }
+    private String resolveMime(String mime,String name,byte[] bytes) {
+        if(isPdf(bytes))return "application/pdf";
+        String type=mime==null?"":mime.split(";",2)[0].trim().toLowerCase(Locale.ROOT);
+        if(name!=null) {
+            int dot=name.lastIndexOf('.');
+            if(dot>=0) {
+                String ext=name.substring(dot+1).toLowerCase(Locale.ROOT);
+                if("pdf".equals(ext))return "application/pdf";
+                String inferred=MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+                if((type.isEmpty()||"application/octet-stream".equals(type))&&inferred!=null)return inferred;
+            }
+        }
+        return type.isEmpty()?"application/octet-stream":type;
+    }
+    private String safeName(String name,String mime) {
+        String filename=name==null?"document":name.replace('\\','/');
+        filename=filename.substring(filename.lastIndexOf('/')+1).replaceAll("[\\p{Cntrl}]","_").trim();
+        if(filename.isEmpty()||filename.equals(".")||filename.equals(".."))filename="document";
+        if("application/pdf".equals(mime)&&!filename.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+            if(filename.toLowerCase(Locale.ROOT).endsWith(".bin"))filename=filename.substring(0,filename.length()-4);
+            filename+=".pdf";
+        }
+        return filename;
+    }
+    private void showPdf(byte[] bytes,String filename) {
+        File temp=null; ParcelFileDescriptor fd=null; PdfRenderer renderer=null;
+        try {
+            temp=File.createTempFile("preview-",".pdf",getCacheDir());
+            try(FileOutputStream out=new FileOutputStream(temp)){out.write(bytes);}
+            fd=ParcelFileDescriptor.open(temp,ParcelFileDescriptor.MODE_READ_ONLY);
+            renderer=new PdfRenderer(fd);
+            fd=null; // renderer owns the descriptor after successful construction
+            if(renderer.getPageCount()<1)throw new java.io.IOException("Empty PDF");
+            final File cached=temp; final PdfRenderer pdf=renderer;
+            LinearLayout viewer=new LinearLayout(this);viewer.setOrientation(LinearLayout.VERTICAL);
+            ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            image.setBackgroundColor(Color.rgb(245,247,250));
+            viewer.addView(image,new LinearLayout.LayoutParams(-1,0,1));
+            LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER);
+            Button previous=new Button(this);previous.setText("Previous");Button next=new Button(this);next.setText("Next");
+            TextView counter=new TextView(this);counter.setGravity(Gravity.CENTER);
+            nav.addView(previous);nav.addView(counter,new LinearLayout.LayoutParams(0,dp(48),1));nav.addView(next);
+            viewer.addView(nav);
+            final int[] pageIndex={0};final Bitmap[] bitmap={null};
+            Runnable render=()->{
+                try(PdfRenderer.Page page=pdf.openPage(pageIndex[0])) {
+                    float scale=Math.min(1400f/page.getWidth(),1800f/page.getHeight());
+                    Bitmap fresh=Bitmap.createBitmap(Math.max(1,Math.round(page.getWidth()*scale)),Math.max(1,Math.round(page.getHeight()*scale)),Bitmap.Config.ARGB_8888);
+                    fresh.eraseColor(Color.WHITE);
+                    page.render(fresh,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                    image.setImageBitmap(fresh);if(bitmap[0]!=null)bitmap[0].recycle();bitmap[0]=fresh;
+                    counter.setText((pageIndex[0]+1)+" / "+pdf.getPageCount());
+                    previous.setEnabled(pageIndex[0]>0);next.setEnabled(pageIndex[0]+1<pdf.getPageCount());
+                } catch(Exception e){message("Could not render this PDF page.");}
+            };
+            previous.setOnClickListener(v->{if(pageIndex[0]>0){pageIndex[0]--;render.run();}});
+            next.setOnClickListener(v->{if(pageIndex[0]+1<pdf.getPageCount()){pageIndex[0]++;render.run();}});
+            pdfDialog=new AlertDialog.Builder(this).setTitle(filename).setView(viewer).setPositiveButton("Close",null).create();
+            pdfDialog.setOnDismissListener(dialog->{image.setImageDrawable(null);if(bitmap[0]!=null)bitmap[0].recycle();pdf.close();cached.delete();pdfDialog=null;});
+            pdfDialog.show();
+            if(pdfDialog.getWindow()!=null)pdfDialog.getWindow().setLayout(-1,Math.round(getResources().getDisplayMetrics().heightPixels*.85f));
+            render.run();
+        } catch(Exception e) {
+            if(pdfDialog!=null){pdfDialog.dismiss();}
+            else {if(renderer!=null)renderer.close();if(fd!=null)try{fd.close();}catch(Exception ignored){}if(temp!=null)temp.delete();}
+            message("PDF preview unavailable. The document may be damaged or password protected.");
+        }
     }
     private void showOffline() { progress.setVisibility(View.GONE); offline.setVisibility(View.VISIBLE); }
     private void retry() { offline.setVisibility(View.GONE); if(web.getUrl() == null) web.loadUrl(HOME); else web.reload(); }
@@ -254,6 +362,7 @@ public class MainActivity extends Activity {
     @Override protected void onPause() { CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); if(web!=null)web.onResume(); }
     @Override protected void onDestroy() {
+        if(pdfDialog!=null)pdfDialog.dismiss();
         if(mediaRequest!=null)mediaRequest.deny();
         if(fileCallback!=null)fileCallback.onReceiveValue(null);
         web.stopLoading(); ((ViewGroup)web.getParent()).removeView(web); web.destroy(); super.onDestroy();

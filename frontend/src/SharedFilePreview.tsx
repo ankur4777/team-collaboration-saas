@@ -1,3 +1,4 @@
+import {isAndroidClient,nativeFileAction} from './androidFiles';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Eye, LoaderCircle, RotateCcw, Upload, X } from 'lucide-react';
@@ -106,12 +107,12 @@ export default function SharedFilePreview({file,onClose,onUpload,uploading=false
       {preview.kind === 'unsupported' && <div className="shared-file-preview-status"><p>Preview is not available for this file type. You can download it below.</p></div>}
       {preview.kind === 'image' && <img className="shared-file-preview-image" src={preview.url} alt={file.name}
         onError={() => setPreview({kind:'error',message:'This image could not be displayed. Try again or download the file.'})}/>}
-      {preview.kind === 'pdf' && <iframe className="shared-file-preview-pdf" title={`PDF preview of ${file.name}`} src={preview.url}/>}
+      {preview.kind === 'pdf' && (isAndroidClient()?<div className="shared-file-preview-status"><p>PDF ready to preview.</p><button type="button" className="shared-file-preview-button" onClick={()=>nativeFileAction(preview.url,file.name,'application/pdf','preview')}><Eye size={16}/>Open PDF preview</button></div>:<iframe className="shared-file-preview-pdf" title={`PDF preview of ${file.name}`} src={preview.url}/>)}
       {preview.kind === 'text' && <pre className="shared-file-preview-text">{preview.text || 'This text file is empty.'}</pre>}
     </div>
     {file instanceof File && sharing && onSharingChange && <FileSharingPicker value={sharing} onChange={onSharingChange} disabled={uploading}/>}
     <footer className="shared-file-preview-footer">
-      <div><p>{file instanceof File ? 'This file has not been uploaded yet.' : `Shared by ${file.uploaded_by.full_name}${file.uploaded_by.job_title?' · '+file.uploaded_by.job_title:''}`}</p>{contentType === 'application/pdf' && <small>PDF viewing depends on your browser.</small>}
+      <div><p>{file instanceof File ? 'This file has not been uploaded yet.' : `Shared by ${file.uploaded_by.full_name}${file.uploaded_by.job_title?' · '+file.uploaded_by.job_title:''}`}</p>{contentType === 'application/pdf' && !isAndroidClient() && <small>PDF viewing depends on your browser.</small>}
         {uploadError && file instanceof File && <p className="shared-file-preview-download-error" role="alert">{uploadError}</p>}
         {downloadError && <p className="shared-file-preview-download-error" role="alert">{downloadError}</p>}</div>
       {file instanceof File ? <div className="shared-file-preview-footer-actions">

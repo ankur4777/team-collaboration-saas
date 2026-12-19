@@ -74,3 +74,7 @@ sessions are separate from app sessions, so browser fallback may require login.
 
 Normal website updates appear after VPS deployment, without rebuilding this APK.
 Change HOME and the trusted host in MainActivity.java if moving the service.
+
+## Document handling (1.1.0)
+
+Deploy the matching web frontend and install the updated APK. Shared-file and chat PDF previews use Android PdfRenderer in the app; no external viewer or public file URL is required. Downloads retain the original filename and supported MIME type; PDF magic bytes are checked to recover a PDF extension for generic blob downloads. The existing 20 MB native blob limit remains. Password-protected or corrupt PDFs may not render. Test with an actual Android device. A debug APK built with a different signing key cannot update an existing install; use the original signing key or uninstall the test app before installing the new build.

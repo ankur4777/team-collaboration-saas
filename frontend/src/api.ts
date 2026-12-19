@@ -1,3 +1,4 @@
+import {downloadBlob} from './androidFiles';
 export interface Presence { user_id:string; online:boolean; last_seen_at:string|null }
 export type PresenceMap = Record<string,Presence>;
 export interface Person { id: string; email: string; full_name: string; job_title?:string; department?:string; hod_department?:string; email_verified: boolean; is_platform_admin?: boolean; avatar_url?:string|null }
@@ -167,14 +168,7 @@ async function downloadPrivateFile(row:PrivateAttachment): Promise<void> {
   });
   if(!response.ok)throw new Error('File unavailable or access denied');
   const blob=await response.blob();
-  const url=URL.createObjectURL(blob);
-  const link=document.createElement('a');
-  link.href=url;
-  link.download=row.name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+  downloadBlob(blob,row.name,row.content_type);
 }
 
 async function workspaceFileContent(row:WorkspaceFile, signal?:AbortSignal): Promise<Blob> {
@@ -188,11 +182,7 @@ async function workspaceFileContent(row:WorkspaceFile, signal?:AbortSignal): Pro
 
 async function downloadWorkspaceFile(row:WorkspaceFile): Promise<void> {
   const blob=await workspaceFileContent(row);
-  const url=URL.createObjectURL(blob);
-  const link=document.createElement('a');
-  link.href=url;link.download=row.name;
-  document.body.appendChild(link);link.click();link.remove();
-  window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+  downloadBlob(blob,row.name,row.content_type);
 }
 
 export type LicenseStatus='unassigned'|'trial'|'active'|'suspended'|'cancelled';
@@ -317,8 +307,8 @@ export const api = {
   downloadWorkspaceChat:async(id:string):Promise<void>=>{
     const response=await fetch(`/api/reports/workspace/conversations/${encodeURIComponent(id)}/download/`,{credentials:'same-origin',cache:'no-store'});
     if(!response.ok){const payload=await response.json().catch(()=>null);throw new Error(typeof payload?.detail==='string'?payload.detail:'Could not download chat transcript');}
-    const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
-    link.href=url;link.download=response.headers.get('Content-Disposition')?.match(/filename=\"?([^\";]+)\"?/i)?.[1]||'workspace-chat.pdf';document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+    const blob=await response.blob();
+    downloadBlob(blob,response.headers.get('Content-Disposition')?.match(/filename=\"?([^\";]+)\"?/i)?.[1]||'workspace-chat.pdf','application/pdf');
   },
   platformWorkspaceReports:(start:string,end:string)=>request<PlatformWorkspaceReports>(`platform/reports/workspaces/?${new URLSearchParams({start,end})}`),
   createDepartment:async(name:string,member_ids:string[]=[],head_name='')=>{

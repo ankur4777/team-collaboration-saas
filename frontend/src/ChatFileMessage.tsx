@@ -1,3 +1,4 @@
+import {isAndroidClient,nativeFileAction} from './androidFiles';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {Download,FileText,Image as ImageIcon,Maximize2,Paperclip,Send,Smile,X} from 'lucide-react';
 import {api,type Person,type PrivateAttachment} from './api';
@@ -13,11 +14,12 @@ export function ChatFileMessage({file}:{file:PrivateAttachment}){
   const [expanded,setExpanded]=useState(false),[error,setError]=useState(''),[downloading,setDownloading]=useState(false),[failedImage,setFailedImage]=useState(false);
   const image=imageTypes.includes(file.content_type),source=api.privateAttachmentPreviewUrl(file);
   async function download(){if(downloading)return;setDownloading(true);setError('');try{await api.downloadPrivateAttachment(file);}catch(reason){setError(reason instanceof Error?reason.message:'File could not be downloaded.');}finally{setDownloading(false);}}
+  async function previewPdf(){setError('');try{const response=await fetch(source,{credentials:'same-origin',cache:'no-store'});if(!response.ok)throw new Error('File unavailable or access denied');const blob=await response.blob();const url=URL.createObjectURL(new Blob([blob],{type:'application/pdf'}));if(nativeFileAction(url,file.name,'application/pdf','preview'))window.setTimeout(()=>URL.revokeObjectURL(url),60000);else URL.revokeObjectURL(url);}catch(reason){setError(reason instanceof Error?reason.message:'Could not preview PDF');}}
   return <div className={`chat-file-message${image?' is-image':''}`}>
     {file.content_type.startsWith('audio/')&&<audio controls preload="none" src={source} aria-label={`Play ${file.name}`}/>}
     {image&&!failedImage&&<button type="button" className="chat-file-image" aria-label={`Preview ${file.name}`} onClick={()=>setExpanded(true)}><img loading="lazy" src={source} alt={file.name} onError={()=>setFailedImage(true)}/><span><Maximize2 size={18}/></span></button>}
     {file.content_type.startsWith('audio/')&&<audio controls preload="none" src={source} aria-label={`Play ${file.name}`}/>}
-    <div className="chat-file-document"><span className="chat-file-type">{image?<ImageIcon size={21}/>:<FileText size={23}/>}</span><div><strong title={file.name}>{file.name}</strong><small>{sizeLabel(file.size)} · {file.name.split('.').pop()?.toUpperCase()}</small></div><button type="button" className="icon-button" disabled={downloading} aria-label={`Download ${file.name}`} title="Download" onClick={()=>void download()}><Download size={18}/></button></div>
+    <div className="chat-file-document"><span className="chat-file-type">{image?<ImageIcon size={21}/>:<FileText size={23}/>}</span><div><strong title={file.name}>{file.name}</strong><small>{sizeLabel(file.size)} · {file.name.split('.').pop()?.toUpperCase()}</small></div>{isAndroidClient()&&file.content_type==='application/pdf'&&<button type="button" className="icon-button" aria-label={`Preview ${file.name}`} title="Preview PDF" onClick={()=>void previewPdf()}><Maximize2 size={18}/></button>}<button type="button" className="icon-button" disabled={downloading} aria-label={`Download ${file.name}`} title="Download" onClick={()=>void download()}><Download size={18}/></button></div>
     {failedImage&&<small className="chat-file-error">Image preview unavailable. You can still download the file.</small>}
     {error&&<p className="chat-file-error" role="alert">{error}</p>}
     {expanded&&<WorkspaceDialog title={file.name} onClose={()=>setExpanded(false)}><div className="chat-file-large-preview"><img src={source} alt={file.name}/><button type="button" className="outline-button" disabled={downloading} onClick={()=>void download()}><Download size={16}/>Download</button>{error&&<p role="alert">{error}</p>}</div></WorkspaceDialog>}
