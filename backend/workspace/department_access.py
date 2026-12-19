@@ -46,9 +46,8 @@ _UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 
 
 def head_call_access(member):
-    from .department_hod import head_department, effective_modules
-    department = head_department(member)
-    return bool(department and {'chats', 'meetings'}.issubset(effective_modules(department)))
+    from .permissions import member_feature_allowed
+    return member_feature_allowed(member, 'chats') and member_feature_allowed(member, 'meetings')
 
 
 def head_call_route(path, method):
@@ -64,12 +63,66 @@ def head_call_route(path, method):
     return any(method in methods and re.fullmatch(pattern, path) for pattern, methods in routes)
 
 
+def head_employee_route_allowed(member, path, method):
+    """Allow ordinary employee endpoints, not company administration.
+
+    The endpoint still enforces the company subscription, participant/object
+    permissions and HOD department scope. Delegated writes stay under /hod/.
+    """
+    from .permissions import member_feature_allowed
+    first = path.strip('/').split('/')[0]
+    if path.startswith(('auth/', 'hod/')) or path == 'overview/':
+        return True
+    # Shared account and workspace-shell infrastructure. Views enforce tenant
+    # membership and distinguish account preferences from admin settings.
+    if path == 'notification-preferences/' and method in ('GET', 'PATCH'):
+        return True
+    if path == 'organization-theme/' and method == 'GET':
+        return True
+    if path == 'organizations/' and method == 'GET':
+        return True
+    if re.fullmatch(rf'organizations/{_UUID}/(activate|presence)/', path) and method == 'POST':
+        return True
+    if re.fullmatch(rf'organizations/{_UUID}/members/', path) and method == 'GET':
+        return True
+    if re.fullmatch(rf'workspace-announcements/{_UUID}/', path) and method == 'GET':
+        return True
+    if first == 'chat-directory':
+        return path == 'chat-directory/' and method == 'GET' and member_feature_allowed(
+            member, 'employees', 'chats', 'tasks', 'meetings', 'calendar', 'invitations')
+    if first == 'chats':
+        if not member_feature_allowed(member, 'chats'):
+            return False
+        if '/calls/' in path:
+            return head_call_access(member) and head_call_route(path, method)
+        return True
+    if first == 'tasks':
+        return member_feature_allowed(member, 'tasks')
+    if first == 'meetings':
+        if '/call' in path or method != 'GET':
+            return member_feature_allowed(member, 'meetings')
+        return member_feature_allowed(member, 'meetings', 'calendar')
+    if first == 'files':
+        return member_feature_allowed(member, 'files')
+    if first == 'search':
+        return member_feature_allowed(member, 'chats')
+    if first == 'attachments':
+        return method == 'GET' and member_feature_allowed(member, 'chats')
+    if first == 'mentions':
+        return member_feature_allowed(member, 'chats')
+    if first == 'messages' and path.startswith('messages/forward/'):
+        # Forwarding views independently validate both source and destination.
+        return True
+    if path == 'call-push-subscription/':
+        return head_call_access(member) and head_call_route(path, method)
+    return False
+
+
 def request_allowed(member, path, method):
     if not member:
         return True
     if is_head(member):
-        return (path.startswith(('auth/', 'hod/', 'messages/forward/')) or path == 'overview/'
-                or (head_call_access(member) and head_call_route(path, method)))
+        return head_employee_route_allowed(member, path, method)
     if member.role == OrganizationMember.Role.ADMIN:
         return True
     return module_route_allowed(member, path, method)
@@ -96,8 +149,17 @@ def socket_allowed(scope):
     if not member:
         return False
     if is_head(member):
-        match = re.fullmatch(rf'/ws/meetings/({_UUID})/call/', scope.get('path', ''))
-        if not match or not head_call_access(member):
+        from .permissions import member_feature_allowed
+        path = scope.get('path', '')
+        if re.fullmatch(rf'/ws/chats/{_UUID}/', path):
+            # PrivateChatConsumer rechecks membership, participant status,
+            # department visibility and grants at connection and message time.
+            return member_feature_allowed(member, 'chats')
+        if path == '/ws/notifications/':
+            # NotificationConsumer sends invalidation only, not private content.
+            return True
+        match = re.fullmatch(rf'/ws/meetings/({_UUID})/call/', path)
+        if not match or not member_feature_allowed(member, 'meetings'):
             return False
         from .meeting_calls import socket_allowed as call_socket_allowed
         return call_socket_allowed(scope, match.group(1))
