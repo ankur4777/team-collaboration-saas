@@ -138,6 +138,7 @@ class WorkspaceFilesView(APIView):
     def get(self, request):
         membership = get_active_membership(request)
         rows = visible_files(membership).select_related('uploaded_by')
+        unread_count = rows.exclude(uploaded_by=request.user).exclude(read_by=request.user).count()
         query = str(request.query_params.get('q', '')).strip()
         if query:
             rows = rows.filter(original_name__icontains=query)
@@ -156,7 +157,7 @@ class WorkspaceFilesView(APIView):
         total = rows.count()
         start = (page - 1) * page_size
         return Response({'results': [file_row(row, membership) for row in rows[start:start + page_size]],
-                         'total': total, 'page': page, 'page_size': page_size})
+                         'total': total, 'page': page, 'page_size': page_size, 'unread_count': unread_count})
 
     def post(self, request):
         membership = get_active_membership(request)
@@ -211,3 +212,11 @@ class WorkspaceFileDownloadView(APIView):
         response['Cache-Control'] = 'private, no-store'
         response['X-Content-Type-Options'] = 'nosniff'
         return response
+
+
+class WorkspaceFileReadView(APIView):
+    def post(self, request, file_id):
+        membership = get_active_membership(request)
+        row = get_object_or_404(visible_files(membership), pk=file_id)
+        row.read_by.add(request.user)
+        return Response({'file_id': str(row.pk), 'read': True})
