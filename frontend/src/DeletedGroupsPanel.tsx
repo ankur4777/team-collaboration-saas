@@ -1,3 +1,4 @@
+import {subscribeWorkspaceRefresh} from './useWorkspaceLiveRefresh';
 import { useAutoDismissMessage } from './useAutoDismissMessage';
 import {useEffect,useState} from 'react';
 import {ArrowLeft,Clock3,Download,MessageCircle,Search,ShieldAlert,Trash2,Users,X} from 'lucide-react';
@@ -18,16 +19,14 @@ export default function DeletedGroupsPanel({platform=false,onBack,initialId}:{pl
   const [working,setWorking]=useState(false);
 
   useEffect(()=>{
-    let active=true;
-    setLoading(true);
-    setError('');
-    (platform?api.platformDeletedGroups():api.deletedGroups())
-      .then(result=>{if(active){setItems(result.items);setSelected(result.items.some(row=>row.id===initialId)?initialId||null:result.items[0]?.id||null);}})
-      .catch(reason=>{if(active)setError(reason instanceof Error?reason.message:'Could not load deleted history');})
-      .finally(()=>{if(active)setLoading(false);});
-    return()=>{active=false;};
+    let active=true,initial=true;setLoading(true);setError('');
+    const refresh=async()=>{const first=initial;initial=false;try{
+      const result=await (platform?api.platformDeletedGroups():api.deletedGroups());if(!active)return;
+      setItems(result.items);setSelected(old=>result.items.some(row=>row.id===old)?old:result.items.some(row=>row.id===initialId)?initialId||null:result.items[0]?.id||null);setError('');
+    }catch(reason){if(active&&first)setError(reason instanceof Error?reason.message:'Could not load deleted history');}
+    finally{if(active&&first)setLoading(false);}};
+    void refresh();const stop=subscribeWorkspaceRefresh(refresh,20000);return()=>{active=false;stop();};
   },[platform,initialId]);
-
 
   const directCount=items.filter(row=>row.kind==='direct').length;
   const groupCount=items.length-directCount;

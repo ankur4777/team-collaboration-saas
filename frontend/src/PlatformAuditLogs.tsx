@@ -1,3 +1,4 @@
+import {subscribeWorkspaceRefresh} from './useWorkspaceLiveRefresh';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {Activity,CalendarRange,ChevronLeft,ChevronRight,ClipboardList,Download,Eye,Filter,RefreshCw,RotateCcw,Search,ShieldCheck} from 'lucide-react';
 import {api,type PlatformAuditFilters,type PlatformAuditPage,type PlatformAuditRow} from './api';
@@ -15,7 +16,7 @@ export default function PlatformAuditLogs(){
   const [filters,setFilters]=useState<PlatformAuditFilters>(initial),[query,setQuery]=useState(''),[page,setPage]=useState(1),[version,setVersion]=useState(0),[data,setData]=useState<PlatformAuditPage|null>(null),[selected,setSelected]=useState<PlatformAuditRow|null>(null);
   const [error,setError]=useState(''),[exportError,setExportError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
   const lock=useRef(false);
-  useEffect(()=>{let active=true;setData(null);setError('');api.platformAudit(filters,page).then(r=>{if(active)setData(r);}).catch(e=>{if(active)setError(errorText(e));});return()=>{active=false;};},[filters,page,version]);
+  useEffect(()=>{let active=true;setData(null);setError('');const refresh=async()=>{try{const r=await api.platformAudit(filters,page);if(active){setData(r);setError('');}}catch(e){if(active)setError(errorText(e));}};void refresh();const stop=subscribeWorkspaceRefresh(refresh,20000);return()=>{active=false;stop();};},[filters,page,version]);
   function update(patch:Partial<PlatformAuditFilters>){setPage(1);setSelected(null);setNotice('');setFilters(f=>({...f,...patch}));}
   function search(e:FormEvent){e.preventDefault();update({q:query.trim(),action:''});}
   async function download(){if(lock.current)return;lock.current=true;setBusy(true);setExportError('');setNotice('');try{const result=await api.exportPlatformAudit(filters);exportCsv(result.items);setNotice(result.total>result.limit?'Exported the newest '+result.limit+' of '+result.total+' matching records. Narrow your filters to export other records.':'Exported '+result.items.length+' matching records.');}catch(e){setExportError(errorText(e));}finally{lock.current=false;setBusy(false);}}

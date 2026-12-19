@@ -1,3 +1,4 @@
+import {subscribeWorkspaceRefresh} from './useWorkspaceLiveRefresh';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {api,type SupportPage,type SupportDetail,type TicketStatus} from './api';
 import './PlatformAdmin.css';
@@ -13,8 +14,24 @@ export default function SupportPanel({provider}:{provider:boolean}){
   const [selected,setSelected]=useState(''),[detail,setDetail]=useState<SupportDetail|null>(null),[status,setStatus]=useState<TicketStatus>('open'),[reply,setReply]=useState('');
   const [subject,setSubject]=useState(''),[priority,setPriority]=useState('normal'),[body,setBody]=useState(''),[creating,setCreating]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const lock=useRef(false);
-  useEffect(()=>{let active=true;setLoading(true);api.supportTickets(provider,filter,page,{q:provider?search:'',priority:provider?priorityFilter:'',sort:provider?sort:'updated'}).then(r=>{if(active)setList(r);}).catch(e=>{if(active){setList(null);setError(errorText(e));}}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[provider,filter,page,version,search,priorityFilter,sort]);
-  useEffect(()=>{let active=true;setDetail(null);setReply('');if(selected)api.supportDetail(provider,selected).then(r=>{if(active){setDetail(r);setStatus(r.status);setTicketPriority(r.priority);}}).catch(e=>{if(active)setError(errorText(e));});return()=>{active=false;};},[selected,provider,version]);
+  const editingReply=useRef(false);editingReply.current=Boolean(reply.trim()||busy||(provider&&detail&&(status!==detail.status||ticketPriority!==detail.priority)));
+  useEffect(()=>{
+    let active=true;setLoading(true);
+    const refresh=async()=>{try{const r=await api.supportTickets(provider,filter,page,{q:provider?search:'',priority:provider?priorityFilter:'',sort:provider?sort:'updated'});if(active)setList(r);}catch(e){if(active)setError(errorText(e));}finally{if(active)setLoading(false);}};
+    let pending:Promise<void>|null=refresh();void pending.finally(()=>{pending=null;});
+    const stop=subscribeWorkspaceRefresh(()=>pending??refresh(),15000);
+    return()=>{active=false;stop();};
+  },[provider,filter,page,version,search,priorityFilter,sort]);
+  useEffect(()=>{
+    let active=true;setDetail(null);setReply('');
+    if(!selected)return;
+    let initial=true;
+    const refresh=async()=>{if(lock.current||(!initial&&editingReply.current))return;initial=false;
+      try{const r=await api.supportDetail(provider,selected);if(active){setDetail(r);if(!editingReply.current){setStatus(r.status);setTicketPriority(r.priority);}}}catch(e){if(active)setError(errorText(e));}};
+    let pending:Promise<void>|null=refresh();void pending.finally(()=>{pending=null;});
+    const stop=subscribeWorkspaceRefresh(()=>pending??refresh(),15000);
+    return()=>{active=false;stop();};
+  },[selected,provider,version]);
   async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn();setVersion(v=>v+1);}catch(e){setError(errorText(e));}finally{lock.current=false;setBusy(false);}}
   function create(e:FormEvent){e.preventDefault();void run(async()=>{const row=await api.createSupportTicket({subject:subject.trim(),priority,body:body.trim()});setSubject('');setBody('');setCreating(false);setFilter('');setPage(1);setSelected(row.id);});}
   function update(e:FormEvent){e.preventDefault();if(!detail)return;const data:{body?:string;status?:TicketStatus;priority?:'normal'|'high'}={};if(reply.trim())data.body=reply.trim();if(provider&&status!==detail.status)data.status=status;if(provider&&ticketPriority!==detail.priority)data.priority=ticketPriority;if(!data.body&&!data.status&&!data.priority)return;void run(async()=>{const row=await api.updateSupportTicket(provider,detail.id,data);setDetail(row);setReply('');setPage(1);});}

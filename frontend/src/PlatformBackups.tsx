@@ -1,3 +1,4 @@
+import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {AlertTriangle,CalendarClock,CheckCircle2,CloudUpload,DatabaseBackup,Download,Play,RefreshCw,RotateCcw,ShieldCheck,Trash2,X} from 'lucide-react';
 import {api,type BackupControl,type BackupDirectory,type BackupOperation,type BackupPolicy,type BackupRecord} from './api';
@@ -38,7 +39,8 @@ export default function PlatformBackups(){
       if(initialized.current)setReconnecting(true);else setError(errorText(e));
     }finally{inFlight.current=false;setLoading(false);}
   },[page]);
-  useEffect(()=>{void refresh();const timer=window.setInterval(()=>{if(!document.hidden)void refresh();},5000);return()=>window.clearInterval(timer);},[refresh]);
+  useEffect(()=>{void refresh();},[refresh]);
+  useWorkspaceLiveRefresh(refresh,true,5000);
   useEffect(()=>{
     if(!operation)return;
     const previous=document.activeElement as HTMLElement|null;returnFocus.current=previous;
