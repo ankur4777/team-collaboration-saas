@@ -1,0 +1,40 @@
+import {afterEach,describe,expect,it,vi} from 'vitest';
+import {cleanup,render,screen,within} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import MembersDashboard from './MembersDashboard';
+import {api,type Member,type ChatDirectoryData} from './api';
+
+vi.mock('./api',()=>({api:{chatDirectory:vi.fn()}}));
+vi.mock('./useWorkspaceLiveRefresh',()=>({useWorkspaceLiveRefresh:()=>{}}));
+afterEach(cleanup);
+const makeMember=(id:string,name:string,role:string,hod_department=''):Member=>({id,role,joined_at:'2026-01-01',user:{id:'user-'+id,full_name:name,email:id+'@example.test',email_verified:true,hod_department}});
+const members=[makeMember('a','Admin person','admin'),makeMember('h','Department head','member'),makeMember('e','Regular employee','member'),makeMember('r','Former head','member','Sales')];
+const directory:ChatDirectoryData={departments:[],teams:[],can_manage:true,can_create_groups:true,can_assign_tasks:true,members:members.map(m=>({...m,job_title:'',position_rank:0,is_senior:false,user:{...m.user,hod_department:m.id==='h'?'Accounts':''}}))};
+describe('Employee access filters',()=>{
+  it('filters actual HOD assignments separately from admins and other employees',async()=>{
+    vi.mocked(api.chatDirectory).mockResolvedValue(directory);
+    const user=userEvent.setup();
+    render(<MembersDashboard workspaceId="org" members={members} currentUserId="user-a" canManage={false} busyMemberId={null} onInvite={vi.fn()} onChangeRole={vi.fn()} onUpdate={vi.fn()} onResetPassword={vi.fn()} onRemove={vi.fn()}/>);
+    const table=await screen.findByRole('table',{name:'Workspace employees'});
+    const access=screen.getByRole('combobox',{name:'Filter employees by access'});
+    expect(within(access).getByRole('option',{name:'HOD'})).toBeTruthy();
+    await user.selectOptions(access,'hod');
+    expect(within(table).getByText('Department head')).toBeTruthy();
+    expect(within(table).getByText('HOD (Accounts)')).toBeTruthy();
+    expect(within(table).queryByText('Former head')).toBeNull();
+    expect(within(table).queryByText('Regular employee')).toBeNull();
+    expect(within(table).queryByText('Admin person')).toBeNull();
+    await user.selectOptions(access,'member');
+    expect(within(table).getByText('Regular employee')).toBeTruthy();
+    expect(within(table).getByText('Former head')).toBeTruthy();
+    expect(within(table).queryByText('Department head')).toBeNull();
+    await user.selectOptions(access,'admin');
+    expect(within(table).getByText('Admin person')).toBeTruthy();
+    expect(within(table).queryByText('Regular employee')).toBeNull();
+    await user.selectOptions(access,'all');
+    expect(within(table).getAllByRole('row')).toHaveLength(5);
+    await user.selectOptions(access,'hod');
+    await user.type(screen.getByRole('textbox',{name:'Search employees'}),'absent');
+    expect(screen.getByText('No employees match your search.')).toBeTruthy();
+  });
+});
