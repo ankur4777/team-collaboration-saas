@@ -440,3 +440,43 @@
 .pa-admin-shell .pa-company-editor .primary-button:not(.pa-approve-payment){background:#BD1728;border-color:#BD1728;color:#fff}
 .pa-admin-shell .pa-company-editor .primary-button:not(.pa-approve-payment):hover{background:#a61221}
 @media(max-width:760px){.pa-admin-shell .pa-company-editor{padding:14px;width:100%}.pa-editor-tabs.pa-company-tabs{grid-template-columns:1fr;gap:7px}.pa-company-tab-group>span{margin-bottom:4px}.pa-invoice-card-amount{align-items:flex-start}.pa-billing .pa-invoice-card{padding:10px}.pa-billing-tabs button{flex:1 1 100%}}
+
+/* Compact invoice ledger: one financial summary and a readable transaction table. */
+.pa-invoice-meta{display:flex;flex-wrap:wrap;gap:6px 18px;color:#526174;font-size:12px;margin:8px 0}
+.pa-invoice-meta b{font-weight:650;color:#172033;margin-right:3px}
+.pa-invoice-contact{margin:4px 0 10px}
+.pa-transaction-details summary,.pa-invoice-more summary{cursor:pointer;color:#526174;font-size:12px;font-weight:600}
+.pa-transaction-details small{overflow-wrap:anywhere}
+.pa-invoice-card .pa-compact-payment{background:transparent;border:0;padding:0;margin:12px 0;gap:10px}
+.pa-invoice-money-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pa-invoice-money-grid>div{display:grid;gap:5px;background:#F5F7FA;border:1px solid #DFE4EB;border-radius:8px;padding:12px;min-width:0}
+.pa-invoice-money-grid span{font-size:12px;color:#526174}
+.pa-invoice-money-grid strong{font-size:17px;font-variant-numeric:tabular-nums;color:#172033;overflow-wrap:anywhere}
+.pa-invoice-money-grid .received strong,.pa-invoice-money-grid .settled strong{color:#08752F}
+.pa-invoice-money-grid .due{background:#FFF0F2;border-color:#F2D4D8}
+.pa-invoice-money-grid .due strong{color:#BD1728}
+.pa-adjustment-summary{display:flex;flex-wrap:wrap;gap:8px 16px;color:#526174;font-size:12px}
+.pa-payment-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}
+.pa-payment-toolbar h4{font-size:15px;margin:0;color:#172033}
+.pa-payment-toolbar small{margin:4px 0 0}
+.pa-payment-review-note{margin:0;padding:8px 10px;border-left:3px solid #925508;background:#FFF1DA;color:#704200;font-size:12px}
+.pa-payment-table-scroll{overflow-x:auto;border:1px solid #DFE4EB;border-radius:8px;max-width:100%;min-width:0}
+.pa-payment-table{border-collapse:collapse;width:100%;min-width:630px;font-size:12px;color:#172033}
+.pa-payment-table th{background:#F5F7FA;color:#526174;font-weight:650;text-align:left;white-space:nowrap}
+.pa-payment-table th,.pa-payment-table td{padding:10px 9px;border-bottom:1px solid #DFE4EB;vertical-align:top}
+.pa-payment-table tbody tr:last-child td{border-bottom:0}
+.pa-payment-table td small{font-size:11px;line-height:1.4;color:#64748B;margin:3px 0;overflow-wrap:anywhere}
+.pa-payment-table th:nth-child(3),.pa-payment-table td:nth-child(3){text-align:right}
+.pa-payment-amount{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pa-payment-row-actions{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.pa-payment-row-actions .outline-button,.pa-payment-row-actions .primary-button{min-height:28px;padding:5px 8px;font-size:11px}
+.pa-payment-empty{margin:0;padding:10px;background:#F5F7FA;border-radius:8px;font-size:12px;color:#64748B}
+.pa-invoice-more{border-top:1px solid #DFE4EB;padding-top:9px;margin-top:5px}
+.pa-invoice-more .pa-bill-actions{margin-top:8px}
+.pa-payment-form{background:#F5F7FA;margin:2px 0 0!important}
+.pa-document-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pa-document-grid>div{border:1px solid #DFE4EB;border-radius:8px;padding:10px;min-width:0}
+.pa-document-grid strong{font-size:13px;color:#172033}
+.pa-document-grid .pa-bill-actions{margin-top:7px}
+.pa-invoice-document-section .pa-invoice-more{margin-top:10px}
+@media(max-width:600px){.pa-invoice-money-grid{gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}.pa-invoice-money-grid>div:last-child{grid-column:1/-1}.pa-invoice-money-grid>div{padding:8px}.pa-invoice-money-grid strong{font-size:14px}.pa-document-grid{grid-template-columns:1fr}.pa-payment-table{min-width:590px}}

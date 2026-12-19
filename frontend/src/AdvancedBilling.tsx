@@ -66,6 +66,8 @@ export function BillingScheduleEditor({companyId,template,rows,busy,run}:{compan
   </section>;
 }
 
+export const invoiceMoney=(currency:string,amount:string|number)=>currency+' '+Number(amount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+
 export function InvoiceBalances({row}:{row:BillingInvoice}){
   return <div className="billing-balances"><span>Received <strong>{row.currency} {row.received_amount??(row.status==='paid'?row.amount:'0.00')}</strong></span><span>Credit notes <strong>{row.currency} {row.credit_amount??'0.00'}</strong></span><span>Refunded <strong>{row.currency} {row.refund_amount??'0.00'}</strong></span><span>Balance due <strong>{row.currency} {row.balance_due??(row.status==='unpaid'?row.amount:'0.00')}</strong></span>{Number(row.refundable_amount)>0&&<span>Refundable credit <strong>{row.currency} {row.refundable_amount}</strong></span>}</div>;
 }
@@ -93,11 +95,41 @@ export function BillingActivity({row,companyId,serverDate,busy,run}:{row:Billing
     else{const text=window.prompt('Rejection reason');if(!text?.trim())return;reason=text.trim().slice(0,300);}
     void run(async()=>{await api.reviewBillingEntry(companyId,row.id,entry.id,decision,reason);});
   }
-  return <div className="advanced-billing-activity"><div className="pa-payment-heading"><strong>Payments &amp; balance</strong>{row.entries?.some(entry=>entry.status==='pending')&&<span className="pa-invoice-badge pending">Verification required</span>}</div><InvoiceBalances row={row}/>
-    {!!row.entries?.length&&<div className="billing-entry-list"><strong>Payment verification &amp; adjustment history</strong>{row.entries.map(entry=><div className="billing-entry" key={entry.id}><span><strong>{entry.kind==='credit'?'Credit note':entry.kind==='refund'?'Refund':'Payment'} · {entry.status==='pending'?'Pending verification':entry.status==='approved'?'Approved':entry.status==='rejected'?'Rejected':entry.status}</strong><small>{entry.occurred_on} · {entry.number}{entry.reference?' · '+entry.reference:''}</small>{entry.note&&<small>{entry.note}</small>}{entry.decision_reason&&<small>Review: {entry.decision_reason}</small>}</span><strong>{row.currency} {entry.amount}</strong><div className="pa-bill-actions">{entry.status==='pending'&&<><button type="button" className="primary-button pa-approve-payment" disabled={busy} onClick={()=>decide(entry,'approve')}>Approve</button><button type="button" className="outline-button" disabled={busy} onClick={()=>decide(entry,'reject')}>Reject</button></>}{entry.has_proof&&<a className="outline-button" href={'/api/platform/companies/'+companyId+'/invoices/'+row.id+'/entries/'+entry.id+'/proof/'} download>Download payment proof</a>}{entry.kind==='credit'&&entry.status==='approved'&&<a className="outline-button" href={'/api/platform/companies/'+companyId+'/invoices/'+row.id+'/entries/'+entry.id+'/credit-note/'} download>Credit note PDF</a>}</div></div>)}</div>}
-    {!!row.reminders?.length&&<small>Reminders: {row.reminders.map(r=>r.stage+' — '+r.status).join(' · ')}</small>}
-    <div className="pa-bill-actions">{canPayment&&<button type="button" className="primary-button" disabled={busy} onClick={()=>open('payment')}>Record payment</button>}{canCredit&&<button type="button" className="outline-button" disabled={busy} onClick={()=>open('credit')}>Issue credit note</button>}{canRefund&&<button type="button" className="outline-button" disabled={busy} onClick={()=>open('refund')}>Record refund</button>}</div>
-    {kind&&<form className="advanced-billing-fields" onSubmit={save}><strong>{kind==='payment'?'Submit payment for verification':kind==='credit'?'Issue credit note':'Record external refund'}</strong><small>Maximum: {row.currency} {limit.toFixed(2)}</small><div className="pa-fields"><label>Amount ({row.currency})<input type="number" min="0.01" max={limit.toFixed(2)} step="0.01" required disabled={busy} value={amount} onChange={e=>setAmount(e.target.value)}/></label><label>Date<input type="date" min={row.issued_on} max={serverDate} required disabled={busy} value={day} onChange={e=>setDay(e.target.value)}/></label></div>
+  const entries=row.entries||[];
+  const pendingCount=entries.filter(entry=>entry.status==='pending').length;
+  const received=row.received_amount??(row.status==='paid'?row.amount:'0.00');
+  const balance=row.balance_due??(row.status==='unpaid'?row.amount:'0.00');
+  const hasAdjustments=Number(row.credit_amount)>0||Number(row.refund_amount)>0||Number(row.refundable_amount)>0;
+  return <div className="advanced-billing-activity pa-compact-payment">
+    <div className="pa-invoice-money-grid" aria-label="Invoice balance summary">
+      <div><span>Invoice total</span><strong>{invoiceMoney(row.currency,row.amount)}</strong></div>
+      <div className="received"><span>Payment received</span><strong>{invoiceMoney(row.currency,received)}</strong></div>
+      <div className={Number(balance)>0?'due':'settled'}><span>Balance due</span><strong>{invoiceMoney(row.currency,balance)}</strong></div>
+    </div>
+    {hasAdjustments&&<div className="pa-adjustment-summary">
+      {Number(row.credit_amount)>0&&<span>Credit notes: <strong>{invoiceMoney(row.currency,row.credit_amount!)}</strong></span>}
+      {Number(row.refund_amount)>0&&<span>Refunded: <strong>{invoiceMoney(row.currency,row.refund_amount!)}</strong></span>}
+      {Number(row.refundable_amount)>0&&<span>Refundable credit: <strong>{invoiceMoney(row.currency,row.refundable_amount!)}</strong></span>}
+    </div>}
+    <div className="pa-payment-toolbar"><div><h4>Payment history</h4><small>{entries.length+(row.payment?1:0)} recorded transaction(s){pendingCount?' · '+pendingCount+' awaiting verification':''}</small></div>
+      {canPayment&&<button type="button" className="primary-button" disabled={busy} onClick={()=>open('payment')}>+ Record payment</button>}
+    </div>
+    {pendingCount>0&&<p className="pa-payment-review-note" role="status">Verify the received amount and transaction reference against your bank records before approving.</p>}
+    {entries.length>0||row.payment?<div className="pa-payment-table-scroll" tabIndex={0} aria-label="Payment transactions"><table className="pa-payment-table">
+      <thead><tr><th scope="col">Date / type</th><th scope="col">Method / reference</th><th scope="col">Amount</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+      <tbody>{row.payment&&<tr><td>{row.payment.paid_on}<small>Payment</small></td><td>{methods.find(([key])=>key===row.payment?.method)?.[1]||row.payment.method.replace(/_/g,' ')}<small>{row.payment.reference}</small>{row.payment.note&&<small>{row.payment.note}</small>}</td><td className="pa-payment-amount">{invoiceMoney(row.currency,row.amount)}</td><td><span className="pa-invoice-badge paid">Approved</span></td><td>—</td></tr>}
+      {entries.map(entry=><tr key={entry.id}>
+        <td>{entry.occurred_on}<small>{entry.kind==='credit'?'Credit note':entry.kind==='refund'?'Refund':'Payment'}</small></td>
+        <td>{methods.find(([key])=>key===entry.method)?.[1]||entry.method.replace(/_/g,' ')||'—'}<small>{entry.reference||'No transaction reference'}</small><details className="pa-transaction-details"><summary>Record details</summary><small>Record ID: {entry.number}</small>{entry.note&&<small>Note: {entry.note}</small>}{entry.decision_reason&&<small>Review: {entry.decision_reason}</small>}</details></td>
+        <td className="pa-payment-amount">{invoiceMoney(row.currency,entry.amount)}</td>
+        <td><span className={'pa-invoice-badge '+(entry.status==='approved'?'paid':entry.status==='rejected'?'unpaid':'pending')}>{entry.status==='pending'?'Pending review':entry.status==='approved'?'Approved':'Rejected'}</span></td>
+        <td><div className="pa-payment-row-actions">{entry.has_proof&&<a className="outline-button" href={'/api/platform/companies/'+companyId+'/invoices/'+row.id+'/entries/'+entry.id+'/proof/'} download>View proof</a>}{entry.status==='pending'&&<><button type="button" className="primary-button pa-approve-payment" disabled={busy} onClick={()=>decide(entry,'approve')}>Approve</button><button type="button" className="outline-button" disabled={busy} onClick={()=>decide(entry,'reject')}>Reject</button></>}{entry.kind==='credit'&&entry.status==='approved'&&<a className="outline-button" href={'/api/platform/companies/'+companyId+'/invoices/'+row.id+'/entries/'+entry.id+'/credit-note/'} download>Credit note PDF</a>}{!entry.has_proof&&entry.status!=='pending'&&!(entry.kind==='credit'&&entry.status==='approved')&&<span>—</span>}</div></td>
+      </tr>)}</tbody></table></div>:<p className="pa-payment-empty">No payments recorded yet.</p>}
+    {(canCredit||canRefund||!!row.reminders?.length)&&<details className="pa-invoice-more"><summary>Adjustments &amp; reminder history</summary>
+      {!!row.reminders?.length&&<small>Reminders: {row.reminders.map(r=>r.stage+' — '+r.status).join(' · ')}</small>}
+      {(canCredit||canRefund)&&<div className="pa-bill-actions">{canCredit&&<button type="button" className="outline-button" disabled={busy} onClick={()=>open('credit')}>Issue credit note</button>}{canRefund&&<button type="button" className="outline-button" disabled={busy} onClick={()=>open('refund')}>Record refund</button>}</div>}
+    </details>}
+    {kind&&<form className="advanced-billing-fields pa-payment-form" onSubmit={save}><strong>{kind==='payment'?'Submit payment for verification':kind==='credit'?'Issue credit note':'Record external refund'}</strong><small>Maximum: {row.currency} {limit.toFixed(2)}</small><div className="pa-fields"><label>Amount ({row.currency})<input type="number" min="0.01" max={limit.toFixed(2)} step="0.01" required disabled={busy} value={amount} onChange={e=>setAmount(e.target.value)}/></label><label>Date<input type="date" min={row.issued_on} max={serverDate} required disabled={busy} value={day} onChange={e=>setDay(e.target.value)}/></label></div>
       {kind!=='credit'&&<div className="pa-fields"><label>Method<select disabled={busy} value={method} onChange={e=>setMethod(e.target.value)}>{methods.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><label>Transaction reference<input required maxLength={120} disabled={busy} value={reference} onChange={e=>setReference(e.target.value)}/></label></div>}
       <label>{kind==='payment'?'Note (optional)':'Reason *'}<textarea required={kind!=='payment'} maxLength={300} disabled={busy} value={note} onChange={e=>setNote(e.target.value)}/></label><div className="pa-bill-actions"><button type="submit" className="primary-button" disabled={busy||limit<=0}>{kind==='payment'?'Submit for verification':kind==='credit'?'Confirm credit note':'Confirm recorded refund'}</button><button type="button" className="outline-button" disabled={busy} onClick={()=>setKind('')}>Cancel</button></div></form>}
   </div>;
