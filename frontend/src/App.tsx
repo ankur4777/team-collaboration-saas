@@ -302,18 +302,29 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   },[teamsEnabled,writeDraft]);
   useEffect(()=>{
     const organizationId=session.active_organization_id;
+    let active=true;
     setTeams([]);setChannels([]);setMembers([]);setModuleCounts({});setSelectedTeam(null);setSelectedChannel(null);setMessages([]);loadTeams();
-    if(!organizationId)return;
-    void Promise.allSettled([api.members(organizationId),api.chats(),api.workspaceOverview(),api.chatDirectory(),api.workspaceFiles()]).then(([membersResult,chatsResult,overviewResult,directoryResult,filesResult])=>{
-      const counts:Record<string,number>={};
-      if(membersResult.status==='fulfilled'){setMembers(membersResult.value);counts.members=membersResult.value.length;}
-      if(chatsResult.status==='fulfilled')counts.chats=chatsResult.value.length;
-      if(overviewResult.status==='fulfilled')counts.tasks=overviewResult.value.open_tasks;
-      if(directoryResult.status==='fulfilled')counts.departments=directoryResult.value.departments.length;
-      if(filesResult.status==='fulfilled')counts.files=filesResult.value.total??filesResult.value.results.length;
-      setModuleCounts(counts);
-    });
+    if(!organizationId)return()=>{active=false;};
+    void api.members(organizationId).then(rows=>{if(active)setMembers(rows);}).catch(()=>{});
+    const refreshUnread=()=>{
+      if(document.hidden)return;
+      void Promise.allSettled([api.chats(),api.employeeTasks('','mine'),api.workspaceFiles()]).then(([chats,tasks,files])=>{
+        if(!active)return;
+        const counts:Record<string,number>={};
+        if(chats.status==='fulfilled')counts.chats=chats.value.reduce((n,chat)=>n+(chat.is_muted?0:chat.unread_count),0);
+        if(tasks.status==='fulfilled')counts.tasks=tasks.value.results.filter(task=>!task.seen_at).length;
+        if(files.status==='fulfilled')counts.files=files.value.unread_count??0;
+        setModuleCounts(counts);
+      });
+    };
+    refreshUnread();
+    const timer=window.setInterval(refreshUnread,20000);
+    window.addEventListener('focus',refreshUnread);
+    document.addEventListener('visibilitychange',refreshUnread);
+    window.addEventListener('workspace-read-state-changed',refreshUnread);
+    return()=>{active=false;window.clearInterval(timer);window.removeEventListener('focus',refreshUnread);document.removeEventListener('visibilitychange',refreshUnread);window.removeEventListener('workspace-read-state-changed',refreshUnread);};
   },[session.active_organization_id,loadTeams]);
+  useEffect(()=>{window.dispatchEvent(new Event('workspace-read-state-changed'));},[notificationRefresh]);
   useEffect(()=>{
     if(!session.active_organization_id||!teamsEnabled)return;
     const refresh=()=>{if(!document.hidden)void loadTeams();};
@@ -575,8 +586,8 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     setSidebarOpen(false);
   }
   const currentViewLabel = view==='overview'?'Overview':view==='teams'?(activeTeam?.name||'Teams'):view==='members'?'Employees':view==='deleted-groups'?'Deleted group history':navItems.find(n=>n.id===view)?.label||'Settings';
-  const moduleCount=(id:string)=>id==='members'?moduleCounts.members??members.length:moduleCounts[id];
-  const countBadge=(id:string)=>{const count=moduleCount(id);return count===undefined?null:<span className="count-chip" aria-label={`${count} ${id}`}>{count>99?'99+':count}</span>;};
+  const moduleCount=(id:string)=>moduleCounts[id];
+  const countBadge=(id:string)=>{const count=moduleCount(id);return !count?null:<span className="count-chip" aria-label={`${count} unread ${id}`}>{count>99?'99+':count}</span>;};
   return <ChatCallProvider enabled={meetingsEnabled&&moduleEnabled('chats')} userId={session.user.id} refreshVersion={chatNotificationVersion}><div className={`app-layout workspace-shell${activeOrg?.role==='admin'?' company-admin-layout':''}${view==='inbox'?' mail-view':''}`}><nav className="workspace-rail" aria-label="Workspace shortcuts">
     <button className="rail-brand" title="Teamworkspace overview" aria-label="Teamworkspace overview" onClick={()=>navigateWorkspace('overview')}><LayoutGrid size={22}/></button>
     <button className={view==='overview'?'active':''} title="Overview" aria-label="Overview" onClick={()=>navigateWorkspace('overview')}><Home size={21}/></button>
