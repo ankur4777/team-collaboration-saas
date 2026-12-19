@@ -1,5 +1,7 @@
 import {useEffect,useState} from 'react';
-import {BellRing} from 'lucide-react';
+import {BellRing,Smartphone} from 'lucide-react';
+import {isAndroidWorkspaceApp,androidAlertsSupported} from './androidAlerts';
+import './BackgroundCallsSettings.css';
 import {useChatCalls} from './ChatCallProvider';
 import {callAlertKey,localCallAlertsEnabled} from './useLocalCallAlerts';
 import {callRingtoneKey,callRingtones,getCallRingtone,readCustomRingtone,saveCustomRingtone,type CallRingtone} from './useCallRingtone';
@@ -39,13 +41,15 @@ async function request(method='GET',body?:unknown){
 }
 export default function BackgroundCallsSettings({userId}:{userId:string}){
   const calls=useChatCalls();
+  const android=isAndroidWorkspaceApp();
+  const nativeAlerts=androidAlertsSupported();
   const [localAlerts,setLocalAlerts]=useState(()=>localCallAlertsEnabled(userId));
   const [config,setConfig]=useState<{configured:boolean;public_key:string;subscribed:boolean}|null>(null);
   const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
   const [ringTone,setRingTone]=useState<CallRingtone>(()=>getCallRingtone(userId));
   const [customName,setCustomName]=useState('');
   useEffect(()=>{let live=true;void readCustomRingtone(userId).then(file=>{if(live)setCustomName(file?.name||'');}).catch(()=>{});return()=>{live=false;};},[userId]);
-  const supported=typeof window!=='undefined'&&window.isSecureContext&&'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+  const supported=!android&&typeof window!=='undefined'&&window.isSecureContext&&'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
   useEffect(()=>{let active=true;if(supported)void request().then(data=>{if(active)setConfig(data);}).catch(()=>{if(active)setMessage('Could not load background call settings.');});return()=>{active=false;};},[supported]);
   function changeRingTone(value:CallRingtone){
     setRingTone(value);
@@ -63,7 +67,7 @@ export default function BackgroundCallsSettings({userId}:{userId:string}){
       await verifyAudio(file);
       await saveCustomRingtone(userId,file);
       setCustomName(file.name);changeRingTone('custom');
-      setMessage('Custom ringtone saved on this browser.');
+      setMessage(android?'Custom ringtone saved in this app.':'Custom ringtone saved on this browser.');
     }catch(e){setMessage(e instanceof Error?e.message:'Could not save the ringtone.');}
     finally{setBusy(false);}
   }
@@ -103,10 +107,10 @@ export default function BackgroundCallsSettings({userId}:{userId:string}){
     }catch(e){setMessage(e instanceof Error?e.message:'Could not enable call alerts.');}
     finally{setBusy(false);}
   }
-  return <section className="settings-card"><div className="settings-card-head"><BellRing size={19}/><div>
-    <h2>Background call alerts</h2><p>Receive browser call notifications while using other apps or tabs. Enable this on each browser.</p>
+  return <section className={'settings-card'+(android?' android-call-settings':'')}><div className="settings-card-head">{android?<Smartphone size={19}/>:<BellRing size={19}/>}<div>
+    <h2>{android?'Phone call alerts':'Background call alerts'}</h2><p>{android?'Manage incoming calls and notification sounds on this phone.':'Receive browser call notifications while using other apps or tabs. Enable this on each browser.'}</p>
   </div></div>
-  <div className="call-ringtone-picker"><strong>Call ringtone</strong><small>Choose the sound used for incoming calls on this browser.</small><div className="call-ringtone-options" role="radiogroup" aria-label="Call ringtone">
+  <div className="call-ringtone-picker"><strong>Call ringtone</strong><small>{android?'Choose the ringtone played inside the app.':'Choose the sound used for incoming calls on this browser.'}</small><div className="call-ringtone-options" role="radiogroup" aria-label="Call ringtone">
     {callRingtones.map(tone=><button type="button" key={tone.value} className={ringTone===tone.value?'selected':''} role="radio" aria-checked={ringTone===tone.value} onClick={()=>changeRingTone(tone.value)}>{tone.label}<small>{tone.description}</small></button>)}
     {customName&&<button type="button" className={ringTone==='custom'?'selected':''} role="radio" aria-checked={ringTone==='custom'} onClick={()=>changeRingTone('custom')}>Custom<small>{customName}</small></button>}
   </div>
@@ -114,14 +118,20 @@ export default function BackgroundCallsSettings({userId}:{userId:string}){
     <input type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.webm,.flac" disabled={busy} style={{display:'block',marginTop:6,maxWidth:'100%'}} onChange={event=>{
       const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)void uploadRingtone(file);
     }}/>
-    <small>Audio file up to 5 MB. Saved in this browser.</small>
+    <small>Audio file up to 5 MB. {android?'Saved in this app.':'Saved in this browser.'}</small>
   </label></div>
   <div className="settings-actions">
-    {calls&&<button type="button" className="secondary-button" onClick={()=>void calls.testSound()}>Test call ringtone</button>}
-    <button type="button" className="secondary-button" onClick={()=>void toggleLocal()}>{localAlerts?'Disable desktop call alerts':'Enable desktop call alerts'}</button>
+    {calls&&<button type="button" className={android?'outline-button':'secondary-button'} onClick={()=>void calls.testSound()}>Test call ringtone</button>}
+    {!android&&<button type="button" className="secondary-button" onClick={()=>void toggleLocal()}>{localAlerts?'Disable desktop call alerts':'Enable desktop call alerts'}</button>}
   </div>
-  <p>Keep TeamWorkspace open and signed in for repeating sound. Allow browser and OS notification sounds.</p>
-  {!supported?<p>Requires a supported browser on HTTPS or localhost.</p>:config&&!config.configured?<p>Background call push is not configured on the server. In-app ringing remains available.</p>:
-    <button type="button" className="primary-button" disabled={!config||busy} onClick={()=>void toggle()}>{busy?'Updating…':config?.subscribed?'Disable background alerts':'Enable background alerts'}</button>}
+  {android?<div className="android-call-help">
+    <strong>Phone notifications</strong>
+    {nativeAlerts?<><p>Use Alerts in the app's top bar, or open phone Settings → Apps → TeamWorkspace → Notifications. Allow notifications and enable Incoming calls and Workspace messages.</p><p>Android controls the notification channel's sound and vibration separately from the in-app ringtone.</p></>:<p>Update to the latest TeamWorkspace APK to enable native phone notifications.</p>}
+    <small>Keep the app signed in and running. Background delivery depends on Android restrictions; closed-app push notifications are not configured.</small>
+  </div>:<>
+    <p>Keep TeamWorkspace open and signed in for repeating sound. Allow browser and OS notification sounds.</p>
+    {!supported?<p>Requires a supported browser on HTTPS or localhost.</p>:config&&!config.configured?<p>Background call push is not configured on the server. In-app ringing remains available.</p>:
+      <button type="button" className="primary-button" disabled={!config||busy} onClick={()=>void toggle()}>{busy?'Updating…':config?.subscribed?'Disable background alerts':'Enable background alerts'}</button>}
+  </>}
   {message&&<p role="status">{message}</p>}</section>;
 }

@@ -1,0 +1,5 @@
+.android-call-settings .settings-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.android-call-settings .settings-actions .outline-button{min-height:36px;font-size:12px;padding:7px 12px}
+.android-call-settings .android-call-help{display:grid;gap:7px;padding:12px;border:1px solid #dfe4eb;background:#f5f7fa;border-radius:9px;color:#526174;font-size:12px;overflow-wrap:anywhere}
+.android-call-help strong{color:#172033;font-size:13px}.android-call-help p,.android-call-help small{line-height:1.55;margin:0;font-size:12px}
+.android-call-settings input[type=file]::file-selector-button{background:#f5f7fa;border:1px solid #dfe4eb;color:#172033;border-radius:6px;padding:7px 10px;margin-right:8px;cursor:pointer;font:inherit}

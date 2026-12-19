@@ -5,6 +5,7 @@ import { api, type AccountDeviceSession, type NotificationPreferences, type Pers
 import {SubscriptionSummary} from './SubscriptionSummary';
 import SupportPanel from './SupportPanel';
 import BackgroundCallsSettings from './BackgroundCallsSettings';
+import {isAndroidWorkspaceApp} from './androidAlerts';
 
 function PasswordField({label,value,onChange,autoComplete,minLength}:{label:string;value:string;onChange:(value:string)=>void;autoComplete:'current-password'|'new-password';minLength?:number}){
   const [visible,setVisible]=useState(false);
@@ -225,7 +226,7 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
       <section className="settings-card notification-settings">
         <div className="settings-card-head"><Bell size={19}/><div><h2>In-app notifications</h2><p>Choose what appears in your notification bell.</p></div></div>
         <form onSubmit={savePreferences}>
-          <div className="settings-options">{options.map(option=><label className="settings-option" key={option.key}>
+          <div className="settings-options">{options.filter(option=>!isAndroidWorkspaceApp()||option.key!=='desktop_notifications').map(option=><label className="settings-option" key={option.key}>
             <span><strong>{option.title}</strong><small>{option.description}</small></span>
             <input type="checkbox" checked={prefs[option.key]} disabled={loading||saving}
               onChange={async e=>{const checked=e.target.checked;if(option.key==='desktop_notifications'&&checked&&'Notification'in window&&Notification.permission==='default'){const permission=await Notification.requestPermission();if(permission!=='granted'){setPreferencesError('Allow browser notifications to enable desktop alerts.');return;}}if(option.key==='desktop_notifications'&&checked&&(!('Notification'in window)||Notification.permission==='denied')){setPreferencesError('Desktop notifications are blocked in this browser. Allow them in browser site settings.');return;}setPrefs(p=>({...p,[option.key]:checked}));setPreferencesMessage('');setPreferencesError('');}}/>

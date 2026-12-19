@@ -1,5 +1,10 @@
 type AndroidAlert={kind:'message';count:number;sound:boolean}|{kind:'call';id:string;expiresAt:number}|{kind:'call-end';id:string}|{kind:'clear'|'clear-messages'};
 type AlertWindow=Window&{__twAndroidAlerts?:AndroidAlert[]};
+// Older APKs have no custom user-agent token, but Android WebView supplies wv.
+export function isAndroidWorkspaceApp(){
+  const ua=navigator.userAgent;
+  return /TeamWorkspaceAndroid\//i.test(ua)||(/Android/i.test(ua)&&/\bwv\b/i.test(ua));
+}
 export function androidAlertsSupported(){
   return /TeamWorkspaceAndroid\/(?:1\.(?:[2-9]|[1-9]\d+)|[2-9]\d*\.\d+)(?:\s|$)/.test(navigator.userAgent);
 }
