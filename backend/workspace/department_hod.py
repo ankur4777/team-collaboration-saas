@@ -372,11 +372,12 @@ class HodFilesView(APIView):
     def post(self,request):
         actor,department,_=scope(request,'files',lock=True)
         from .private_attachments import validate_upload
-        from .shared_files import file_row
+        from .shared_files import file_row, notify_file_recipients
         upload=request.FILES.get('file')
         name,content_type=validate_upload(upload)
         row=WorkspaceFile.objects.create(organization_id=department.organization_id,department=department,
             uploaded_by=request.user,file=upload,original_name=name,content_type=content_type,size=upload.size)
+        notify_file_recipients(row)
         record_hod_action(actor,department,'file.uploaded',row.pk)
         return Response(dict(file_row(row,actor),can_delete=True),status=201)
 

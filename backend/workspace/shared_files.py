@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 from .models import Department, OrganizationMember, WorkspaceFile
 from .permissions import get_active_membership, hod_grants
 from .private_attachments import validate_upload
+from .notification_events import publish_notification_refresh
 
 
 class FileSharingSerializer(serializers.Serializer):
@@ -82,6 +83,26 @@ def visible_files(membership):
     return rows.filter(legacy | selected)
 
 
+def file_notification_recipients(row):
+    """Resolve the same access rules used by the file list, excluding the uploader."""
+    active = Q(suspended_until__isnull=True) | Q(suspended_until__lte=timezone.now())
+    members = OrganizationMember.objects.filter(
+        active, organization_id=row.organization_id, user__is_active=True,
+    ).exclude(user_id=row.uploaded_by_id).select_related('user', 'department')
+    return {member.user_id for member in members if visible_files(member).filter(pk=row.pk).exists()}
+
+
+def notify_file_recipients(row, previous=None):
+    recipients = file_notification_recipients(row)
+    if previous is not None:
+        recipients -= previous
+        if recipients:
+            row.read_by.remove(*recipients)
+    if recipients:
+        organization_id = row.organization_id
+        transaction.on_commit(lambda: publish_notification_refresh(organization_id, recipients))
+
+
 def can_manage_file(row, membership):
     if hod_grants(membership) is not None:
         return False
@@ -138,6 +159,13 @@ class WorkspaceFilesView(APIView):
     def get(self, request):
         membership = get_active_membership(request)
         rows = visible_files(membership).select_related('uploaded_by')
+        if request.query_params.get('notifications') == '1':
+            unread = rows.exclude(uploaded_by=request.user).exclude(read_by=request.user)[:100]
+            return Response({'results': [
+                {'id': str(row.pk), 'name': row.original_name,
+                 'uploaded_by': {'full_name': row.uploaded_by.full_name},
+                 'created_at': row.created_at.isoformat()} for row in unread
+            ]}, headers={'Cache-Control': 'private, no-store'})
         unread_count = rows.exclude(uploaded_by=request.user).exclude(read_by=request.user).count()
         query = str(request.query_params.get('q', '')).strip()
         if query:
@@ -172,6 +200,7 @@ class WorkspaceFilesView(APIView):
                 file=upload, original_name=name, content_type=content_type, size=upload.size,
             )
             apply_sharing(row, sharing)
+            notify_file_recipients(row)
         return Response(file_row(row, membership), status=status.HTTP_201_CREATED)
 
 
@@ -183,7 +212,9 @@ class WorkspaceFileDetailView(APIView):
             row = get_object_or_404(visible_files(membership).select_for_update(), pk=file_id)
             if not can_manage_file(row, membership):
                 raise PermissionDenied('Only the uploader or a workspace administrator can change sharing.')
+            previous = file_notification_recipients(row)
             apply_sharing(row, sharing)
+            notify_file_recipients(row, previous)
         return Response(file_row(row, membership))
 
     def delete(self, request, file_id):

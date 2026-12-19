@@ -119,3 +119,35 @@ class SharedFileDeleteTests(TransactionTestCase):
                 self.delete(row.pk)
         self.assertTrue(WorkspaceFile.objects.filter(pk=row.pk).exists())
         self.assertTrue(row.file.storage.exists(row.file.name))
+
+
+    def test_selected_upload_notifies_only_recipients_after_commit(self):
+        import json
+        recipient = OrganizationMember.objects.get(organization=self.org, user=self.other)
+        with patch('workspace.shared_files.publish_notification_refresh') as publish:
+            response = self.client.post('/api/files/', {
+                'file': SimpleUploadedFile('selected.txt', b'Notes'),
+                'sharing': json.dumps({'scope': 'selected', 'member_ids': [str(recipient.pk)], 'department_ids': []}),
+            }, HTTP_X_CSRFTOKEN=self.csrf)
+        self.assertEqual(response.status_code, 201)
+        publish.assert_called_once_with(self.org.pk, {self.other.pk})
+
+    def test_file_notifications_are_private_unread_and_exclude_uploader(self):
+        import json
+        recipient = OrganizationMember.objects.get(organization=self.org, user=self.other)
+        response = self.client.post('/api/files/', {
+            'file': SimpleUploadedFile('private.txt', b'Notes'),
+            'sharing': json.dumps({'scope': 'selected', 'member_ids': [str(recipient.pk)], 'department_ids': []}),
+        }, HTTP_X_CSRFTOKEN=self.csrf)
+        self.assertEqual(response.status_code, 201)
+        file_id = response.json()['id']
+        def notices():
+            return self.client.get('/api/files/?notifications=1').json()['results']
+        self.assertEqual(notices(), [])
+        self.login(self.admin)
+        self.assertEqual(notices(), [])
+        self.login(self.other)
+        self.assertEqual(notices()[0]['uploaded_by']['full_name'], self.member.full_name)
+        self.assertEqual(notices()[0]['id'], file_id)
+        self.assertEqual(self.client.post(f'/api/files/{file_id}/read/', {}, HTTP_X_CSRFTOKEN=self.csrf).status_code, 200)
+        self.assertEqual(notices(), [])
