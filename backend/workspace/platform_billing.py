@@ -34,6 +34,16 @@ class InvoiceLineInput(serializers.Serializer):
 
 
 class BillingDetailsInput(serializers.Serializer):
+    # Optional snapshot fields without defaults preserve replay compatibility for old invoices.
+    customer_contact_name = serializers.CharField(max_length=140, required=False, allow_blank=True)
+    customer_country = serializers.CharField(max_length=80, required=False, allow_blank=True)
+    customer_website = serializers.URLField(max_length=250, required=False, allow_blank=True)
+    issuer_contact_name = serializers.CharField(max_length=140, required=False, allow_blank=True)
+    issuer_email = serializers.EmailField(max_length=254, required=False, allow_blank=True)
+    issuer_phone = serializers.RegexField(regex=r'^[+0-9(). -]+$', max_length=32, required=False, allow_blank=True)
+    issuer_website = serializers.URLField(max_length=250, required=False, allow_blank=True)
+    issuer_country = serializers.CharField(max_length=80, required=False, allow_blank=True)
+    payment_terms = serializers.CharField(max_length=500, required=False, allow_blank=True)
     customer_address = serializers.CharField(max_length=500, required=False, allow_blank=True, default='')
     customer_tax_id = serializers.CharField(max_length=60, required=False, allow_blank=True, default='')
     issuer_address = serializers.CharField(max_length=500, required=False, allow_blank=True, default='')
@@ -219,7 +229,9 @@ class InvoiceListView(PlatformView):
             raise ValidationError({'due_on':'Due date cannot precede the issue date'})
         license_row = getattr(org,'license',None)
         data.setdefault('contact_email', (license_row.contact_email if license_row else '') or '')
-        data.setdefault('contact_phone', (getattr(license_row, 'phone', '') if license_row else '') or '')
+        phone=getattr(license_row,'phone','') or ''
+        dialing_code=getattr(license_row,'country_code','') or ''
+        data.setdefault('contact_phone', (dialing_code+' '+phone).strip() if phone and dialing_code else phone)
         if 'billing_details' not in data:
             data['billing_details'] = {
                 'customer_address':getattr(license_row,'address','') or '',

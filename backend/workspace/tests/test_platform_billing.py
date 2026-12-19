@@ -362,3 +362,49 @@ class BillingTests(TestCase):
         self.assertEqual(self.post(path,form).status_code,200)
         self.assertEqual(self.client.get(path).json()['time_zone'],'Europe/Paris')
         self.assertEqual(self.post(path,{**form,'time_zone':'Invalid/Zone'}).status_code,400)
+
+    def test_invoice_pdf_contact_details_snapshot(self):
+        from unittest.mock import patch
+        from reportlab.platypus import Paragraph
+        from workspace.invoice_documents import build_document
+        snapshot={
+            'customer_contact_name':'Jordan Customer',
+            'customer_address':'123 Billing Avenue',
+            'customer_country':'Canada',
+            'customer_website':'https://customer.example.test',
+            'customer_tax_id':'CUSTOMER-TAX-01',
+            'issuer_contact_name':'Morgan Accounts',
+            'issuer_email':'billing@provider.example.test',
+            'issuer_phone':'+44 20 7946 0100',
+            'issuer_website':'https://provider.example.test',
+            'issuer_address':'456 Provider Street',
+            'issuer_country':'United Kingdom',
+            'issuer_tax_id':'PROVIDER-TAX-01',
+            'payment_terms':'Pay against invoice reference.',
+        }
+        data={'request_id':str(uuid.uuid4()),'currency':'CAD',
+              'line_items':[{'description':'Subscription service','quantity':1,'unit_price':'100.00'}],
+              'contact_email':'customer@example.test','contact_phone':'+1 403 555 0100',
+              'billing_details':snapshot,'transaction_id':'TX-CONTACT-01'}
+        response=self.post(self.url,data)
+        self.assertEqual(response.status_code,201,response.content)
+        record=response.json()
+        self.assertEqual(record['amount'],'100.00')
+        self.assertEqual(self.post(self.url,data).status_code,200)
+        for key,value in snapshot.items():
+            self.assertEqual(record['billing_details'][key],value)
+        row=BillingInvoice.objects.get(pk=record['id'])
+        self.org.name='Changed later'
+        self.org.save(update_fields=['name'])
+        for document in ('invoice','receipt'):
+            with patch('workspace.invoice_documents.Paragraph',wraps=Paragraph) as paragraph:
+                output,_=build_document(row,self.today,document)
+                self.assertTrue(output.read().startswith(b'%PDF'))
+                text=' '.join(str(call.args[0]) for call in paragraph.call_args_list)
+                for value in [*snapshot.values(),data['contact_email'],data['contact_phone'],
+                              data['transaction_id'],record['company_name'],record['issuer_name']]:
+                    self.assertIn(value,text)
+                self.assertNotIn('Changed later',text)
+        for bad in ({'issuer_email':'invalid'}, {'issuer_phone':'invalid'}, {'customer_website':'invalid'}):
+            response=self.post(self.url,{**data,'request_id':str(uuid.uuid4()),'billing_details':{**snapshot,**bad}})
+            self.assertEqual(response.status_code,400,response.content)

@@ -52,29 +52,38 @@ def build_document(row, today, document):
                         [p(title, head), p(status, style('status', 11, tone, True, TA_RIGHT))]]],
                       [width*.48,width*.52], padding=0), Spacer(1,20)]
     billing = row.billing_details
-    issuer = []
-    if billing.get('issuer_address'):
-        issuer.append(p(billing['issuer_address'],small))
-    if billing.get('issuer_tax_id'):
-        issuer.append(p('Tax ID: '+billing['issuer_tax_id'],small))
-    if issuer:
-        elements += [*issuer,Spacer(1,8)]
-    left = [p('BILLED TO', label), Spacer(1,5), p(row.company_name, style('customer',13,navy,True)),
-            p('Email: ' + (row.contact_email or 'Not recorded on invoice'), small),
-            p('Phone: ' + (row.contact_phone or 'Not recorded on invoice'), small)]
-    if billing.get('customer_address'):
-        left.append(p(billing['customer_address'],small))
-    if billing.get('customer_tax_id'):
-        left.append(p('Tax ID: '+billing['customer_tax_id'],small))
-    details = [p('DOCUMENT DETAILS', label), Spacer(1,5), p(('Receipt no.: ' if receipt else 'Invoice no.: ') + number)]
+    # Contact information is taken exclusively from the invoice snapshot, never
+    # from current company profiles or current provider settings.
+    def field(label_text, value):
+        return p(label_text + ': ' + str(value), small)
+    def contact_block(heading, name, prefix, email, phone):
+        lines = [p(heading, label), Spacer(1,4), p(name, style(prefix+'_name',12,navy,True))]
+        for caption, value in (
+            ('Contact person', billing.get(prefix+'_contact_name')),
+            ('Email', email), ('Phone', phone),
+            ('Billing address', billing.get(prefix+'_address')),
+            ('Country', billing.get(prefix+'_country')),
+            ('Website', billing.get(prefix+'_website')),
+            ('Tax ID', billing.get(prefix+'_tax_id')),
+        ):
+            if value:
+                lines.append(field(caption,value))
+            elif caption in ('Email','Phone'):
+                lines.append(field(caption,'Not recorded'))
+        return lines
+    seller = contact_block('BILL FROM',row.issuer_name,'issuer',billing.get('issuer_email'),billing.get('issuer_phone'))
+    buyer = contact_block('BILL TO',row.company_name,'customer',row.contact_email,row.contact_phone)
+    elements += [table([[seller,buyer]],[width*.5,width*.5],
+                       [('BACKGROUND',(0,0),(-1,-1),pale),('BOX',(0,0),(-1,-1),.6,border),
+                        ('LINEAFTER',(0,0),(0,0),.6,border)],padding=10),Spacer(1,12)]
+    details = [p('DOCUMENT DETAILS',label),Spacer(1,4),p(('Receipt no.: ' if receipt else 'Invoice no.: ')+number)]
     if receipt:
-        details.append(p('Invoice no.: ' + row.number))
-    details += [p('Issued: ' + date(row.issued_on), small), p('Due: ' + date(row.due_on), small),
-                p('Currency: ' + row.currency, small)]
+        details.append(p('Invoice no.: '+row.number))
+    dates = [field('Issue date',date(row.issued_on)),field('Due date',date(row.due_on)),field('Currency',row.currency)]
     if row.transaction_id:
-        details.append(p('Invoice reference: ' + row.transaction_id, small))
-    elements += [table([[left, details]], [width*.49,width*.51],
-                       [('BACKGROUND',(0,0),(-1,-1),pale),('BOX',(0,0),(-1,-1),.6,border)],padding=12), Spacer(1,22)]
+        dates.append(field('Transaction reference',row.transaction_id))
+    elements += [table([[details,dates]],[width*.58,width*.42],
+                       [('BOX',(0,0),(-1,-1),.6,border)],padding=9),Spacer(1,16)]
 
     elements += [p('BILLING DETAILS', label), Spacer(1,7)]
     if row.line_items:
@@ -119,6 +128,8 @@ def build_document(row, today, document):
                      table([[p('Type / reference',white),p('Date',white),p('Amount',white_right)],*history],
                            [width*.50,width*.22,width*.28],[('BACKGROUND',(0,0),(-1,0),navy),
                            ('LINEBELOW',(0,1),(-1,-1),.5,border)],padding=6,repeat=1),Spacer(1,12)]
+    if billing.get('payment_terms') and not void:
+        elements += [p('PAYMENT TERMS / NOTES',label),Spacer(1,4),p(billing['payment_terms'],small),Spacer(1,8)]
     if void:
         elements.append(p('This invoice is void. No payment is due against this document.',style('void',10,tone,True)))
     elif row.balance_due:
