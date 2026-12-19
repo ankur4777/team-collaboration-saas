@@ -10,7 +10,7 @@ from uuid import UUID
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -328,6 +328,9 @@ class ChatSelfDeleteView(APIView):
 class ChatsView(APIView):
     def get(self, request):
         membership = get_active_membership(request)
+        incoming = ChatMessage.objects.filter(
+            conversation_id=OuterRef('pk'), deleted_at__isnull=True,
+        ).exclude(sender_id=request.user.pk).order_by('-created_at', '-pk')
         conversations = (
             ChatConversation.objects.filter(
                 organization_id=membership.organization_id,
@@ -335,6 +338,8 @@ class ChatsView(APIView):
                 participants__deleted_at__isnull=True,
             )
             .filter(department_chat_filter(membership))
+            .annotate(alert_message_id=Subquery(incoming.values('pk')[:1]),
+                      alert_message_at=Subquery(incoming.values('created_at')[:1]))
             .prefetch_related('participants__user')
             .order_by('-updated_at', '-created_at')[:200]
         )

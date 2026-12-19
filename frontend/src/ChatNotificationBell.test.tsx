@@ -133,3 +133,26 @@ describe('Independent automatic notification feeds',()=>{
     expect(meetingsApi.notifications).not.toHaveBeenCalled();
   });
 });
+
+
+describe('Android message arrival notifications',()=>{
+  const queue=()=>((window as Window&{__twAndroidAlerts?:Array<{kind:string;count?:number;sound?:boolean}>}).__twAndroidAlerts||[]);
+  it('shows both alerts even when a new incoming message has already been read, without repeating',async()=>{
+    vi.spyOn(navigator,'userAgent','get').mockReturnValue('Android TeamWorkspaceAndroid/1.6');
+    queue().splice(0);
+    vi.mocked(api.notificationPreferences).mockResolvedValue({direct_chats:true,group_chats:true,team_channels:false,task_notifications:true,meeting_notifications:true,sound_enabled:true,desktop_notifications:false});
+    const thread={id:'chat-1',kind:'direct',unread_count:0,participants:[{user:{id:'sender',full_name:'Ankur'}}],latest_incoming:{id:'old',created_at:'2026-12-19T10:00:00Z'}} as unknown as ChatThread;
+    vi.mocked(api.chats).mockResolvedValue([thread]);mount(true);
+    await act(async()=>{});
+    expect(queue().filter(e=>e.kind==='message')).toHaveLength(0);
+    vi.mocked(api.chats).mockResolvedValue([{...thread,latest_incoming:{id:'new',created_at:'2026-12-19T10:00:01Z'}}]);
+    await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));});
+    expect((await screen.findByRole('status',{name:'Chat message notification'})).textContent).toContain('Ankur');
+    expect(queue().filter(e=>e.kind==='message')).toEqual([{kind:'message',count:1,sound:true}]);
+    await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));});
+    expect(queue().filter(e=>e.kind==='message')).toHaveLength(1);
+    vi.mocked(api.chats).mockResolvedValue([thread]);
+    await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));});
+    expect(queue().filter(e=>e.kind==='message')).toHaveLength(1);
+  });
+});

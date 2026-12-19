@@ -92,33 +92,37 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
   const knownAlerts=useRef<Set<string>|null>(null);
   const scopeKey=JSON.stringify([workspaceId,userId,chatsEnabled,teamsEnabled,schedulingEnabled,tasksEnabled]);
   const currentScope=useRef(scopeKey);currentScope.current=scopeKey;
-  const feed=useRef<{key:string;chatRows:ChatThread[];channelRows:ChannelNotice[];mentions:MentionNotification[];meetings:MeetingNotice[];tasks:EmployeeTask[];settings:NotificationPreferences;pending:Promise<void>|null}|null>(null);
+  const feed=useRef<{key:string;chatRows:ChatThread[];channelRows:ChannelNotice[];mentions:MentionNotification[];meetings:MeetingNotice[];tasks:EmployeeTask[];settings:NotificationPreferences;pending:Promise<void>|null;queued:boolean;chatReady:boolean;chatWatermarks:Map<string,{id:string;created_at:string}>;lastChatCheck:number}|null>(null);
 
-  function alertForNewItems(items:string[], settings:NotificationPreferences){
+  function alertForNewItems(items:string[], settings:NotificationPreferences, newChatCount:number){
     const current=new Set(items);
     const previous=knownAlerts.current;
     knownAlerts.current=current;
     if(androidAlertsSupported()){
-      if(![...current].some(key=>/^(chat|channel):/.test(key)))queueAndroidAlert({kind:'clear-messages'});
-      if(previous){const count=countNewAndroidMessages(previous,current);if(count>0)queueAndroidAlert({kind:'message',count,sound:settings.sound_enabled});}
+      // Use the same arrival detection as the in-app popup.
+      const channelKeys=(keys:Set<string>)=>new Set([...keys].filter(k=>k.startsWith('channel:')));
+      const channelCount=previous?countNewAndroidMessages(channelKeys(previous),channelKeys(current)):0;
+      const count=newChatCount+channelCount;
+      if(count>0)queueAndroidAlert({kind:'message',count,sound:settings.sound_enabled});
       return; // Native channels handle sound and phone notifications, not desktop APIs.
     }
     if(!previous)return;
     const fresh=[...current].filter(key=>!previous.has(key));
-    if(!fresh.length)return;
+    if(!fresh.length&&!newChatCount)return;
     if(settings.sound_enabled){
       try{const AudioContextClass=window.AudioContext||(window as typeof window&{webkitAudioContext?:typeof AudioContext}).webkitAudioContext;if(AudioContextClass){const context=new AudioContextClass();const oscillator=context.createOscillator();const gain=context.createGain();oscillator.type='sine';oscillator.frequency.value=880;gain.gain.setValueAtTime(0.0001,context.currentTime);gain.gain.exponentialRampToValueAtTime(0.07,context.currentTime+0.02);gain.gain.exponentialRampToValueAtTime(0.0001,context.currentTime+0.18);oscillator.connect(gain);gain.connect(context.destination);oscillator.start();oscillator.stop(context.currentTime+0.2);oscillator.onended=()=>void context.close();}}catch{/* Browser autoplay settings may block sound. */}
     }
     if(settings.desktop_notifications&&'Notification'in window&&Notification.permission==='granted'){
-      try{new Notification('TeamWorkspace',{body:`You have ${fresh.length} new workspace alert${fresh.length===1?'':'s'}.`,tag:'teamworkspace-alert'});}catch{/* Browser notifications are optional. */}
+      const total=Math.max(fresh.length,newChatCount);
+      try{new Notification('TeamWorkspace',{body:`You have ${total} new workspace alert${total===1?'':'s'}.`,tag:'teamworkspace-alert'});}catch{/* Browser notifications are optional. */}
     }
   }
 
   const refresh = useCallback(async()=>{
     if(!workspaceId)return;
-    if(feed.current?.key!==scopeKey)feed.current={key:scopeKey,chatRows:[],channelRows:[],mentions:[],meetings:[],tasks:[],settings:{direct_chats:true,group_chats:true,team_channels:true,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false},pending:null};
+    if(feed.current?.key!==scopeKey)feed.current={key:scopeKey,chatRows:[],channelRows:[],mentions:[],meetings:[],tasks:[],settings:{direct_chats:true,group_chats:true,team_channels:true,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false},pending:null,queued:false,chatReady:false,chatWatermarks:new Map(),lastChatCheck:0};
     const snapshot=feed.current;
-    if(snapshot.pending)return snapshot.pending;
+    if(snapshot.pending){snapshot.queued=true;return snapshot.pending;}
     const read=async<T,>(fn:()=>Promise<T>,previous:T,empty:T):Promise<T>=>{
       try{return await fn();}catch(e){
         const status=(e as {status?:number})?.status;
@@ -126,8 +130,10 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
       }
     };
     const work=(async()=>{
+      const checkStarted=Date.now();
+      let chatSuccess=false;
       const [chatRows,channelRows,settings,mentionRows,meetingRows,taskRows]=await Promise.all([
-        chatsEnabled?read(()=>api.chats(),snapshot.chatRows,[]):Promise.resolve([]),
+        chatsEnabled?read(async()=>{const rows=await api.chats();chatSuccess=true;return rows;},snapshot.chatRows,[]):Promise.resolve([]),
         teamsEnabled?read(()=>api.channelNotifications(),snapshot.channelRows,[]):Promise.resolve([]),
         read(()=>api.notificationPreferences(),snapshot.settings,{...snapshot.settings,direct_chats:false,group_chats:false,team_channels:false,task_notifications:false,meeting_notifications:false}),
         chatsEnabled||teamsEnabled?read(async()=> (await api.mentionNotifications()).results,snapshot.mentions,[]):Promise.resolve([]),
@@ -135,17 +141,36 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
         tasksEnabled?read(async()=> (await api.employeeTasks('','all')).results,snapshot.tasks,[]):Promise.resolve([]),
       ]);
       if(currentScope.current!==scopeKey||feed.current!==snapshot)return;
-      // The API counts only unread incoming messages. Compare counts before
-      // replacing the snapshot so reads or unchanged refreshes cannot trigger alerts.
-      if(knownAlerts.current!==null){
-        const previousCounts=new Map(snapshot.chatRows.map(t=>[t.id,t.unread_count]));
-        const fresh:ChatPopup[]=chatRows.filter(t=>!t.is_muted&&
-          (t.kind==='direct'?settings.direct_chats:settings.group_chats))
-          .flatMap(t=>{
-            const count=t.unread_count-(previousCounts.get(t.id)||0);
-            return count>0?[{id:t.id,title:chatTitle(t,userId),kind:t.kind,count}]:[];
-          });
-        if(fresh.length)setChatPopups(rows=>[...rows,...fresh.reverse()]);
+      // Detect incoming messages even when already marked read.
+      let newChatCount=0;
+      if(chatSuccess){
+        const oldCounts=new Map(snapshot.chatRows.map(t=>[t.id,t.unread_count]));
+        const oldIds=new Set(snapshot.chatRows.map(t=>t.id));
+        const fresh:ChatPopup[]=[];
+        for(const t of chatRows){
+          const previous=snapshot.chatWatermarks.get(t.id),incoming=t.latest_incoming;
+          const delta=Math.max(0,t.unread_count-(oldCounts.get(t.id)||0));
+          let count=0;
+          if(snapshot.chatReady){
+            if(incoming){
+              const stamp=Date.parse(incoming.created_at),prior=previous?Date.parse(previous.created_at):0;
+              if(Number.isFinite(stamp)&&incoming.id!==previous?.id&&
+                 (previous?stamp>prior:oldIds.has(t.id)||delta>0||stamp>=snapshot.lastChatCheck-120000)){
+                count=Math.max(1,delta);
+              }
+            }else if(t.latest_incoming===undefined)count=delta;
+          }
+          if(incoming&&(!previous||Date.parse(incoming.created_at)>Date.parse(previous.created_at)))snapshot.chatWatermarks.set(t.id,incoming);
+          if(count>0&&!t.is_muted&&(t.kind==='direct'?settings.direct_chats:settings.group_chats)){
+            fresh.push({id:t.id,title:chatTitle(t,userId),kind:t.kind,count});newChatCount+=count;
+          }
+        }
+        if(snapshot.chatWatermarks.size>1000){
+          const active=new Set(chatRows.map(t=>t.id));
+          for(const id of snapshot.chatWatermarks.keys()){if(!active.has(id))snapshot.chatWatermarks.delete(id);if(snapshot.chatWatermarks.size<=1000)break;}
+        }
+        snapshot.chatReady=true;snapshot.lastChatCheck=checkStarted;
+        if(fresh.length)setChatPopups(rows=>[...rows,...fresh.reverse()].slice(-32));
       }
       Object.assign(snapshot,{chatRows,channelRows,settings,mentions:mentionRows,meetings:meetingRows,tasks:taskRows});
       setThreads(chatRows);setChannels(channelRows);setMentions(mentionRows);setMeetings(meetingRows);setTasks(taskRows);setPreferences(settings);
@@ -165,11 +190,11 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
         for(const m of fresh)popupSeen.current.add(key(m));
         if(knownAlerts.current!==null&&fresh.length)setMeetingPopups(rows=>[...rows,...fresh.reverse()]);
       }else setMeetingPopups([]);
-      alertForNewItems(alertKeys,settings);
+      alertForNewItems(alertKeys,settings,newChatCount);
       setError('');
     })();
     snapshot.pending=work;
-    try{await work;}finally{snapshot.pending=null;}
+    try{await work;}finally{snapshot.pending=null;if(snapshot.queued&&feed.current===snapshot&&currentScope.current===scopeKey){snapshot.queued=false;void refresh();}}
   },[scopeKey,workspaceId,chatsEnabled,teamsEnabled,schedulingEnabled,tasksEnabled,userId]);
 
   useEffect(()=>{

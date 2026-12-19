@@ -126,6 +126,7 @@ class ChatParticipantSerializer(serializers.ModelSerializer):
 
 
 class ChatConversationSerializer(serializers.ModelSerializer):
+    latest_incoming = serializers.SerializerMethodField()
     participants = ChatParticipantSerializer(many=True, read_only=True)
     created_by = UserSerializer(read_only=True)
     unread_count = serializers.SerializerMethodField()
@@ -182,7 +183,18 @@ class ChatConversationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ChatConversation
-        fields = ('id', 'kind', 'title', 'created_at', 'updated_at', 'created_by', 'participants', 'unread_count', 'archived_at', 'is_muted', 'is_pinned', 'can_delete', 'can_manage_group')
+        fields = ('id', 'kind', 'title', 'created_at', 'updated_at', 'created_by', 'participants', 'unread_count', 'latest_incoming', 'archived_at', 'is_muted', 'is_pinned', 'can_delete', 'can_manage_group')
+
+    def get_latest_incoming(self, obj):
+        request = self.context.get('request')
+        identity = getattr(obj, 'alert_message_id', None)
+        stamp = getattr(obj, 'alert_message_at', None)
+        if not request or not request.user.is_authenticated or not identity or not stamp:
+            return None
+        member = next((p for p in obj.participants.all() if p.user_id == request.user.pk), None)
+        if not member or stamp < member.joined_at or member.deleted_at:
+            return None
+        return {'id': str(identity), 'created_at': stamp.isoformat()}
 
     def get_unread_count(self, obj):
         request = self.context.get('request')

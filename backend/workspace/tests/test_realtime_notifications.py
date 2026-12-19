@@ -127,3 +127,22 @@ class RealtimeNotificationTests(TestCase):
         # No websocket can enter a user feed without a session and an
         # authorized active organization, as checked on connect and send.
         self.assertTrue(hasattr(consumer, 'authorized'))
+
+    def test_chat_alert_identity_survives_read_receipts_and_excludes_own_messages(self):
+        from workspace.models import ChatMessage, ChatParticipant
+        from django.utils import timezone
+        org = self.register()
+        owner = get_user_model().objects.get(email='owner@first.test')
+        member = self.employee(org, 'colleague@first.test')
+        created = self.post('/api/chats/', {'kind':'direct', 'email':member.email})
+        self.assertEqual(created.status_code, 201, created.content)
+        chat_id = created.json()['id']
+        incoming = ChatMessage.objects.create(conversation_id=chat_id, sender=member, body='Incoming')
+        ChatParticipant.objects.filter(conversation_id=chat_id, user=owner).update(last_read_at=timezone.now())
+        ChatMessage.objects.create(conversation_id=chat_id, sender=owner, body='Own reply')
+        result = self.client.get('/api/chats/')
+        self.assertEqual(result.status_code, 200, result.content)
+        row = next(item for item in result.json() if item['id'] == chat_id)
+        self.assertEqual(row['unread_count'], 0)
+        self.assertEqual(row['latest_incoming']['id'], str(incoming.pk))
+        self.assertNotIn('body', row['latest_incoming'])

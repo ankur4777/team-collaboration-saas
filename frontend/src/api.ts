@@ -69,6 +69,7 @@ export interface ChatThread {
   archived_at?: string|null;
   id: string; kind: 'direct'|'group'; title: string;
   created_at: string; updated_at: string; created_by: Person; unread_count: number;
+  latest_incoming?: {id:string;created_at:string}|null;
   participants: Array<{user: Person; joined_at: string; last_read_at: string|null; is_workspace_admin?:boolean}>;
 }
 export interface ReactionSummary {emoji:string; count:number; user_ids:string[]}
