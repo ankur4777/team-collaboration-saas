@@ -64,7 +64,7 @@ function ringSamples(rate:number,outgoing:boolean,tone:CallRingtone):Float32Arra
   }
   return samples;
 }
-function makeRingBuffer(context:AudioContext,outgoing:boolean,tone:CallRingtone):AudioBuffer{
+export function makeRingBuffer(context:AudioContext,outgoing:boolean,tone:CallRingtone):AudioBuffer{
   const samples=ringSamples(context.sampleRate,outgoing,tone);
   const buffer=context.createBuffer(1,samples.length,context.sampleRate);
   buffer.copyToChannel(samples,0);

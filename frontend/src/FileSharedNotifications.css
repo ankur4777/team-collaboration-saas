@@ -1,0 +1,26 @@
+.file-shared-toast{
+  position:fixed;right:24px;bottom:24px;z-index:9000;
+  display:flex;align-items:center;gap:12px;box-sizing:border-box;
+  width:min(380px,calc(100vw - 32px));padding:14px;
+  background:#fff;color:#172033;border:1px solid var(--workspace-accent-border,#f0cdd3);
+  border-radius:12px;box-shadow:0 8px 28px #17203326;
+}
+.file-shared-toast-icon{
+  display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;
+  border-radius:50%;color:var(--workspace-accent,#bd1728);
+  background:var(--workspace-accent-soft,#fff0f2);
+}
+.file-shared-toast-body{
+  flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;
+  gap:3px;border:0;padding:0;background:transparent;text-align:left;cursor:pointer;
+  font:inherit;color:inherit;overflow-wrap:anywhere;
+}
+.file-shared-toast-body strong{font-size:15px;color:#172033}
+.file-shared-toast-body span{font-size:13px;line-height:1.4;color:#526174}
+.file-shared-toast-close{
+  align-self:flex-start;display:grid;place-items:center;width:24px;height:24px;
+  padding:0;border:0;border-radius:6px;background:transparent;color:#64748b;cursor:pointer;
+}
+.file-shared-toast-close:hover{background:var(--workspace-accent-soft,#fff0f2)}
+.file-shared-toast button:focus-visible{outline:2px solid var(--workspace-accent,#bd1728);outline-offset:3px}
+@media(max-width:640px){.file-shared-toast{right:12px;bottom:12px;width:calc(100vw - 24px)}}
