@@ -1,3 +1,4 @@
+import {WorkspaceToast} from './WorkspaceToastStack';
 import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
 import {connectConversationSocket} from './conversationSocket';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -249,7 +250,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
   }
 
   return <div className="notification-bell">
-    {chatPopup&&<aside className="file-shared-toast chat-message-toast" role="status" aria-live="polite" aria-label="Chat message notification">
+    {chatPopup&&<WorkspaceToast><aside className="file-shared-toast chat-message-toast" role="status" aria-live="polite" aria-label="Chat message notification">
       <span className="file-shared-toast-icon" aria-hidden="true"><MessageCircle size={21}/></span>
       <button type="button" className="file-shared-toast-body" onClick={()=>{
         const id=chatPopup.id;
@@ -258,8 +259,8 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
         onOpenChat(id);
       }}><strong>{chatPopup.title}</strong><span>{chatPopup.count===1?'New message':chatPopup.count+' new messages'}{chatPopup.kind==='group'?' · Group chat':''}</span></button>
       <button type="button" className="file-shared-toast-close" aria-label="Dismiss chat notification" onClick={()=>setChatPopups(rows=>rows.slice(1))}><X size={17}/></button>
-    </aside>}
-    {meetingPopup&&<aside className="file-shared-toast meeting-invitation-toast" role="status" aria-live="polite" aria-label="Meeting notification">
+    </aside></WorkspaceToast>}
+    {meetingPopup&&<WorkspaceToast><aside className="file-shared-toast meeting-invitation-toast" role="status" aria-live="polite" aria-label="Meeting notification">
       <span className="file-shared-toast-icon" aria-hidden="true"><Video size={21}/></span>
       <button type="button" className="file-shared-toast-body" onClick={()=>{
         const id=meetingPopup.id;
@@ -269,7 +270,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
         void meetingsApi.read(id).then(()=>void refresh()).catch(()=>{});
       }}><strong>{meetingPopup.kind==='reminder'?'Meeting reminder':meetingPopup.kind==='cancelled'?'Meeting cancelled':meetingPopup.kind==='updated'?'Meeting updated':meetingPopup.kind==='response'?'Meeting response':'New meeting invitation'}</strong><span>{meetingPopup.title} · {new Date(meetingPopup.starts_at).toLocaleString()}</span></button>
       <button type="button" className="file-shared-toast-close" aria-label="Dismiss meeting notification" onClick={()=>setMeetingPopups(rows=>rows.slice(1))}><X size={17}/></button>
-    </aside>}
+    </aside></WorkspaceToast>}
     <button type="button" className="icon-button bell-trigger" title="Workspace notifications"
       aria-label={`Notifications, ${unreadCount} unread notifications`} aria-expanded={open}
       onClick={()=>{setOpen(value=>!value);void refresh();}}>

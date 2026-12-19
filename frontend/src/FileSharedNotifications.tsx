@@ -1,3 +1,4 @@
+import {WorkspaceToast} from './WorkspaceToastStack';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {BellRing,X} from 'lucide-react';
 import {api} from './api';
@@ -140,12 +141,12 @@ export default function FileSharedNotifications({workspaceId,userId,onOpen}:{
     setQueue(items=>items.slice(1));
     onOpen();
   }
-  return <aside className="file-shared-toast" role="status" aria-live="polite">
+  return <WorkspaceToast><aside className="file-shared-toast" role="status" aria-live="polite">
     <span className="file-shared-toast-icon" aria-hidden="true"><BellRing size={21}/></span>
     <button type="button" className="file-shared-toast-body" onClick={open} title={current.name}>
       <strong>File shared</strong>
       <span>{current.uploaded_by.full_name||'A workspace member'} shared a file with you.</span>
     </button>
     <button type="button" className="file-shared-toast-close" aria-label="Dismiss file notification" onClick={()=>setQueue(items=>items.slice(1))}><X size={17}/></button>
-  </aside>;
+  </aside></WorkspaceToast>;
 }
