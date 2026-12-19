@@ -1,3 +1,4 @@
+import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
 import HodTitle from './HodTitle';
 import {Fragment,useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {Building2,ChevronDown,MessageCircle,Plus,RefreshCw,Pencil,Trash2,UserPlus,UserRound,Users} from 'lucide-react';
@@ -28,13 +29,7 @@ export default function DepartmentDirectoryPanel({workspaceId,onOpenChat}:{works
     finally{if(sequence===loadSequence.current)setLoading(false);}
   },[workspaceId]);
   useEffect(()=>{void load();return()=>{loadSequence.current++;};},[load]);
-  useEffect(()=>{
-    if(!workspaceId||working||dialog||loading)return;
-    const refresh=()=>{if(!document.hidden)void load(true);};
-    const timer=window.setInterval(refresh,15000);
-    window.addEventListener('focus',refresh);
-    return()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh);};
-  },[workspaceId,working,dialog,loading,load]);
+  useWorkspaceLiveRefresh(()=>load(true),Boolean(workspaceId&&!working&&!dialog&&!loading));
   const rows=(data?.departments||[]).map(department=>{
     const teams=(data?.teams||[]).filter(team=>team.department_id===department.id);
     const employeeIds=new Set([...teams.flatMap(team=>team.members.map(member=>member.user.id)),...(data?.members.filter(member=>member.department_id===department.id)||[]).map(member=>member.user.id)]);
