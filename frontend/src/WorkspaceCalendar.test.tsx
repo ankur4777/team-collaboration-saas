@@ -269,3 +269,24 @@ describe('Cancelled meetings in Calendar', () => {
     } finally { cleanup();vi.restoreAllMocks(); }
   });
 });
+
+
+describe('Mobile month agenda',()=>{
+  it('shows full meeting details below the dates and keeps month navigation',async()=>{
+    vi.stubGlobal('innerWidth',390);
+    try{
+      const p=props(),user=userEvent.setup();
+      render(<WorkspaceCalendar {...p}/>);
+      const agenda=screen.getByRole('region',{name:'Selected day meetings'});
+      await user.click(within(agenda).getByRole('button',{name:/Planning A/}));
+      expect(p.onOpen).toHaveBeenCalledWith('A');
+      await user.click(screen.getByRole('button',{name:/Show Saturday, November 21, 2026/}));
+      expect(p.onDate.mock.calls.at(-1)?.[0].getDate()).toBe(21);
+      expect(p.onMode).not.toHaveBeenCalled();
+      await user.click(within(agenda).getByRole('button',{name:'Create meeting on selected day'}));
+      expect(p.onCreate.mock.calls[0][0].getDate()).toBe(20);
+      await user.click(within(agenda).getByRole('button',{name:'Open day view'}));
+      expect(p.onMode).toHaveBeenCalledWith('Day');
+    }finally{vi.unstubAllGlobals();}
+  });
+});

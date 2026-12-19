@@ -927,3 +927,31 @@
 .workspace-calendar .wc-timed-heading { display: flex; align-items: baseline; gap: 5px; min-width: 0; width: 100%; }
 .workspace-calendar .wc-timed-heading .wc-event-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: inherit; }
 .workspace-calendar .wc-timed-heading .wc-event-status { flex-shrink: 0; }
+
+/* Compact phone month calendar: date selection and readable agenda. */
+.wc-compact .wc-month{min-width:0;min-height:0;height:auto}
+.wc-compact .wc-month-days{grid-template-rows:repeat(6,minmax(43px,auto));min-height:0}
+.wc-compact .wc-month-day.wc-compact-day{padding:0;gap:0;min-height:43px;background:#fff}
+.wc-compact .wc-compact-day.outside{background:#f5f7fa}
+.wc-compact .wc-compact-day.chosen{background:var(--workspace-accent-soft,#fff0f2);box-shadow:inset 0 0 0 1px var(--workspace-accent,#bd1728)}
+.wc-compact .wc-compact-date{display:flex;flex-direction:column;gap:2px;justify-content:center;align-items:center;width:100%;height:100%;min-height:43px;padding:2px 0;border:0;border-radius:0;background:transparent;color:#172033}
+.wc-compact .wc-compact-number{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;font-weight:600;font-size:12px}
+.wc-compact .outside .wc-compact-number{color:#94a3b8}
+.wc-compact .today .wc-compact-number{background:var(--workspace-accent,#bd1728);color:white}
+.wc-compact .wc-compact-markers{display:flex;align-items:center;justify-content:center;gap:3px;height:12px;color:#64748b;font-size:9px;line-height:1}
+.wc-compact-markers i{height:5px;width:5px;border-radius:50%;background:var(--workspace-accent,#bd1728)}
+.wc-compact-markers i.cancelled{background:#64748b}
+.wc-mobile-agenda{padding:10px 12px 14px;background:#f5f7fa;border-top:1px solid #dfe4eb;display:flex;flex-direction:column;gap:7px}
+.wc-mobile-agenda>header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.wc-mobile-agenda h3{margin:0;font-size:14px;color:#172033;font-weight:650}
+.wc-mobile-agenda header small,.wc-mobile-agenda>p{font-size:11px;color:#64748b;margin:3px 0}
+.workspace-calendar .wc-mobile-create{background:var(--workspace-accent,#bd1728);color:white;border-color:var(--workspace-accent,#bd1728);min-height:34px}
+.workspace-calendar .wc-mobile-event{width:100%;min-width:0;display:flex;justify-content:flex-start;gap:10px;text-align:left;border:1px solid #dfe4eb;border-left:3px solid var(--workspace-accent,#bd1728);border-radius:8px;padding:10px;background:white}
+.workspace-calendar .wc-mobile-event.cancelled{border-left-style:dashed}
+.wc-mobile-event.cancelled .wc-mobile-event-title strong{text-decoration:line-through}
+.wc-mobile-event-time{flex:0 0 64px;display:grid;gap:3px;font-size:11px;font-weight:650;color:#172033}
+.wc-mobile-event-title{flex:1;min-width:0;display:grid;gap:3px;color:#172033;font-size:12px}
+.wc-mobile-event-title strong{white-space:normal;overflow-wrap:anywhere}
+.wc-mobile-event small{color:#64748b;font-size:10px;font-weight:400}
+.workspace-calendar .wc-mobile-day-view{align-self:flex-end;background:transparent;border:0;color:var(--workspace-accent,#bd1728);padding:5px;font-size:11px}
+@media print{.wc-mobile-agenda{break-inside:avoid}}

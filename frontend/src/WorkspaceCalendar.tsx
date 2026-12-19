@@ -152,6 +152,8 @@ export default function WorkspaceCalendar({
   onRefresh: () => void;
 }) {
   const [sidebar, setSidebar] = useState(() => window.innerWidth >= 900);
+  const [compact,setCompact]=useState(()=>window.innerWidth<=860);
+  useEffect(()=>{const resize=()=>setCompact(window.innerWidth<=860);window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize);},[]);
   const [miniMonth, setMiniMonth] = useState(
     new Date(date.getFullYear(), date.getMonth(), 1),
   );
@@ -239,7 +241,7 @@ export default function WorkspaceCalendar({
         ? fullDate(date)
         : `${from.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${addDays(to, -1).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
   return (
-    <div className="workspace-calendar">
+    <div className={"workspace-calendar"+(compact?" wc-compact":"")}>
       <header className="wc-brandbar">
         <div>
           <CalendarDays size={20} />
@@ -525,11 +527,19 @@ export default function WorkspaceCalendar({
                     'Saturday',
                     'Sunday',
                   ].map((d) => (
-                    <span key={d}>{d}</span>
+                    <span key={d} title={d}>{compact?d.slice(0,3):d}</span>
                   ))}
                 </div>
                 <div className="wc-month-days">
-                  {days.map((day) => (
+                  {days.map((day) => {
+                    const dayEvents=visible.filter(m=>overlaps(m,day)).sort((a,b)=>a.starts_at.localeCompare(b.starts_at));
+                    if(compact)return <div key={dateKey(day)} className={'wc-month-day wc-compact-day'+(day.getMonth()!==date.getMonth()?' outside':'')+(sameDay(day,today)?' today':'')+(sameDay(day,date)?' chosen':'')}>
+                      <button type="button" className="wc-compact-date" aria-label={'Show '+fullDate(day)+(dayEvents.length?' · '+dayEvents.length+' meetings':'')} aria-pressed={sameDay(day,date)} aria-current={sameDay(day,today)?'date':undefined} onClick={()=>chooseDay(day)}>
+                        <span className="wc-compact-number">{day.getDate()}</span>
+                        <span className="wc-compact-markers" aria-hidden="true">{dayEvents.length>0&&<><i className={dayEvents.every(m=>m.cancelled)?'cancelled':''}/><small>{dayEvents.length}</small></>}</span>
+                      </button>
+                    </div>;
+                    return (
                     <div
                       key={dateKey(day)}
                       className={
@@ -565,17 +575,21 @@ export default function WorkspaceCalendar({
                         </button>
                       </div>
                       <div className="wc-cell-events">
-                        {visible
-                          .filter((m) => overlaps(m, day))
-                          .sort((a, b) =>
-                            a.starts_at.localeCompare(b.starts_at),
-                          )
-                          .map((m) => chip(m, day))}
+                        {dayEvents.map((m) => chip(m, day))}
                       </div>
                     </div>
-                  ))}
+                  );})}
                 </div>
               </div>
+              {compact&&<section className="wc-mobile-agenda" aria-label="Selected day meetings">
+                <header><div><h3>{date.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</h3><small>{selectedEvents.length} meeting{selectedEvents.length===1?'':'s'}</small></div>
+                  <button type="button" className="wc-mobile-create" disabled={busy} aria-label="Create meeting on selected day" onClick={()=>onCreate(suggestedStart(date))}><Plus size={15}/> New</button>
+                </header>
+                {selectedEvents.length?selectedEvents.map(m=><button type="button" key={m.id} className={'wc-mobile-event '+(m.cancelled?'cancelled':'')} disabled={busy} onClick={()=>onOpen(m.id)} aria-label={(m.cancelled?'Cancelled: ':'')+m.title+' · '+time(m.starts_at)}>
+                  <span className="wc-mobile-event-time">{time(m.starts_at)}<small>{time(m.ends_at)}</small></span><span className="wc-mobile-event-title"><strong>{m.title}</strong><small>{m.cancelled?'Cancelled':m.call_ended||new Date(m.ends_at)<new Date()?'Ended':m.my_response==='declined'?'Declined':m.organizer.id===userId?'Organized by you':'Invited meeting'}</small></span><ChevronRight size={15}/>
+                </button>):<p>No meetings on this day.</p>}
+                <button type="button" className="wc-mobile-day-view" onClick={()=>onMode('Day')}>Open day view <ChevronRight size={14}/></button>
+              </section>}
             </div>
           ) : (
             <div className="wc-time-scroll" ref={scroller}>
@@ -697,7 +711,7 @@ export default function WorkspaceCalendar({
             </span>
             <span>
               {mode === 'Month'
-                ? 'Select a date to open Day view · + to create an event'
+                ? (compact?'Select a date to see meetings below':'Select a date to open Day view · + to create an event')
                 : 'Select a time slot to create an event'}
             </span>
           </footer>

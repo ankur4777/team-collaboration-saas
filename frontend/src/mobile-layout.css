@@ -509,3 +509,25 @@
   .app-layout .meeting-detail-header{gap:5px;margin-bottom:10px}
   .app-layout .meeting-attendees>div>.meeting-participant-reason{flex:0 0 100%}
 }
+
+@media(max-width:860px){
+  .app-layout .workspace-calendar.wc-compact .wc-brandbar{background:#fff;border-radius:0;box-shadow:none;flex-wrap:nowrap;padding:6px 10px;gap:8px;border-bottom:1px solid #dfe4eb}
+  .app-layout .workspace-calendar.wc-compact .wc-brandbar>div{display:none}
+  .app-layout .workspace-calendar.wc-compact .wc-search{order:0;flex:1 1 auto;width:100%;height:35px;min-height:35px;background:#f5f7fa;border-color:#dfe4eb;box-shadow:none}
+  .app-layout .workspace-calendar.wc-compact .wc-search svg{color:#64748b}
+  .app-layout .workspace-calendar.wc-compact .wc-search input{font-size:14px;background:transparent}
+  .app-layout .workspace-calendar.wc-compact .wc-toolbar{padding:4px 10px;gap:4px}
+  .app-layout .workspace-calendar.wc-compact .wc-toolbar nav{order:3;flex:1 0 100%;padding:4px 0 0;border:0;border-top:1px solid #dfe4eb;gap:4px}
+  .app-layout .workspace-calendar.wc-compact .wc-toolbar nav button{min-height:32px;padding:5px 3px;font-size:11px}
+  .app-layout .workspace-calendar.wc-compact .wc-toolbar-extras>button,.app-layout .workspace-calendar.wc-compact .wc-filter-wrap>button{min-height:32px;padding:5px 7px;font-size:11px}
+  .app-layout .workspace-calendar.wc-compact .wc-navigator{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 6px;padding:6px 10px}
+  .app-layout .workspace-calendar.wc-compact .wc-navigator h2{grid-column:1/-1;grid-row:1;order:0;width:auto;padding:0;font-size:16px;line-height:1.3;color:#172033}
+  .app-layout .workspace-calendar.wc-compact .wc-nav-buttons{grid-column:1;grid-row:2;gap:3px}
+  .app-layout .workspace-calendar.wc-compact .wc-nav-buttons button{min-height:30px;padding:4px 7px}
+  .app-layout .workspace-calendar.wc-compact .wc-navigator>input{grid-column:2;grid-row:2;max-width:120px;min-width:0;font-size:11px}
+  .app-layout .workspace-calendar.wc-compact .wc-weekdays span{padding:6px 0;font-size:10px;color:#526174}
+  .app-layout .workspace-calendar.wc-compact .wc-month{height:auto;min-height:0}
+  .app-layout .workspace-calendar.wc-compact .wc-month-days{min-height:0;grid-template-rows:repeat(6,minmax(43px,auto))}
+  .app-layout .workspace-calendar.wc-compact .wc-month-day{padding:0;gap:0}
+  .app-layout .workspace-calendar.wc-compact .wc-status{padding:5px 10px}
+}
