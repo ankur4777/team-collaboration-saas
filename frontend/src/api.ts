@@ -180,7 +180,10 @@ async function downloadPrivateFile(row:PrivateAttachment): Promise<void> {
 async function workspaceFileContent(row:WorkspaceFile, signal?:AbortSignal): Promise<Blob> {
   const response=await fetch(`/api/files/${encodeURIComponent(row.id)}/download/`,{credentials:'same-origin',cache:'no-store',signal});
   if(!response.ok)throw new Error('File unavailable or access denied');
-  return response.blob();
+  const blob=await response.blob();
+  // A file is read only after its content has been retrieved successfully.
+  void api.markWorkspaceFileRead(row.id).then(()=>window.dispatchEvent(new Event('workspace-read-state-changed'))).catch(()=>{});
+  return blob;
 }
 
 async function downloadWorkspaceFile(row:WorkspaceFile): Promise<void> {
@@ -424,7 +427,8 @@ export const api = {
   privateAttachmentPreviewUrl:(row:PrivateAttachment)=>`/api/attachments/${encodeURIComponent(row.id)}/download/?preview=1`,
   uploadChannelAttachment: (channelId:string,file:File) => uploadPrivateFile(`channels/${channelId}/attachments/`,file),
   downloadPrivateAttachment: (row:PrivateAttachment) => downloadPrivateFile(row),
-  workspaceFiles: (query='',category:'all'|'images'|'documents'='all',page=1) => request<{results:WorkspaceFile[];total?:number;page?:number;page_size?:number;limit?:number}>(`files/?${new URLSearchParams({q:query,category,page:String(page)}).toString()}`),
+  workspaceFiles: (query='',category:'all'|'images'|'documents'='all',page=1) => request<{results:WorkspaceFile[];total?:number;page?:number;page_size?:number;limit?:number;unread_count?:number}>(`files/?${new URLSearchParams({q:query,category,page:String(page)}).toString()}`),
+  markWorkspaceFileRead:(id:string)=>post<{file_id:string;read:boolean}>(`files/${encodeURIComponent(id)}/read/`,{}),
   uploadWorkspaceFile: (file:File,sharing?:FileSharingInput) => uploadPrivateFile<WorkspaceFile>('files/',file,undefined,undefined,sharing),
   workspaceFileRecipients: () => request<FileRecipients>('files/recipients/'),
   updateWorkspaceFileSharing: (id:string,sharing:FileSharingInput) => request<WorkspaceFile>(`files/${encodeURIComponent(id)}/`,'PATCH',sharing),
