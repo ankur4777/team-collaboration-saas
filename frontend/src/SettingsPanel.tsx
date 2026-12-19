@@ -1,10 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent, type CSSProperties } from 'react';
-import { Bell, CheckCircle2, KeyRound, LockKeyhole, MailCheck, ShieldCheck, Laptop, RefreshCw, Palette, Trash2, ArrowRight, Receipt } from 'lucide-react';
+import { Bell, CheckCircle2, KeyRound, LockKeyhole, MailCheck, ShieldCheck, Laptop, RefreshCw, Palette, Trash2, ArrowRight, Receipt, Eye, EyeOff } from 'lucide-react';
 import { api, type AccountDeviceSession, type NotificationPreferences, type Person, type SubscriptionAccess } from './api';
 
 import {SubscriptionSummary} from './SubscriptionSummary';
 import SupportPanel from './SupportPanel';
 import BackgroundCallsSettings from './BackgroundCallsSettings';
+
+function PasswordField({label,value,onChange,autoComplete,minLength}:{label:string;value:string;onChange:(value:string)=>void;autoComplete:'current-password'|'new-password';minLength?:number}){
+  const [visible,setVisible]=useState(false);
+  useEffect(()=>{if(!value)setVisible(false);},[value]);
+  return <label>{label}<span style={{position:'relative',display:'block'}}>
+    <input type={visible?'text':'password'} autoComplete={autoComplete} required minLength={minLength} value={value} onChange={e=>onChange(e.target.value)} style={{paddingRight:42,width:'100%',boxSizing:'border-box'}}/>
+    <button type="button" aria-label={`${visible?'Hide':'Show'} ${label.toLowerCase()}`} aria-pressed={visible} title={visible?'Hide password':'Show password'} onClick={()=>setVisible(v=>!v)} style={{position:'absolute',right:6,top:'50%',transform:'translateY(-50%)',display:'inline-flex',alignItems:'center',justifyContent:'center',width:30,height:30,padding:0,border:0,background:'transparent',color:'inherit',cursor:'pointer'}}>{visible?<EyeOff size={17}/>:<Eye size={17}/>}</button>
+  </span></label>;
+}
 
 const initialPrefs:NotificationPreferences={direct_chats:true,group_chats:true,team_channels:true,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false};
 const options: Array<{key:keyof NotificationPreferences;title:string;description:string}>=[
@@ -241,9 +250,9 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
         </div>}
         <div className="settings-password-heading"><KeyRound size={17}/><h3>Change password</h3></div>
         <form onSubmit={changePassword} className="settings-password-form">
-          <label>Current password<input type="password" autoComplete="current-password" required value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)}/></label>
-          <label>New password<input type="password" autoComplete="new-password" required minLength={10} value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label>
-          <label>Confirm new password<input type="password" autoComplete="new-password" required minLength={10} value={repeatPassword} onChange={e=>setRepeatPassword(e.target.value)}/></label>
+          <PasswordField label="Current password" autoComplete="current-password" value={currentPassword} onChange={setCurrentPassword}/>
+          <PasswordField label="New password" autoComplete="new-password" minLength={10} value={newPassword} onChange={setNewPassword}/>
+          <PasswordField label="Confirm new password" autoComplete="new-password" minLength={10} value={repeatPassword} onChange={setRepeatPassword}/>
           {passwordError&&<p className="settings-error" role="alert">{passwordError}</p>}
           {passwordMessage&&<p className="settings-success" role="status"><CheckCircle2 size={15}/>{passwordMessage}</p>}
           <button type="submit" className="primary-button" disabled={changing}>{changing?'Changing…':'Update password'}</button>
