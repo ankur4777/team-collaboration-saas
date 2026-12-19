@@ -2867,3 +2867,18 @@
     background: rgb(100 116 139 / 60%);
   }
 }
+
+/* Scroll the entire Tasks view, including its tabs and filters. */
+.app-layout .simple-chats.private-chat-page:has(> .org-chat-tasks) {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.app-layout .simple-chats.private-chat-page:has(> .org-chat-tasks) > .org-chat-tasks,
+.app-layout .simple-chats.private-chat-page:has(> .org-chat-tasks) .org-tasks-page,
+.app-layout .simple-chats.private-chat-page:has(> .org-chat-tasks) .org-tasks-results {
+  flex: 0 0 auto;
+  min-height: 0;
+  overflow: visible;
+  overscroll-behavior: auto;
+}
