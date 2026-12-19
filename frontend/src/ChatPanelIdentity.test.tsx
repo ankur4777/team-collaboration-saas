@@ -387,3 +387,20 @@ it('receives missed socket messages in place without losing the typed draft',asy
   expect(await screen.findByText('Received without page reload')).toBeTruthy();
   expect(screen.getByRole('textbox',{name:'Write a message'})).toHaveProperty('value','Unsent draft');
 });
+
+
+describe('Mobile conversation layout modes',()=>{
+  it('does not activate split department mode for employees without group creation permission',async()=>{
+    vi.mocked(api.chatDirectory).mockResolvedValue({departments:[],teams:[],members:[],can_manage:false,can_create_groups:false,can_assign_tasks:false});
+    const user=userEvent.setup();
+    const {container}=render(<ChatPanel workspaceId="org" currentUser={me} members={[]}/>);
+    await screen.findByRole('button',{name:/First colleague/});
+    await user.click(screen.getByRole('button',{name:'Departments'}));
+    expect(container.querySelector('.simple-chats')?.classList.contains('department-group-mode')).toBe(false);
+    await user.click(screen.getByRole('button',{name:'All'}));
+    await user.click(await screen.findByRole('button',{name:/First colleague/}));
+    expect(container.querySelector('.simple-chats')?.classList.contains('has-chat')).toBe(true);
+    await user.click(screen.getByRole('button',{name:'Back to conversations'}));
+    expect(container.querySelector('.simple-chats')?.classList.contains('has-chat')).toBe(false);
+  });
+});

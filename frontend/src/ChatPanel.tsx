@@ -1318,7 +1318,7 @@ export default function ChatPanel({
 
   return (
     <section
-      className={`private-chat-page simple-chats${active ? " has-chat" : ""}${threadKind === "department" && !showArchived ? " department-group-mode" : ""}`}
+      className={`private-chat-page simple-chats${active ? " has-chat" : ""}${!active && threadKind === "department" && !showArchived && directory?.can_create_groups ? " department-group-mode" : ""}`}
     >
       {notice && (
         <div className="pa-success-toast" role="status" aria-live="polite">

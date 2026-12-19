@@ -221,8 +221,16 @@
   .app-layout .simple-chats .chat-compose-fields { min-width: 0; gap: 4px; }
   .app-layout .simple-chats .chat-file-compose textarea { min-width: 0; font-size: 16px; max-height: 100px; }
   .app-layout .simple-chats .chat-file-compose :is(.chat-paperclip, .chat-compose-emoji > .icon-button, .chat-mic-button) { flex-shrink: 0; padding: 6px; }
-  .app-layout .simple-chats.department-group-mode .private-chat-list { display: flex; flex: 0 1 42%; min-height: 100px; max-height: 42%; }
-  .app-layout .simple-chats.department-group-mode .private-chat-conversation { display: flex; flex: 1 1 0; min-height: 0; overflow-y: auto; }
+  /* A phone shows one full-height list until a chat is opened. Only the
+     actual department group editor needs a split view. */
+  .app-layout .simple-chats .private-chat-layout { height: auto; }
+  .app-layout .simple-chats:not(.has-chat):not(.department-group-mode) .private-chat-list { display: flex; flex: 1 1 0; min-height: 0; max-height: none; }
+  .app-layout .simple-chats:not(.has-chat):not(.department-group-mode) .private-chat-conversation { display: none; }
+  .app-layout .simple-chats .chat-messages-pane { flex: 1 1 0; min-height: 0; }
+  .app-layout .simple-chats .chat-thread-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+  .app-layout .simple-chats .chat-archive-toggle { flex-shrink: 0; }
+  .app-layout .simple-chats.department-group-mode:not(.has-chat) .private-chat-list { display: flex; flex: 0 1 42%; min-height: 100px; max-height: 42%; }
+  .app-layout .simple-chats.department-group-mode:not(.has-chat) .private-chat-conversation { display: flex; flex: 1 1 0; min-height: 0; overflow-y: auto; }
   .app-layout .simple-chats .department-group-dropzone-main { width: calc(100% - 20px); margin: 12px auto; padding: 14px; }
   .app-layout .simple-chats .org-chat-tasks { flex: 1 1 0; min-height: 0; overflow: hidden; }
   .app-layout .simple-chats .org-chat-tasks .org-tasks-page { min-width: 0; min-height: 0; padding: 0; }
