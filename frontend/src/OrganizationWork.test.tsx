@@ -21,6 +21,27 @@ beforeEach(()=>{
 });
 afterEach(()=>{cleanup();vi.restoreAllMocks();});
 
+describe('HOD task assignment',()=>{
+  it('uses the normal task dialog and limits selectable recipients to the assigned department',async()=>{
+    const head={...senior,role:'member',department_id:'engineering',is_senior:false,user:{...senior.user,hod_department:'Engineering'}};
+    const own={...employee,department_id:'engineering'};
+    const other={...employee,id:'other-member',department_id:'sales',user:{...employee.user,id:'other',full_name:'Other department'}};
+    const admin={...employee,id:'admin-member',role:'admin',department_id:'engineering',user:{...employee.user,id:'admin',full_name:'Company Admin'}};
+    vi.mocked(api.chatDirectory).mockResolvedValue({...directory,members:[head,own,other,admin],departments:[...directory.departments,{id:'sales',name:'Sales'}],can_assign_tasks:true});
+    vi.mocked(api.employeeTasks).mockResolvedValue({results:[],can_assign:true,assignment_department_id:'engineering',limit:200});
+    const user=userEvent.setup();
+    render(<TasksPanel workspaceId="workspace" currentUserId="senior"/>);
+    await user.click(await screen.findByRole('button',{name:'Assign task'}));
+    const dialog=screen.getByRole('dialog',{name:'Assign task'});
+    expect(within(dialog).queryByRole('option',{name:/Other department/})).toBeNull();
+    expect(within(dialog).queryByRole('option',{name:/Company Admin/})).toBeNull();
+    await user.selectOptions(within(dialog).getByLabelText('Employee'),'employee');
+    await user.type(within(dialog).getByLabelText('Task title'),'Review project');
+    await user.click(within(dialog).getByRole('button',{name:'Assign task'}));
+    await waitFor(()=>expect(api.createEmployeeTask).toHaveBeenCalledWith({title:'Review project',description:'',priority:'normal',due_date:null,assignment_type:'employee',assignee_id:'employee'}));
+  });
+});
+
 describe('Tasks board presentation',()=>{
   const assignment=(id:string,name:string,status:EmployeeTask['status']):EmployeeTask=>({...task,id,assignee:{...task.assignee,id,full_name:name},status,assignment_type:'department',assignment_batch_id:'batch',assignment_target_name:'Engineering',seen_at:null,assignment_dismissed_at:null,seen_notification_dismissed_at:null,can_manage:true,can_update_status:false});
   it('searches employee names without hiding other members of a matching department assignment',async()=>{
