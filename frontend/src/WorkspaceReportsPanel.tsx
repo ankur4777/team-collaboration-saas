@@ -1,3 +1,5 @@
+import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
+import {useRef} from 'react';
 import {useEffect,useMemo,useState} from 'react';
 import {Activity,ArrowRight,Building2,CalendarDays,ChartNoAxesCombined,Download,Eye,FileText,FolderOpen,MessageCircle,RefreshCw,Trash2,Users} from 'lucide-react';
 import {api,type WorkspaceReports,type WorkspaceReportConversation} from './api';
@@ -27,14 +29,17 @@ export default function WorkspaceReportsPanel({workspaceId,onOpenDeletedHistory}
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
   const [version,setVersion]=useState(0);
+  const reportScope=useRef('');
+  useWorkspaceLiveRefresh(()=>setVersion(v=>v+1),Boolean(workspaceId),60000);
   const [selectedConversation,setSelectedConversation]=useState<WorkspaceReportConversation|null>(null);
   const [chatDownloadBusy,setChatDownloadBusy]=useState('');
   const [chatDownloadError,setChatDownloadError]=useState('');
   useEffect(()=>{
     let active=true;
     if(start>end){setError('Start date must be on or before end date.');setLoading(false);return()=>{active=false;};}
-    setLoading(true);setError('');
-    api.workspaceReports(start,end,department).then(report=>{if(active)setData(report);})
+    const scope=JSON.stringify([workspaceId,start,end,department]);
+    if(reportScope.current!==scope){reportScope.current=scope;setLoading(true);setError('');}
+    api.workspaceReports(start,end,department).then(report=>{if(active){setData(report);setError('');}})
       .catch(reason=>{if(active)setError(errorText(reason));})
       .finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
