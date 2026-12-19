@@ -1,3 +1,4 @@
+import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
 import { useAutoDismissMessage } from './useAutoDismissMessage';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CheckCircle2, Download, Eye, File as FileIcon, FileText, FolderOpen, Image, Search, Share2, Trash2, Upload, X } from 'lucide-react';
@@ -43,24 +44,29 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
   const [deleteError,setDeleteError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const activeWorkspace = useRef(workspaceId);
+  const loadSequence=useRef(0);
+  const appliedQuery=useRef('');
   activeWorkspace.current = workspaceId;
 
   useEffect(() => { setPreview(null); setDeleteTarget(null); setDeleteError(''); setShareTarget(null); setShareError(''); setSharing(workspaceSharing()); }, [workspaceId]);
 
-  async function load(nextQuery=query, nextCategory=category, nextPage=page) {
+  async function load(nextQuery=query, nextCategory=category, nextPage=page, silent=false) {
+    const sequence=++loadSequence.current;
     if (!workspaceId) { setFiles([]); setLoading(false); return; }
-    setLoading(true); setError('');
+    if(!silent){setLoading(true); setError('');}
     try {
       const response = await api.workspaceFiles(nextQuery, nextCategory, nextPage);
+      if(sequence!==loadSequence.current||activeWorkspace.current!==workspaceId)return;
       setFiles(response.results);
       setTotal(response.total ?? response.results.length);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not load shared files');
+      if(sequence===loadSequence.current&&!silent)setError(reason instanceof Error ? reason.message : 'Could not load shared files');
     } finally {
-      setLoading(false);
+      if(sequence===loadSequence.current)setLoading(false);
     }
   }
-  useEffect(() => { void load(query, category, page); }, [workspaceId, category, page]);
+  useEffect(() => { void load(appliedQuery.current, category, page); return()=>{loadSequence.current++;}; }, [workspaceId, category, page]);
+  useWorkspaceLiveRefresh(()=>load(appliedQuery.current,category,page,true),Boolean(workspaceId));
 
   function selectFile(file:File|undefined) {
     if (inputRef.current) inputRef.current.value = '';
@@ -100,6 +106,7 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
   }
   function submitSearch(event:FormEvent) {
     event.preventDefault();
+    appliedQuery.current=query;
     setPage(1);
     void load(query, category, 1);
   }
