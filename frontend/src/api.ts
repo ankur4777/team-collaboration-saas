@@ -338,7 +338,7 @@ export const api = {
   addDirectoryTeamMember:(id:string,user_id:string)=>post(`chat-directory/teams/${id}/members/`,{user_id}),
   deleteTeam:(id:string,confirm_name:string)=>request<void>('teams/'+id+'/','DELETE',{confirm_name}),
   workspaceOverview:()=>request<WorkspaceOverviewData>('overview/'),
-  employeeTasks:(status='',scope='all')=>request<{results:EmployeeTask[];can_assign:boolean;limit:number}>(`tasks/?${new URLSearchParams({status,scope})}`),
+  employeeTasks:(status='',scope='all')=>request<{results:EmployeeTask[];can_assign:boolean;assignment_department_id?:string|null;limit:number}>(`tasks/?${new URLSearchParams({status,scope})}`),
   createEmployeeTask:(data:TaskInput)=>post<{created_count:number}>('tasks/',data),
   markEmployeeTaskSeen:(id:string)=>post<{task_id:string;seen_at:string}>(`tasks/${id}/seen/`,{}),
   dismissEmployeeTaskNotification:(id:string,kind:'assigned'|'viewed')=>post<{task_id:string;kind:string;dismissed_at:string}>(`tasks/${id}/notifications/dismiss/`,{kind}),

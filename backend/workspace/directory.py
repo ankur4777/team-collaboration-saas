@@ -18,6 +18,18 @@ def is_senior(member):
     return is_manager(member) or (member.is_senior and hod_grants(member) is None)
 
 
+def task_assignment_department(member):
+    """Current department for a delegated HOD task manager (never a Senior grant)."""
+    from .department_hod import head_department
+    from .permissions import member_feature_allowed
+    department = head_department(member)
+    return department if department and member_feature_allowed(member, 'tasks') else None
+
+
+def can_assign_tasks(member):
+    return is_senior(member) or task_assignment_department(member) is not None
+
+
 def can_delete_group(member, chat):
     return chat.kind == 'group' and (is_manager(member) or chat.created_by_id == member.user_id)
 
@@ -77,7 +89,7 @@ class ChatDirectoryView(APIView):
                                 'head_member_id': str(head.pk) if linked else None})
         return Response({'departments': departments,
                          'teams': teams, 'members': list(rows.values()),
-                         'can_manage': is_manager(actor), 'can_create_groups': is_senior(actor), 'can_assign_tasks': is_senior(actor)}, headers={'Cache-Control': 'private, no-store'})
+                         'can_manage': is_manager(actor), 'can_create_groups': is_senior(actor), 'can_assign_tasks': can_assign_tasks(actor)}, headers={'Cache-Control': 'private, no-store'})
 
 
 def department_head_name(value):

@@ -305,3 +305,42 @@ class DepartmentHodTests(TestCase):
         chat = next(row for row in self.admin_client.get('/api/chats/').json() if row['id']==chat_id)
         self.assertEqual(head_identity(chat['participants'])['hod_department'],'')
         self.assertEqual(head_identity(chat['participants'])['job_title'],'Software Engineer')
+
+
+    def test_hod_assigns_tasks_from_normal_employee_portal(self):
+        from workspace.models import Team, TeamMember
+        self.configure(['tasks'])
+        url='/api/tasks/'
+        staff_client=self.client_for(self.staff.user)
+        data=self.hod_client.get(url).json()
+        self.assertTrue(data['can_assign'])
+        self.assertEqual(data['assignment_department_id'],str(self.sales.pk))
+        directory=self.hod_client.get('/api/chat-directory/').json()
+        self.assertTrue(directory['can_assign_tasks'])
+        self.assertFalse(directory['can_create_groups'])
+        payload={'title':'Review accounts','description':'Prepare summary','priority':'high','due_date':'2027-01-01','assignment_type':'employee','assignee_id':str(self.staff.user_id)}
+        result=self.hod_client.post(url,payload,format='json')
+        self.assertEqual(result.status_code,201,result.content)
+        task=EmployeeTask.objects.get(title=payload['title'])
+        self.assertEqual(task.assigned_by_id,self.head.user_id)
+        self.assertEqual(task.assignee_id,self.staff.user_id)
+        self.assertEqual(task.priority,'high')
+        self.assertIn(str(task.pk),[row['id'] for row in staff_client.get(url).json()['results']])
+        self.assertEqual(staff_client.patch(f'{url}{task.pk}/',{'status':'done'},format='json').status_code,200)
+        self.assertEqual(self.hod_client.patch(f'{url}{task.pk}/',{'title':'Updated'},format='json').status_code,200)
+        self.assertEqual(self.hod_client.post(url,{**payload,'assignee_id':str(self.other.user_id)},format='json').status_code,400)
+        self.assertEqual(self.hod_client.post(url,{**payload,'assignee_id':str(self.admin.pk)},format='json').status_code,400)
+        self.assertEqual(self.hod_client.patch(f'{url}{task.pk}/',{'assignee_id':str(self.other.user_id)},format='json').status_code,400)
+        foreign=EmployeeTask.objects.create(organization=self.org,assigned_by=self.admin,assignee=self.other.user,title='Foreign task')
+        self.assertNotIn(str(foreign.pk),[row['id'] for row in self.hod_client.get(url).json()['results']])
+        self.assertEqual(self.hod_client.patch(f'{url}{foreign.pk}/',{'status':'done'},format='json').status_code,404)
+        self.assertEqual(self.hod_client.delete(f'{url}{foreign.pk}/').status_code,404)
+        group={'title':'Department work','assignment_type':'department','target_id':str(self.sales.pk)}
+        response=self.hod_client.post(url,group,format='json')
+        self.assertEqual(response.status_code,201,response.content)
+        self.assertEqual(response.json()['created_count'],2)
+        self.assertEqual(self.hod_client.post(url,{**group,'target_id':str(self.engineering.pk)},format='json').status_code,400)
+        self.assertEqual(staff_client.post(url,payload,format='json').status_code,403)
+        self.configure(['employees'])
+        self.assertEqual(self.hod_client.post(url,payload,format='json').status_code,403)
+        self.assertEqual(self.hod_client.get(url).status_code,403)
