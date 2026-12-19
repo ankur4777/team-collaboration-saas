@@ -1,6 +1,7 @@
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import {Camera,Maximize2,Pencil,Settings2,Trash2} from 'lucide-react';
 import {api,type Person} from './api';
+import {isAndroidPhotoClient,prepareAndroidProfilePhoto} from './profilePhoto';
 import WorkspaceDialog from './WorkspaceDialog';
 import './OrganizationWork.css';
 import './ProfileMenu.css';
@@ -18,6 +19,7 @@ function ProfileEditor({user,onSaved,onClose}:{user:Person;onSaved:(person:Perso
   const [remove,setRemove]=useState(false),[preview,setPreview]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
   const [newPassword,setNewPassword]=useState(''),[confirmPassword,setConfirmPassword]=useState('');
   const [viewingPhoto,setViewingPhoto]=useState(false);
+  const [preparing,setPreparing]=useState(false);
   const fileInput=useRef<HTMLInputElement>(null),fileId=useId();
   useEffect(()=>{
     if(!photo){setPreview('');return;}
@@ -26,7 +28,7 @@ function ProfileEditor({user,onSaved,onClose}:{user:Person;onSaved:(person:Perso
   },[photo]);
   const source=photo?preview:remove?'':user.avatar_url;
   async function save(event:FormEvent){
-    event.preventDefault();if(busy)return;
+    event.preventDefault();if(busy||preparing)return;
     if(!name.trim()){setError('Enter your display name.');return;}
     if(Boolean(newPassword)!==Boolean(confirmPassword)){setError('Enter and confirm your new password.');return;}
     if(newPassword&&newPassword!==confirmPassword){setError('Passwords do not match.');return;}
@@ -35,19 +37,25 @@ function ProfileEditor({user,onSaved,onClose}:{user:Person;onSaved:(person:Perso
     try{const person=await api.updateProfile(name.trim(),photo,remove);onSaved(person);if(newPassword){const result=await api.requestProfilePasswordChange(newPassword,confirmPassword);setNotice(result.detail);setNewPassword('');setConfirmPassword('');}else onClose();}
     catch(reason){setError(reason instanceof Error?reason.message:'Your profile could not be saved.');}finally{setBusy(false);}
   }
-  return <><WorkspaceDialog title="Edit profile" onClose={onClose} busy={busy}>
+  return <><WorkspaceDialog title="Edit profile" onClose={onClose} busy={busy||preparing}>
     <form className="profile-editor org-work-form" onSubmit={save}>
       <div className="profile-photo-controls">
         {source?<button type="button" className="profile-photo-preview profile-photo-open" aria-label="View profile photo" title="View profile photo" disabled={busy} onClick={()=>setViewingPhoto(true)}><img src={source} alt="Your profile"/><span><Maximize2 size={20}/></span></button>:<div className="profile-photo-preview" aria-label="Profile photo preview">{initials(name)}</div>}
-        <div><input ref={fileInput} id={fileId} type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} className="profile-file-input" aria-label="Choose profile photo" onChange={event=>{
-          const selected=event.target.files?.[0];event.target.value='';if(!selected)return;
+        <div><input ref={fileInput} id={fileId} type="file" accept="image/png,image/jpeg,image/webp" disabled={busy||preparing} className="profile-file-input" aria-label="Choose profile photo" onChange={async event=>{
+          const input=event.currentTarget,selected=input.files?.[0];if(!selected)return;
+          if(isAndroidPhotoClient()){
+            setPreparing(true);setError('');
+            try{const prepared=await prepareAndroidProfilePhoto(selected);setPhoto(prepared);setRemove(false);}catch(reason){setError(reason instanceof Error?reason.message:'Could not prepare this photo.');}finally{input.value='';setPreparing(false);}
+            return;
+          }
+          input.value='';
           if(!/\.(png|jpe?g|webp)$/i.test(selected.name)||!['image/png','image/jpeg','image/webp'].includes(selected.type)){setError('Choose a PNG, JPEG, or WebP image.');return;}
           if(!selected.size||selected.size>2*1024*1024){setError('Choose a photo up to 2 MB.');return;}
           setPhoto(selected);setRemove(false);setError('');
         }}/>
-          <button type="button" className="outline-button" disabled={busy} onClick={()=>fileInput.current?.click()}><Camera size={16}/>Change photo</button>
-          {(photo||(!remove&&user.avatar_url))&&<button type="button" className="profile-remove-photo" disabled={busy} onClick={()=>{setPhoto(null);setRemove(true);setError('');}}><Trash2 size={14}/>Remove photo</button>}
-          <p className="profile-photo-help">PNG, JPEG, or WebP · Up to 2 MB</p>
+          <button type="button" className="outline-button" disabled={busy||preparing} onClick={()=>fileInput.current?.click()}><Camera size={16}/>{preparing?'Preparing photo…':'Change photo'}</button>
+          {(photo||(!remove&&user.avatar_url))&&<button type="button" className="profile-remove-photo" disabled={busy||preparing} onClick={()=>{setPhoto(null);setRemove(true);setError('');}}><Trash2 size={14}/>Remove photo</button>}
+          <p className="profile-photo-help">{isAndroidPhotoClient()?'JPEG, PNG or WebP · Up to 20 MB · Automatically resized':'PNG, JPEG, or WebP · Up to 2 MB'}</p>
         </div>
       </div>
       <label>Display name<input autoFocus value={name} onChange={event=>setName(event.target.value)} maxLength={150} required disabled={busy} autoComplete="name"/></label>
@@ -56,7 +64,7 @@ function ProfileEditor({user,onSaved,onClose}:{user:Person;onSaved:(person:Perso
       <label>Confirm password<input type="password" value={confirmPassword} onChange={event=>setConfirmPassword(event.target.value)} minLength={10} autoComplete="new-password" placeholder="Re-enter new password" disabled={busy}/></label>
       {notice&&<p className="profile-save-notice" role="status">{notice}</p>}
       {error&&<p className="error-banner" role="alert">{error}</p>}
-      <div className="org-work-actions"><button type="button" className="outline-button" disabled={busy} onClick={onClose}>Cancel</button><button className="primary-button" disabled={busy||!name.trim()} type="submit">{busy?'Saving…':newPassword?'Save and email confirmation':'Save changes'}</button></div>
+      <div className="org-work-actions"><button type="button" className="outline-button" disabled={busy||preparing} onClick={onClose}>Cancel</button><button className="primary-button" disabled={busy||preparing||!name.trim()} type="submit">{busy?'Saving…':newPassword?'Save and email confirmation':'Save changes'}</button></div>
     </form>
   </WorkspaceDialog>{viewingPhoto&&source&&<ProfilePhotoViewer source={source} onClose={()=>setViewingPhoto(false)}/>}</>;
 }

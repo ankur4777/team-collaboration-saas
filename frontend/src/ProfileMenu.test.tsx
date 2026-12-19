@@ -143,7 +143,14 @@ it('sends authenticated multipart data with CSRF and lets the browser set its bo
   const photo=new File(['image'],'photo.png',{type:'image/png'});
   await api.updateProfile('Updated',photo);
   const [url,options]=fetchMock.mock.calls[1] as unknown as [string,RequestInit];
-  expect(url).toBe('/api/auth/profile/');expect(options.method).toBe('PATCH');
+  expect(url).toBe('/api/auth/profile/');expect(options.method).toBe('POST');
   expect(options.credentials).toBe('same-origin');expect(options.headers).toEqual({'X-CSRFToken':'token'});
   const body=options.body as FormData;expect(body.get('full_name')).toBe('Updated');expect(body.get('avatar')).toBe(photo);
+});
+
+it('reports a proxy upload-size rejection with an actionable error',async()=>{
+  const fetchMock=vi.fn().mockResolvedValueOnce({ok:true,json:async()=>({csrf_token:'token'})})
+    .mockResolvedValueOnce({ok:false,status:413,json:async()=>{throw new Error('HTML error');}});
+  vi.stubGlobal('fetch',fetchMock);await csrf();
+  await expect(api.updateProfile('Updated',new File(['image'],'photo.jpg',{type:'image/jpeg'}))).rejects.toThrow('server upload limit');
 });

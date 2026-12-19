@@ -295,11 +295,20 @@ export interface PlatformAudit {action:string;actor:string;created_at:string;cha
 export const api = {
   requestProfilePasswordChange:(new_password:string,confirm_password:string)=>post<{detail:string}>('auth/profile/password-change/request/',{new_password,confirm_password}),
   confirmProfilePasswordChange:(token:string)=>post<{detail:string}>('auth/profile/password-change/confirm/',{token}),
-  updateProfile:(full_name:string,avatar:File|null,removeAvatar=false)=>{
+  updateProfile:async(full_name:string,avatar:File|null,removeAvatar=false)=>{
     const data=new FormData();data.append('full_name',full_name);
     if(avatar)data.append('avatar',avatar);
     if(removeAvatar)data.append('remove_avatar','true');
-    return request<Person>('auth/profile/','PATCH',data);
+    try{return await request<Person>('auth/profile/',avatar?'POST':'PATCH',data);}
+    catch(error){
+      if(error instanceof ApiError){
+        if(error.status===413)throw new Error('Photo upload exceeds the server upload limit. Choose a smaller photo.');
+        if(error.status===401||error.status===403)throw new Error('Profile update was denied. Sign in again and retry.');
+        if(error.status>=500)throw new Error('The server could not save your profile (HTTP '+error.status+'). Please retry or contact support.');
+      }
+      if(error instanceof TypeError)throw new Error('Could not send the profile update. Check your connection and select the photo again.');
+      throw error;
+    }
   },
   chatDirectory:()=>request<ChatDirectoryData>('chat-directory/','GET',undefined,'no-store'),
   workspaceReports:(start:string,end:string,department='')=>request<WorkspaceReports>(`reports/workspace/?${new URLSearchParams({start,end,...(department?{department}:{})})}`),

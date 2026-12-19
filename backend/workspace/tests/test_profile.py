@@ -35,6 +35,16 @@ class ProfileTests(TransactionTestCase):
         Image.new('RGB', size, '#e73535').save(data, format=kind)
         return SimpleUploadedFile(f'personal-photo.{suffix}', data.getvalue(), content_type=f'image/{suffix}')
 
+    def test_multipart_post_upload_and_csrf(self):
+        result = self.client.post('/api/auth/profile/', {'avatar': self.image('JPEG', 'jpg'), 'full_name': 'Mobile user'}, HTTP_X_CSRFTOKEN=self.token)
+        self.assertEqual(result.status_code, 200, result.content)
+        self.assertEqual(result.json()['full_name'], 'Mobile user')
+        self.assertTrue(result.json()['avatar_url'])
+        denied = self.client.post('/api/auth/profile/', {'avatar': self.image()})
+        self.assertEqual(denied.status_code, 403)
+        targeted = self.client.post('/api/auth/profile/', {'avatar': self.image(), 'user_id': str(self.other.pk)}, HTTP_X_CSRFTOKEN=self.token)
+        self.assertEqual(targeted.status_code, 400)
+
     def test_own_profile_and_name_update_without_workspace(self):
         self.assertEqual(self.client.get('/api/auth/profile/').json()['full_name'], 'Original')
         result = self.patch({'full_name': '  New Name  '})

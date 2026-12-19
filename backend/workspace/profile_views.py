@@ -46,6 +46,11 @@ class ProfileView(APIView):
     def get(self, request):
         return profile_response(request)
 
+    def post(self, request):
+        # Multipart POST is supported by Android WebView and standard proxies.
+        # Reuse exactly the same authenticated self-service validation.
+        return self.patch(request)
+
     def patch(self, request):
         data = request.data
         if not data or set(data) - {'full_name', 'avatar', 'remove_avatar'}:
