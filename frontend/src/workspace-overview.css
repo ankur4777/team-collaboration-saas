@@ -264,3 +264,32 @@
     display: flex !important;
   }
 }
+
+/* Match the shortcut rail scrollbar to the navigation scrollbar. */
+.app-layout.workspace-shell .workspace-rail {
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(100 116 139 / 38%) transparent;
+}
+@supports selector(::-webkit-scrollbar) {
+  .app-layout.workspace-shell .workspace-rail {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  .app-layout.workspace-shell .workspace-rail::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  .app-layout.workspace-shell .workspace-rail::-webkit-scrollbar-track,
+  .app-layout.workspace-shell .workspace-rail::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  .app-layout.workspace-shell .workspace-rail::-webkit-scrollbar-thumb {
+    background: rgb(100 116 139 / 38%);
+    border: 0;
+    border-radius: 8px;
+  }
+  .app-layout.workspace-shell .workspace-rail::-webkit-scrollbar-thumb:hover {
+    background: rgb(100 116 139 / 60%);
+  }
+}
