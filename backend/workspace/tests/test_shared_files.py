@@ -82,6 +82,28 @@ class SharedFileDeleteTests(TransactionTestCase):
         self.login(self.admin)
         self.assertTrue(all(row['can_delete'] for row in self.client.get('/api/files/').json()['results']))
 
+    def test_jpeg_upload_succeeds_even_if_notification_transport_fails(self):
+        image = b'\xff\xd8\xff' + b'\x00' * (2 * 1024 * 1024)
+        with patch('workspace.shared_files.publish_notification_refresh', side_effect=RuntimeError('Notification unavailable')):
+            response = self.client.post('/api/files/', {
+                'file': SimpleUploadedFile('WhatsApp Image.jpeg', image, content_type='image/jpeg'),
+            }, HTTP_X_CSRFTOKEN=self.csrf)
+        self.assertEqual(response.status_code, 201, response.content)
+        row = WorkspaceFile.objects.get(pk=response.json()['id'])
+        self.assertEqual(row.content_type, 'image/jpeg')
+        self.assertTrue(row.file.storage.exists(row.file.name))
+        self.assertEqual(row.size, len(image))
+
+    def test_upload_storage_failure_returns_clear_error(self):
+        storage = WorkspaceFile._meta.get_field('file').storage
+        with patch.object(storage, 'save', side_effect=OSError('Storage unavailable')):
+            response = self.client.post('/api/files/', {
+                'file': SimpleUploadedFile('notes.txt', b'Notes'),
+            }, HTTP_X_CSRFTOKEN=self.csrf)
+        self.assertEqual(response.status_code, 503, response.content)
+        self.assertIn('File storage', response.json()['detail'])
+        self.assertFalse(WorkspaceFile.objects.exists())
+
     def test_even_uploader_cannot_delete_from_another_active_workspace(self):
         row = self.file()
         other_org = Organization.objects.create(name='Other', slug='other-shared-files', created_by=self.member)

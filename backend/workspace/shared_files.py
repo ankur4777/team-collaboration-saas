@@ -1,6 +1,7 @@
 from .designations import member_designation
 """Private, tenant-scoped workspace Shared Files library."""
 import json
+import logging
 
 from django.db import transaction
 from django.db.models import Q
@@ -16,6 +17,8 @@ from .models import Department, OrganizationMember, WorkspaceFile
 from .permissions import get_active_membership, hod_grants
 from .private_attachments import validate_upload
 from .notification_events import publish_notification_refresh
+
+logger = logging.getLogger(__name__)
 
 
 class FileSharingSerializer(serializers.Serializer):
@@ -100,7 +103,7 @@ def notify_file_recipients(row, previous=None):
             row.read_by.remove(*recipients)
     if recipients:
         organization_id = row.organization_id
-        transaction.on_commit(lambda: publish_notification_refresh(organization_id, recipients))
+        transaction.on_commit(lambda: publish_notification_refresh(organization_id, recipients), robust=True)
 
 
 def can_manage_file(row, membership):
@@ -194,14 +197,29 @@ class WorkspaceFilesView(APIView):
         sharing = parse_sharing(request.data.get('sharing', {'scope': 'workspace'}), membership)
         upload = request.FILES.get('file')
         name, content_type = validate_upload(upload)
-        with transaction.atomic():
-            row = WorkspaceFile.objects.create(
-                organization_id=membership.organization_id, uploaded_by=request.user,
-                file=upload, original_name=name, content_type=content_type, size=upload.size,
-            )
-            apply_sharing(row, sharing)
-            notify_file_recipients(row)
-        return Response(file_row(row, membership), status=status.HTTP_201_CREATED)
+        row = WorkspaceFile(
+            organization_id=membership.organization_id, uploaded_by=request.user,
+            file=upload, original_name=name, content_type=content_type, size=upload.size,
+        )
+        try:
+            with transaction.atomic():
+                row.save()
+                apply_sharing(row, sharing)
+                notify_file_recipients(row)
+                payload = file_row(row, membership)
+        except Exception as exc:
+            # Storage writes are not rolled back by a database transaction.
+            if row.file and row.file._committed:
+                try:
+                    row.file.storage.delete(row.file.name)
+                except Exception:
+                    logger.exception('Could not remove failed workspace file upload')
+            if isinstance(exc, OSError):
+                logger.exception('Workspace file storage failed')
+                return Response({'detail': 'File storage is temporarily unavailable. Contact your workspace administrator.'},
+                                status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            raise
+        return Response(payload, status=status.HTTP_201_CREATED)
 
 
 class WorkspaceFileDetailView(APIView):

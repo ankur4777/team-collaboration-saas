@@ -144,20 +144,33 @@ async function secureLogin(path: string, body: unknown) {
   return session;
 }
 async function uploadPrivateFile<T=PrivateAttachment>(path:string,file:File,caption?:string,replyTo?:string|null,sharing?:FileSharingInput): Promise<T> {
-  if(!csrfToken)await csrf();
+  // A long-lived tab may have a stale token after a session change in another tab.
+  await csrf();
   const body=new FormData();
   body.append('file',file);
   if(caption)body.append('caption',caption);
   if(replyTo)body.append('reply_to_id',replyTo);
   if(sharing)body.append('sharing',JSON.stringify(sharing));
-  const response=await fetch(`/api/${path}`,{
-    method:'POST',credentials:'same-origin',
-    headers:{'X-CSRFToken':csrfToken},body,
-  });
+  let response: Response;
+  try {
+    response=await fetch(`/api/${path}`,{
+      method:'POST',credentials:'same-origin',
+      headers:{'X-CSRFToken':csrfToken},body,
+    });
+  } catch {
+    throw new Error('Upload connection interrupted. Check the file list before trying again.');
+  }
   if(!response.ok){
     const details=await response.json().catch(()=>null);
-    const message=typeof details?.detail==='string'?details.detail:details&&typeof details==='object'?Object.values(details).map(value=>Array.isArray(value)?value.join(', '):String(value)).join('; '):'Could not upload attachment';
-    throw new Error(message);
+    const fallback=response.status===413
+      ? 'The server rejected the upload size (HTTP 413). Ask your administrator to check the proxy upload limit.'
+      : response.status===401||response.status===403
+      ? 'Upload access denied. Sign in again or check your file permissions.'
+      : response.status>=500
+      ? `The file server could not complete the upload (HTTP ${response.status}). Check the file list before retrying or contact your administrator.`
+      : `Could not upload attachment (HTTP ${response.status}).`;
+    const message=typeof details?.detail==='string'?details.detail:details&&typeof details==='object'?Object.values(details).map(value=>Array.isArray(value)?value.join(', '):String(value)).join('; '):fallback;
+    throw new ApiError(response.status,details,message||fallback);
   }
   return response.json() as Promise<T>;
 }
