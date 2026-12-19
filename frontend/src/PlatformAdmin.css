@@ -395,3 +395,48 @@
 .pa-success-toast>button{display:grid;place-items:center;flex:0 0 26px;width:26px;height:26px;margin:-4px -5px 0 0;border:0;border-radius:6px;background:transparent;color:#075b2b;cursor:pointer}
 .pa-success-toast>button:hover{background:rgba(8,117,47,.1)}
 @media(max-width:640px){.pa-success-toast{top:68px;right:12px;width:calc(100vw - 24px);padding:12px}}
+
+/* Provider information architecture: clear hierarchy, grouped navigation and focused billing views. */
+.pa-admin-shell .pa-grouped-nav{gap:12px}
+.pa-admin-shell .pa-nav-group{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pa-admin-shell .pa-nav-group .pa-sidebar-label{font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:#64748b;padding:9px 13px 4px;margin:0;font-weight:750}
+.pa-admin-shell .pa-nav-group+.pa-nav-group{border-top:1px solid #DFE4EB;padding-top:4px}
+.pa-admin-shell .pa-nav-group .pa-nav{padding:9px 12px;gap:10px;min-height:38px}
+.pa-admin-shell .pa-company-editor{width:min(100%,960px);padding:22px 26px;box-sizing:border-box}
+.pa-company-editor>header{border-bottom:1px solid #DFE4EB;padding-bottom:12px;margin-bottom:12px}
+.pa-company-editor>header h2{margin:4px 0;color:#172033;overflow-wrap:anywhere}
+.pa-editor-tabs.pa-company-tabs{display:grid;grid-template-columns:1fr 1.65fr .7fr;gap:12px;padding-bottom:12px}
+.pa-company-tab-group{min-width:0}
+.pa-company-tab-group>span{display:block;color:#64748B;font-size:10px;font-weight:750;letter-spacing:.4px;text-transform:uppercase;margin-bottom:6px}
+.pa-company-tab-group>div{display:flex;flex-wrap:wrap;gap:5px}
+.pa-company-tabs button{background:#F5F7FA;border:1px solid #DFE4EB;color:#172033}
+.pa-company-tabs button.selected{background:#BD1728;color:white;border-color:#BD1728}
+.pa-section-intro{margin:14px 0;padding:12px 14px;border-left:3px solid #BD1728;background:#F5F7FA;border-radius:0 8px 8px 0}
+.pa-section-intro strong{color:#172033;font-size:15px}
+.pa-section-intro p,.pa-billing-heading p{margin:5px 0 0;color:#64748B;font-size:12px;line-height:1.5}
+.pa-billing .pa-billing-view[hidden],.pa-billing .pa-billing-summary[hidden]{display:none!important}
+.pa-billing-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0}
+.pa-billing-heading h3{margin:0;font-size:18px}
+.pa-billing-tabs{display:flex;flex-wrap:wrap;gap:6px;border:1px solid #DFE4EB;background:#F5F7FA;padding:5px;border-radius:10px;margin:12px 0 18px}
+.pa-billing-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;flex:1 1 135px;padding:10px;border:1px solid transparent;border-radius:7px;color:#526174;background:transparent;font:inherit;font-size:12px;font-weight:650;cursor:pointer}
+.pa-billing-tabs button.selected{background:#fff;border-color:#DFE4EB;color:#BD1728;box-shadow:0 2px 6px #1720330c}
+.pa-billing-tabs button:focus-visible,.pa-company-tabs button:focus-visible{outline:2px solid #1759CF;outline-offset:2px}
+.pa-billing .pa-billing-view{min-width:0}
+.pa-billing .pa-invoice-card{padding:16px;border:1px solid #DFE4EB;border-radius:12px;box-shadow:0 2px 10px #17203308;margin:14px 0}
+.pa-invoice-card-head{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid #DFE4EB;margin-bottom:8px}
+.pa-invoice-card-head>div:first-child{min-width:0;flex:1}
+.pa-invoice-card-head strong{font-size:15px;color:#172033}
+.pa-invoice-card-amount{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.pa-invoice-badge{display:inline-block;border-radius:5px;background:#EEF1F5;color:#526174;padding:4px 8px;font-size:11px;font-weight:750;white-space:normal}
+.pa-invoice-badge.paid{background:#E3F6E8;color:#08752F}
+.pa-invoice-badge.unpaid,.pa-invoice-badge.overdue{background:#FCE6E9;color:#BC1630}
+.pa-invoice-badge.partial,.pa-invoice-badge.pending{background:#FFF1DA;color:#925508}
+.pa-payment-heading{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;color:#172033}
+.pa-invoice-card .advanced-billing-activity{background:#F5F7FA;border:1px solid #DFE4EB;padding:12px;margin:14px 0}
+.pa-invoice-card .billing-entry,.pa-invoice-card .billing-balances span{background:#fff}
+.pa-invoice-document-section{border-top:1px solid #DFE4EB;padding-top:12px}
+.pa-invoice-document-section>strong{font-size:13px;color:#172033}
+.pa-admin-shell .pa-invoice-card .pa-approve-payment{background:#08752F;border-color:#08752F;color:#fff}
+.pa-admin-shell .pa-company-editor .primary-button:not(.pa-approve-payment){background:#BD1728;border-color:#BD1728;color:#fff}
+.pa-admin-shell .pa-company-editor .primary-button:not(.pa-approve-payment):hover{background:#a61221}
+@media(max-width:760px){.pa-admin-shell .pa-company-editor{padding:14px;width:100%}.pa-editor-tabs.pa-company-tabs{grid-template-columns:1fr;gap:7px}.pa-company-tab-group>span{margin-bottom:4px}.pa-invoice-card-amount{align-items:flex-start}.pa-billing .pa-invoice-card{padding:10px}.pa-billing-tabs button{flex:1 1 100%}}
