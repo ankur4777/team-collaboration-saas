@@ -208,3 +208,15 @@
 .workspace-shell .chat-welcome-eyebrow {
   display:none;
 }
+
+/* Keep the workspace wordmark and logo in the company’s saved color. */
+.app-layout.workspace-shell .sidebar-header .brand .brand-accent {
+  color:var(--workspace-accent) !important;
+}
+.app-layout.workspace-shell .sidebar-header .brand .brand-mark,
+.app-layout.workspace-shell .workspace-rail .rail-brand {
+  background:var(--workspace-accent) !important;
+  border-color:var(--workspace-accent) !important;
+  box-shadow:none;
+}
+.app-layout.workspace-shell .workspace-rail .rail-brand { color:#fff !important; }
