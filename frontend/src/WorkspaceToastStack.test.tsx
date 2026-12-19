@@ -15,3 +15,9 @@ it('places all concurrent notification types inside one themed workspace host an
   rerender(<div className="app-layout"><WorkspaceToastProvider><WorkspaceToast><aside className="file-shared-toast">File shared</aside></WorkspaceToast></WorkspaceToastProvider></div>);
   expect(screen.getByLabelText('Workspace alerts').querySelectorAll('.file-shared-toast')).toHaveLength(1);
 });
+
+it('places task, meeting-start and incoming-call alerts in the shared notification stack',()=>{
+  render(<WorkspaceToastProvider><WorkspaceToast><div className="task-assignment-popup">Task assigned</div></WorkspaceToast><WorkspaceToast><div className="meeting-start-popup">Meeting started</div></WorkspaceToast><WorkspaceToast><section className="chat-call-popup chat-call-incoming">Incoming call</section></WorkspaceToast></WorkspaceToastProvider>);
+  const host=screen.getByLabelText('Workspace alerts');
+  expect(host.querySelectorAll('.task-assignment-popup,.meeting-start-popup,.chat-call-incoming')).toHaveLength(3);
+});

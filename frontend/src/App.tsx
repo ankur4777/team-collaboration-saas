@@ -683,7 +683,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const currentViewLabel = view==='chats'&&chatSection==='tasks'?'Tasks':departmentTab?'Department management':view==='overview'?'Overview':view==='teams'?(activeTeam?.name||'Teams'):view==='members'?'Employees':view==='deleted-groups'?'Deleted group history':navItems.find(n=>n.id===view)?.label||'Settings';
   const moduleCount=(id:string)=>id==='members'?members.length:moduleCounts[id];
   const countBadge=(id:string)=>{const count=moduleCount(id);return count===undefined||(id!=='members'&&!count)?null:<span className="count-chip" aria-label={id==='members'?`${count} employees`:`${count} unread ${id}`}>{count>99?'99+':count}</span>;};
-  return <ChatCallProvider enabled={meetingsEnabled&&moduleEnabled('chats')} userId={session.user.id} refreshVersion={chatNotificationVersion}><div className={`app-layout workspace-shell${activeOrg?.role==='admin'?' company-admin-layout':''}${view==='inbox'?' mail-view':''}${sidebarCollapsed?' sidebar-collapsed':''}${sidebarCollapsed&&sidebarPreview?' sidebar-preview':''}`}><WorkspaceToastProvider><nav className="workspace-rail" aria-label="Workspace shortcuts" onClickCapture={openSidebarFromRail}>
+  return <div className={`app-layout workspace-shell${activeOrg?.role==='admin'?' company-admin-layout':''}${view==='inbox'?' mail-view':''}${sidebarCollapsed?' sidebar-collapsed':''}${sidebarCollapsed&&sidebarPreview?' sidebar-preview':''}`}><WorkspaceToastProvider><ChatCallProvider enabled={meetingsEnabled&&moduleEnabled('chats')} userId={session.user.id} refreshVersion={chatNotificationVersion}><nav className="workspace-rail" aria-label="Workspace shortcuts" onClickCapture={openSidebarFromRail}>
     <button className="rail-brand" onPointerEnter={previewSidebarFromBrand} onPointerLeave={leaveSidebarPreview} title="Teamworkspace overview" aria-label="Teamworkspace overview" aria-controls="workspace-navigation" aria-expanded={!sidebarCollapsed||sidebarPreview} onClick={()=>navigateWorkspace('overview')}><LayoutGrid size={22}/></button>
     <button className={view==='overview'?'active':''} title="Overview" aria-label="Overview" onClick={()=>navigateWorkspace('overview')}><Home size={21}/></button>
     {moduleEnabled('chats')&&<button className={view==='chats'&&chatSection==='chats'?'active':''} title="Chats & Groups" aria-label="Chats & Groups" onClick={()=>navigateWorkspace('chats')}><MessageCircle size={21}/></button>}
@@ -820,7 +820,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     </div>
   </section></div>}
   {session.active_organization_id&&moduleEnabled('files')&&<FileSharedNotifications key={session.active_organization_id+':'+session.user.id} workspaceId={session.active_organization_id} userId={session.user.id} onOpen={()=>navigateWorkspace('files')}/>}
-  </WorkspaceToastProvider></div></ChatCallProvider>;
+  </ChatCallProvider></WorkspaceToastProvider></div>;
 }
 
 export default function App() {

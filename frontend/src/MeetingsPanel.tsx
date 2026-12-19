@@ -1,3 +1,4 @@
+import {WorkspaceToast} from './WorkspaceToastStack';
 import {useAndroidBack} from './useAndroidBack';
 import {subscribeWorkspaceRefresh} from './useWorkspaceLiveRefresh';
 import { useAutoDismissMessage } from './useAutoDismissMessage';
@@ -1195,7 +1196,7 @@ export default function MeetingsPanel({
         </aside>
       </div>
       {meetingAlert && (
-        <div className="meeting-start-popup" role="status" aria-live="polite">
+        <WorkspaceToast><div className="meeting-start-popup" role="status" aria-live="polite">
           <button className="meeting-start-close" aria-label="Close meeting notification" onClick={() => meetingStartsSoon ? dismissMeetingReminder(meetingAlert.id) : dismissMeetingStart(meetingAlert.id)}><X size={16} /></button>
           <strong>{meetingStartsSoon ? 'Meeting starting soon' : 'Meeting started'}</strong>
           <p>{meetingAlert.title}</p>
@@ -1203,7 +1204,7 @@ export default function MeetingsPanel({
           {meetingStartsSoon
             ? <button className="primary-button" onClick={() => { dismissMeetingReminder(meetingAlert.id); setSelectedId(meetingAlert.id); }}>View meeting</button>
             : <button className="primary-button" onClick={() => { dismissMeetingStart(meetingAlert.id); setCallMeeting(meetingAlert); }}>Join meeting</button>}
-        </div>
+        </div></WorkspaceToast>
       )}
       {declineMeeting && (
         <WorkspaceDialog title="Skip meeting?" busy={busy} onClose={()=>{if(!busy&&!declineSubmitting.current){setDeclineMeeting(null);setDeclineReason('');setDeclineError('');}}}>

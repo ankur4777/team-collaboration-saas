@@ -8,7 +8,7 @@
 @media(max-width:540px){.chat-call-popup{right:10px;top:66px;width:calc(100vw - 20px);padding:13px}.chat-call-history-item{flex-wrap:wrap}.chat-call-history-item time{margin-left:28px}}
 
 /* Incoming calls stay visible while navigating the workspace. */
-.chat-call-popup.chat-call-incoming{top:auto;bottom:20px;right:20px;width:min(350px,calc(100vw - 32px));padding:16px;gap:12px;border-radius:12px;box-shadow:0 8px 30px #17203335}
+.chat-call-popup.chat-call-incoming{top:76px;bottom:auto;right:20px;width:min(350px,calc(100vw - 32px));padding:16px;gap:12px;border-radius:12px;box-shadow:0 8px 30px #17203335}
 .chat-call-incoming .chat-call-popup-icon{width:44px;height:44px;flex-basis:44px;font-size:17px;font-weight:700}
 .chat-call-incoming .chat-call-brand{display:block;color:#64748b;font-size:11px;margin-bottom:4px}
 .chat-call-incoming .chat-call-popup-copy strong{display:block;font-size:16px;overflow-wrap:anywhere}
@@ -16,4 +16,4 @@
 .chat-call-incoming .chat-call-popup-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .chat-call-incoming .chat-call-accept,.chat-call-incoming .chat-call-decline{min-height:36px}
 .chat-call-incoming .chat-call-sound{margin:8px 0 0;padding:6px 8px;font-size:12px}
-@media(max-width:540px){.chat-call-popup.chat-call-incoming{bottom:12px;right:12px;width:calc(100vw - 24px)}}
+@media(max-width:540px){.chat-call-popup.chat-call-incoming{top:calc(var(--mobile-header-height,56px) + 8px);bottom:auto;right:12px;width:calc(100vw - 24px)}}

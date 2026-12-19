@@ -1,3 +1,4 @@
+import {WorkspaceToast} from './WorkspaceToastStack';
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
 import {Video,PhoneOff,Volume2,X} from 'lucide-react';
 import {chatCallsApi,type ChatVideoCall,type MeetingRecord} from './api';
@@ -141,7 +142,7 @@ export default function ChatCallProvider({enabled,userId,refreshVersion=0,childr
   }
   return <Context.Provider value={{start,busy:busy||!!active||!!incoming||!enabled,version,testSound}}>
     {children}
-    {enabled&&incoming&&!active&&<section className="chat-call-popup chat-call-incoming" role="dialog" aria-label="Incoming video call">
+    {enabled&&incoming&&!active&&<WorkspaceToast><section className="chat-call-popup chat-call-incoming" role="dialog" aria-label="Incoming video call">
       <span className="chat-call-popup-icon" aria-hidden="true">{incoming.caller?.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()||<Video size={24}/>}</span>
       <div className="chat-call-popup-copy"><span className="chat-call-brand">TeamWorkspace</span>
         <strong>{incoming.caller||'A colleague'}</strong><p><Video size={15}/> Incoming video call</p>
@@ -150,11 +151,11 @@ export default function ChatCallProvider({enabled,userId,refreshVersion=0,childr
         {'Notification' in window&&!androidAlertsSupported()&&!window.teamWorkspaceDesktop?.isDesktop&&Notification.permission!=='denied'&&(!localCallAlertsEnabled(userId)||!alertVersion&&Notification.permission!=='granted')&&
           <button type="button" className="chat-call-sound" onClick={()=>void enableAlerts()}>Enable desktop alerts</button>}
       </div>
-    </section>}
-    {enabled&&active&&!room&&<section className="chat-call-popup" role="status">
+    </section></WorkspaceToast>}
+    {enabled&&active&&!room&&<WorkspaceToast><section className="chat-call-popup" role="status">
       <span className="chat-call-popup-icon"><Video size={25}/></span><div className="chat-call-popup-copy"><strong>{active.state==='ringing'?'Calling…':'Connecting…'}</strong><p>Waiting for an employee to answer.</p><button type="button" className="chat-call-decline" disabled={busy} onClick={()=>void end()}><PhoneOff size={17}/> Cancel call</button></div>
-    </section>}
+    </section></WorkspaceToast>}
     {enabled&&room&&<CallRoom key={room.id} meeting={room} userId={userId} initialVideo onLeave={()=>void end()}/>}
-    {error&&<section className="chat-call-popup chat-call-error-popup" role="alert"><div className="chat-call-popup-copy"><strong>Video call</strong><p>{error}</p></div><button type="button" className="icon-button" aria-label="Dismiss call error" onClick={()=>setError('')}><X size={18}/></button></section>}
+    {error&&<WorkspaceToast><section className="chat-call-popup chat-call-error-popup" role="alert"><div className="chat-call-popup-copy"><strong>Video call</strong><p>{error}</p></div><button type="button" className="icon-button" aria-label="Dismiss call error" onClick={()=>setError('')}><X size={18}/></button></section></WorkspaceToast>}
   </Context.Provider>;
 }

@@ -1,5 +1,5 @@
 .file-shared-toast{
-  position:fixed;right:24px;bottom:24px;z-index:9000;
+  position:fixed;right:24px;top:76px;z-index:9000;
   display:flex;align-items:center;gap:12px;box-sizing:border-box;
   width:min(380px,calc(100vw - 32px));padding:14px;
   background:#fff;color:#172033;border:1px solid var(--workspace-accent-border,#f0cdd3);
@@ -23,23 +23,22 @@
 }
 .file-shared-toast-close:hover{background:var(--workspace-accent-soft,#fff0f2)}
 .file-shared-toast button:focus-visible{outline:2px solid var(--workspace-accent,#bd1728);outline-offset:3px}
-@media(max-width:640px){.file-shared-toast{right:12px;bottom:12px;width:calc(100vw - 24px)}}
-
-/* Keep simultaneous file and meeting alerts from covering each other. */
-.meeting-invitation-toast{bottom:112px}
-@media(max-width:640px){.meeting-invitation-toast{bottom:100px}}
-
-/* Chat alerts use a separate slot from shared-file and meeting alerts. */
-.chat-message-toast{bottom:200px}
-@media(max-width:640px){.chat-message-toast{bottom:188px}}
+@media(max-width:640px){.file-shared-toast{right:12px;top:calc(var(--mobile-header-height,56px) + 8px);width:calc(100vw - 24px)}}
 
 /* Shared host keeps concurrent alerts together, independently of header layout. */
 .workspace-toast-stack{
-  position:fixed;right:24px;bottom:24px;z-index:9000;
+  position:fixed;right:24px;top:76px;z-index:9000;
   width:min(380px,calc(100vw - 32px));display:flex;flex-direction:column;gap:8px;
+  max-height:calc(100dvh - 88px);overflow-y:auto;overscroll-behavior:contain;
   pointer-events:none;
 }
 .workspace-toast-stack:empty{display:none}
+.workspace-toast-stack > :is(.file-shared-toast,.task-assignment-popup,.meeting-start-popup,.chat-call-popup,.chat-call-popup.chat-call-incoming){
+  position:relative;inset:auto;flex-shrink:0;width:100%;max-width:100%;
+  box-sizing:border-box;pointer-events:auto;
+}
+.workspace-toast-stack > .chat-call-popup.chat-call-incoming{order:-2}
+.workspace-toast-stack > .chat-call-popup:not(.chat-call-incoming){order:-1}
 .workspace-toast-stack .file-shared-toast{
   position:relative;inset:auto;width:100%;pointer-events:auto;min-width:0;
   background:var(--workspace-accent-soft,#fff0f2);
@@ -53,7 +52,7 @@
 .workspace-toast-stack .file-shared-toast-close{flex-shrink:0}
 @media(max-width:860px){
   .workspace-toast-stack{
-    top:calc(var(--mobile-header-height,56px) + 8px);bottom:auto;left:10px;right:10px;width:auto;
+    top:calc(var(--mobile-header-height,56px) + 8px);bottom:auto;left:auto;right:10px;width:min(380px,calc(100vw - 20px));
     max-height:calc(100dvh - var(--mobile-header-height,56px) - 20px);
     overflow-y:auto;overscroll-behavior:contain;gap:6px;
   }
