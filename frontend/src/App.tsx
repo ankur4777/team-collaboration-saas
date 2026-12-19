@@ -229,25 +229,15 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const [sidebarPreview,setSidebarPreview]=useState(false);
   const sidebarHoverTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   useEffect(()=>()=>clearTimeout(sidebarHoverTimer.current),[]);
-  function previewSidebarFromBrand(event:React.PointerEvent){
+  function enterSidebarHover(event:React.PointerEvent){
     if(event.pointerType!=='mouse'||!window.matchMedia('(min-width: 861px) and (hover: hover)').matches)return;
     clearTimeout(sidebarHoverTimer.current);
     if(sidebarCollapsed)setSidebarPreview(true);
   }
-  function keepSidebarPreview(event:React.PointerEvent){
-    if(event.pointerType==='mouse')clearTimeout(sidebarHoverTimer.current);
-  }
-  function leaveSidebarPreview(event:React.PointerEvent){
+  function leaveSidebarHover(event:React.PointerEvent){
     if(event.pointerType!=='mouse')return;
     clearTimeout(sidebarHoverTimer.current);
-    sidebarHoverTimer.current=setTimeout(()=>setSidebarPreview(false),250);
-  }
-  function openSidebarFromRail(event:React.MouseEvent<HTMLElement>){
-    if(!window.matchMedia('(min-width: 861px)').matches)return;
-    if(!(event.target instanceof Element)||!event.target.closest('button'))return;
-    clearTimeout(sidebarHoverTimer.current);
-    setSidebarPreview(false);
-    setSidebarCollapsed(false);
+    sidebarHoverTimer.current=setTimeout(()=>setSidebarPreview(false),180);
   }
   const [sidebarCollapsed,setSidebarCollapsed]=useState(()=>{
     try{return localStorage.getItem('teamworkspace:sidebar-collapsed')==='true';}catch{return false;}
@@ -683,19 +673,16 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const currentViewLabel = view==='chats'&&chatSection==='tasks'?'Tasks':departmentTab?'Department management':view==='overview'?'Overview':view==='teams'?(activeTeam?.name||'Teams'):view==='members'?'Employees':view==='deleted-groups'?'Deleted group history':navItems.find(n=>n.id===view)?.label||'Settings';
   const moduleCount=(id:string)=>id==='members'?members.length:moduleCounts[id];
   const countBadge=(id:string)=>{const count=moduleCount(id);return count===undefined||(id!=='members'&&!count)?null:<span className="count-chip" aria-label={id==='members'?`${count} employees`:`${count} unread ${id}`}>{count>99?'99+':count}</span>;};
-  return <div className={`app-layout workspace-shell${activeOrg?.role==='admin'?' company-admin-layout':''}${view==='inbox'?' mail-view':''}${sidebarCollapsed?' sidebar-collapsed':''}${sidebarCollapsed&&sidebarPreview?' sidebar-preview':''}`}><WorkspaceToastProvider><ChatCallProvider enabled={meetingsEnabled&&moduleEnabled('chats')} userId={session.user.id} refreshVersion={chatNotificationVersion}><nav className="workspace-rail" aria-label="Workspace shortcuts" onClickCapture={openSidebarFromRail}>
-    <button className="rail-brand" onPointerEnter={previewSidebarFromBrand} onPointerLeave={leaveSidebarPreview} title="Teamworkspace overview" aria-label="Teamworkspace overview" aria-controls="workspace-navigation" aria-expanded={!sidebarCollapsed||sidebarPreview} onClick={()=>navigateWorkspace('overview')}><LayoutGrid size={22}/></button>
+  return <div className={`app-layout workspace-shell${activeOrg?.role==='admin'?' company-admin-layout':''}${view==='inbox'?' mail-view':''}${sidebarCollapsed?' sidebar-collapsed':''}${sidebarCollapsed&&sidebarPreview?' sidebar-preview':''}`}><WorkspaceToastProvider><ChatCallProvider enabled={meetingsEnabled&&moduleEnabled('chats')} userId={session.user.id} refreshVersion={chatNotificationVersion}><nav className="workspace-rail" aria-label="Workspace shortcuts" onPointerEnter={enterSidebarHover} onPointerLeave={leaveSidebarHover}>
+    <button className="rail-brand" title="Teamworkspace overview" aria-label="Teamworkspace overview" aria-controls="workspace-navigation" aria-expanded={!sidebarCollapsed||sidebarPreview} onClick={()=>navigateWorkspace('overview')}><LayoutGrid size={22}/></button>
     <button className={view==='overview'?'active':''} title="Overview" aria-label="Overview" onClick={()=>navigateWorkspace('overview')}><Home size={21}/></button>
     {moduleEnabled('chats')&&<button className={view==='chats'&&chatSection==='chats'?'active':''} title="Chats & Groups" aria-label="Chats & Groups" onClick={()=>navigateWorkspace('chats')}><MessageCircle size={21}/></button>}
     {moduleEnabled('tasks')&&<button className={view==='chats'&&chatSection==='tasks'?'active':''} title="Tasks" aria-label="Tasks" onClick={()=>navigateWorkspace('tasks')}><CheckSquare size={21}/></button>}
-    {visibleNav.filter(item=>['meetings','calendar','files','inbox','departments','members','reports','billing'].includes(item.id)&&(item.id==='inbox'||moduleEnabled(item.id))).map(item=><button key={item.id} className={view===item.id?'active':item.id==='inbox'?'rail-unavailable':''} title={item.id==='inbox'?'Email inbox · Coming soon':item.label} aria-label={item.id==='inbox'?'Email inbox, coming soon':item.label} aria-disabled={item.id==='inbox'||undefined} onClick={()=>{if(item.id!=='inbox')navigateWorkspace(item.id);}}><item.icon size={21}/></button>)}
+    {visibleNav.filter(item=>['meetings','calendar','files','inbox','departments','members','reports','billing'].includes(item.id)&&(item.id==='inbox'||moduleEnabled(item.id))).map(item=><button key={item.id} className={view===item.id?'active':''} title={item.id==='inbox'?'Email inbox · Coming soon':item.label} aria-label={item.id==='inbox'?'Email inbox, coming soon':item.label} disabled={item.id==='inbox'} onClick={()=>navigateWorkspace(item.id)}><item.icon size={21}/></button>)}
     {firstDepartmentView&&<button type="button" className={departmentTab?'active':''} title="Department management" aria-label="Department management" onClick={()=>navigateWorkspace(firstDepartmentView)}><Building2 size={21}/></button>}
     <span className="rail-divider"/>
     <button className={view==='settings'?'active':''} title="Settings" aria-label="Settings" onClick={()=>navigateWorkspace('settings')}><Settings2 size={21}/></button>
-  </nav><aside id="workspace-navigation" aria-label="Workspace navigation" className={`sidebar ${sidebarOpen?'mobile-visible':''}`} onPointerEnter={keepSidebarPreview} onPointerLeave={leaveSidebarPreview} onClickCapture={event=>{
-    if(!sidebarCollapsed||!sidebarPreview||!(event.target instanceof Element)||event.target.closest('.desktop-sidebar-close,.mobile-close'))return;
-    clearTimeout(sidebarHoverTimer.current);setSidebarPreview(false);setSidebarCollapsed(false);
-  }} onKeyDown={event=>{if(event.key==='Escape'){
+  </nav><aside id="workspace-navigation" aria-label="Workspace navigation" className={`sidebar ${sidebarOpen?'mobile-visible':''}`} onPointerEnter={enterSidebarHover} onPointerLeave={leaveSidebarHover} onKeyDown={event=>{if(event.key==='Escape'){
     if(sidebarCollapsed&&sidebarPreview){clearTimeout(sidebarHoverTimer.current);setSidebarPreview(false);document.querySelector<HTMLButtonElement>('.rail-brand')?.focus();return;}
     setSidebarOpen(false);document.querySelector<HTMLButtonElement>('.mobile-menu')?.focus();
   }}}><div className="sidebar-scroll"><div className="sidebar-header"><Brand/>
