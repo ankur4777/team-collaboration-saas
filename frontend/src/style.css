@@ -3214,6 +3214,8 @@ body,
 }
 .app-layout .top-bar { position: relative; z-index: 100; }
 .app-layout .notification-popover { z-index: 110; }
+/* Raise the header stacking context, not only its child dropdown. */
+.app-layout .main-panel.meetings-main > .top-bar:has(.notification-popover) { z-index: 140; }
 .notification-head,
 .notification-foot {
   background: #fff;

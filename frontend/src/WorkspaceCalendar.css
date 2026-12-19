@@ -28,6 +28,8 @@
   margin-bottom: 20px;
 }
 .workspace-calendar {
+  /* Keep sticky calendar toolbars and filters below workspace header overlays. */
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   flex: 1;
