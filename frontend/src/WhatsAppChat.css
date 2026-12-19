@@ -69,3 +69,37 @@
 .chat-details-person-row .chat-profile-member{flex:1;min-width:0}
 .chat-details-drop-member{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border:1px solid #f0dadd;border-radius:8px;background:#fff;color:#bd5966;cursor:pointer}
 .chat-details-drop-member:hover{border-color:#e8a6ad;background:#fff0f2;color:#a83443}
+
+/* Call events appear in the conversation alongside messages. */
+.simple-chats .chat-call-entry {
+  display: flex;
+  width: 100%;
+  margin: 2px 0;
+  justify-content: flex-start;
+}
+.simple-chats .chat-call-entry.mine { justify-content: flex-end; }
+.simple-chats .chat-call-entry-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(85%, 330px);
+  padding: 10px 12px;
+  border: 1px solid #dce5ec;
+  border-radius: 12px;
+  background: #fff;
+  color: #34455c;
+  box-shadow: 0 2px 5px #21344d08;
+}
+.simple-chats .chat-call-entry.mine .chat-call-entry-card {
+  background: #f1f8f5;
+  border-color: #d5e9de;
+}
+.simple-chats .chat-call-entry-card > svg { flex-shrink: 0; color: #16805d; }
+.simple-chats .chat-call-entry-card.missed > svg,
+.simple-chats .chat-call-entry-card.declined > svg { color: #c43b4d; }
+.simple-chats .chat-call-entry-card strong,
+.simple-chats .chat-call-entry-card small { display: block; }
+.simple-chats .chat-call-entry-card strong { font-size: 12px; }
+.simple-chats .chat-call-entry-card small,
+.simple-chats .chat-call-entry-card time { color: #64748b; font-size: 10px; }
+.simple-chats .chat-call-entry-card time { white-space: nowrap; margin-left: 8px; }
