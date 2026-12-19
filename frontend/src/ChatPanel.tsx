@@ -108,7 +108,8 @@ interface Props {
   onRead?: () => void;
   notificationVersion?: number;
   callsEnabled?: boolean;
-  openTasksRequest?: { nonce: number } | null;
+  section: 'chats'|'tasks';
+  onSectionChange: (section:'chats'|'tasks')=>void;
 }
 
 export default function ChatPanel({
@@ -120,7 +121,8 @@ export default function ChatPanel({
   onRead,
   notificationVersion = 0,
   callsEnabled = false,
-  openTasksRequest,
+  section,
+  onSectionChange: setSection,
 }: Props) {
   const [details, setDetails] = useState<"info" | "search" | "media" | null>(
       null,
@@ -135,10 +137,7 @@ export default function ChatPanel({
     setSearchJump(null);
   }, [workspaceId]);
   useAutoDismissMessage(notice, setNotice);
-  const [section, setSection] = useState<"chats" | "tasks">("chats");
-  useEffect(() => {
-    if (openTasksRequest?.nonce) setSection("tasks");
-  }, [openTasksRequest?.nonce]);
+
   const [directory, setDirectory] = useState<ChatDirectoryData | null>(null),
     [directoryLoading, setDirectoryLoading] = useState(true);
   const [threadKind, setThreadKind] = useState<
