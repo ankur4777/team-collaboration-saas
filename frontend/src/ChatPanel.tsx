@@ -1821,10 +1821,7 @@ export default function ChatPanel({
                         }
                       />
                     )}
-                    {active.kind === "direct" &&
-                      presence[peerId || ""]?.online && (
-                        <span className="chat-online-dot" aria-label="Online" />
-                      )}
+
                   </button>
                   <div className="chat-conversation-title">
                     <button
