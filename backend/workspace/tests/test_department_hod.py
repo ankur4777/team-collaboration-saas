@@ -248,3 +248,34 @@ class DepartmentHodTests(TestCase):
         data=self.hod_client.get('/api/hod/overview/').json()
         self.assertEqual(data['department_id'],str(self.sales.pk))
         self.assertEqual(data['stats']['employees'],2)
+
+
+    def test_integrated_employee_portal_chat_and_shell_routes(self):
+        from workspace.department_access import socket_allowed
+        self.configure(['chats','tasks','employees','files','meetings','calendar'])
+        result=self.hod_client.post('/api/chats/',{'kind':'direct','email':self.staff.user.email},format='json')
+        self.assertIn(result.status_code,[200,201],result.content)
+        chat_id=result.json()['id']
+        self.assertIn(chat_id,[row['id'] for row in self.hod_client.get('/api/chats/').json()])
+        message=self.hod_client.post(f'/api/chats/{chat_id}/messages/',{'body':'HOD personal chat'},format='json')
+        self.assertEqual(message.status_code,201,message.content)
+        self.assertEqual(self.hod_client.get(f'/api/chats/{chat_id}/messages/').status_code,200)
+        directory=self.hod_client.get('/api/chat-directory/')
+        self.assertEqual(directory.status_code,200,directory.content)
+        self.assertEqual({row['id'] for row in directory.json()['members']},{str(self.head.pk),str(self.staff.pk)})
+        for url in ['/api/tasks/','/api/files/','/api/meetings/','/api/notification-preferences/','/api/organization-theme/',f'/api/organizations/{self.org.pk}/members/']:
+            response=self.hod_client.get(url)
+            self.assertEqual(response.status_code,200,(url,response.content))
+        self.assertEqual(self.hod_client.post(f'/api/organizations/{self.org.pk}/presence/',{},format='json').status_code,200)
+        self.assertEqual(self.hod_client.patch('/api/organization-theme/',{'primary_color':'#123456'},format='json').status_code,403)
+        self.assertEqual(self.hod_client.get('/api/reports/workspace/').status_code,403)
+        self.assertEqual(self.hod_client.patch(self.access_url,{'member_id':str(self.head.pk),'modules':['chats']},format='json').status_code,403)
+        scope={'user':self.head.user,'session':{'active_organization_id':str(self.org.pk)},'path':f'/ws/chats/{chat_id}/'}
+        self.assertTrue(socket_allowed(scope))
+        self.assertTrue(socket_allowed({**scope,'path':'/ws/notifications/'}))
+        self.configure(['tasks'])
+        self.assertEqual(self.hod_client.get('/api/chats/').status_code,403)
+        self.assertFalse(socket_allowed(scope))
+        self.assertEqual(self.hod_client.get('/api/tasks/').status_code,200)
+        self.assertEqual(self.hod_client.get('/api/notification-preferences/').status_code,200)
+        self.assertTrue(ChatMessage.objects.filter(conversation_id=chat_id,body='HOD personal chat').exists())
