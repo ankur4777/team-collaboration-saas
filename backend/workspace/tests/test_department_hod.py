@@ -97,7 +97,8 @@ class DepartmentHodTests(TestCase):
             organizer=self.other.user,title='Engineering only',starts_at=starts,ends_at=ends)
         self.assertEqual([m['id'] for m in self.hod_client.get('/api/hod/calendar/').json()['results']],[row['id']])
         self.assertEqual(self.hod_client.patch(f'/api/hod/meetings/{foreign.pk}/',{'cancelled':True,'revision':1},format='json').status_code,404)
-        self.assertEqual(self.hod_client.patch(f"/api/meetings/{row['id']}/",{**data,'revision':row['revision']},format='json').status_code,403)
+        self.assertEqual(self.hod_client.patch(f"/api/meetings/{row['id']}/",{**data,'revision':row['revision']},format='json').status_code,200)
+        row['revision'] += 1
         staff_client=self.client_for(self.staff.user)
         self.assertIn(row['id'],[m['id'] for m in staff_client.get('/api/meetings/').json()['results']])
         self.configure(['calendar'])
@@ -107,6 +108,31 @@ class DepartmentHodTests(TestCase):
         self.staff.department=self.engineering
         self.staff.save(update_fields=['department'])
         self.assertNotIn(row['id'],[m['id'] for m in staff_client.get('/api/meetings/').json()['results']])
+
+    def test_standard_hod_meeting_creation_is_department_scoped(self):
+        self.configure(['meetings','calendar'])
+        starts=timezone.now()+timedelta(hours=1)
+        data={'title':'Department meeting','agenda':'Planning',
+              'starts_at':starts.isoformat(),'ends_at':(starts+timedelta(hours=1)).isoformat(),
+              'time_zone':'UTC','channel_id':None,'invite_channel':False,'notes':'',
+              'attendee_ids':[str(self.staff.user_id)]}
+        for target in (self.other.user_id,self.admin.pk):
+            response=self.hod_client.post('/api/meetings/',{**data,'attendee_ids':[str(target)]},format='json')
+            self.assertEqual(response.status_code,400,response.content)
+        response=self.hod_client.post('/api/meetings/',data,format='json')
+        self.assertEqual(response.status_code,201,response.content)
+        row=response.json()
+        meeting=Meeting.objects.get(pk=row['id'])
+        self.assertEqual(meeting.department_id,self.sales.pk)
+        self.assertEqual(set(meeting.attendees.values_list('user_id',flat=True)),{self.head.user_id,self.staff.user_id})
+        staff_client=self.client_for(self.staff.user)
+        self.assertIn(row['id'],[m['id'] for m in staff_client.get('/api/meetings/').json()['results']])
+        self.assertIn(row['id'],[m['id'] for m in self.hod_client.get('/api/hod/calendar/').json()['results']])
+        url=f"/api/meetings/{row['id']}/"
+        self.assertEqual(self.hod_client.patch(url,{**data,'revision':row['revision'],'attendee_ids':[str(self.other.user_id)]},format='json').status_code,400)
+        self.configure(['calendar'])
+        self.assertEqual(self.hod_client.post('/api/meetings/',data,format='json').status_code,403)
+        self.assertEqual(self.hod_client.patch(url,{**data,'revision':row['revision']},format='json').status_code,403)
 
     def test_employee_order_is_scoped(self):
         self.configure(['employees'])

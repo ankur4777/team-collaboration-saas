@@ -54,6 +54,13 @@ def scheduled_rows(request):
 
 
 def get_meeting(request, meeting_id, *, lock=False, organizer=False, allow_chat_call=False):
+    # Match the delegated endpoint's lock order: organization before meeting.
+    head = None
+    if organizer and not allow_chat_call:
+        from .department_hod import head_department, scope
+        if head_department(get_active_membership(request)):
+            _, head, _ = scope(request, 'meetings', lock=lock)
+
     def permitted():
         if not allow_chat_call:
             return scheduled_rows(request)
@@ -72,9 +79,10 @@ def get_meeting(request, meeting_id, *, lock=False, organizer=False, allow_chat_
         if row is None:
             raise NotFound('Meeting not found')
     if organizer and not allow_chat_call:
-        from .permissions import hod_grants
-        if row.department_id or hod_grants(get_active_membership(request)) is not None:
-            raise PermissionDenied('Use department meeting management for this scheduled meeting.')
+        if (row.department_id or head) and (
+            not head or row.department_id != head.pk or row.channel_id
+        ):
+            raise PermissionDenied('Only meetings in your own department can be managed here.')
     if organizer and row.department_id and allow_chat_call:
         from .department_hod import head_department, effective_modules
         head = head_department(get_active_membership(request))
@@ -184,7 +192,26 @@ class MeetingInput(serializers.Serializer):
         return data
 
 
-def save_input(request, data, row=None):
+def validate_department_invites(data, department):
+    from .department_hod import employees
+    if data['_channel'] or data.get('invite_channel'):
+        raise ValidationError({'channel_id': 'Department meetings cannot be linked to a channel.'})
+    allowed = set(employees(department).filter(
+        Q(suspended_until__isnull=True) | Q(suspended_until__lte=timezone.now())
+    ).values_list('user_id', flat=True))
+    if not data['_ids'].issubset(allowed):
+        raise ValidationError({'attendee_ids': 'Invite active employees from your department only.'})
+
+
+def audit_department_meeting(request, row, action):
+    if row.department_id:
+        from .department_hod import record_hod_action
+        record_hod_action(get_active_membership(request), row.department, action, row.pk)
+
+
+def save_input(request, data, row=None, *, department=None):
+    if department is not None:
+        validate_department_invites(data, department)
     ids, channel = data.pop('_ids'), data.pop('_channel')
     for key in ('attendee_ids', 'channel_id', 'invite_channel', 'revision'):
         data.pop(key, None)
@@ -198,7 +225,7 @@ def save_input(request, data, row=None):
         row.revision += 1
         row.save()
     else:
-        row = Meeting.objects.create(organization_id=get_active_membership(request).organization_id, organizer=request.user, channel=channel, **data)
+        row = Meeting.objects.create(organization_id=get_active_membership(request).organization_id, organizer=request.user, channel=channel, department=department, **data)
     row.attendees.exclude(user_id__in=ids).delete()
     # Remove assignments to people who are no longer invited.
     row.action_items.exclude(assignee_id__in=ids).update(assignee=None)
@@ -250,13 +277,15 @@ class MeetingsView(APIView):
         return Response({'results': [serialize(row, request.user) for row in rows[:500]], 'limit': 500})
 
     def post(self, request):
-        from .permissions import hod_grants
-        if hod_grants(get_active_membership(request)) is not None:
-            raise PermissionDenied('Use HOD department meeting management to schedule meetings.')
+        from .department_hod import head_department, scope
         with transaction.atomic():
+            department = None
+            if head_department(get_active_membership(request)):
+                _, department, _ = scope(request, 'meetings', lock=True)
             s = MeetingInput(data=request.data, context={'request': request})
             s.is_valid(raise_exception=True)
-            row = save_input(request, s.validated_data)
+            row = save_input(request, s.validated_data, department=department)
+            audit_department_meeting(request, row, 'meeting.created')
         return Response(serialize(row, request.user), status=201)
 
 
@@ -274,6 +303,7 @@ class MeetingDetailView(APIView):
                 raise ValidationError('Only ended or cancelled meetings can be deleted. Cancel an upcoming meeting first.')
             # Capture notification recipients before deleting related invitation rows.
             broadcast(row)
+            audit_department_meeting(request, row, 'meeting.deleted')
             row.delete()
         return Response({'status': 'deleted'})
 
@@ -287,7 +317,8 @@ class MeetingDetailView(APIView):
                 raise ValidationError('Cancelled meetings cannot be edited.')
             s = MeetingInput(data=request.data, context={'request': request, 'meeting': row})
             s.is_valid(raise_exception=True)
-            row = save_input(request, s.validated_data, row)
+            row = save_input(request, s.validated_data, row, department=row.department if row.department_id else None)
+            audit_department_meeting(request, row, 'meeting.updated')
         return Response(serialize(row, request.user))
 
 
@@ -306,6 +337,7 @@ class MeetingCancelView(APIView):
                 row.save()
                 row.attendees.exclude(user=request.user).update(notice_kind='cancelled', notice_read=False)
                 broadcast(row)
+                audit_department_meeting(request, row, 'meeting.cancelled')
         return Response(serialize(get_meeting(request, meeting_id), request.user))
 
 

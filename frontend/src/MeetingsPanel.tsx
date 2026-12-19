@@ -18,6 +18,7 @@ import {
   type MeetingRecord,
   type MeetingPayload,
   type Member,
+  type HodInfo,
   type Team,
   type Channel,
 } from './api';
@@ -33,6 +34,7 @@ type Props = {
   userId: string;
   members: Member[];
   teams: Team[];
+  hod?: HodInfo;
   calendar?: boolean;
   callsEnabled?: boolean;
   requestedMeeting?: { id: string; nonce: number } | null;
@@ -81,6 +83,7 @@ function MeetingEditor({
   initialStart,
   members,
   userId,
+  hod,
   onClose,
   onSave,
 }: {
@@ -90,6 +93,7 @@ function MeetingEditor({
   teams: Team[];
   members: Member[];
   userId: string;
+  hod?: HodInfo;
   onClose: () => void;
   onSave: (data: MeetingPayload) => Promise<void>;
 }) {
@@ -114,6 +118,7 @@ function MeetingEditor({
   const [, setChannels] = useState<Channel[]>([]);
   const [departments, setDepartments] = useState<Array<{id:string;name:string}>>([]);
   const [departmentId, setDepartmentId] = useState(() => {
+    if (hod) return hod.department_id;
     const selectedIds = new Set(meeting?.attendees.map((a) => a.user.id) || []);
     const selectedDepartments = new Set(
       members
@@ -199,7 +204,8 @@ function MeetingEditor({
         ends_at: b.toISOString(),
         time_zone: zone(),
         attendee_ids: attendees.filter(
-          (id) => !channelId || teamUsers?.includes(id),
+          (id) => (!channelId || teamUsers?.includes(id)) &&
+            (!hod || departmentCandidates.some((member) => member.user.id === id)),
         ),
         channel_id: channelId || null,
         invite_channel: inviteChannel && Boolean(channelId),
@@ -236,6 +242,8 @@ function MeetingEditor({
   const departmentCandidates = members.filter(
     (m) =>
       m.user.id !== userId &&
+      (!hod || (m.department_id === hod.department_id && m.role === 'member' &&
+        (!m.suspended_until || new Date(m.suspended_until).getTime() <= Date.now()))) &&
       (!channelId || teamUsers?.includes(m.user.id)) &&
       (!departmentId ||
         (departmentId === 'unassigned'
@@ -330,16 +338,19 @@ function MeetingEditor({
             <label>
               Department
               <select
-                value={departmentId}
+                value={hod?.department_id || departmentId}
+                disabled={Boolean(hod)}
                 onChange={(e) => setDepartmentId(e.target.value)}
               >
-                <option value="">All departments</option>
-                {departments.map((department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.name}
-                  </option>
-                ))}
-                <option value="unassigned">Unassigned</option>
+                {hod ? <option value={hod.department_id}>{hod.department_name}</option> : <>
+                  <option value="">All departments</option>
+                  {departments.map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
+                  <option value="unassigned">Unassigned</option>
+                </>}
               </select>
             </label>
             <label>
@@ -443,6 +454,7 @@ export default function MeetingsPanel({
   userId,
   members,
   teams,
+  hod,
   calendar = false,
   callsEnabled = true,
   requestedMeeting,
@@ -1168,6 +1180,7 @@ export default function MeetingsPanel({
           teams={teams}
           members={members}
           userId={userId}
+          hod={hod}
           onClose={() => setEditor(null)}
           onSave={async (data) => {
             const row = editor.meeting
