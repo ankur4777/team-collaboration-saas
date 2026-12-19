@@ -1,5 +1,5 @@
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
-import {Camera,Maximize2,Pencil,Settings2,Trash2} from 'lucide-react';
+import {Camera,Maximize2,Pencil,Settings2,Trash2,Eye,EyeOff} from 'lucide-react';
 import {api,type Person} from './api';
 import {isAndroidPhotoClient,prepareAndroidProfilePhoto} from './profilePhoto';
 import WorkspaceDialog from './WorkspaceDialog';
@@ -18,6 +18,7 @@ function ProfileEditor({user,onSaved,onClose}:{user:Person;onSaved:(person:Perso
   const [name,setName]=useState(user.full_name),[photo,setPhoto]=useState<File|null>(null);
   const [remove,setRemove]=useState(false),[preview,setPreview]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
   const [newPassword,setNewPassword]=useState(''),[confirmPassword,setConfirmPassword]=useState('');
+  const [showNewPassword,setShowNewPassword]=useState(false),[showConfirmPassword,setShowConfirmPassword]=useState(false);
   const [viewingPhoto,setViewingPhoto]=useState(false);
   const [preparing,setPreparing]=useState(false);
   const fileInput=useRef<HTMLInputElement>(null),fileId=useId();
@@ -60,8 +61,8 @@ function ProfileEditor({user,onSaved,onClose}:{user:Person;onSaved:(person:Perso
       </div>
       <label>Display name<input autoFocus value={name} onChange={event=>setName(event.target.value)} maxLength={150} required disabled={busy} autoComplete="name"/></label>
       <label>Email<input type="email" value={user.email} readOnly/></label>
-      <label>New password <span className="profile-password-note">(optional)</span><input type="password" value={newPassword} onChange={event=>setNewPassword(event.target.value)} minLength={10} autoComplete="new-password" placeholder="At least 10 characters" disabled={busy}/></label>
-      <label>Confirm password<input type="password" value={confirmPassword} onChange={event=>setConfirmPassword(event.target.value)} minLength={10} autoComplete="new-password" placeholder="Re-enter new password" disabled={busy}/></label>
+      <label>New password <span className="profile-password-note">(optional)</span><span className="invite-password-field"><input type={showNewPassword?'text':'password'} value={newPassword} onChange={event=>setNewPassword(event.target.value)} minLength={10} autoComplete="new-password" placeholder="At least 10 characters" disabled={busy}/><button type="button" className="invite-password-toggle" aria-label={showNewPassword?'Hide new password':'Show new password'} aria-pressed={showNewPassword} disabled={busy} onClick={()=>setShowNewPassword(visible=>!visible)}>{showNewPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></span></label>
+      <label>Confirm password<span className="invite-password-field"><input type={showConfirmPassword?'text':'password'} value={confirmPassword} onChange={event=>setConfirmPassword(event.target.value)} minLength={10} autoComplete="new-password" placeholder="Re-enter new password" disabled={busy}/><button type="button" className="invite-password-toggle" aria-label={showConfirmPassword?'Hide confirm password':'Show confirm password'} aria-pressed={showConfirmPassword} disabled={busy} onClick={()=>setShowConfirmPassword(visible=>!visible)}>{showConfirmPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></span></label>
       {notice&&<p className="profile-save-notice" role="status">{notice}</p>}
       {error&&<p className="error-banner" role="alert">{error}</p>}
       <div className="org-work-actions"><button type="button" className="outline-button" disabled={busy||preparing} onClick={onClose}>Cancel</button><button className="primary-button" disabled={busy||preparing||!name.trim()} type="submit">{busy?'Saving…':newPassword?'Save and email confirmation':'Save changes'}</button></div>
