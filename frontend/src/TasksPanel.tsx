@@ -12,7 +12,7 @@ function TaskForm({task,people,departments,teams,busy,onSubmit,onCancel}:{task:E
   const targetLabel=assignmentType==='employee'?'Employee':assignmentType==='team'?'Team':'Department';
   const targetOptions=assignmentType==='employee'?choices.map(person=>({id:person.user.id,label:`${person.user.full_name}${person.job_title?` — ${person.job_title}`:''}`})):assignmentType==='team'?teams.map(team=>({id:team.id,label:team.name})):departments.map(department=>({id:department.id,label:department.name}));
   return <form className="org-work-form" onSubmit={(e:FormEvent)=>{e.preventDefault();const base={title:title.trim(),description:description.trim(),priority,due_date:due||null};onSubmit(task?{...base,assignee_id:targetId}:{...base,assignment_type:assignmentType,...(assignmentType==='employee'?{assignee_id:targetId}:{target_id:targetId})});}}>
-    <label>Assign to<select value={assignmentType} disabled={Boolean(task)} onChange={e=>{setAssignmentType(e.target.value as typeof assignmentType);setTargetId('');}}><option value="employee">Individual employee</option><option value="team">Team</option><option value="department">Department</option></select></label>
+    <label>Assign to<select value={assignmentType} disabled={Boolean(task)} onChange={e=>{setAssignmentType(e.target.value as typeof assignmentType);setTargetId('');}}><option value="employee">Individual employee</option><option value="team" disabled={!teams.length}>Team</option><option value="department" disabled={!departments.length}>Department</option></select></label>
     <label>{targetLabel}<select required value={targetId} onChange={e=>setTargetId(e.target.value)}><option value="">Select {targetLabel.toLowerCase()}</option>{targetOptions.map(option=><option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
     {!task&&assignmentType!=='employee'&&<p className="org-work-hint" role="note">This task will be assigned individually to every active employee in the selected {assignmentType}.</p>}
     <label>Task title<input autoFocus required maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/></label>
@@ -23,7 +23,7 @@ function TaskForm({task,people,departments,teams,busy,onSubmit,onCancel}:{task:E
 }
 
 export default function TasksPanel({workspaceId,currentUserId}:{workspaceId:string|null;currentUserId:string}) {
-  const [tasks,setTasks]=useState<EmployeeTask[]>([]),[people,setPeople]=useState<DirectoryMember[]>([]),[departments,setDepartments]=useState<{id:string;name:string}[]>([]),[teams,setTeams]=useState<{id:string;name:string;department_id:string|null}[]>([]),[canAssign,setCanAssign]=useState(false);
+  const [tasks,setTasks]=useState<EmployeeTask[]>([]),[people,setPeople]=useState<DirectoryMember[]>([]),[departments,setDepartments]=useState<{id:string;name:string}[]>([]),[teams,setTeams]=useState<{id:string;name:string;department_id:string|null}[]>([]),[canAssign,setCanAssign]=useState(false),[assignmentDepartment,setAssignmentDepartment]=useState<string|null>(null);
   const [status,setStatus]=useState(''),[scope,setScope]=useState('all'),[loading,setLoading]=useState(true),[error,setError]=useState(''),[formError,setFormError]=useState('');
   const [search,setSearch]=useState('');
   const [editing,setEditing]=useState<EmployeeTask|null|undefined>(undefined),[busy,setBusy]=useState(false);
@@ -32,7 +32,7 @@ export default function TasksPanel({workspaceId,currentUserId}:{workspaceId:stri
     const run=++generation.current;
     if(!workspaceId){setTasks([]);setLoading(false);return;}
     if(!silent)setLoading(true);
-    try{const data=await api.employeeTasks(status,scope);if(run!==generation.current)return;setTasks(data.results);setCanAssign(data.can_assign);setError('');
+    try{const data=await api.employeeTasks(status,scope);if(run!==generation.current)return;setTasks(data.results);setCanAssign(data.can_assign);setAssignmentDepartment(data.assignment_department_id??null);setError('');
       for(const task of data.results){
         if(task.assignee.id===currentUserId&&!task.seen_at&&!markingSeen.current.has(task.id)){
           markingSeen.current.add(task.id);
@@ -44,7 +44,7 @@ export default function TasksPanel({workspaceId,currentUserId}:{workspaceId:stri
   },[workspaceId,status,scope,currentUserId]);
   useEffect(()=>{void load();return()=>{generation.current++;};},[load]);
   useWorkspaceLiveRefresh(()=>load(true),Boolean(workspaceId));
-  async function openForm(task:EmployeeTask|null){setFormError('');try{const directory=await api.chatDirectory();setPeople(directory.members);setDepartments(directory.departments);setTeams(directory.teams);setEditing(task);}catch(e){setError(e instanceof Error?e.message:'Could not load employees');}}
+  async function openForm(task:EmployeeTask|null){setFormError('');try{const directory=await api.chatDirectory();setPeople(assignmentDepartment?directory.members.filter(p=>p.department_id===assignmentDepartment&&p.role==='member'&&(!p.suspended_until||Date.parse(p.suspended_until)<=Date.now())):directory.members);setDepartments(assignmentDepartment?directory.departments.filter(d=>d.id===assignmentDepartment):directory.departments);setTeams(assignmentDepartment?directory.teams.filter(t=>t.department_id===assignmentDepartment):directory.teams);setEditing(task);}catch(e){setError(e instanceof Error?e.message:'Could not load employees');}}
   async function save(data:TaskInput){if(busy)return;setBusy(true);setFormError('');try{if(editing)await api.updateEmployeeTask(editing.id,data);else await api.createEmployeeTask(data);setEditing(undefined);void load();}catch(e){setFormError(e instanceof Error?e.message:'Could not save task');}finally{setBusy(false);}}
   async function changeStatus(task:EmployeeTask,value:TaskStatus){if(busy)return;setBusy(true);setError('');try{await api.updateEmployeeTask(task.id,{status:value});await load();}catch(e){setError(e instanceof Error?e.message:'Could not update task');}finally{setBusy(false);}}
   async function remove(task:EmployeeTask){const groupNotice=task.assignment_type==='employee'?'':' for all employees in '+task.assignment_target_name;if(busy||!window.confirm('Delete task "'+task.title+'"'+groupNotice+'? This cannot be undone.'))return;setBusy(true);setError('');try{await api.deleteEmployeeTask(task.id);await load();}catch(e){setError(e instanceof Error?e.message:'Could not delete task');}finally{setBusy(false);}}
@@ -55,7 +55,7 @@ export default function TasksPanel({workspaceId,currentUserId}:{workspaceId:stri
   const hasFilters=Boolean(status||scope!=='all'||search.trim());
   function resetFilters(){setStatus('');setScope('all');setSearch('');}
   return <section className="org-tasks-page" aria-label="Employee tasks">
-    <div className="org-tasks-heading"><div><h1>Tasks</h1><p>Plan work, track progress, and keep your team moving.</p></div>{canAssign&&<button className="primary-button" type="button" onClick={()=>void openForm(null)}><Plus size={16}/>Assign task</button>}</div>
+    <div className="org-tasks-heading"><div><h1>Tasks</h1><p>{assignmentDepartment?'Assign tasks and track progress within your department.':'Plan work, track progress, and keep your team moving.'}</p></div>{canAssign&&<button className="primary-button" type="button" onClick={()=>void openForm(null)}><Plus size={16}/>Assign task</button>}</div>
     <div className="org-tasks-toolbar">
       <div className="org-task-search"><Search size={17} aria-hidden="true"/><input aria-label="Search shown tasks" placeholder="Search tasks or people" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button type="button" className="icon-button" aria-label="Clear task search" onClick={()=>setSearch('')}><X size={14}/></button>}</div>
       <label>Status<select aria-label="Filter task status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">All statuses</option>{statuses.map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></label>

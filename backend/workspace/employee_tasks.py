@@ -8,8 +8,8 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .directory import is_manager, is_senior
-from .models import Department, EmployeeTask, OrganizationMember, Team, TeamMember
+from .directory import is_manager, is_senior, can_assign_tasks, task_assignment_department
+from .models import Department, EmployeeTask, Organization, OrganizationMember, Team, TeamMember
 from .permissions import get_active_membership
 from .serializers import UserSerializer
 
@@ -25,17 +25,65 @@ class TaskInput(serializers.Serializer):
     due_date = serializers.DateField(allow_null=True, required=False)
 
 
+def department_employees(actor, department, *, active_only=False):
+    members = OrganizationMember.objects.filter(
+        organization_id=actor.organization_id, department_id=department.pk,
+        role=OrganizationMember.Role.MEMBER, user__is_active=True,
+    )
+    if active_only:
+        members = members.filter(Q(suspended_until__isnull=True) | Q(suspended_until__lte=timezone.now()))
+    return members
+
+
+def task_actor(request):
+    actor = get_active_membership(request)
+    # Serialize delegated mutations with department management changes.
+    if task_assignment_department(actor) is not None:
+        Organization.objects.select_for_update().get(pk=actor.organization_id)
+        actor = get_active_membership(request)
+    return actor
+
+
 def visible_tasks(actor):
     rows = EmployeeTask.objects.filter(organization_id=actor.organization_id).select_related('assignee', 'assigned_by')
     if is_manager(actor):
         return rows
+    department = task_assignment_department(actor)
+    if department:
+        return rows.filter(assignee_id__in=department_employees(actor, department).values('user_id'))
     if is_senior(actor):
         return rows.filter(Q(assignee_id=actor.user_id) | Q(assigned_by_id=actor.user_id))
     return rows.filter(assignee_id=actor.user_id)
 
 
+def department_task_status(row, actor, department):
+    return bool(department and department_employees(actor, department).filter(user_id=row.assignee_id).exists())
+
+
+def can_manage_task(row, actor, department):
+    if is_manager(actor) or (is_senior(actor) and row.assigned_by_id == actor.user_id):
+        return True
+    if not department_task_status(row, actor, department):
+        return False
+    if row.assignment_type == 'employee':
+        return True
+    # Shared assignments created elsewhere remain read/status-only. An HOD may
+    # manage a self-created batch only if every recipient remains in scope.
+    return row.assigned_by_id == actor.user_id and not EmployeeTask.objects.filter(
+        organization_id=actor.organization_id, assignment_batch_id=row.assignment_batch_id,
+    ).exclude(assignee_id__in=department_employees(actor, department).values('user_id')).exists()
+
+
+def audit_hod_task(actor, department, action, target_id, **details):
+    if department:
+        from .department_hod import record_hod_action
+        record_hod_action(actor, department, action, target_id, **details)
+
+
 def task_row(row, actor):
-    can_manage = is_manager(actor) or (is_senior(actor) and row.assigned_by_id == actor.user_id)
+    department = task_assignment_department(actor)
+    can_manage = can_manage_task(row, actor, department)
+    can_update_status = can_manage or row.assignee_id == actor.user_id or department_task_status(row, actor, department)
     return {'id': str(row.pk), 'title': row.title, 'description': row.description,
             'assignment_batch_id': str(row.assignment_batch_id), 'assignment_type': row.assignment_type,
             'assignment_target_name': row.assignment_target_name,
@@ -43,7 +91,7 @@ def task_row(row, actor):
             'status': row.status, 'priority': row.priority, 'due_date': row.due_date,
             'created_at': row.created_at, 'updated_at': row.updated_at, 'seen_at': row.seen_at, 'assignment_dismissed_at': row.assignment_dismissed_at,
             'seen_notification_dismissed_at': row.seen_notification_dismissed_at,
-            'can_manage': can_manage, 'can_update_status': can_manage or row.assignee_id == actor.user_id}
+            'can_manage': can_manage, 'can_update_status': can_update_status}
 
 
 def validated_changes(request, actor, partial=False):
@@ -52,7 +100,10 @@ def validated_changes(request, actor, partial=False):
     payload = TaskInput(data=request.data, partial=partial)
     payload.is_valid(raise_exception=True)
     data = payload.validated_data
+    department = task_assignment_department(actor)
     if 'assignee_id' in data:
+        if department and not department_employees(actor, department, active_only=True).filter(user_id=data['assignee_id']).exists():
+            raise ValidationError({'assignee_id': 'Choose an active employee in your department.'})
         if not OrganizationMember.objects.filter(organization_id=actor.organization_id, user_id=data['assignee_id'], user__is_active=True).filter(
             Q(suspended_until__isnull=True)|Q(suspended_until__lte=timezone.now())
         ).exists():
@@ -73,12 +124,15 @@ class EmployeeTasksView(APIView):
             rows = rows.filter(status=status)
         if request.query_params.get('scope') == 'mine':
             rows = rows.filter(assignee_id=actor.user_id)
-        return Response({'results': [task_row(row, actor) for row in rows[:200]], 'can_assign': is_senior(actor), 'limit': 200})
+        department = task_assignment_department(actor)
+        return Response({'results': [task_row(row, actor) for row in rows[:200]], 'can_assign': can_assign_tasks(actor), 'assignment_department_id': str(department.pk) if department else None, 'limit': 200})
 
+    @transaction.atomic
     def post(self, request):
-        actor = get_active_membership(request)
-        if not is_senior(actor):
-            raise PermissionDenied('Only Seniors and company admins can assign tasks.')
+        actor = task_actor(request)
+        department_scope = task_assignment_department(actor)
+        if not can_assign_tasks(actor):
+            raise PermissionDenied('Only authorized HODs, Seniors and company admins can assign tasks.')
         data = validated_changes(request, actor)
         assignment_type = data.pop('assignment_type', 'employee')
         target_id = data.pop('target_id', None)
@@ -90,6 +144,8 @@ class EmployeeTasksView(APIView):
             team = Team.objects.filter(organization_id=actor.organization_id, pk=target_id, archived_at__isnull=True).first()
             if not team:
                 raise ValidationError({'target_id': 'Choose an active team in this workspace.'})
+            if department_scope and team.department_id != department_scope.pk:
+                raise ValidationError({'target_id': 'Choose a team in your department.'})
             target_name = team.name
             user_ids = list(TeamMember.objects.filter(
                 team=team, user__is_active=True,
@@ -99,12 +155,17 @@ class EmployeeTasksView(APIView):
             department = Department.objects.filter(organization_id=actor.organization_id, pk=target_id).first()
             if not department:
                 raise ValidationError({'target_id': 'Choose a department in this workspace.'})
+            if department_scope and department.pk != department_scope.pk:
+                raise ValidationError({'target_id': 'Choose your assigned department.'})
             target_name = department.name
             user_ids = list(OrganizationMember.objects.filter(
                 organization_id=actor.organization_id, department=department,
                 user__is_active=True,
             ).filter(Q(suspended_until__isnull=True) | Q(suspended_until__lte=timezone.now()))
              .order_by('user_id').values_list('user_id', flat=True).distinct())
+        if department_scope:
+            eligible = set(department_employees(actor, department_scope, active_only=True).filter(user_id__in=user_ids).values_list('user_id', flat=True))
+            user_ids = [user_id for user_id in user_ids if user_id in eligible]
         if not user_ids:
             raise ValidationError({'target_id': 'This selection has no active employees to assign the task to.'})
         batch_id = uuid.uuid4()
@@ -114,41 +175,51 @@ class EmployeeTasksView(APIView):
                          assignment_target_name=target_name, **data)
             for user_id in user_ids
         ])
+        audit_hod_task(actor, department_scope, 'task.created', batch_id, assignment_type=assignment_type, created_count=len(user_ids))
         return Response({'created_count': len(user_ids)}, status=201)
 
 
 class EmployeeTaskDetailView(APIView):
     @transaction.atomic
     def patch(self, request, task_id):
-        actor = get_active_membership(request)
+        actor = task_actor(request)
+        department = task_assignment_department(actor)
         row = get_object_or_404(visible_tasks(actor).select_for_update(), pk=task_id)
-        can_manage = task_row(row, actor)['can_manage']
-        if not can_manage and (row.assignee_id != request.user.pk or set(request.data) != {'status'}):
+        can_manage = can_manage_task(row, actor, department)
+        can_update_status = row.assignee_id == request.user.pk or department_task_status(row, actor, department)
+        if not can_manage and (not can_update_status or set(request.data) != {'status'}):
             raise PermissionDenied('Employees can update only the status of their assigned tasks.')
         data = validated_changes(request, actor, partial=True)
         if not data:
             raise ValidationError({'detail': 'Provide a task change.'})
         if can_manage and any(key != 'status' for key in data) and row.assignment_type in {'team', 'department'}:
-            EmployeeTask.objects.filter(
-                organization_id=actor.organization_id, assignment_batch_id=row.assignment_batch_id
-            ).update(**data, updated_at=timezone.now())
+            if department and 'assignee_id' in data:
+                raise ValidationError({'assignee_id': 'Shared assignments cannot be reassigned as a batch.'})
+            batch = EmployeeTask.objects.filter(organization_id=actor.organization_id, assignment_batch_id=row.assignment_batch_id)
+            if department:
+                batch = batch.filter(assignee_id__in=department_employees(actor, department).values('user_id'))
+            batch.update(**data, updated_at=timezone.now())
             row.refresh_from_db()
         else:
             for key, value in data.items():
                 setattr(row, key, value)
             row.save()
+        audit_hod_task(actor, department, 'task.updated', row.pk)
         return Response(task_row(row, actor))
 
     @transaction.atomic
     def delete(self, request, task_id):
-        actor = get_active_membership(request)
+        actor = task_actor(request)
+        department = task_assignment_department(actor)
         row = get_object_or_404(visible_tasks(actor).select_for_update(), pk=task_id)
-        if not task_row(row, actor)['can_manage']:
-            raise PermissionDenied('Only the assigning Senior, a company admin can delete this task.')
+        if not can_manage_task(row, actor, department):
+            raise PermissionDenied('You cannot delete this assignment.')
+        audit_hod_task(actor, department, 'task.deleted', row.pk)
         if row.assignment_type in {'team', 'department'}:
-            EmployeeTask.objects.filter(
-                organization_id=actor.organization_id, assignment_batch_id=row.assignment_batch_id
-            ).delete()
+            batch = EmployeeTask.objects.filter(organization_id=actor.organization_id, assignment_batch_id=row.assignment_batch_id)
+            if department:
+                batch = batch.filter(assignee_id__in=department_employees(actor, department).values('user_id'))
+            batch.delete()
         else:
             row.delete()
         return Response(status=204)

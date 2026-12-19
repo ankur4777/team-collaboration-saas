@@ -5,7 +5,7 @@ import {CheckCircle2,X,Plus,Trash2} from 'lucide-react';
 import './InvoiceLineItems.css';
 import {FileText,CalendarClock,Wallet} from 'lucide-react';
 import {BillingActivity,BillingDetailsFields,BillingScheduleEditor,calculateBilling,initialBillingDetails} from './AdvancedBilling';
-import {api,type InvoicePage,type InvoiceInput,type BillingInvoice} from './api';
+import {api,type InvoicePage,type InvoiceInput,type BillingInvoice,type InvoiceBillingDetails} from './api';
 
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Request failed';
 const today=()=>new Date().toISOString().slice(0,10);
@@ -35,7 +35,7 @@ export default function BillingPanel({companyId,companyName,companyEmail,company
   const updateItem=(key:string,changes:Partial<DraftItem>)=>setItems(old=>old.map(item=>item.key===key?{...item,...changes}:item));
   const [contactEmail,setContactEmail]=useState(companyEmail),[contactPhone,setContactPhone]=useState(companyPhone),[transactionId,setTransactionId]=useState('');
   const invoiceDefaults=()=>({...initialBillingDetails(),customer_address:companyAddress,customer_tax_id:companyTaxId,customer_contact_name:companyContactName,customer_country:companyCountry,customer_website:companyWebsite,issuer_email:issuerEmail,issuer_website:issuerWebsite});
-  const [details,setDetails]=useState(invoiceDefaults),[template,setTemplate]=useState<BillingInvoice|null>(null);
+  const [details,setDetails]=useState<InvoiceBillingDetails>(invoiceDefaults),[template,setTemplate]=useState<BillingInvoice|null>(null);
   const computed=calculateBilling(total,details);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[success,setSuccess]=useState('');
   useAutoDismissMessage(success, setSuccess);
