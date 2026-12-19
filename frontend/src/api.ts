@@ -453,7 +453,7 @@ export const api = {
   notificationPreferences: () => request<NotificationPreferences>('notification-preferences/'),
   saveNotificationPreferences: (values:Partial<NotificationPreferences>) =>
     request<NotificationPreferences>('notification-preferences/','PATCH',values),
-  organizationTheme: () => request<OrganizationTheme>('organization-theme/'),
+  organizationTheme: () => request<OrganizationTheme>('organization-theme/','GET',undefined,'no-store'),
   saveOrganizationTheme: (primary_color:string) => request<OrganizationTheme>('organization-theme/','PATCH',{primary_color}),
   logout: async () => { await post('auth/logout/', {}); await csrf(); },
   activate: (id: string) => post<Session>(`organizations/${id}/activate/`, {}),
