@@ -24,6 +24,8 @@ import {
 } from './api';
 import './MeetingsPanel.css';
 import CallRoom from './CallRoom';
+import WorkspaceDialog from './WorkspaceDialog';
+import './OrganizationWork.css';
 import WorkspaceCalendar, {
   calendarRange,
   type CalendarMode,
@@ -479,6 +481,11 @@ export default function MeetingsPanel({
     startAt?: Date;
   } | null>(null);
   const [callMeeting, setCallMeeting] = useState<MeetingRecord | null>(null);
+  const [declineMeeting,setDeclineMeeting]=useState<MeetingRecord|null>(null);
+  const [declineReason,setDeclineReason]=useState('');
+  const [declineError,setDeclineError]=useState('');
+  const declineSubmitting=useRef(false);
+  useEffect(()=>{setDeclineMeeting(null);setDeclineReason('');setDeclineError('');},[workspaceId,userId]);
   const [startedMeetings, setStartedMeetings] = useState<MeetingRecord[]>([]);
   const [dismissedStarts, setDismissedStarts] = useState<string[]>([]);
   const [dismissedReminders, setDismissedReminders] = useState<string[]>([]);
@@ -550,7 +557,7 @@ export default function MeetingsPanel({
   const [taskTitle, setTaskTitle] = useState('');
   const [assignee, setAssignee] = useState('');
   const [due, setDue] = useState('');
-  const refreshPaused=useRef(false);refreshPaused.current=Boolean(editor||busy);
+  const refreshPaused=useRef(false);refreshPaused.current=Boolean(editor||busy||declineMeeting);
   const current = useRef(selectedId);
   current.current = selectedId;
   let from: Date, to: Date;
@@ -638,7 +645,7 @@ export default function MeetingsPanel({
       .then(onChanged)
       .catch(() => {});
   }
-  async function mutate(work: () => Promise<MeetingRecord>, message: string) {
+  async function mutate(work: () => Promise<MeetingRecord>, message: string, onError: (message:string)=>void = setError) {
     setBusy(true);
     setError('');
     try {
@@ -649,11 +656,25 @@ export default function MeetingsPanel({
       onChanged();
       return true;
     } catch (e) {
-      setError(errorText(e));
+      onError(errorText(e));
       return false;
     } finally {
       setBusy(false);
     }
+  }
+  async function submitDecline(event:FormEvent){
+    event.preventDefault();
+    if(!declineMeeting||busy||declineSubmitting.current)return;
+    declineSubmitting.current=true;
+    setDeclineError('');
+    try{
+      const saved=await mutate(
+        ()=>meetingsApi.rsvp(declineMeeting.id,'declined',declineReason.trim()),
+        'Your response was saved.',
+        setDeclineError,
+      );
+      if(saved){setDeclineMeeting(null);setDeclineReason('');}
+    }finally{declineSubmitting.current=false;}
   }
   async function deleteMeeting(row: MeetingRecord) {
     if (
@@ -994,12 +1015,12 @@ export default function MeetingsPanel({
                       aria-pressed={selected.my_response === r}
                       key={r}
                       onClick={() => {
-                        const reason = r === 'declined'
-                          ? window.prompt('Why are you skipping this meeting? (Optional)')
-                          : '';
-                        if (r === 'declined' && reason === null) return;
+                        if(r==='declined'){
+                          setDeclineReason('');setDeclineError('');setDeclineMeeting(selected);
+                          return;
+                        }
                         void mutate(
-                          () => meetingsApi.rsvp(selected.id, r, reason || ''),
+                          () => meetingsApi.rsvp(selected.id, r, ''),
                           'Your response was saved.',
                         );
                       }}
@@ -1171,6 +1192,26 @@ export default function MeetingsPanel({
             ? <button className="primary-button" onClick={() => { dismissMeetingReminder(meetingAlert.id); setSelectedId(meetingAlert.id); }}>View meeting</button>
             : <button className="primary-button" onClick={() => { dismissMeetingStart(meetingAlert.id); setCallMeeting(meetingAlert); }}>Join meeting</button>}
         </div>
+      )}
+      {declineMeeting && (
+        <WorkspaceDialog title="Skip meeting?" busy={busy} onClose={()=>{if(!busy&&!declineSubmitting.current){setDeclineMeeting(null);setDeclineReason('');setDeclineError('');}}}>
+          <form className="org-work-form meeting-decline-form" onSubmit={submitDecline}>
+            <div className="meeting-decline-summary">
+              <span className="meeting-decline-icon" aria-hidden="true"><CalendarDays size={21}/></span>
+              <div><strong>{declineMeeting.title}</strong><small>{when(declineMeeting.starts_at)}</small></div>
+            </div>
+            <p className="meeting-decline-description">Your response will be marked as declined. You may share a reason with the organizer.</p>
+            <label>Reason <span className="meeting-decline-optional">(optional)</span>
+              <textarea rows={3} maxLength={500} value={declineReason} disabled={busy} placeholder="Enter your reason, if you wish…" onChange={event=>setDeclineReason(event.target.value)}/>
+            </label>
+            <small className="meeting-decline-count">{declineReason.length}/500</small>
+            {declineError&&<p className="meeting-decline-error" role="alert">{declineError}</p>}
+            <div className="org-work-actions meeting-decline-actions">
+              <button type="button" className="outline-button" disabled={busy} onClick={()=>{setDeclineMeeting(null);setDeclineReason('');setDeclineError('');}}>Cancel</button>
+              <button type="submit" className="primary-button" disabled={busy}>{busy?'Saving…':'Skip meeting'}</button>
+            </div>
+          </form>
+        </WorkspaceDialog>
       )}
       {editor && (
         <MeetingEditor

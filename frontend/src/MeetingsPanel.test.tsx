@@ -8,6 +8,8 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import MeetingsPanel from './MeetingsPanel';
+if(!HTMLDialogElement.prototype.showModal)HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
+if(!HTMLDialogElement.prototype.close)HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};
 import { api, meetingsApi, type MeetingRecord } from './api';
 vi.mock('./api', () => ({
   api: { channels: vi.fn(), teamMembers: vi.fn(), chatDirectory: vi.fn() },
@@ -128,7 +130,7 @@ describe('Meetings dashboard', () => {
 
     await user.click(screen.getByRole('button', { name: 'Accept' }));
     await waitFor(() =>
-      expect(meetingsApi.rsvp).toHaveBeenCalledWith('meeting-1', 'accepted'),
+      expect(meetingsApi.rsvp).toHaveBeenCalledWith('meeting-1', 'accepted', ''),
     );
     expect(screen.queryByRole('button', { name: 'Cancel meeting' })).toBeNull();
     await user.click(
@@ -285,5 +287,37 @@ describe('Calendar meeting history',()=>{
     expect((await screen.findAllByRole('button',{name:/Cancelled: Cancelled review/})).length).toBeGreaterThan(0);
     expect(screen.getByText('2 meetings in this view')).toBeTruthy();
     expect(screen.queryByRole('button',{name:/Private conversation/})).toBeNull();
+  });
+});
+
+
+describe('Skip meeting dialog',()=>{
+  async function openSkip(){
+    const user=userEvent.setup();mount();
+    await user.click(await screen.findByRole('button',{name:/Project review/}));
+    await user.click(await screen.findByRole('button',{name:'Decline'}));
+    return {user,dialog:screen.getByRole('dialog',{name:'Skip meeting?'})};
+  }
+  it('cancels without changing the RSVP',async()=>{
+    const {user,dialog}=await openSkip();
+    await user.click(within(dialog).getByRole('button',{name:'Cancel'}));
+    expect(meetingsApi.rsvp).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog',{name:'Skip meeting?'})).toBeNull();
+  });
+  it.each(['','Unavailable today'])('submits the optional reason %s',async(reason)=>{
+    const {user,dialog}=await openSkip();
+    vi.mocked(meetingsApi.rsvp).mockResolvedValue({...meeting,my_response:'declined'});
+    if(reason)await user.type(within(dialog).getByRole('textbox'),reason);
+    await user.click(within(dialog).getByRole('button',{name:'Skip meeting'}));
+    await waitFor(()=>expect(meetingsApi.rsvp).toHaveBeenCalledWith('meeting-1','declined',reason));
+    await waitFor(()=>expect(screen.queryByRole('dialog',{name:'Skip meeting?'})).toBeNull());
+  });
+  it('keeps the reason and shows the error if saving fails',async()=>{
+    const {user,dialog}=await openSkip();
+    vi.mocked(meetingsApi.rsvp).mockRejectedValueOnce(new Error('Could not save response'));
+    await user.type(within(dialog).getByRole('textbox'),'Another appointment');
+    await user.click(within(dialog).getByRole('button',{name:'Skip meeting'}));
+    expect(await within(dialog).findByRole('alert')).toHaveProperty('textContent','Could not save response');
+    expect(within(dialog).getByRole('textbox')).toHaveProperty('value','Another appointment');
   });
 });

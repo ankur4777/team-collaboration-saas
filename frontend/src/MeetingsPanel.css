@@ -767,3 +767,20 @@
   width: 100%;
   min-height: 0;
 }
+
+/* Workspace RSVP dialog replaces the browser's native text prompt. */
+.org-work-dialog:has(.meeting-decline-form){width:min(440px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100dvh - 28px);margin:auto;border-radius:14px;border-color:#dfe4eb}
+.meeting-decline-form{gap:12px;min-width:0}
+.meeting-decline-summary{display:flex;align-items:center;gap:11px;background:#f5f7fa;border:1px solid #dfe4eb;border-radius:10px;padding:12px;min-width:0}
+.meeting-decline-icon{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:9px;background:var(--workspace-accent-soft,#fff0f2);color:var(--workspace-accent,#bd1728)}
+.meeting-decline-summary>div{min-width:0;display:grid;gap:4px}
+.meeting-decline-summary strong{font-size:14px;color:#172033;overflow-wrap:anywhere}
+.meeting-decline-summary small,.meeting-decline-description,.meeting-decline-optional,.meeting-decline-count{color:#64748b;font-size:12px}
+.meeting-decline-description{line-height:1.55;margin:0}
+.org-work-form.meeting-decline-form label{display:block;font-weight:600;color:#172033}
+.meeting-decline-form textarea{display:block;box-sizing:border-box;margin-top:7px;min-height:92px;font-size:16px;line-height:1.4;border-color:#dfe4eb;resize:vertical}
+.meeting-decline-count{text-align:right;margin-top:-8px}
+.meeting-decline-error{background:#fff0f2;color:#9f1239;border-radius:7px;padding:9px;font-size:12px;margin:0}
+.meeting-decline-actions{margin-top:2px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.meeting-decline-actions button{min-height:42px;width:100%;justify-content:center;white-space:normal}
+@media(max-width:600px){.org-work-dialog:has(.meeting-decline-form)>header{padding:14px 16px}.org-work-dialog:has(.meeting-decline-form) .org-work-dialog-body{padding:16px;max-height:calc(100dvh - 100px)}}
