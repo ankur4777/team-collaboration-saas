@@ -595,8 +595,8 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   }
   const departmentShortcut=contextualHodView(activeHod,view);
   const currentViewLabel = departmentTab?'Department management':view==='overview'?'Overview':view==='teams'?(activeTeam?.name||'Teams'):view==='members'?'Employees':view==='deleted-groups'?'Deleted group history':navItems.find(n=>n.id===view)?.label||'Settings';
-  const moduleCount=(id:string)=>moduleCounts[id];
-  const countBadge=(id:string)=>{const count=moduleCount(id);return !count?null:<span className="count-chip" aria-label={`${count} unread ${id}`}>{count>99?'99+':count}</span>;};
+  const moduleCount=(id:string)=>id==='members'?members.length:moduleCounts[id];
+  const countBadge=(id:string)=>{const count=moduleCount(id);return count===undefined||(id!=='members'&&!count)?null:<span className="count-chip" aria-label={id==='members'?`${count} employees`:`${count} unread ${id}`}>{count>99?'99+':count}</span>;};
   return <ChatCallProvider enabled={meetingsEnabled&&moduleEnabled('chats')} userId={session.user.id} refreshVersion={chatNotificationVersion}><div className={`app-layout workspace-shell${activeOrg?.role==='admin'?' company-admin-layout':''}${view==='inbox'?' mail-view':''}`}><nav className="workspace-rail" aria-label="Workspace shortcuts">
     <button className="rail-brand" title="Teamworkspace overview" aria-label="Teamworkspace overview" onClick={()=>navigateWorkspace('overview')}><LayoutGrid size={22}/></button>
     <button className={view==='overview'?'active':''} title="Overview" aria-label="Overview" onClick={()=>navigateWorkspace('overview')}><Home size={21}/></button>
