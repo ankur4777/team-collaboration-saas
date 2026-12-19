@@ -2,7 +2,22 @@ import {useEffect,useState} from 'react';
 import {BellRing} from 'lucide-react';
 import {useChatCalls} from './ChatCallProvider';
 import {callAlertKey,localCallAlertsEnabled} from './useLocalCallAlerts';
-import {callRingtoneKey,callRingtones,getCallRingtone,type CallRingtone} from './useCallRingtone';
+import {callRingtoneKey,callRingtones,getCallRingtone,readCustomRingtone,saveCustomRingtone,type CallRingtone} from './useCallRingtone';
+
+function verifyAudio(file:File):Promise<void>{
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file),audio=new Audio();
+    const finish=(error?:Error)=>{
+      window.clearTimeout(timer);audio.onloadedmetadata=null;audio.onerror=null;
+      audio.removeAttribute('src');audio.load();URL.revokeObjectURL(url);
+      if(error)reject(error);else resolve();
+    };
+    const timer=window.setTimeout(()=>finish(Error('Could not read this audio file.')),8000);
+    audio.onloadedmetadata=()=>Number.isFinite(audio.duration)&&audio.duration>0?finish():finish(Error('Invalid audio duration.'));
+    audio.onerror=()=>finish(Error('This browser cannot play the selected audio file.'));
+    audio.src=url;
+  });
+}
 
 function keyBytes(value:string):Uint8Array<ArrayBuffer> {
   const raw=atob((value+'='.repeat((4-value.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));
@@ -28,12 +43,29 @@ export default function BackgroundCallsSettings({userId}:{userId:string}){
   const [config,setConfig]=useState<{configured:boolean;public_key:string;subscribed:boolean}|null>(null);
   const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
   const [ringTone,setRingTone]=useState<CallRingtone>(()=>getCallRingtone(userId));
+  const [customName,setCustomName]=useState('');
+  useEffect(()=>{let live=true;void readCustomRingtone(userId).then(file=>{if(live)setCustomName(file?.name||'');}).catch(()=>{});return()=>{live=false;};},[userId]);
   const supported=typeof window!=='undefined'&&window.isSecureContext&&'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
   useEffect(()=>{let active=true;if(supported)void request().then(data=>{if(active)setConfig(data);}).catch(()=>{if(active)setMessage('Could not load background call settings.');});return()=>{active=false;};},[supported]);
   function changeRingTone(value:CallRingtone){
     setRingTone(value);
     try{localStorage.setItem(callRingtoneKey(userId),value);}catch{}
     window.dispatchEvent(new Event('teamworkspace:ringtone-changed'));
+  }
+  async function uploadRingtone(file:File){
+    setMessage('');
+    if(file.size>5*1024*1024||file.size===0){setMessage('Choose an audio file up to 5 MB.');return;}
+    if(!file.type.startsWith('audio/')&&!/\.(mp3|wav|ogg|m4a|aac|webm|flac)$/i.test(file.name)){
+      setMessage('Choose a supported audio file.');return;
+    }
+    setBusy(true);
+    try{
+      await verifyAudio(file);
+      await saveCustomRingtone(userId,file);
+      setCustomName(file.name);changeRingTone('custom');
+      setMessage('Custom ringtone saved on this browser.');
+    }catch(e){setMessage(e instanceof Error?e.message:'Could not save the ringtone.');}
+    finally{setBusy(false);}
   }
   async function toggleLocal(){
     setMessage('');
@@ -76,7 +108,14 @@ export default function BackgroundCallsSettings({userId}:{userId:string}){
   </div></div>
   <div className="call-ringtone-picker"><strong>Call ringtone</strong><small>Choose the sound used for incoming calls on this browser.</small><div className="call-ringtone-options" role="radiogroup" aria-label="Call ringtone">
     {callRingtones.map(tone=><button type="button" key={tone.value} className={ringTone===tone.value?'selected':''} role="radio" aria-checked={ringTone===tone.value} onClick={()=>changeRingTone(tone.value)}>{tone.label}<small>{tone.description}</small></button>)}
-  </div></div>
+    {customName&&<button type="button" className={ringTone==='custom'?'selected':''} role="radio" aria-checked={ringTone==='custom'} onClick={()=>changeRingTone('custom')}>Custom<small>{customName}</small></button>}
+  </div>
+  <label style={{display:'block',marginTop:14}}>Upload your ringtone
+    <input type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.webm,.flac" disabled={busy} style={{display:'block',marginTop:6,maxWidth:'100%'}} onChange={event=>{
+      const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)void uploadRingtone(file);
+    }}/>
+    <small>Audio file up to 5 MB. Saved in this browser.</small>
+  </label></div>
   <div className="settings-actions">
     {calls&&<button type="button" className="secondary-button" onClick={()=>void calls.testSound()}>Test call ringtone</button>}
     <button type="button" className="secondary-button" onClick={()=>void toggleLocal()}>{localAlerts?'Disable desktop call alerts':'Enable desktop call alerts'}</button>
