@@ -1,6 +1,7 @@
 import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
 import {connectConversationSocket} from './conversationSocket';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import './FileSharedNotifications.css';
 import {androidAlertsSupported,queueAndroidAlert,countNewAndroidMessages} from './androidAlerts';
 import { AtSign, Bell, CheckSquare, Hash, Mail, MessageCircle, Video, X } from 'lucide-react';
 import { api, meetingsApi, type MeetingNotice, type ChannelNotice, type ChatThread, type MentionNotification, type NotificationPreferences, type EmployeeTask } from './api';
@@ -32,6 +33,20 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
   const tasksEnabled=taskAccess??chatsEnabled;
   const schedulingEnabled=!enabledModules||enabledModules.includes('meetings')||enabledModules.includes('calendar');
   const [meetings,setMeetings] = useState<MeetingNotice[]>([]);
+  const [meetingPopups,setMeetingPopups] = useState<MeetingNotice[]>([]);
+  const meetingPopup=meetingPopups[0];
+  const popupSeen=useRef(new Set<string>());
+  useEffect(()=>{
+    if(!meetingPopup)return;
+    let timer:number|undefined;
+    const schedule=()=>{
+      if(timer!==undefined)window.clearTimeout(timer);
+      if(!document.hidden)timer=window.setTimeout(()=>setMeetingPopups(rows=>rows.slice(1)),3000);
+    };
+    schedule();
+    document.addEventListener('visibilitychange',schedule);
+    return()=>{if(timer!==undefined)window.clearTimeout(timer);document.removeEventListener('visibilitychange',schedule);};
+  },[meetingPopup]);
   const [threads,setThreads] = useState<ChatThread[]>([]);
   const [channels,setChannels] = useState<ChannelNotice[]>([]);
   const [mentions,setMentions] = useState<MentionNotification[]>([]);
@@ -111,12 +126,18 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
         ...chatRows.filter(t=>t.unread_count>0&&!t.is_muted&&(t.kind==='direct'?settings.direct_chats:settings.group_chats)).map(t=>`chat:${t.id}:${t.unread_count}`),
         ...channelRows.filter(c=>c.unread_count>0&&!c.is_muted&&settings.team_channels).map(c=>`channel:${c.channel_id}:${c.unread_count}`),
         ...mentionRows.filter(m=>!m.read_at&&(m.kind==='channel'?settings.team_channels:m.chat_kind==='group'?settings.group_chats:settings.direct_chats)).map(m=>`mention:${m.id}`),
-        ...(settings.meeting_notifications?meetingRows.map(m=>`meeting:${m.id}`):[]),
+        ...(settings.meeting_notifications?meetingRows.map(m=>`meeting:${m.id}:${m.kind}:${m.starts_at}`):[]),
         ...(settings.task_notifications?taskRows.flatMap(task=>[
           ...(task.assignee.id===userId&&task.assigned_by.id!==userId&&!task.seen_at&&!task.assignment_dismissed_at?[`task:assigned:${task.id}`]:[]),
           ...(task.assigned_by.id===userId&&task.assignee.id!==userId&&task.seen_at&&!task.seen_notification_dismissed_at?[`task:viewed:${task.id}`]:[]),
         ]):[]),
       ];
+      if(settings.meeting_notifications){
+        const key=(m:MeetingNotice)=>`meeting:${m.id}:${m.kind}:${m.starts_at}`;
+        const fresh=meetingRows.filter(m=>!popupSeen.current.has(key(m)));
+        for(const m of fresh)popupSeen.current.add(key(m));
+        if(knownAlerts.current!==null&&fresh.length)setMeetingPopups(rows=>[...rows,...fresh.reverse()]);
+      }else setMeetingPopups([]);
       alertForNewItems(alertKeys,settings);
       setError('');
     })();
@@ -132,6 +153,8 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
     setTasks([]);
     setPreferences({direct_chats:true,group_chats:true,team_channels:true,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false});
     knownAlerts.current=null;
+    popupSeen.current.clear();
+    setMeetingPopups([]);
     queueAndroidAlert({kind:'clear-messages'});
     setOpen(false);
     void refresh();
@@ -199,6 +222,17 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
   }
 
   return <div className="notification-bell">
+    {meetingPopup&&<aside className="file-shared-toast meeting-invitation-toast" role="status" aria-live="polite" aria-label="Meeting notification">
+      <span className="file-shared-toast-icon" aria-hidden="true"><Video size={21}/></span>
+      <button type="button" className="file-shared-toast-body" onClick={()=>{
+        const id=meetingPopup.id;
+        setMeetingPopups(rows=>rows.slice(1));
+        setOpen(false);
+        onOpenMeeting?.(id);
+        void meetingsApi.read(id).then(()=>void refresh()).catch(()=>{});
+      }}><strong>{meetingPopup.kind==='reminder'?'Meeting reminder':meetingPopup.kind==='cancelled'?'Meeting cancelled':meetingPopup.kind==='updated'?'Meeting updated':meetingPopup.kind==='response'?'Meeting response':'New meeting invitation'}</strong><span>{meetingPopup.title} · {new Date(meetingPopup.starts_at).toLocaleString()}</span></button>
+      <button type="button" className="file-shared-toast-close" aria-label="Dismiss meeting notification" onClick={()=>setMeetingPopups(rows=>rows.slice(1))}><X size={17}/></button>
+    </aside>}
     <button type="button" className="icon-button bell-trigger" title="Workspace notifications"
       aria-label={`Notifications, ${unreadCount} unread notifications`} aria-expanded={open}
       onClick={()=>{setOpen(value=>!value);void refresh();}}>

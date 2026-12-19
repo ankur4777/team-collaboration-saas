@@ -57,11 +57,17 @@ def parse_sharing(value, membership):
     return serializer.validated_data
 
 
-def apply_sharing(row, sharing):
+def validate_hod_sharing(sharing, department):
+    if any(member.department_id != department.pk or member.role != OrganizationMember.Role.MEMBER
+           for member in sharing['members']) or any(item.pk != department.pk for item in sharing['departments']):
+        raise ValidationError({'sharing': 'Share files only with employees in your own department.'})
+
+
+def apply_sharing(row, sharing, *, department=None):
     row.share_scope = sharing['scope']
     # The legacy department field is used by HOD uploads. Only explicit sharing
     # edits clear it, after management permission has been checked.
-    row.department = None
+    row.department = department
     row.save(update_fields=['share_scope', 'department'])
     row.shared_members.set(sharing['members'])
     row.shared_departments.set(sharing['departments'])
@@ -144,13 +150,18 @@ def file_row(row, membership):
 class WorkspaceFileRecipientsView(APIView):
     def get(self, request):
         membership = get_active_membership(request)
-        if hod_grants(membership) is not None:
-            raise PermissionDenied('Use HOD department file management.')
+        from .department_hod import head_department, scope
+        department = None
+        if head_department(membership):
+            _, department, _ = scope(request, 'files')
         active = Q(suspended_until__isnull=True) | Q(suspended_until__lte=timezone.now())
         members = OrganizationMember.objects.filter(
             active, organization_id=membership.organization_id, user__is_active=True,
         ).select_related('user', 'department').order_by('user__full_name', 'pk')
         departments = Department.objects.filter(organization_id=membership.organization_id).order_by('name')
+        if department:
+            members = members.filter(department=department, role=OrganizationMember.Role.MEMBER)
+            departments = departments.filter(pk=department.pk)
         return Response({
             'members': [{'id': str(m.pk), 'name': m.user.full_name, 'email': m.user.email,
                          'department': m.department.name if m.department_id else ''} for m in members],
@@ -191,10 +202,8 @@ class WorkspaceFilesView(APIView):
                          'total': total, 'page': page, 'page_size': page_size, 'unread_count': unread_count})
 
     def post(self, request):
+        from .department_hod import head_department, scope, record_hod_action
         membership = get_active_membership(request)
-        if hod_grants(membership) is not None:
-            raise PermissionDenied('Use HOD department file management to upload.')
-        sharing = parse_sharing(request.data.get('sharing', {'scope': 'workspace'}), membership)
         upload = request.FILES.get('file')
         name, content_type = validate_upload(upload)
         row = WorkspaceFile(
@@ -203,8 +212,17 @@ class WorkspaceFilesView(APIView):
         )
         try:
             with transaction.atomic():
+                department = None
+                if head_department(membership):
+                    membership, department, _ = scope(request, 'files', lock=True)
+                sharing = parse_sharing(request.data.get('sharing', {'scope': 'workspace'}), membership)
+                if department:
+                    validate_hod_sharing(sharing, department)
+                    row.department = department
                 row.save()
-                apply_sharing(row, sharing)
+                apply_sharing(row, sharing, department=department)
+                if department:
+                    record_hod_action(membership, department, 'file.uploaded', row.pk)
                 notify_file_recipients(row)
                 payload = file_row(row, membership)
         except Exception as exc:

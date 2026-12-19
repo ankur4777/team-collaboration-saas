@@ -4,7 +4,7 @@ import { api, type FileRecipients, type FileSharingInput, type WorkspaceFile } f
 
 export const workspaceSharing = ():FileSharingInput => ({scope:'workspace',member_ids:[],department_ids:[]});
 
-export function FileSharingPicker({value,onChange,disabled=false}:{value:FileSharingInput;onChange:(value:FileSharingInput)=>void;disabled?:boolean}) {
+export function FileSharingPicker({value,onChange,disabled=false,departmentName}:{value:FileSharingInput;onChange:(value:FileSharingInput)=>void;disabled?:boolean;departmentName?:string}) {
   const [recipients,setRecipients] = useState<FileRecipients|null>(null);
   const [error,setError] = useState('');
   const [search,setSearch] = useState('');
@@ -28,9 +28,9 @@ export function FileSharingPicker({value,onChange,disabled=false}:{value:FileSha
     <legend>Share with</legend>
     <div className="file-sharing-scopes">
       <label><input type="radio" name="file-sharing-scope" checked={value.scope==='workspace'}
-        onChange={()=>{onChange(workspaceSharing());setSearch('');}}/> Entire workspace</label>
+        onChange={()=>{onChange(workspaceSharing());setSearch('');}}/> {departmentName?'Entire department: '+departmentName:'Entire workspace'}</label>
       <label><input type="radio" name="file-sharing-scope" checked={value.scope==='selected'}
-        onChange={()=>onChange({...value,scope:'selected'})}/> Selected employees or departments</label>
+        onChange={()=>onChange({...value,scope:'selected'})}/> {departmentName?'Selected employees in your department':'Selected employees or departments'}</label>
     </div>
     {value.scope==='selected'&&<>
       <label className="file-sharing-search"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search employees or departments" aria-label="Search file recipients"/></label>

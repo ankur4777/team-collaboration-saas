@@ -134,7 +134,7 @@ def serialize(row, user):
 
 def broadcast(row):
     org, users = row.organization_id, list(row.attendees.values_list('user_id', flat=True))
-    transaction.on_commit(lambda: publish_notification_refresh(org, users))
+    transaction.on_commit(lambda: publish_notification_refresh(org, users), robust=True)
 
 
 class AwareDateTime(serializers.DateTimeField):
@@ -379,9 +379,15 @@ def reminder_due(row, attendee, now):
 class MeetingNotificationsView(APIView):
     def get(self, request):
         now, result = timezone.now(), []
-        rows = scheduled_rows(request).filter(Q(attendees__user=request.user, attendees__notice_read=False) | Q(starts_at__gte=now, starts_at__lte=now+timedelta(minutes=15))).order_by('-updated_at')
+        # Administrators can list all meetings, but only invited users have notices.
+        rows = scheduled_rows(request).filter(attendees__user=request.user).filter(
+            Q(attendees__user=request.user, attendees__notice_read=False) |
+            Q(starts_at__gte=now, starts_at__lte=now+timedelta(minutes=15))
+        ).order_by('-updated_at')
         for row in rows[:500]:
-            attendee = next(a for a in row.attendees.all() if a.user_id == request.user.pk)
+            attendee = next((a for a in row.attendees.all() if a.user_id == request.user.pk), None)
+            if attendee is None:
+                continue
             due = reminder_due(row, attendee, now)
             if not attendee.notice_read or due:
                 result.append({'id': str(row.pk), 'title': row.title, 'starts_at': row.starts_at.isoformat(), 'kind': 'reminder' if due else attendee.notice_kind})

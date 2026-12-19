@@ -21,7 +21,7 @@ function FileGlyph({type}:{type:string}) {
   return type.startsWith('image/') ? <Image size={21}/> : type === 'application/pdf' ? <FileText size={21}/> : <FileIcon size={21}/>;
 }
 
-export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}) {
+export default function SharedFilesPanel({workspaceId,departmentName}:{workspaceId:string|null;departmentName?:string}) {
   const [files,setFiles] = useState<WorkspaceFile[]>([]);
   const [query,setQuery] = useState('');
   const [category,setCategory] = useState<Category>('all');
@@ -156,7 +156,7 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
       <div>
         <div className="eyebrow">WORKSPACE LIBRARY</div>
         <h1>Shared files</h1>
-        <p>Share files with your workspace, selected employees, or departments.</p>
+        <p>{departmentName?'Share files with your department or selected employees in it.':'Share files with your workspace, selected employees, or departments.'}</p>
       </div>
       <label className={"shared-files-upload" + (uploading ? ' busy' : '')}>
         <Upload size={16}/>{uploading ? 'Uploading…' : 'Upload file'}
@@ -208,7 +208,7 @@ export default function SharedFilesPanel({workspaceId}:{workspaceId:string|null}
     <p className="shared-files-note">Allowed: PNG, JPEG, WebP, PDF, and TXT files up to 5 MB. Files are visible only inside this workspace.</p>
     {preview && preview.workspaceId === workspaceId && <SharedFilePreview key={preview.file instanceof File ? 'selected-file' : preview.file.id}
       file={preview.file} uploading={uploading} uploadError={uploadError} onUpload={file => void upload(file)}
-      sharing={sharing} onSharingChange={setSharing}
+      sharing={sharing} onSharingChange={setSharing} departmentName={departmentName}
       onClose={() => { if (!uploading) setPreview(null); }}/>}
     {shareTarget&&<FileSharingDialog key={shareTarget.id} file={shareTarget} saving={savingShare} error={shareError}
       onClose={()=>setShareTarget(null)} onSave={value=>void saveSharing(value)}/>}

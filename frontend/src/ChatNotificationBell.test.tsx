@@ -84,6 +84,7 @@ describe('Independent automatic notification feeds',()=>{
     vi.mocked(meetingsApi.notifications).mockResolvedValue({results:[{id:'meeting-new',title:'New meeting',starts_at:new Date().toISOString(),kind:'invited'}]});
     await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));});
     expect(await screen.findByRole('button',{name:'Notifications, 3 unread notifications'})).toBeTruthy();
+    expect(await screen.findByRole('status',{name:'Meeting notification'})).toHaveTextContent('New meeting invitation');
     vi.mocked(meetingsApi.notifications).mockRejectedValueOnce(new Error('Network'));
     await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));});
     expect(screen.getByRole('button',{name:'Notifications, 3 unread notifications'})).toBeTruthy();

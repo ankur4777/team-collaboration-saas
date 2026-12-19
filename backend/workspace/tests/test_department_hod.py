@@ -197,6 +197,45 @@ class DepartmentHodTests(TestCase):
             self.assertEqual(self.hod_client.get('/api/hod/files/').status_code,403)
             self.assertEqual(self.hod_client.delete(f'/api/hod/files/{file_id}/').status_code,403)
 
+    def test_hod_standard_file_upload_and_recipient_scope(self):
+        import json
+        self.configure(['files'])
+        with tempfile.TemporaryDirectory() as folder, override_settings(MEDIA_ROOT=folder):
+            recipients=self.hod_client.get('/api/files/recipients/').json()
+            self.assertEqual({m['id'] for m in recipients['members']},{str(self.head.pk),str(self.staff.pk)})
+            self.assertEqual([d['id'] for d in recipients['departments']],[str(self.sales.pk)])
+            for sharing in ({'scope':'selected','member_ids':[str(self.other.pk)]},
+                            {'scope':'selected','department_ids':[str(self.engineering.pk)]}):
+                result=self.hod_client.post('/api/files/',{'file':SimpleUploadedFile('notes.pdf',b'%PDF-1.4'), 'sharing':json.dumps(sharing)},format='multipart')
+                self.assertEqual(result.status_code,400,result.content)
+            for filename,content,sharing in (
+                ('notes.pdf',b'%PDF-1.4',{'scope':'workspace'}),
+                ('photo.jpeg',b'\xff\xd8\xfftest',{'scope':'selected','member_ids':[str(self.staff.pk)]}),
+            ):
+                result=self.hod_client.post('/api/files/',{'file':SimpleUploadedFile(filename,content),'sharing':json.dumps(sharing)},format='multipart')
+                self.assertEqual(result.status_code,201,result.content)
+                file_id=result.json()['id']
+                from workspace.models import WorkspaceFile
+                self.assertEqual(WorkspaceFile.objects.get(pk=file_id).department_id,self.sales.pk)
+                self.assertEqual(self.client_for(self.staff.user).get(f'/api/files/{file_id}/download/').status_code,200)
+                self.assertEqual(self.client_for(self.other.user).get(f'/api/files/{file_id}/download/').status_code,404)
+            self.configure([])
+            self.assertEqual(self.hod_client.post('/api/files/',{'file':SimpleUploadedFile('notes.txt',b'Notes')},format='multipart').status_code,403)
+
+    def test_hod_meeting_invitation_feed(self):
+        self.configure(['meetings','calendar'])
+        starts=timezone.now()+timedelta(minutes=10)
+        result=self.hod_client.post('/api/meetings/',{'title':'HOD review','starts_at':starts.isoformat(),
+            'ends_at':(starts+timedelta(hours=1)).isoformat(),'attendee_ids':[str(self.staff.user_id)]},format='json')
+        self.assertEqual(result.status_code,201,result.content)
+        notice=self.client_for(self.staff.user).get('/api/meetings/notifications/')
+        self.assertEqual(notice.status_code,200,notice.content)
+        self.assertIn(result.json()['id'],[m['id'] for m in notice.json()['results']])
+        admin=self.admin_client.get('/api/meetings/notifications/')
+        self.assertEqual(admin.status_code,200,admin.content)
+        self.assertEqual(admin.json()['results'],[])
+        self.assertEqual(self.client_for(self.other.user).get('/api/meetings/notifications/').json()['results'],[])
+
     def test_department_groups_and_disabled_standard_routes(self):
         self.configure(['chats','meetings'])
         data={'title':'Sales team','member_ids':[str(self.other.user_id)]}

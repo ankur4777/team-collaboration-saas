@@ -24,3 +24,7 @@
 .file-shared-toast-close:hover{background:var(--workspace-accent-soft,#fff0f2)}
 .file-shared-toast button:focus-visible{outline:2px solid var(--workspace-accent,#bd1728);outline-offset:3px}
 @media(max-width:640px){.file-shared-toast{right:12px;bottom:12px;width:calc(100vw - 24px)}}
+
+/* Keep simultaneous file and meeting alerts from covering each other. */
+.meeting-invitation-toast{bottom:112px}
+@media(max-width:640px){.meeting-invitation-toast{bottom:100px}}
