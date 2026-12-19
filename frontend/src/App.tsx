@@ -642,7 +642,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const moduleCount=(id:string)=>id==='members'?members.length:moduleCounts[id];
   const countBadge=(id:string)=>{const count=moduleCount(id);return count===undefined||(id!=='members'&&!count)?null:<span className="count-chip" aria-label={id==='members'?`${count} employees`:`${count} unread ${id}`}>{count>99?'99+':count}</span>;};
   return <ChatCallProvider enabled={meetingsEnabled&&moduleEnabled('chats')} userId={session.user.id} refreshVersion={chatNotificationVersion}><div className={`app-layout workspace-shell${activeOrg?.role==='admin'?' company-admin-layout':''}${view==='inbox'?' mail-view':''}${sidebarCollapsed?' sidebar-collapsed':''}${sidebarCollapsed&&sidebarPreview?' sidebar-preview':''}`}><nav className="workspace-rail" aria-label="Workspace shortcuts" onPointerEnter={enterSidebarHover} onPointerLeave={leaveSidebarHover}>
-    <button className="rail-brand" title="Teamworkspace overview" aria-label="Teamworkspace overview" onClick={()=>navigateWorkspace('overview')}><LayoutGrid size={22}/></button>
+    <button className="rail-brand" title="Teamworkspace overview" aria-label="Teamworkspace overview" aria-controls="workspace-navigation" aria-expanded={!sidebarCollapsed||sidebarPreview} onClick={()=>navigateWorkspace('overview')}><LayoutGrid size={22}/></button>
     <button className={view==='overview'?'active':''} title="Overview" aria-label="Overview" onClick={()=>navigateWorkspace('overview')}><Home size={21}/></button>
     {moduleEnabled('chats')&&<button className={view==='chats'?'active':''} title="Chats & Groups" aria-label="Chats & Groups" onClick={()=>navigateWorkspace('chats')}><MessageCircle size={21}/></button>}
     {moduleEnabled('tasks')&&<button title="Tasks" aria-label="Tasks" onClick={()=>navigateWorkspace('tasks')}><CheckSquare size={21}/></button>}
@@ -651,10 +651,10 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     <span className="rail-divider"/>
     <button className={view==='settings'?'active':''} title="Settings" aria-label="Settings" onClick={()=>navigateWorkspace('settings')}><Settings2 size={21}/></button>
   </nav><aside id="workspace-navigation" aria-label="Workspace navigation" className={`sidebar ${sidebarOpen?'mobile-visible':''}`} onPointerEnter={enterSidebarHover} onPointerLeave={leaveSidebarHover} onKeyDown={event=>{if(event.key==='Escape'){
-    if(sidebarCollapsed&&sidebarPreview){setSidebarPreview(false);document.querySelector<HTMLButtonElement>('.desktop-sidebar-open')?.focus();return;}
+    if(sidebarCollapsed&&sidebarPreview){clearTimeout(sidebarHoverTimer.current);setSidebarPreview(false);document.querySelector<HTMLButtonElement>('.rail-brand')?.focus();return;}
     setSidebarOpen(false);document.querySelector<HTMLButtonElement>('.mobile-menu')?.focus();
   }}}><div className="sidebar-scroll"><div className="sidebar-header"><Brand/>
-    <button type="button" className="desktop-sidebar-close icon-button" aria-label="Hide sidebar" title="Hide sidebar" aria-controls="workspace-navigation" aria-expanded={!sidebarCollapsed||sidebarPreview} onClick={()=>{if(sidebarCollapsed){clearTimeout(sidebarHoverTimer.current);setSidebarPreview(false);}else toggleDesktopSidebar();}}><X size={18}/></button>
+    <button type="button" className="desktop-sidebar-close icon-button" aria-label="Hide sidebar" title="Hide sidebar" aria-controls="workspace-navigation" aria-expanded={!sidebarCollapsed||sidebarPreview} onClick={()=>{if(sidebarCollapsed){clearTimeout(sidebarHoverTimer.current);setSidebarPreview(false);document.querySelector<HTMLButtonElement>('.rail-brand')?.focus();}else toggleDesktopSidebar();}}><X size={18}/></button>
     <button type="button" className="mobile-close icon-button" aria-label="Close navigation" onClick={()=>{setSidebarOpen(false);document.querySelector<HTMLButtonElement>('.mobile-menu')?.focus();}}><X size={20}/></button></div>
     <div className="wo-sidebar-caption">WORKSPACE</div>
     <WorkspacePicker organizations={session.organizations} activeId={session.active_organization_id} disabled={pending} onSelect={switchOrg}/>
