@@ -389,8 +389,8 @@
   color: #34455c;
 }
 .simple-chats .private-message.mine .private-message-body:not(.deleted) {
-  background: #0866ff;
-  border-color: #0866ff;
+  background: var(--workspace-accent, #f00018);
+  border-color: var(--workspace-accent, #f00018);
   color: #fff;
 }
 .simple-chats .private-message.mine .private-message-body:not(.deleted) :is(.edited-note,.chat-file-document strong,.chat-file-document small) {
@@ -1805,8 +1805,8 @@
   color: #34455c;
 }
 .simple-chats .private-message.mine .private-message-body:not(.deleted) {
-  background: #0866ff;
-  border-color: #0866ff;
+  background: var(--workspace-accent, #f00018);
+  border-color: var(--workspace-accent, #f00018);
   color: #fff;
 }
 .simple-chats .private-message.mine .private-message-body:not(.deleted) :is(.edited-note,.chat-file-document strong,.chat-file-document small) {
