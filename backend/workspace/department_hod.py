@@ -442,8 +442,6 @@ def sync_group(row,ids,actor):
     from .models import ChatParticipant
     from .chat_views import publish_chat_participants
     from .notification_events import publish_notification_refresh
-    admin_ids=set(OrganizationMember.objects.filter(organization_id=row.organization_id,role='admin',user__is_active=True).values_list('user_id',flat=True))
-    ids=ids|admin_ids
     old=set(row.participants.values_list('user_id',flat=True))
     row.participants.exclude(user_id__in=ids).delete()
     ChatParticipant.objects.bulk_create([ChatParticipant(conversation=row,user_id=uid) for uid in ids-old])
