@@ -63,3 +63,21 @@
   .workspace-toast-stack .file-shared-toast-body span{font-size:11px;line-height:1.4}
   .workspace-toast-stack .file-shared-toast-close{width:28px;height:28px;align-self:center}
 }
+
+
+/* Notification menu is portalled to the document body to avoid dashboard stacking contexts. */
+body > .notification-popover {
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid var(--workspace-accent-border, #e5eaf1);
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgb(23 32 51 / 20%);
+}
+body > .notification-popover > :is(.notification-head,.notification-foot,.notification-error) {
+  flex-shrink: 0;
+}
+body > .notification-popover > .notification-items {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
