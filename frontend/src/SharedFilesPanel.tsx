@@ -191,7 +191,7 @@ export default function SharedFilesPanel({workspaceId,departmentName}:{workspace
             {file.can_share&&<button type="button" className="shared-file-preview-button" title="Manage sharing"
               aria-label={`Share ${file.name}`} onClick={()=>{setShareError('');setShareTarget(file);}}><Share2 size={16}/>Share</button>}
             <button type="button" className="shared-file-delete-icon" disabled={deleting || !file.can_delete}
-              title={file.can_delete ? 'Delete file' : 'Only the uploader or a workspace administrator can delete this file'}
+              title={file.can_delete ? 'Delete file' : 'You do not have permission to delete this file'}
               onClick={() => {setDeleteError('');setDeleteTarget({file,workspaceId});}}
               aria-label={`Delete ${file.name}`}><Trash2 size={16}/></button>
             <button type="button" className="shared-file-icon-action" title="Preview" onClick={() => setPreview({file,workspaceId})}
