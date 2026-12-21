@@ -507,3 +507,32 @@ class DepartmentHodTests(TestCase):
                 response=self.hod_client.post('/api/tasks/',payload,format='json')
                 self.assertEqual(response.status_code,201,response.content)
             refresh.assert_called_with(self.org.pk,{self.head.user_id,self.staff.user_id})
+
+
+    def test_hod_deletes_only_visible_files_from_own_department(self):
+        import json
+        from workspace.models import WorkspaceFile
+        self.configure(['files'])
+        staff=self.client_for(self.staff.user)
+        other=self.client_for(self.other.user)
+        with tempfile.TemporaryDirectory() as folder, override_settings(MEDIA_ROOT=folder):
+            own=staff.post('/api/files/',{'file':SimpleUploadedFile('notes.txt',b'sales notes')},format='multipart')
+            self.assertEqual(own.status_code,201,own.content)
+            own_id=own.json()['id']
+            foreign=other.post('/api/files/',{
+                'file':SimpleUploadedFile('other.txt',b'other notes'),
+                'sharing':json.dumps({'scope':'selected','member_ids':[str(self.head.pk)]}),
+            },format='multipart')
+            self.assertEqual(foreign.status_code,201,foreign.content)
+            foreign_id=foreign.json()['id']
+            rows={row['id']:row for row in self.hod_client.get('/api/files/').json()['results']}
+            self.assertTrue(rows[own_id]['can_delete'])
+            self.assertFalse(rows[foreign_id]['can_delete'])
+            self.assertEqual(self.hod_client.delete(f'/api/files/{foreign_id}/').status_code,403)
+            stored=WorkspaceFile.objects.get(pk=own_id)
+            storage,name=stored.file.storage,stored.file.name
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertEqual(self.hod_client.delete(f'/api/files/{own_id}/').status_code,204)
+            self.assertFalse(WorkspaceFile.objects.filter(pk=own_id).exists())
+            self.assertFalse(storage.exists(name))
+            self.assertTrue(WorkspaceFile.objects.filter(pk=foreign_id).exists())
