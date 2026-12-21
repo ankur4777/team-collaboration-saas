@@ -157,6 +157,9 @@ class ChatConversationSerializer(serializers.ModelSerializer):
         if obj.kind != 'group':
             return False
         member = self.get_membership(obj)
+        if member and obj.department_id and member.role != OrganizationMember.Role.ADMIN:
+            # Department groups are managed through the scoped HOD group API.
+            return False
         return bool(member and (
             member.role == OrganizationMember.Role.ADMIN or obj.created_by_id == member.user_id
         ))
