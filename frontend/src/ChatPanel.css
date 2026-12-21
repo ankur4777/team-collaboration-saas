@@ -388,6 +388,14 @@
   border-radius: 12px 0 12px 12px;
   color: #34455c;
 }
+.simple-chats .private-message.mine .private-message-body:not(.deleted) {
+  background: #0866ff;
+  border-color: #0866ff;
+  color: #fff;
+}
+.simple-chats .private-message.mine .private-message-body:not(.deleted) :is(.edited-note,.chat-file-document strong,.chat-file-document small) {
+  color: #fff;
+}
 .simple-chats .private-message-meta {
   color: #9aa6b6;
   font-size: 10px;
@@ -1795,6 +1803,14 @@
   border-color: #ffe0e6;
   border-radius: 12px 0 12px 12px;
   color: #34455c;
+}
+.simple-chats .private-message.mine .private-message-body:not(.deleted) {
+  background: #0866ff;
+  border-color: #0866ff;
+  color: #fff;
+}
+.simple-chats .private-message.mine .private-message-body:not(.deleted) :is(.edited-note,.chat-file-document strong,.chat-file-document small) {
+  color: #fff;
 }
 .simple-chats .private-message-meta {
   color: #9aa6b6;
