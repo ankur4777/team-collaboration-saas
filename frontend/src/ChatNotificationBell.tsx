@@ -1,7 +1,8 @@
 import {WorkspaceToast} from './WorkspaceToastStack';
 import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
 import {connectConversationSocket} from './conversationSocket';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import {createPortal} from 'react-dom';
 import './FileSharedNotifications.css';
 import {androidAlertsSupported,queueAndroidAlert,countNewAndroidMessages,collectNewWorkspaceAlerts} from './androidAlerts';
 import { AtSign, Bell, CheckSquare, Hash, Mail, MessageCircle, Video, X } from 'lucide-react';
@@ -68,6 +69,50 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
   const [tasks,setTasks] = useState<EmployeeTask[]>([]);
   const [preferences,setPreferences] = useState<NotificationPreferences>({direct_chats:true,group_chats:true,team_channels:true,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false});
   const [open,setOpen] = useState(false);
+  const bellButton=useRef<HTMLButtonElement>(null);
+  const notificationPanel=useRef<HTMLDivElement>(null);
+  const [panelStyle,setPanelStyle]=useState<CSSProperties>({visibility:'hidden'});
+  useLayoutEffect(()=>{
+    if(!open)return;
+    const position=()=>{
+      const button=bellButton.current;
+      if(!button)return;
+      const rect=button.getBoundingClientRect(),gap=12,pad=8;
+      const width=Math.min(345,window.innerWidth-pad*2);
+      const left=Math.max(pad,Math.min(rect.right-width,window.innerWidth-width-pad));
+      const below=window.innerHeight-rect.bottom-gap-pad;
+      const above=rect.top-gap-pad;
+      const placeAbove=below<180&&above>below;
+      const theme=getComputedStyle(button);
+      const colors:Record<string,string>={};
+      for(const key of ['--workspace-accent','--workspace-accent-soft','--workspace-accent-border','--tw-red']){
+        const value=theme.getPropertyValue(key).trim();
+        if(value)colors[key]=value;
+      }
+      setPanelStyle({...colors,position:'fixed',left,right:'auto',
+        top:placeAbove?'auto':rect.bottom+gap,bottom:placeAbove?window.innerHeight-rect.top+gap:'auto',
+        width,maxHeight:Math.max(80,placeAbove?above:below),zIndex:8000,
+        display:'flex',flexDirection:'column',overflow:'hidden',visibility:'visible'});
+    };
+    position();
+    const outside=(event:PointerEvent)=>{
+      const target=event.target as Node;
+      if(!bellButton.current?.contains(target)&&!notificationPanel.current?.contains(target))setOpen(false);
+    };
+    const escape=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'){setOpen(false);bellButton.current?.focus();}
+    };
+    window.addEventListener('resize',position);
+    window.addEventListener('scroll',position,true);
+    document.addEventListener('pointerdown',outside,true);
+    document.addEventListener('keydown',escape);
+    return()=>{
+      window.removeEventListener('resize',position);
+      window.removeEventListener('scroll',position,true);
+      document.removeEventListener('pointerdown',outside,true);
+      document.removeEventListener('keydown',escape);
+    };
+  },[open]);
   const [sendingVerification,setSendingVerification] = useState(false);
   const [verificationNotice,setVerificationNotice] = useState('');
   const [verificationError,setVerificationError] = useState('');
@@ -301,12 +346,12 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
       }}><strong>{meetingPopup.kind==='reminder'?'Meeting reminder':meetingPopup.kind==='cancelled'?'Meeting cancelled':meetingPopup.kind==='updated'?'Meeting updated':meetingPopup.kind==='response'?'Meeting response':'New meeting invitation'}</strong><span>{meetingPopup.title} · {new Date(meetingPopup.starts_at).toLocaleString()}</span></button>
       <button type="button" className="file-shared-toast-close" aria-label="Dismiss meeting notification" onClick={()=>setMeetingPopups(rows=>rows.slice(1))}><X size={17}/></button>
     </aside></WorkspaceToast>}
-    <button type="button" className="icon-button bell-trigger" title="Workspace notifications"
+    <button ref={bellButton} type="button" className="icon-button bell-trigger" title="Workspace notifications"
       aria-label={`Notifications, ${unreadCount} unread notifications`} aria-expanded={open}
       onClick={()=>{setOpen(value=>!value);void refresh();}}>
       <Bell size={19}/>{unreadCount>0&&<span className="bell-badge">{unreadCount>99?'99+':unreadCount}</span>}
     </button>
-    {open&&<div className="notification-popover" role="dialog" aria-label="Workspace notifications">
+    {open&&createPortal(<div ref={notificationPanel} className="notification-popover" style={panelStyle} role="dialog" aria-label="Workspace notifications">
       <div className="notification-head"><div><strong>Notifications</strong><small>Tasks, meetings, account reminders and conversations</small></div><button className="icon-button" type="button" aria-label="Close notifications" onClick={()=>setOpen(false)}><X size={17}/></button></div>
       {error&&<div className="notification-error">{error}</div>}
       {(!emailVerified||visibleMeetings.length>0||taskNotifications.length>0||unreadMentions.length>0||unreadChats.length>0||unreadChannels.length>0) ? <div className="notification-items">
@@ -334,7 +379,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
         </button>)}
       </div> : <div className="notification-empty">No new task, mention, meeting, or conversation notifications.</div>}
       <div className="notification-foot">{live?'Live notifications connected':'Checking for updates automatically'} · Manage alerts in Settings.</div>
-    </div>}
+    </div>,document.body)}
   </div>;
 }
 
