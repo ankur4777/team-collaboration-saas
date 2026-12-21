@@ -83,7 +83,15 @@ def visible_files(membership):
         Q(pk__in=member_files) | Q(pk__in=department_files) | Q(uploaded_by_id=membership.user_id)
     )
     if hod_grants(membership) is not None:
-        return rows.filter(Q(department_id=membership.department_id, department__isnull=False) | selected)
+        # Workspace-wide files from the HOD's department are visible for
+        # moderation. Selected files retain their recipient-based visibility.
+        uploaders = OrganizationMember.objects.filter(
+            organization_id=membership.organization_id, department_id=membership.department_id,
+            role=OrganizationMember.Role.MEMBER,
+        ).values('user_id')
+        department_shared = Q(share_scope=WorkspaceFile.ShareScope.WORKSPACE,
+                              department__isnull=True, uploaded_by_id__in=uploaders)
+        return rows.filter(Q(department_id=membership.department_id, department__isnull=False) | selected | department_shared)
     if membership.role == OrganizationMember.Role.ADMIN:
         return rows
     legacy = Q(share_scope=WorkspaceFile.ShareScope.WORKSPACE) & (
@@ -121,7 +129,23 @@ def can_manage_file(row, membership):
 
 
 def can_delete_file(row, membership):
-    # Preserve existing deletion rules for HOD department files.
+    from .department_hod import head_department, effective_modules
+    from .license_access import access_allowed
+    from .permissions import member_feature_allowed
+    department = head_department(membership)
+    if department:
+        if not access_allowed(membership.organization_id) or 'files' not in effective_modules(department) or not member_feature_allowed(membership, 'files'):
+            return False
+        if row.organization_id != membership.organization_id:
+            return False
+        if row.department_id:
+            return row.department_id == department.pk
+        # Employee uploads have no department field. Resolve the uploader's
+        # current membership instead of trusting the file's recipients.
+        return OrganizationMember.objects.filter(
+            organization_id=membership.organization_id, department=department,
+            user_id=row.uploaded_by_id, role=OrganizationMember.Role.MEMBER,
+        ).exists()
     if row.department_id and membership.role != OrganizationMember.Role.ADMIN:
         return False
     return row.uploaded_by_id == membership.user_id or membership.role == OrganizationMember.Role.ADMIN
@@ -258,7 +282,11 @@ class WorkspaceFileDetailView(APIView):
         with transaction.atomic():
             row = get_object_or_404(visible_files(membership).select_for_update(), pk=file_id)
             if not can_delete_file(row, membership):
-                raise PermissionDenied('Only the uploader or a workspace administrator can delete this file.')
+                raise PermissionDenied('You do not have permission to delete this file.')
+            from .department_hod import head_department, record_hod_action
+            department = head_department(membership)
+            if department:
+                record_hod_action(membership, department, 'file.deleted', row.pk)
             storage, name = row.file.storage, row.file.name
             row.delete()
             if name:
