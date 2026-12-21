@@ -1,3 +1,4 @@
+import DeleteMessageConfirmation from './DeleteMessageConfirmation';
 import {useAndroidBack} from './useAndroidBack';
 import {useWorkspaceLiveRefresh,subscribeWorkspaceRefresh} from './useWorkspaceLiveRefresh';
 import { useAutoDismissMessage } from './useAutoDismissMessage';
@@ -235,6 +236,8 @@ export default function ChatPanel({
     return () => previousFocus?.focus();
   }, [mode]);
   const [working, setWorking] = useState(false);
+  const [deleteTarget,setDeleteTarget]=useState<{chatId:string;workspaceId:string|null;messageId:string}|null>(null);
+  useEffect(()=>{setDeleteTarget(null);},[selected,workspaceId,section]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
   const [managingGroup, setManagingGroup] = useState(false);
@@ -1028,39 +1031,36 @@ export default function ChatPanel({
     }
   }
 
-  async function deleteMessage(message: ChatMessage) {
-    if (
-      !selected ||
-      working ||
-      !window.confirm("Delete this message for everyone in the chat?")
-    )
-      return;
+  function requestDeleteMessage(message: ChatMessage) {
+    if (!selected || working || message.deleted_at || message.sender.id !== currentUser.id) return;
+    setDeleteTarget({chatId:selected,workspaceId,messageId:message.id});
+  }
+
+  async function confirmDeleteMessage(target:NonNullable<typeof deleteTarget>) {
+    if(working || selected!==target.chatId || workspaceId!==target.workspaceId || section!=='chats')
+      throw new Error("This conversation has changed. Close this dialog and try again.");
+    const message=messages.find(row=>row.id===target.messageId);
+    if(!message || message.sender.id!==currentUser.id)
+      throw new Error("This message is no longer available.");
+    if(message.deleted_at)return;
     setWorking(true);
     setError("");
     try {
-      await api.deleteChatMessage(selected, message.id);
+      await api.deleteChatMessage(target.chatId, target.messageId);
       if (
-        scopeRef.current.selected === selected &&
-        scopeRef.current.workspaceId === workspaceId
+        scopeRef.current.selected === target.chatId &&
+        scopeRef.current.workspaceId === target.workspaceId
       ) {
         setMessages((current) =>
           current.map((row) =>
-            row.id === message.id && !row.deleted_at
-              ? {
-                  ...row,
-                  body: "",
-                  pinned_at: null,
-                  deleted_at: new Date().toISOString(),
-                  reactions: [],
-                }
+            row.id === target.messageId && !row.deleted_at
+              ? {...row,body:"",pinned_at:null,deleted_at:new Date().toISOString(),reactions:[]}
               : row,
           ),
         );
+        setPinVersion((value) => value + 1);
+        if (editingId === target.messageId) setEditingId(null);
       }
-      setPinVersion((value) => value + 1);
-      if (editingId === message.id) setEditingId(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not delete message");
     } finally {
       setWorking(false);
     }
@@ -1339,6 +1339,7 @@ export default function ChatPanel({
           </button>
         </div>
       )}
+      {deleteTarget && deleteTarget.chatId===selected && deleteTarget.workspaceId===workspaceId && section==='chats' && <DeleteMessageConfirmation key={deleteTarget.chatId+':'+deleteTarget.messageId} onClose={()=>setDeleteTarget(current=>current===deleteTarget?null:current)} onConfirm={()=>confirmDeleteMessage(deleteTarget)}/>}
       {selected && forwardTarget && (
         <ForwardMessageDialog
           key={selected + forwardTarget.id}
@@ -2108,7 +2109,7 @@ export default function ChatPanel({
                               }
                               onDelete={
                                 message.sender.id === currentUser.id
-                                  ? () => void deleteMessage(message)
+                                  ? () => requestDeleteMessage(message)
                                   : undefined
                               }
                             />

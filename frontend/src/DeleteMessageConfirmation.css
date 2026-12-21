@@ -1,0 +1,16 @@
+.org-work-dialog:has(.delete-message-confirmation){width:min(430px,calc(100vw - 32px));border:1px solid #dfe4eb;border-radius:14px}
+.org-work-dialog:has(.delete-message-confirmation)>header{padding:14px 18px;border-bottom-color:#dfe4eb}
+.org-work-dialog:has(.delete-message-confirmation) .org-work-dialog-body{padding:18px}
+.delete-message-description{display:flex;gap:12px;align-items:flex-start}
+.delete-message-icon{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:12px;color:#bc1630;background:#fff0f2}
+.delete-message-description>div{min-width:0}
+.delete-message-description strong{font-size:15px;color:#172033;font-weight:600;line-height:1.4}
+.delete-message-description p{font-size:13px;line-height:1.5;color:#64748b;margin:6px 0 0}
+.delete-message-confirmation .org-work-error{margin-top:12px;overflow-wrap:anywhere}
+.delete-message-actions{margin-top:20px;display:flex;gap:10px;align-items:stretch}
+.delete-message-actions>button{min-height:42px;justify-content:center;flex:1;min-width:0;font-size:13px}
+.delete-message-actions .delete-message-confirm{display:flex;align-items:center;justify-content:center;border:1px solid #bc1630;border-radius:8px;background:#bc1630;color:#fff;font-weight:600;cursor:pointer;padding:8px 12px;text-align:center}
+.delete-message-actions .delete-message-confirm:hover:not(:disabled){background:#a41329;border-color:#a41329}
+.delete-message-actions .delete-message-confirm:disabled{opacity:.65;cursor:default}
+.delete-message-actions .delete-message-confirm:focus-visible{outline:2px solid #bc1630;outline-offset:3px}
+@media(max-width:360px){.delete-message-actions{flex-wrap:wrap}.delete-message-actions>button{flex-basis:100%}}
