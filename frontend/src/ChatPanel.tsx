@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import {
   api,
+  hodApi,
   type ChatMessage,
   type ChannelMessageCursor,
   type ChatThread,
@@ -662,6 +663,9 @@ export default function ChatPanel({
   )?.user.id;
   const onlineCount =
     active?.participants.filter((p) => presence[p.user.id]?.online).length || 0;
+  const isDepartmentHead = Boolean(directory?.members.some(member =>
+    member.user.id === currentUser.id && directory?.departments.some(department => department.head_member_id === member.id)
+  ));
   const colleagues = (directory?.members || members).filter(
     (member) =>
       member.user.id !== currentUser.id &&
@@ -671,6 +675,7 @@ export default function ChatPanel({
   const groupCandidates = colleagues.filter(
     (m) => !active?.participants.some((p) => p.user.id === m.user.id),
   );
+  const groupColleagues = isDepartmentHead ? colleagues.filter(member => member.role === 'member') : colleagues;
   const assignedDepartmentMembers = new Set<string>();
   const departmentGroups = (directory?.departments || []).map((department) => {
     const memberIds = new Set(
@@ -678,7 +683,7 @@ export default function ChatPanel({
         .filter((team) => team.department_id === department.id)
         .flatMap((team) => team.members.map((member) => member.user.id)),
     );
-    const people = colleagues.filter(
+    const people = groupColleagues.filter(
       (member) =>
         (member.department_id === department.id ||
           memberIds.has(member.user.id)) &&
@@ -687,7 +692,7 @@ export default function ChatPanel({
     people.forEach((member) => assignedDepartmentMembers.add(member.user.id));
     return { id: department.id, name: department.name, people };
   });
-  const unassignedColleagues = colleagues.filter(
+  const unassignedColleagues = groupColleagues.filter(
     (member) => !assignedDepartmentMembers.has(member.user.id),
   );
   const matchesGroupSearch = (member: (typeof colleagues)[number]) =>
@@ -793,6 +798,15 @@ export default function ChatPanel({
     setDepartmentDropActive(false);
   }
 
+  async function createScopedGroup(title:string, emails:string[], groupAdminId?:string):Promise<{id:string}> {
+    if (!isDepartmentHead) return api.startGroupChat(title, emails, groupAdminId);
+    const ids = emails.map(email => directory?.members.find(member =>
+      member.user.email.toLowerCase() === email.toLowerCase() && member.role === "member"
+    )?.user.id);
+    if (ids.some(id => !id)) throw new Error("Choose active employees from your department.");
+    return hodApi.createGroup({title, member_ids:ids as string[]});
+  }
+
   async function createDepartmentGroup(emails = departmentGroupMembers) {
     if (emails.length < 1 || working) return;
     const draggedMember = departmentMemberByEmail.get(emails[0]);
@@ -807,7 +821,7 @@ export default function ChatPanel({
     setWorking(true);
     setError("");
     try {
-      const thread = await api.startGroupChat(
+      const thread = await createScopedGroup(
         title,
         emails,
         assignedGroupAdminId,
@@ -922,7 +936,7 @@ export default function ChatPanel({
       const thread =
         mode === "direct"
           ? await api.startDirectChat(directEmail)
-          : await api.startGroupChat(groupTitle.trim(), groupEmails);
+          : await createScopedGroup(groupTitle.trim(), groupEmails);
       setMode(null);
       setDirectEmail("");
       setGroupTitle("");
