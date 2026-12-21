@@ -970,7 +970,6 @@ export default function ChatPanel({
     const chatId = selected,
       orgId = workspaceId,
       original = replyTarget?.id;
-    writeDraft(chatId, "");
     setReplyTo(null);
     emitTyping(false);
     if (stopTypingRef.current) clearTimeout(stopTypingRef.current);
@@ -978,6 +977,7 @@ export default function ChatPanel({
     setWorking(true);
     try {
       const sent = await api.sendChatMessage(chatId, body, original);
+      writeDraft(chatId, (current) => (current === originalDraft ? "" : current));
       if (
         scopeRef.current.selected !== chatId ||
         scopeRef.current.workspaceId !== orgId

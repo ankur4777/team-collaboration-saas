@@ -16,6 +16,7 @@ const person=(id:string,name:string):Person=>({id,full_name:name,email:id+'@exam
 const me=person('me','Owner');
 const thread=(id:string,name:string):ChatThread=>({id,kind:'direct',title:'',created_at:now,updated_at:now,created_by:me,unread_count:0,participants:[me,person(id,name)].map(user=>({user,joined_at:now,last_read_at:null}))});
 beforeEach(()=>{
+  localStorage.clear();
   vi.clearAllMocks();
   vi.spyOn(api,'chatDirectory').mockResolvedValue({departments:[],teams:[],members:[],can_manage:false,can_create_groups:true,can_assign_tasks:true});
   vi.spyOn(api,'employeeTasks').mockResolvedValue({results:[],can_assign:false,limit:200});

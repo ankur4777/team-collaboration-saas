@@ -1,30 +1,54 @@
-import {createContext,useCallback,useContext,useState,type Dispatch,type SetStateAction,type ReactNode} from 'react';
+import {useCallback,useSyncExternalStore,type SetStateAction,type ReactNode} from 'react';
 
-type Drafts=Record<string,string>;
-type DraftStore=[Drafts,Dispatch<SetStateAction<Drafts>>];
-const Context=createContext<DraftStore|null>(null);
+// Local-only drafts are isolated by account, workspace, conversation type and ID.
+// Each conversation has its own storage entry so editing one chat cannot overwrite another.
+const PREFIX='teamworkspace:conversation-draft:v1:';
+const CHANGE_EVENT='teamworkspace:conversation-draft-changed';
+const fallback=new Map<string,string>();
 
-// Kept in memory for the signed-in workspace; never shared with other accounts.
+function storageKey(userId:string,workspaceId:string|null,kind:'chat'|'channel',id:string|null){
+  return userId&&workspaceId&&id?PREFIX+JSON.stringify([userId,workspaceId,kind,id]):null;
+}
+function readDraft(key:string|null):string{
+  if(!key)return '';
+  if(fallback.has(key))return fallback.get(key)||'';
+  try{return window.localStorage.getItem(key)||'';}catch{return '';}
+}
+function saveDraft(key:string,next:string){
+  // Write immediately, not in an effect or debounce: navigation/reload must not lose
+  // the final keystroke. Fall back to in-memory storage when device storage is blocked.
+  try{
+    if(next)window.localStorage.setItem(key,next);
+    else window.localStorage.removeItem(key);
+    fallback.delete(key);
+  }catch{fallback.set(key,next);}
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+function subscribe(notify:()=>void){
+  const storageChanged=(event:StorageEvent)=>{
+    if(event.key===null||event.key.startsWith(PREFIX))notify();
+  };
+  window.addEventListener(CHANGE_EVENT,notify);
+  window.addEventListener('storage',storageChanged);
+  return()=>{window.removeEventListener(CHANGE_EVENT,notify);window.removeEventListener('storage',storageChanged);};
+}
+
+// Retain the provider API for existing workspace consumers. Storage is now independent
+// of component lifetime, so changing dashboards or remounting the provider is safe.
 export function DraftProvider({children}:{children:ReactNode}){
-  const store=useState<Drafts>({});
-  return <Context.Provider value={store}>{children}</Context.Provider>;
+  return <>{children}</>;
 }
 export function useConversationDraft(userId:string,workspaceId:string|null,kind:'chat'|'channel',id:string|null){
-  const shared=useContext(Context);
-  const local=useState<Drafts>({});
-  const [drafts,setDrafts]=shared||local;
-  const keyFor=(conversation:string)=>JSON.stringify([userId,workspaceId,kind,conversation]);
+  const key=storageKey(userId,workspaceId,kind,id);
+  const getSnapshot=useCallback(()=>readDraft(key),[key]);
+  const draft=useSyncExternalStore(subscribe,getSnapshot,()=> '');
   const writeDraft=useCallback((conversation:string|null,value:SetStateAction<string>)=>{
-    if(!conversation||!workspaceId)return;
-    const key=JSON.stringify([userId,workspaceId,kind,conversation]);
-    setDrafts(old=>{
-      const previous=old[key]||'';
-      const next=typeof value==='function'?value(previous):value;
-      if(next===previous)return old;
-      if(next)return {...old,[key]:next};
-      const copy={...old};delete copy[key];return copy;
-    });
-  },[userId,workspaceId,kind,setDrafts]);
+    const target=storageKey(userId,workspaceId,kind,conversation);
+    if(!target)return;
+    const previous=readDraft(target);
+    const next=typeof value==='function'?value(previous):value;
+    if(next!==previous)saveDraft(target,next);
+  },[userId,workspaceId,kind]);
   const setDraft=useCallback((value:SetStateAction<string>)=>writeDraft(id,value),[id,writeDraft]);
-  return {draft:id&&workspaceId?drafts[keyFor(id)]||'':'',setDraft,writeDraft};
+  return {draft,setDraft,writeDraft};
 }
