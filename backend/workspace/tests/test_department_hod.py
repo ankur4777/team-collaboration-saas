@@ -267,6 +267,9 @@ class DepartmentHodTests(TestCase):
 
     def test_department_groups_and_disabled_standard_routes(self):
         self.configure(['chats','meetings'])
+        directory=self.hod_client.get('/api/chat-directory/').json()
+        self.assertTrue(directory['can_create_groups'])
+        self.assertEqual([d['id'] for d in directory['departments']],[str(self.sales.pk)])
         data={'title':'Sales team','member_ids':[str(self.other.user_id)]}
         self.assertEqual(self.hod_client.post('/api/hod/groups/',data,format='json').status_code,400)
         data['member_ids']=[str(self.staff.user_id)]
@@ -288,6 +291,7 @@ class DepartmentHodTests(TestCase):
         staff=self.client_for(self.staff.user)
         self.assertEqual(staff.get(f'/api/chats/{group_id}/messages/').status_code,404)
         self.configure([])
+        self.assertFalse(self.hod_client.get('/api/chat-directory/').json().get('can_create_groups',False))
         self.assertEqual(self.hod_client.get('/api/hod/groups/').status_code,403)
         self.assertEqual(self.hod_client.get('/api/chats/').status_code,403)
         self.assertEqual(self.hod_client.post(f'/api/chats/{group_id}/calls/',{},format='json').status_code,403)
