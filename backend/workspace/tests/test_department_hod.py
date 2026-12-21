@@ -116,15 +116,23 @@ class DepartmentHodTests(TestCase):
               'starts_at':starts.isoformat(),'ends_at':(starts+timedelta(hours=1)).isoformat(),
               'time_zone':'UTC','channel_id':None,'invite_channel':False,'notes':'',
               'attendee_ids':[str(self.staff.user_id)]}
-        for target in (self.other.user_id,self.admin.pk):
-            response=self.hod_client.post('/api/meetings/',{**data,'attendee_ids':[str(target)]},format='json')
-            self.assertEqual(response.status_code,400,response.content)
+        response=self.hod_client.post('/api/meetings/',{**data,'attendee_ids':[str(self.other.user_id)]},format='json')
+        self.assertEqual(response.status_code,400,response.content)
+        data['attendee_ids'].append(str(self.admin.pk))
         response=self.hod_client.post('/api/meetings/',data,format='json')
         self.assertEqual(response.status_code,201,response.content)
         row=response.json()
         meeting=Meeting.objects.get(pk=row['id'])
         self.assertEqual(meeting.department_id,self.sales.pk)
-        self.assertEqual(set(meeting.attendees.values_list('user_id',flat=True)),{self.head.user_id,self.staff.user_id})
+        self.assertEqual(set(meeting.attendees.values_list('user_id',flat=True)),{self.head.user_id,self.staff.user_id,self.admin.pk})
+        self.assertIn(row['id'],[m['id'] for m in self.admin_client.get('/api/meetings/notifications/').json()['results']])
+        self.assertEqual(self.admin_client.post(f"/api/meetings/{row['id']}/rsvp/",{'response':'accepted'},format='json').status_code,200)
+        from unittest.mock import patch
+        from workspace.meeting_calls import socket_allowed
+        with patch('workspace.meeting_calls.live_websocket_session',return_value=True):
+            self.assertTrue(socket_allowed({'user':self.admin,'session':self.admin_client.session},meeting.pk))
+            other_client=self.client_for(self.other.user)
+            self.assertFalse(socket_allowed({'user':self.other.user,'session':other_client.session},meeting.pk))
         staff_client=self.client_for(self.staff.user)
         self.assertIn(row['id'],[m['id'] for m in staff_client.get('/api/meetings/').json()['results']])
         self.assertIn(row['id'],[m['id'] for m in self.hod_client.get('/api/hod/calendar/').json()['results']])
@@ -133,6 +141,27 @@ class DepartmentHodTests(TestCase):
         self.configure(['calendar'])
         self.assertEqual(self.hod_client.post('/api/meetings/',data,format='json').status_code,403)
         self.assertEqual(self.hod_client.patch(url,{**data,'revision':row['revision']},format='json').status_code,403)
+
+    def test_hod_admin_invitees_are_active_and_workspace_scoped(self):
+        self.configure(['meetings','calendar'])
+        suspended=self.employee('suspended-admin',self.engineering)
+        suspended.role='admin'
+        suspended.suspended_until=timezone.now()+timedelta(days=1)
+        suspended.save(update_fields=['role','suspended_until'])
+        foreign_org=Organization.objects.create(name='Foreign',slug='foreign-hod-meeting',created_by=self.other.user)
+        foreign_admin=User.objects.create_user(email='foreign-admin@hod.test',password='SafePassword123!',full_name='Foreign Admin')
+        OrganizationMember.objects.create(organization=foreign_org,user=foreign_admin,role='admin')
+        response=self.hod_client.get('/api/hod/meetings/?invitees_only=1')
+        self.assertEqual(response.status_code,200,response.content)
+        self.assertEqual([row['user_id'] for row in response.json()['admins']],[str(self.admin.pk)])
+        starts=timezone.now()+timedelta(hours=1)
+        data={'title':'Admin review','starts_at':starts.isoformat(),'ends_at':(starts+timedelta(hours=1)).isoformat()}
+        for path in ('/api/meetings/','/api/hod/meetings/'):
+            for target in (suspended.user_id,foreign_admin.pk,self.other.user_id):
+                self.assertEqual(self.hod_client.post(path,{**data,'attendee_ids':[str(target)]},format='json').status_code,400)
+        response=self.hod_client.post('/api/hod/meetings/',{**data,'attendee_ids':[str(self.admin.pk)]},format='json')
+        self.assertEqual(response.status_code,201,response.content)
+        self.assertIn(str(self.admin.pk),response.json()['attendee_ids'])
 
     def test_employee_order_is_scoped(self):
         self.configure(['employees'])

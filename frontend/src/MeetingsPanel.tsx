@@ -17,6 +17,8 @@ import {
 import {
   api,
   meetingsApi,
+  hodApi,
+  type HodMeetingAdmin,
   type MeetingRecord,
   type MeetingPayload,
   type Member,
@@ -121,6 +123,17 @@ function MeetingEditor({
   const channelId = meeting?.channel?.id || '';
   const [, setChannels] = useState<Channel[]>([]);
   const [departments, setDepartments] = useState<Array<{id:string;name:string}>>([]);
+  const [meetingAdmins,setMeetingAdmins] = useState<HodMeetingAdmin[]>([]);
+  const [adminsLoading,setAdminsLoading] = useState(Boolean(hod));
+  useEffect(()=>{
+    if(!hod){setMeetingAdmins([]);setAdminsLoading(false);return;}
+    let active=true;
+    setAdminsLoading(true);
+    hodApi.meetingAdmins().then(data=>{if(active)setMeetingAdmins(data.admins);})
+      .catch(e=>{if(active)setError(errorText(e));})
+      .finally(()=>{if(active)setAdminsLoading(false);});
+    return()=>{active=false;};
+  },[hod?.department_id]);
   const [departmentId, setDepartmentId] = useState(() => {
     if (hod) return hod.department_id;
     const selectedIds = new Set(meeting?.attendees.map((a) => a.user.id) || []);
@@ -243,20 +256,25 @@ function MeetingEditor({
       first?.focus();
     }
   }
-  const departmentCandidates = members.filter(
+  type Invitee=Pick<Member,'id'|'role'|'department_id'|'suspended_until'> &
+    {user:Pick<Member['user'],'id'|'full_name'|'email'|'job_title'>};
+  const adminCandidates:Invitee[]=meetingAdmins.map(a=>({id:a.id,role:'admin',
+    user:{id:a.user_id,full_name:a.name,email:a.email,job_title:'Workspace Admin'}}));
+  const invitees:Invitee[]=hod?[...members.filter(m=>m.role!=='admin'),...adminCandidates]:members;
+  const departmentCandidates = invitees.filter(
     (m) =>
       m.user.id !== userId &&
-      (!hod || (m.department_id === hod.department_id && m.role === 'member' &&
+      (!hod || ((m.role==='admin'||(m.department_id === hod.department_id && m.role === 'member')) &&
         (!m.suspended_until || new Date(m.suspended_until).getTime() <= Date.now()))) &&
       (!channelId || teamUsers?.includes(m.user.id)) &&
-      (!departmentId ||
+      (Boolean(hod)&&m.role==='admin' || !departmentId ||
         (departmentId === 'unassigned'
           ? !m.department_id
           : m.department_id === departmentId)),
   );
   const candidates = departmentCandidates.filter(
     (m) =>
-      (m.user.full_name + ' ' + m.user.email)
+      (m.user.full_name + ' ' + m.user.email + ' ' + (m.role==='admin'?'Workspace Admin':''))
         .toLowerCase()
         .includes(search.toLowerCase()),
   );
@@ -358,13 +376,14 @@ function MeetingEditor({
               </select>
             </label>
             <label>
-              Invite teammates
+              {hod?'Invite department employees or workspace admins':'Invite teammates'}
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search workspace employees"
               />
             </label>
+            {hod&&adminsLoading&&<p className="meeting-hint" role="status">Loading workspace admins…</p>}
             <label className="meeting-check meeting-select-all">
               <input
                 type="checkbox"

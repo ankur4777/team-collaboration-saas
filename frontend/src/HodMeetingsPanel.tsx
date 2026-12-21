@@ -1,26 +1,26 @@
 import {useEffect,useState,type FormEvent} from 'react';
-import {hodApi,type HodEmployee,type HodMeeting,type HodMeetingInput} from './api';
+import {hodApi,type HodEmployee,type HodMeeting,type HodMeetingInput,type HodMeetingAdmin} from './api';
 
 const toLocal=(value:string)=>{const date=new Date(value);return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);};
 const initial=()=>{const start=new Date(Date.now()+3600000);start.setSeconds(0,0);return {title:'',agenda:'',starts_at:toLocal(start.toISOString()),ends_at:toLocal(new Date(start.getTime()+3600000).toISOString()),attendee_ids:[] as string[]};};
 
 export default function HodMeetingsPanel({calendar,departmentId,onOpenMeeting,userId}:{calendar:boolean;departmentId:string;onOpenMeeting?:(id:string)=>void;userId?:string}){
-  const [rows,setRows]=useState<HodMeeting[]>([]),[employees,setEmployees]=useState<HodEmployee[]>([]),[draft,setDraft]=useState(initial),[editing,setEditing]=useState<HodMeeting|null>(null);
+  const [rows,setRows]=useState<HodMeeting[]>([]),[employees,setEmployees]=useState<HodEmployee[]>([]),[admins,setAdmins]=useState<HodMeetingAdmin[]>([]),[draft,setDraft]=useState(initial),[editing,setEditing]=useState<HodMeeting|null>(null);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
   useEffect(()=>{
     let active=true;
     async function refresh(){
-      try{if(calendar){const data=await hodApi.calendar();if(active){setRows(data.results);setEmployees([]);setError('');}}else{const data=await hodApi.meetings();if(active){setRows(data.results);setEmployees(data.employees);setError('');}}}
-      catch(e){if(active){setRows([]);setEmployees([]);setError(e instanceof Error?e.message:'Could not load meetings.');}}
+      try{if(calendar){const data=await hodApi.calendar();if(active){setRows(data.results);setEmployees([]);setAdmins([]);setError('');}}else{const data=await hodApi.meetings();if(active){setRows(data.results);setEmployees(data.employees);setAdmins(data.admins||[]);setError('');}}}
+      catch(e){if(active){setRows([]);setEmployees([]);setAdmins([]);setError(e instanceof Error?e.message:'Could not load meetings.');}}
       finally{if(active)setLoading(false);}
     }
-    setRows([]);setEmployees([]);setLoading(true);void refresh();
+    setRows([]);setEmployees([]);setAdmins([]);setLoading(true);void refresh();
     const timer=window.setInterval(()=>void refresh(),15000);
     return()=>{active=false;window.clearInterval(timer);};
   },[calendar,departmentId]);
   async function mutate(action:()=>Promise<unknown>){
     if(busy)return;setBusy(true);setError('');
-    try{await action();const data=await hodApi.meetings();setRows(data.results);setEmployees(data.employees);}
+    try{await action();const data=await hodApi.meetings();setRows(data.results);setEmployees(data.employees);setAdmins(data.admins||[]);}
     catch(e){setError(e instanceof Error?e.message:'Could not save meeting.');}
     finally{setBusy(false);}
   }
@@ -36,7 +36,7 @@ export default function HodMeetingsPanel({calendar,departmentId,onOpenMeeting,us
       <label>Meeting title<input required maxLength={180} value={draft.title} onChange={e=>setDraft(d=>({...d,title:e.target.value}))}/></label>
       <label>Agenda<textarea maxLength={10000} value={draft.agenda} onChange={e=>setDraft(d=>({...d,agenda:e.target.value}))}/></label>
       <div className="hod-task-form"><label>Starts<input type="datetime-local" required value={draft.starts_at} onChange={e=>setDraft(d=>({...d,starts_at:e.target.value}))}/></label><label>Ends<input type="datetime-local" required value={draft.ends_at} onChange={e=>setDraft(d=>({...d,ends_at:e.target.value}))}/></label></div>
-      <fieldset><legend>Department attendees</legend>{employees.map(person=><label key={person.id} style={{display:'flex',alignItems:'center',gap:8}}><input type="checkbox" style={{width:'auto'}} checked={draft.attendee_ids.includes(person.user_id)} onChange={e=>setDraft(d=>({...d,attendee_ids:e.target.checked?[...d.attendee_ids,person.user_id]:d.attendee_ids.filter(id=>id!==person.user_id)}))}/>{person.name}</label>)}</fieldset>
+      <fieldset><legend>Department attendees and workspace admins</legend>{[...employees,...admins].map(person=><label key={person.id} style={{display:'flex',alignItems:'center',gap:8}}><input type="checkbox" style={{width:'auto'}} checked={draft.attendee_ids.includes(person.user_id)} onChange={e=>setDraft(d=>({...d,attendee_ids:e.target.checked?[...d.attendee_ids,person.user_id]:d.attendee_ids.filter(id=>id!==person.user_id)}))}/>{person.name}{admins.some(admin=>admin.id===person.id)?' · Workspace Admin':''}</label>)}</fieldset>
       <div className="department-dialog-actions">{editing&&<button type="button" className="outline-button" onClick={()=>{setEditing(null);setDraft(initial());}}>Cancel edit</button>}<button className="primary-button" disabled={busy||loading}>{editing?'Save meeting':'Schedule meeting'}</button></div>
     </form>}
     <div className="hod-list">{rows.map(row=><div className="hod-row" key={row.id}><div><strong>{row.title}</strong><small>{new Date(row.starts_at).toLocaleString()} – {new Date(row.ends_at).toLocaleString()}</small><small>{row.cancelled?'Cancelled':new Date(row.ends_at).getTime()<=Date.now()?'Ended':'Scheduled'} · {row.attendee_ids.length} attendees</small></div>

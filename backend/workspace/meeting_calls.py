@@ -38,7 +38,13 @@ def socket_allowed(scope, meeting_id):
     rows = Meeting.objects.filter(pk=meeting_id, organization_id=org_id, cancelled=False, call_ended_at__isnull=True,
         ends_at__gt=timezone.now(), attendees__user=user, attendees__invited_at__gte=member.joined_at).filter(
             Q(channel__isnull=True) | Q(channel__team__members__user=user, channel__team__members__joined_at__lte=F('attendees__invited_at'))
-        ).filter(Q(department__isnull=True)|Q(department_id=member.department_id))
+        )
+    department_scope = Q(department__isnull=True) | Q(department_id=member.department_id)
+    if member.role == OrganizationMember.Role.ADMIN:
+        # Admins may join scheduled department meetings only when invited.
+        # Preserve existing department checks for chat calls.
+        department_scope |= Q(is_chat_call=False)
+    rows = rows.filter(department_scope)
     from .department_hod import head_department, effective_modules
     head=head_department(member)
     grants=set(effective_modules(head)) if head else None

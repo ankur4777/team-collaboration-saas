@@ -199,15 +199,22 @@ class MeetingInput(serializers.Serializer):
         return data
 
 
+def department_meeting_invitees(department):
+    """Active department employees and administrators of the same workspace."""
+    return OrganizationMember.objects.filter(
+        organization_id=department.organization_id, user__is_active=True,
+    ).filter(
+        Q(role=OrganizationMember.Role.ADMIN) |
+        Q(role=OrganizationMember.Role.MEMBER, department_id=department.pk)
+    ).filter(Q(suspended_until__isnull=True) | Q(suspended_until__lte=timezone.now()))
+
+
 def validate_department_invites(data, department):
-    from .department_hod import employees
     if data['_channel'] or data.get('invite_channel'):
         raise ValidationError({'channel_id': 'Department meetings cannot be linked to a channel.'})
-    allowed = set(employees(department).filter(
-        Q(suspended_until__isnull=True) | Q(suspended_until__lte=timezone.now())
-    ).values_list('user_id', flat=True))
+    allowed = set(department_meeting_invitees(department).values_list('user_id', flat=True))
     if not data['_ids'].issubset(allowed):
-        raise ValidationError({'attendee_ids': 'Invite active employees from your department only.'})
+        raise ValidationError({'attendee_ids': 'Invite active employees from your department or workspace admins only.'})
 
 
 def audit_department_meeting(request, row, action):

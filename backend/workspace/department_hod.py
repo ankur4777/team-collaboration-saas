@@ -16,7 +16,7 @@ from .permissions import get_active_membership
 from .license_access import enabled_modules, workspace_license, access_allowed
 from .directory import uuid_value
 from .employee_tasks import TaskInput
-from .meetings import MeetingInput, broadcast
+from .meetings import MeetingInput, broadcast, department_meeting_invitees
 
 MODULES = {'employees': 'chats', 'tasks': 'chats', 'reports': 'reports', 'meetings': 'meetings', 'calendar': 'calendar', 'files': 'files', 'invitations': 'chats', 'chats': 'chats'}
 
@@ -280,9 +280,9 @@ def meeting_data(request,department,row=None):
     ids=set(data.pop('_ids'))
     if row:
         ids.add(row.organizer_id)
-    allowed=set(employees(department).filter(Q(suspended_until__isnull=True)|Q(suspended_until__lte=timezone.now())).values_list('user_id',flat=True))
+    allowed=set(department_meeting_invitees(department).values_list('user_id',flat=True))
     if not ids.issubset(allowed):
-        raise ValidationError({'attendee_ids':'Invite active employees from your department only.'})
+        raise ValidationError({'attendee_ids':'Invite active employees from your department or workspace admins only.'})
     return {k:v for k,v in data.items() if k in {'title','agenda','starts_at','ends_at','time_zone'}},ids
 
 
@@ -302,10 +302,15 @@ def update_attendees(row,ids,actor):
 class HodMeetingsView(APIView):
     def get(self,request):
         actor,department,_=scope(request,'meetings')
+        invitees=department_meeting_invitees(department)
+        admins=[{'id':str(row.pk),'user_id':str(row.user_id),'name':row.user.full_name,
+                 'email':row.user.email} for row in invitees.filter(role=OrganizationMember.Role.ADMIN).select_related('user').order_by('user__full_name','pk')]
+        if request.query_params.get('invitees_only') == '1':
+            return Response({'admins':admins},headers={'Cache-Control':'private, no-store'})
         rows=department_meetings(department).order_by('-starts_at')[:200]
         return Response({'results':[meeting_row(row) for row in rows],
-            'employees':[employee_row(row) for row in employees(department).select_related('user')]},
-            headers={'Cache-Control':'private, no-store'})
+            'employees':[employee_row(row) for row in invitees.filter(role=OrganizationMember.Role.MEMBER).select_related('user')],
+            'admins':admins},headers={'Cache-Control':'private, no-store'})
 
     @transaction.atomic
     def post(self,request):

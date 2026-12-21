@@ -15,6 +15,7 @@ export interface HodGroup {id:string;title:string;member_ids:string[]}
 export interface HodFile {id:string;name:string;size:number;created_at:string;uploaded_by:{full_name:string}}
 export interface HodMeeting {id:string;title:string;agenda:string;starts_at:string;ends_at:string;time_zone:string;cancelled:boolean;revision:number;organizer_id:string;attendee_ids:string[]}
 export type HodMeetingInput=Pick<HodMeeting,'title'|'agenda'|'starts_at'|'ends_at'|'time_zone'|'attendee_ids'>;
+export interface HodMeetingAdmin {id:string;user_id:string;name:string;email:string}
 export interface HodInfo {department_id:string;department_name:string;modules:HodModule[];stats?:Partial<Record<'employees'|'open_tasks'|'completed_tasks'|'upcoming_meetings',number>>}
 export interface HodEmployee {module_overrides?:Partial<Record<HodModule,boolean>>;id:string;user_id:string;name:string;email:string;job_title:string;position_rank:number;suspended_until:string|null;suspension_reason:string}
 export interface HodTask {id:string;title:string;description:string;assignee_id:string;assignee_name:string;priority:'low'|'normal'|'high';status:'todo'|'in_progress'|'done';due_date:string|null}
@@ -607,7 +608,8 @@ export const hodApi={
   updateTask:(id:string,data:Partial<Pick<HodTask,'title'|'description'|'assignee_id'|'priority'|'status'|'due_date'>>)=>request<HodTask>(`hod/tasks/${id}/`,'PATCH',data),
   deleteTask:(id:string)=>request<void>(`hod/tasks/${id}/`,'DELETE'),
   reports:()=>request<{employees:number;tasks:number;completed:number;in_progress:number;to_do:number}>('hod/reports/','GET',undefined,'no-store'),
-  meetings:()=>request<{results:HodMeeting[];employees:HodEmployee[]}>('hod/meetings/','GET',undefined,'no-store'),
+  meetings:()=>request<{results:HodMeeting[];employees:HodEmployee[];admins?:HodMeetingAdmin[]}>('hod/meetings/','GET',undefined,'no-store'),
+  meetingAdmins:()=>request<{admins:HodMeetingAdmin[]}>('hod/meetings/?invitees_only=1','GET',undefined,'no-store'),
   calendar:()=>request<{results:HodMeeting[]}>('hod/calendar/','GET',undefined,'no-store'),
   createMeeting:(data:HodMeetingInput)=>post<HodMeeting>('hod/meetings/',data),
   updateMeeting:(id:string,data:HodMeetingInput&{revision:number})=>request<HodMeeting>(`hod/meetings/${id}/`,'PATCH',data),

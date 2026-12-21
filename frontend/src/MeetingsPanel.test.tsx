@@ -10,9 +10,10 @@ import userEvent from '@testing-library/user-event';
 import MeetingsPanel from './MeetingsPanel';
 if(!HTMLDialogElement.prototype.showModal)HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
 if(!HTMLDialogElement.prototype.close)HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};
-import { api, meetingsApi, type MeetingRecord } from './api';
+import { api, hodApi, meetingsApi, type MeetingRecord } from './api';
 vi.mock('./api', () => ({
   api: { channels: vi.fn(), teamMembers: vi.fn(), chatDirectory: vi.fn() },
+  hodApi: { meetingAdmins: vi.fn() },
   callsApi: { config: vi.fn(), end: vi.fn() },
   meetingsApi: {
     list: vi.fn(),
@@ -120,6 +121,22 @@ describe('Meetings dashboard', () => {
         }),
       ),
     );
+  });
+  it('allows HOD to select a workspace admin outside their department but not other employees', async()=>{
+    vi.mocked(hodApi.meetingAdmins).mockResolvedValue({admins:[{id:'admin-member',user_id:'admin-user',name:'Office Admin',email:'admin@example.test'}]});
+    const user=userEvent.setup();
+    render(<MeetingsPanel workspaceId="org-1" userId="head" members={[
+      {...members[0],department_id:'sales'},
+      {...members[0],id:'other-membership',department_id:'engineering',user:{...members[0].user,id:'other-user',full_name:'Other Employee'}},
+    ]} teams={[]} hod={{department_id:'sales',department_name:'Sales',modules:['meetings']}} onChanged={()=>{}}/>);
+    await user.click(screen.getByRole('button',{name:'Schedule meeting'}));
+    const form=screen.getByRole('dialog',{name:'Schedule meeting'});
+    await user.type(within(form).getByLabelText('Meeting title'),'Admin review');
+    await user.click(await within(form).findByRole('checkbox',{name:/Office Admin/}));
+    await user.click(within(form).getByRole('checkbox',{name:/Member/}));
+    expect(within(form).queryByRole('checkbox',{name:/Other Employee/})).toBeNull();
+    await user.click(within(form).getByRole('button',{name:'Create meeting'}));
+    await waitFor(()=>expect(meetingsApi.create).toHaveBeenCalledWith(expect.objectContaining({attendee_ids:['admin-user','member']})));
   });
   it('lets an invited member accept and open the internal call screen', async () => {
     const user = userEvent.setup();
