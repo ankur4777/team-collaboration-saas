@@ -73,6 +73,8 @@ public class MainActivity extends Activity {
     private Bitmap notificationBrand;
     private final Handler alertHandler=new Handler(Looper.getMainLooper());
     private boolean alertReadInProgress=false;
+    private long alertReadStarted=0;
+    private int alertReadToken=0;
     private int pageGeneration=0;
     private String currentCallId=null;
     private final Runnable alertPoll=new Runnable(){@Override public void run(){readWorkspaceAlerts(); if(!isFinishing()&&!isDestroyed())alertHandler.postDelayed(this,1000);}};
@@ -225,7 +227,7 @@ public class MainActivity extends Activity {
                 return true;
             }
             @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon) {
-                pageGeneration++;clearPhoneAlerts();finishVoice(false,null);
+                pageGeneration++;alertReadToken++;alertReadInProgress=false;clearPhoneAlerts();finishVoice(false,null);
                 if (mediaRequest != null) { mediaRequest.deny(); mediaRequest = null; }
                 progress.setVisibility(View.VISIBLE);
             }
@@ -356,6 +358,11 @@ public class MainActivity extends Activity {
             default: title="New message";body=count==1?"New workspace message":count+" new workspace messages";channel=MESSAGE_CHANNEL;id=MESSAGE_NOTICE;category=Notification.CATEGORY_MESSAGE;
         }
         if(!sound)channel=channel.equals(MESSAGE_CHANNEL)?SILENT_CHANNEL:channel+"_silent";
+        NotificationChannel configured=notifications().getNotificationChannel(channel);
+        if(configured==null||configured.getImportance()==NotificationManager.IMPORTANCE_NONE){
+            if("test".equals(kind))message("Workspace messages notification category is disabled. Enable it in Android settings.");
+            return;
+        }
         Notification notice=brandedNotice(channel).setContentTitle(title).setContentText(body).setCategory(category).setNumber(count).build();
         notifications().notify(id,notice);
     }
@@ -367,10 +374,13 @@ public class MainActivity extends Activity {
     // interface is exposed to embedded frames. This is a live-session transport,
     // not a push service, and cannot wake a stopped Android process.
     private void readWorkspaceAlerts(){
-        if(web==null||alertReadInProgress||!trusted(Uri.parse(web.getUrl()==null?"":web.getUrl())))return;
-        alertReadInProgress=true;final int generation=pageGeneration;
+        if(web==null||!trusted(Uri.parse(web.getUrl()==null?"":web.getUrl())))return;
+        long now=android.os.SystemClock.elapsedRealtime();
+        if(alertReadInProgress&&now-alertReadStarted<10000L)return;
+        if(alertReadInProgress)android.util.Log.w("TeamWorkspaceAlerts","Recovering stalled notification bridge");
+        alertReadInProgress=true;alertReadStarted=now;final int generation=pageGeneration,token=++alertReadToken;
         web.evaluateJavascript("(()=>{const q=window.__twAndroidAlerts;return Array.isArray(q)?q.splice(0,32):[]})()",result->{
-            alertReadInProgress=false;
+            if(token==alertReadToken)alertReadInProgress=false;
             if(isFinishing()||isDestroyed()||generation!=pageGeneration||!trusted(Uri.parse(web.getUrl()==null?"":web.getUrl())))return;
             try{
                 JSONArray events=new JSONArray(result);
@@ -380,23 +390,27 @@ public class MainActivity extends Activity {
                     if("clear".equals(kind)){clearPhoneAlerts();continue;}
                     if("clear-messages".equals(kind)){clearNonCallAlerts();continue;}
                     if("call-end".equals(kind)){if(id.equals(currentCallId)){notifications().cancel(CALL_NOTICE);currentCallId=null;}continue;}
-                    if(!canNotify())continue;
+                    if(!canNotify()){
+                        if("test".equals(kind))message("Phone notifications are disabled. Allow notifications in Android app settings.");
+                        continue;
+                    }
+                    try{
                     if(Arrays.asList("message","meeting","task","file","mention","test").contains(kind)){
                         int count=Math.max(1,Math.min(event.optInt("count",1),999));
                         postWorkspaceNotice(kind,count,"test".equals(kind)||event.optBoolean("sound"));
                     }else if("call".equals(kind)&&id.matches("[0-9a-fA-F-]{36}")){
                         long remaining=Math.min(45000L,event.optLong("expiresAt")-System.currentTimeMillis());
                         if(remaining<=0||id.equals(currentCallId))continue;
-                        currentCallId=id;
                         Notification notice=brandedNotice(CALL_CHANNEL)
                             .setContentTitle("Incoming video call")
                             .setContentText("Open TeamWorkspace to answer or decline")
                             .setCategory(Notification.CATEGORY_CALL).setVisibility(Notification.VISIBILITY_PRIVATE)
                             .setContentIntent(openWorkspace()).setTimeoutAfter(remaining).setAutoCancel(true).build();
-                        notifications().notify(CALL_NOTICE,notice);
+                        notifications().notify(CALL_NOTICE,notice);currentCallId=id;
                     }
+                    }catch(Exception failure){android.util.Log.w("TeamWorkspaceAlerts","Could not post a workspace alert",failure);}
                 }
-            }catch(Exception ignored){/* Ignore malformed or stale page events. */}
+            }catch(Exception failure){android.util.Log.w("TeamWorkspaceAlerts","Could not decode workspace alert batch",failure);}
         });
     }
 
@@ -725,7 +739,10 @@ public class MainActivity extends Activity {
     }
     @Override public void onSaveInstanceState(Bundle state) { web.saveState(state); super.onSaveInstanceState(state); }
     @Override protected void onPause() { CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); if(web!=null)web.onResume(); }
+    @Override protected void onResume() {
+        super.onResume();
+        if(web!=null){web.onResume();readWorkspaceAlerts();}
+    }
     @Override protected void onStop(){if(voiceRecorder!=null)finishVoice(false,"Recording stopped because the app went into the background.");super.onStop();}
     @Override protected void onDestroy() {
         finishVoice(false,null);

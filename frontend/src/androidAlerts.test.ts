@@ -1,5 +1,5 @@
 import {describe,expect,it,vi} from 'vitest';
-import {countNewAndroidMessages,collectNewWorkspaceAlerts,queueAndroidAlert} from './androidAlerts';
+import {countNewAndroidMessages,collectNewWorkspaceAlerts,queueAndroidAlert,androidAlertsSupported,androidNotificationSettingsSupported,extendedAndroidAlertsSupported} from './androidAlerts';
 describe('Android message notification deltas',()=>{
  it('counts only increasing unread conversation totals',()=>{
    expect(countNewAndroidMessages(new Set(['chat:a:3','channel:b:1']),new Set(['chat:a:2','channel:b:3','chat:c:1','mention:abc']))).toBe(3);
@@ -10,6 +10,15 @@ describe('Android message notification deltas',()=>{
 });
 
 describe('Extended Android alerts',()=>{
+ it('accepts complete APK versions without enabling desktop browsers or older protocols',()=>{
+   const ua=vi.spyOn(navigator,'userAgent','get');
+   try{
+     ua.mockReturnValue('Android TeamWorkspaceAndroid/1.8.1');expect(androidAlertsSupported()).toBe(true);expect(extendedAndroidAlertsSupported()).toBe(true);expect(androidNotificationSettingsSupported()).toBe(true);
+     ua.mockReturnValue('Android TeamWorkspaceAndroid/1.6.0');expect(androidAlertsSupported()).toBe(true);expect(extendedAndroidAlertsSupported()).toBe(false);
+     ua.mockReturnValue('Android TeamWorkspaceAndroid/10.0.0');expect(androidNotificationSettingsSupported()).toBe(true);
+     ua.mockReturnValue('Android Chrome/120.0');expect(androidAlertsSupported()).toBe(false);
+   }finally{ua.mockRestore();}
+ });
  it('only counts newly arrived meeting, task and mention keys',()=>{
    const old=new Set(['meeting:a:invited','task:assigned:a','mention:old']);
    const next=new Set(['meeting:a:invited','meeting:a:reminder','task:assigned:b','task:viewed:c','mention:new','chat:x:2']);

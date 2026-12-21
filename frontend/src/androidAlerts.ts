@@ -6,15 +6,16 @@ export function isAndroidWorkspaceApp(){
   const ua=navigator.userAgent;
   return /TeamWorkspaceAndroid\//i.test(ua)||(/Android/i.test(ua)&&/\bwv\b/i.test(ua));
 }
-export function androidAlertsSupported(){
-  return /TeamWorkspaceAndroid\/(?:1\.(?:[2-9]|[1-9]\d+)|[2-9]\d*\.\d+)(?:\s|$)/.test(navigator.userAgent);
+// Treat the user-agent token as a protocol version, accepting optional APK patch numbers.
+function supportsAndroidAlertVersion(minor:number){
+  const match=/(?:^|\s)TeamWorkspaceAndroid\/(\d+)\.(\d+)(?:\.\d+)*(?=\s|$)/i.exec(navigator.userAgent);
+  if(!match)return false;
+  const major=Number(match[1]),versionMinor=Number(match[2]);
+  return major>1||(major===1&&versionMinor>=minor);
 }
-export function androidNotificationSettingsSupported(){
-  return /TeamWorkspaceAndroid\/(?:1\.(?:[8-9]|[1-9]\d+)|[2-9]\d*\.\d+)(?:\s|$)/.test(navigator.userAgent);
-}
-export function extendedAndroidAlertsSupported(){
-  return /TeamWorkspaceAndroid\/(?:1\.(?:[7-9]|[1-9]\d+)|[2-9]\d*\.\d+)(?:\s|$)/.test(navigator.userAgent);
-}
+export function androidAlertsSupported(){return supportsAndroidAlertVersion(2);}
+export function androidNotificationSettingsSupported(){return supportsAndroidAlertVersion(8);}
+export function extendedAndroidAlertsSupported(){return supportsAndroidAlertVersion(7);}
 export function collectNewWorkspaceAlerts(previous:Set<string>|null,current:Set<string>){
   const result:Record<'meeting'|'task'|'mention',number>={meeting:0,task:0,mention:0};
   if(previous)for(const key of current){if(previous.has(key))continue;const kind=key.split(':')[0];if(kind==='meeting'||kind==='task'||kind==='mention')result[kind]++;}
