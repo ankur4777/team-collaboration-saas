@@ -1,3 +1,4 @@
+import {lastPageKey,readLastPage,saveLastPage} from './lastPage';
 import {useLogoutConfirmation} from './LogoutConfirmation';
 import { useAutoDismissMessage } from './useAutoDismissMessage';
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
@@ -106,7 +107,9 @@ const editorSections:{label:string;tabs:{id:EditorTab;label:string;description:s
 ];
 
 function Dashboard({session,onLogout}:{session:Session;onLogout:()=>void}){
-  const [section,setSection]=useState<Section>('overview'),[mobile,setMobile]=useState(false),[version,setVersion]=useState(0);
+  const pageKey=lastPageKey(session.user.id,null,true);
+  const [section,setSection]=useState<Section>(()=>readLastPage(pageKey,page=>navigation.some(item=>item.id===page)) as Section),[mobile,setMobile]=useState(false),[version,setVersion]=useState(0);
+  useEffect(()=>{saveLastPage(pageKey,section);},[pageKey,section]);
   const [editor,setEditor]=useState<{company:PlatformCompany|null;tab:EditorTab}|null>(null),[notice,setNotice]=useState('');
   useAutoDismissMessage(notice, setNotice);
   const [previewCompany,setPreviewCompany]=useState<PlatformCompany|null>(null);

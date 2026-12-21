@@ -1,3 +1,4 @@
+import {lastPageKey,saveLastPage,workspaceStartPage} from './lastPage';
 import {useLogoutConfirmation} from './LogoutConfirmation';
 import {WorkspaceToastProvider} from './WorkspaceToastStack';
 import {useAndroidBack} from './useAndroidBack';
@@ -150,15 +151,25 @@ const navItems = [
 ];
 function Workspace({ session, onSession, onLogout }: {session:Session;onSession:(value:Session)=>void;onLogout:()=>void}) {
   const presence=useWorkspacePresence(session.active_organization_id);
-  const [requestedView,setView] = useState(new URLSearchParams(location.search).has('meeting')?'meetings':'overview'); const [teams,setTeams] = useState<Team[]>([]);
+  const [teams,setTeams] = useState<Team[]>([]);
   const activeOrganizationRole=session.organizations.find(o=>o.id===session.active_organization_id)?.role;
   const activeHod=session.organizations.find(o=>o.id===session.active_organization_id)?.hod;
   const firstDepartmentView=firstHodView(activeHod);
-  const departmentTab=hodTabForView(activeHod,requestedView);
   const allowedModules=session.organizations.find(o=>o.id===session.active_organization_id)?.subscription?.modules;
   const hodAllows=(id:string)=>!activeHod||['overview','settings'].includes(id)||activeHod.modules.some(m=>m===(id==='search'?'chats':id==='departments'||id==='members'?'employees':id==='inbox'?'email':id));
   const moduleEnabled=(id:string)=>id!=='inbox'&&id!=='email'&&hodAllows(id)&&(id!=='reports'||activeOrganizationRole==='admin')&&(id!=='billing'||activeOrganizationRole==='admin')&&(!allowedModules||id==='billing'||allowedModules.includes(id==='inbox'?'email':['departments','tasks'].includes(id)?'chats':id));
   const teamsEnabled=false,meetingsEnabled=moduleEnabled('meetings'),calendarEnabled=moduleEnabled('calendar');
+  const pageKey=lastPageKey(session.user.id,session.active_organization_id);
+  const canRestorePage=(id:string)=>{
+    if(id.startsWith('hod-'))return Boolean(hodTabForView(activeHod,id));
+    if(id==='deleted-groups')return activeOrganizationRole==='admin';
+    if(['overview','settings','members'].includes(id))return true;
+    if(id==='tasks')return moduleEnabled('tasks')&&moduleEnabled('chats');
+    return id!=='teams'&&navItems.some(item=>item.id===id)&&moduleEnabled(id);
+  };
+  const [initialPage]=useState(()=>workspaceStartPage(pageKey,canRestorePage,new URLSearchParams(location.search).has('meeting')));
+  const [requestedView,setView]=useState(initialPage==='tasks'?'chats':initialPage);
+  const departmentTab=hodTabForView(activeHod,requestedView);
   const enabledNav=navItems.filter(item=>item.id!=='teams'&&moduleEnabled(item.id));
   const visibleNav=navItems.filter(item=>item.id!=='teams'&&(item.id!=='reports'||moduleEnabled('reports'))&&(item.id!=='billing'||moduleEnabled('billing')));
   const workspaceNotificationModules=(allowedModules===undefined?['chats','email','meetings','calendar','files']:allowedModules.filter(id=>id!=='teams')).filter(hodAllows);
@@ -167,7 +178,19 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const [searchSeed,setSearchSeed]=useState('');
   const [composeRequest,setComposeRequest]=useState<{nonce:number}|null>(null);
   const [openChatRequest,setOpenChatRequest] = useState<{id:string;nonce:number;messageId?:string}|null>(null);
-  const [chatSection,setChatSection]=useState<'chats'|'tasks'>('chats');
+  const [chatSection,setChatSection]=useState<'chats'|'tasks'>(initialPage==='tasks'?'tasks':'chats');
+  useEffect(()=>{
+    const page=view==='chats'&&chatSection==='tasks'&&moduleEnabled('tasks')?'tasks':view;
+    saveLastPage(pageKey,canRestorePage(page)?page:'overview');
+  },[pageKey,view,chatSection,activeOrganizationRole,activeHod,allowedModules]);
+  // Consume explicit meeting navigation once, so later reloads follow the last page.
+  useEffect(()=>{
+    const url=new URL(location.href);
+    if(url.searchParams.has('meeting')){
+      url.searchParams.delete('meeting');
+      history.replaceState(history.state,'',url);
+    }
+  },[]);
   const [channelJump,setChannelJump]=useState<{id:string;messageId:string;nonce:number}|null>(null);
   const [notificationRefresh,setNotificationRefresh] = useState(0);
   const [chatNotificationVersion,setChatNotificationVersion]=useState(0);
