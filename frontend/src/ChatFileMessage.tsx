@@ -1,4 +1,5 @@
 import {isAndroidClient,nativeFileAction} from './androidFiles';
+import {isAndroidWorkspaceApp} from './androidAlerts';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {Download,FileText,Image as ImageIcon,Maximize2,Paperclip,Send,Smile,X} from 'lucide-react';
 import {api,type Person,type PrivateAttachment} from './api';
@@ -43,6 +44,7 @@ export function ChatComposer({draft,onDraft,onBlur,people,busy,onSendText,onSend
     finally{sending.current=false;}
   }
   const inlineVoice=inlineNativeRecorderSupported();
+  const phoneComposer=isAndroidWorkspaceApp()||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const voicePreview=inlineVoice&&file?.type.startsWith('audio/')&&file.name.startsWith('Voice note ');
   if(voicePreview&&file)return <form ref={form} className="private-chat-compose chat-file-compose chat-voice-preview-compose" onSubmit={event=>void submit(event)}>
     <div className="chat-voice-preview-row" role="group" aria-label="Attachment preview"><button type="button" className="icon-button chat-record-discard" disabled={busy} aria-label="Remove attachment" onClick={()=>{setFile(null);setError('');}}><Trash2 size={20}/></button><AudioDraft file={file}/><button className="send-button" aria-label="Send message" title="Send voice note" disabled={busy}><Send size={20}/></button></div>
@@ -64,7 +66,7 @@ export function ChatComposer({draft,onDraft,onBlur,people,busy,onSendText,onSend
       }}/>
       <button type="button" className="chat-paperclip icon-button" aria-label="Attach a file" title="Attach a file" disabled={recording} onClick={()=>input.current?.click()}><Paperclip size={21}/></button>
       <div ref={emojiRoot} className="chat-compose-emoji"><button type="button" className="icon-button" aria-label="Choose emoji" aria-expanded={emojiOpen} onClick={()=>setEmojiOpen(value=>!value)}><Smile size={21}/></button>{emojiOpen&&<div className="chat-compose-emoji-picker" role="group" aria-label="Emoji picker">{['😀','😃','😊','🙂','😂','😍','🥰','😎','🤔','😢','😭','😮','👍','👎','👏','🙏','🤝','👌','❤️','💙','💚','🎉','🎊','✨','✅','💯','🔥','💡','👀','🙌','👋','🚀'].map(emoji=><button type="button" key={emoji} aria-label={`Insert ${emoji}`} onClick={()=>{const start=textarea.current?.selectionStart??draft.length,end=textarea.current?.selectionEnd??draft.length;if(draft.length-(end-start)+emoji.length>4000)return;onDraft(draft.slice(0,start)+emoji+draft.slice(end));setEmojiOpen(false);window.setTimeout(()=>{textarea.current?.focus();textarea.current?.setSelectionRange(start+emoji.length,start+emoji.length);},0);}}>{emoji}</button>)}</div>}</div>
-      <MentionInput multiline textareaRef={textarea} onEnterSend={()=>form.current?.requestSubmit()} disabled={recording||busy} ariaLabel="Write a message" value={draft} placeholder={file?'Add a caption…':'Write a message…'} people={people} onChange={onDraft} onBlur={onBlur}/>
+      <MentionInput multiline textareaRef={textarea} enterCreatesNewline={phoneComposer} onEnterSend={phoneComposer?undefined:()=>form.current?.requestSubmit()} disabled={recording||busy} ariaLabel="Write a message" value={draft} placeholder={file?'Add a caption…':'Write a message…'} people={people} onChange={onDraft} onBlur={onBlur}/>
       {!file&&<VoiceNoteRecorder disabled={busy||Boolean(draft.trim())} onRecordingChange={active=>{setRecording(active);if(active)setEmojiOpen(false);}} onReady={note=>{setFile(note);setError('');}}/>}
       <button className="send-button" aria-label="Send message" title={file?'Send attachment':'Send message'} disabled={busy||recording||(!file&&!draft.trim())}><Send size={18}/></button>
     </fieldset>

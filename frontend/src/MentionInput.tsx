@@ -12,9 +12,10 @@ interface Props {
   multiline?:boolean;
   textareaRef?:RefObject<HTMLTextAreaElement|null>;
   onEnterSend?:()=>void;
+  enterCreatesNewline?:boolean;
 }
 
-export default function MentionInput({value,onChange,people,placeholder,ariaLabel,onBlur,disabled,multiline=false,textareaRef,onEnterSend}:Props) {
+export default function MentionInput({value,onChange,people,placeholder,ariaLabel,onBlur,disabled,multiline=false,textareaRef,onEnterSend,enterCreatesNewline=false}:Props) {
   const ownRef=useRef<HTMLTextAreaElement>(null),textRef=textareaRef||ownRef;
   useLayoutEffect(()=>{if(!multiline||!textRef.current)return;const element=textRef.current;element.style.height='auto';element.style.height=Math.min(Math.max(element.scrollHeight,40),130)+'px';},[value,multiline,textRef]);
   const [choice,setChoice]=useState(0);
@@ -45,6 +46,7 @@ export default function MentionInput({value,onChange,people,placeholder,ariaLabe
   }
   function onKeyDown(event:KeyboardEvent<HTMLInputElement|HTMLTextAreaElement>) {
     if(event.nativeEvent.isComposing)return;
+    if(multiline&&enterCreatesNewline&&event.key==='Enter')return;
     if(!suggestions.length){if(multiline&&onEnterSend&&event.key==='Enter'&&!event.shiftKey){event.preventDefault();onEnterSend();}return;}
     if(event.key==='ArrowDown') {
       event.preventDefault();setChoice(current=>(current+1)%suggestions.length);
@@ -58,7 +60,7 @@ export default function MentionInput({value,onChange,people,placeholder,ariaLabe
   }
 
   return <div className="mention-input">
-    {multiline?<textarea ref={textRef} rows={1} aria-label={ariaLabel} value={value} maxLength={4000} autoComplete="off" placeholder={placeholder} disabled={disabled} onChange={event=>{setDismissed(null);setChoice(0);onChange(event.target.value);}} onBlur={onBlur} onKeyDown={onKeyDown}/>:<input aria-label={ariaLabel} value={value} maxLength={4000}
+    {multiline?<textarea ref={textRef} rows={1} enterKeyHint={enterCreatesNewline?'enter':undefined} aria-label={ariaLabel} value={value} maxLength={4000} autoComplete="off" placeholder={placeholder} disabled={disabled} onChange={event=>{setDismissed(null);setChoice(0);onChange(event.target.value);}} onBlur={onBlur} onKeyDown={onKeyDown}/>:<input aria-label={ariaLabel} value={value} maxLength={4000}
       autoComplete="off" placeholder={placeholder} disabled={disabled}
       onChange={event=>{setDismissed(null);setChoice(0);onChange(event.target.value);}}
       onBlur={onBlur} onKeyDown={onKeyDown}/>}

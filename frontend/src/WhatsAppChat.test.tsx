@@ -37,6 +37,26 @@ describe('WhatsApp message composer',()=>{
     await user.keyboard('{Enter}');expect(send).toHaveBeenCalledOnce();
   });
 
+  it.each(['Android TeamWorkspaceAndroid/1.9','Mozilla/5.0 (Linux; Android 15) Chrome/130.0','Mozilla/5.0 (iPhone) Mobile Safari'])('inserts new lines on phones and sends only via the button (%s)',async(ua)=>{
+    vi.spyOn(navigator,'userAgent','get').mockReturnValue(ua);
+    const send=vi.fn().mockResolvedValue(undefined),user=userEvent.setup();render(<Composer send={send}/>);
+    const field=screen.getByRole('textbox',{name:'Write a message'});
+    expect(field.getAttribute('enterkeyhint')).toBe('enter');
+    await user.type(field,'First line{Enter}Second line{Enter}Third line');
+    expect(field).toHaveProperty('value','First line\nSecond line\nThird line');
+    expect(send).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button',{name:'Send message'}));expect(send).toHaveBeenCalledOnce();
+  });
+  it('keeps phone Enter as a newline even with mention suggestions open',async()=>{
+    vi.spyOn(navigator,'userAgent','get').mockReturnValue('Android TeamWorkspaceAndroid/1.9');
+    const send=vi.fn().mockResolvedValue(undefined),user=userEvent.setup();render(<Composer send={send}/>);
+    const field=screen.getByRole('textbox',{name:'Write a message'});
+    await user.type(field,'@Pe');expect(screen.getByRole('listbox',{name:'Mention a teammate'})).toBeTruthy();
+    await user.keyboard('{Enter}');expect(field).toHaveProperty('value','@Pe\n');expect(send).not.toHaveBeenCalled();
+    await user.clear(field);await user.type(field,'@Pe');await user.click(screen.getByRole('option',{name:/Peer/}));
+    expect(field).toHaveProperty('value','@Peer ');expect(send).not.toHaveBeenCalled();
+  });
+
   it('inserts emoji at the cursor and preserves mention selection',async()=>{
     const send=vi.fn().mockResolvedValue(undefined),user=userEvent.setup();render(<Composer send={send}/>);
     const field=screen.getByRole('textbox',{name:'Write a message'}) as HTMLTextAreaElement;
