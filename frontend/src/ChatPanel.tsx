@@ -242,6 +242,8 @@ export default function ChatPanel({
   const [editDraft, setEditDraft] = useState("");
   const [managingGroup, setManagingGroup] = useState(false);
   const [addEmail, setAddEmail] = useState("");
+  const [groupAddError, setGroupAddError] = useState("");
+  useEffect(() => { setManagingGroup(false); setAddEmail(""); setGroupAddError(""); }, [selected, workspaceId]);
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(false);
   const [filter, setFilter] = useState("");
@@ -628,6 +630,7 @@ export default function ChatPanel({
 
   const active = threads.find((thread) => thread.id === selected);
   useAndroidBack(20,()=>{
+    if(managingGroup){if(!working)setManagingGroup(false);return true;}
     if(details){setDetails(null);return true;}
     if(selected){setSelected(null);return true;}
     if(searchOpen){setSearchOpen(false);setFilter('');return true;}
@@ -1066,17 +1069,29 @@ export default function ChatPanel({
     }
   }
 
+  function openGroupManagement() {
+    if (!active || active.kind !== "group" || !active.can_manage_group || working) return;
+    setAddEmail("");
+    setGroupAddError("");
+    setManagingGroup(true);
+  }
+
   async function addParticipant(e: FormEvent) {
     e.preventDefault();
-    if (!selected || !addEmail || working) return;
+    if (!selected || !active || active.kind !== "group" || !active.can_manage_group || working || !groupCandidates.some(m => m.user.email === addEmail)) return;
+    const chatId = selected, org = workspaceId;
     setWorking(true);
-    setError("");
+    setGroupAddError("");
     try {
-      await api.addGroupParticipant(selected, addEmail);
-      setAddEmail("");
-      await loadThreads();
+      await api.addGroupParticipant(chatId, addEmail);
+      if (scopeRef.current.selected === chatId && scopeRef.current.workspaceId === org) {
+        setAddEmail("");
+        setNotice("Member added to group successfully.");
+      }
+      if (scopeRef.current.workspaceId === org) await loadThreads();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not add teammate");
+      if (scopeRef.current.selected === chatId && scopeRef.current.workspaceId === org)
+        setGroupAddError(e instanceof Error ? e.message : "Could not add member");
     } finally {
       setWorking(false);
     }
@@ -1890,9 +1905,9 @@ export default function ChatPanel({
                         type="button"
                         className="conversation-icon-button chat-manage-button"
                         aria-label="Manage group"
-                        title="Manage group"
+                        title="Manage group / Add members"
                         disabled={working}
-                        onClick={() => setManagingGroup(true)}
+                        onClick={openGroupManagement}
                       >
                         <Users size={17} />
                       </button>
@@ -1928,6 +1943,9 @@ export default function ChatPanel({
                           icon: Info,
                           onSelect: () => setDetails("info"),
                         },
+                        ...(active.kind === "group" && active.can_manage_group
+                          ? [{ label: "Add members", icon: Users, onSelect: openGroupManagement }]
+                          : []),
                         {
                           label: "Search in conversation",
                           icon: Search,
@@ -2560,6 +2578,37 @@ export default function ChatPanel({
               >
                 Rename group
               </button>
+              <form className="group-manage-add" onSubmit={addParticipant}>
+                <label>
+                  Add members
+                  <select
+                    aria-label="Select teammate to add"
+                    value={addEmail}
+                    onChange={(e) => { setAddEmail(e.target.value); setGroupAddError(""); }}
+                    disabled={working || !groupCandidates.length}
+                    required
+                  >
+                    <option value="">{groupCandidates.length ? "Choose a member" : "No available members"}</option>
+                    {groupCandidates.map((m) => (
+                      <option key={m.id} value={m.user.email}>
+                        {m.user.full_name}
+                        {m.job_title || m.user.job_title
+                          ? " · " + (m.job_title || m.user.job_title)
+                          : ""}{" "}
+                        ({m.user.email})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="submit"
+                  className="primary-button"
+                  disabled={!groupCandidates.some(m => m.user.email === addEmail) || working}
+                >
+                  <Plus size={15} /> {working ? "Adding…" : "Add to group"}
+                </button>
+              </form>
+              {groupAddError && <p className="chat-file-error" role="alert">{groupAddError}</p>}
               <div className="member-list">
                 {active.participants.map((p) => (
                   <div className="member-row" key={p.user.id}>
@@ -2608,35 +2657,7 @@ export default function ChatPanel({
                   </div>
                 ))}
               </div>
-              <form className="group-manage-add" onSubmit={addParticipant}>
-                <label>
-                  Add teammate
-                  <select
-                    aria-label="Select teammate to add"
-                    value={addEmail}
-                    onChange={(e) => setAddEmail(e.target.value)}
-                    required
-                  >
-                    <option value="">Choose a member</option>
-                    {groupCandidates.map((m) => (
-                      <option key={m.id} value={m.user.email}>
-                        {m.user.full_name}
-                        {m.job_title || m.user.job_title
-                          ? " · " + (m.job_title || m.user.job_title)
-                          : ""}{" "}
-                        ({m.user.email})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  type="submit"
-                  className="primary-button"
-                  disabled={!addEmail || working}
-                >
-                  <Plus size={15} /> Add to group
-                </button>
-              </form>
+
             </div>
           </div>
         </div>
