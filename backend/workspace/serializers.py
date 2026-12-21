@@ -126,6 +126,7 @@ class ChatParticipantSerializer(serializers.ModelSerializer):
 
 
 class ChatConversationSerializer(serializers.ModelSerializer):
+    department_id = serializers.UUIDField(read_only=True, allow_null=True)
     latest_incoming = serializers.SerializerMethodField()
     participants = ChatParticipantSerializer(many=True, read_only=True)
     created_by = UserSerializer(read_only=True)
@@ -186,7 +187,7 @@ class ChatConversationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ChatConversation
-        fields = ('id', 'kind', 'title', 'created_at', 'updated_at', 'created_by', 'participants', 'unread_count', 'latest_incoming', 'archived_at', 'is_muted', 'is_pinned', 'can_delete', 'can_manage_group')
+        fields = ('id', 'kind', 'title', 'department_id', 'created_at', 'updated_at', 'created_by', 'participants', 'unread_count', 'latest_incoming', 'archived_at', 'is_muted', 'is_pinned', 'can_delete', 'can_manage_group')
 
     def get_latest_incoming(self, obj):
         request = self.context.get('request')
