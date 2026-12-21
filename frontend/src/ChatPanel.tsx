@@ -666,6 +666,13 @@ export default function ChatPanel({
   const isDepartmentHead = Boolean(directory?.members.some(member =>
     member.user.id === currentUser.id && directory?.departments.some(department => department.head_member_id === member.id)
   ));
+  const ownDepartmentId = directory?.departments.find(department =>
+    directory?.members.some(member => member.user.id === currentUser.id && member.id === department.head_member_id)
+  )?.id;
+  const departmentGroupThreads = threads.filter(thread =>
+    thread.kind === "group" && !thread.archived_at &&
+    (!isDepartmentHead || (!!ownDepartmentId && thread.department_id === ownDepartmentId))
+  );
   const colleagues = (directory?.members || members).filter(
     (member) =>
       member.user.id !== currentUser.id &&
@@ -2440,14 +2447,11 @@ export default function ChatPanel({
                     <strong>Group chats</strong>
                     <span>
                       {
-                        threads.filter(
-                          (thread) =>
-                            thread.kind === "group" && !thread.archived_at,
-                        ).length
+                        departmentGroupThreads.length
                       }
                     </span>
                   </div>
-                  {threads
+                  {departmentGroupThreads
                     .filter(
                       (thread) =>
                         thread.kind === "group" &&
@@ -2487,7 +2491,7 @@ export default function ChatPanel({
                         </button>
                       </div>
                     ))}
-                  {threads.filter(
+                  {departmentGroupThreads.filter(
                     (thread) =>
                       thread.kind === "group" &&
                       !thread.archived_at &&
