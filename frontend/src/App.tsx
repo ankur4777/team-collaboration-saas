@@ -100,7 +100,7 @@ function AuthScreen({ onAuth }: {onAuth:(session:Session)=>void}) {
     <p>Bring your people, projects and ideas together in a workspace designed to help everyone do their best work.</p>
     <div className="testimonial"><span className="testimonial-icon">“</span><p>Less time switching between apps. More time making things happen.</p><span>YOUR TEAM, CONNECTED</span></div>
   </div><div className="aside-foot"><span className="status-dot"/> Secure workspaces for every organization</div></section>
-  <section className="auth-main"><div className="auth-top">{mode==='login'?'New to TeamWorkspace?':'Already have an account?'} <button className="text-link" onClick={()=>{setMode(mode==='login'?'register':'login');setError('');setShowPassword(false);}}>{mode==='login'?'Create workspace':'Sign in'} <ArrowRight size={15}/></button></div>
+  <section className="auth-main">{mode==='register'&&<div className="auth-top">Already have an account? <button type="button" className="text-link" onClick={()=>{setMode('login');setError('');setShowPassword(false);}}>Sign in <ArrowRight size={15}/></button></div>}
     <form className="auth-card" onSubmit={submit}><div className="mini-mark"><LayoutGrid size={23}/></div>
       <div className="eyebrow">{mode==='register'?'GET STARTED — IT’S FREE':'WELCOME BACK'}</div>
       <h2>{mode==='register'?'Create your workspace':'Sign in to your workspace'}</h2>
