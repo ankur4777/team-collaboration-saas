@@ -51,6 +51,7 @@ describe('Tasks board presentation',()=>{
     await screen.findByRole('heading',{name:'Build release'});
     await user.type(screen.getByRole('textbox',{name:'Search shown tasks'}),'Ananya');
     expect(screen.getByText('Ankur')).toBeTruthy();
+    expect(screen.queryByRole('button',{name:'Delete '+task.title})).toBeNull();
     expect(screen.getByRole('progressbar',{name:'Build release completion'}).getAttribute('aria-valuenow')).toBe('1');
     expect(within(screen.getByRole('article')).getByText('In progress')).toBeTruthy();
     await user.clear(screen.getByRole('textbox',{name:'Search shown tasks'}));
@@ -117,6 +118,13 @@ describe('Department employee directory',()=>{
 });
 
 describe('Employee tasks',()=>{
+  it('retains edit and status controls but hides task deletion from managers',async()=>{
+    render(<TasksPanel workspaceId="workspace" currentUserId="manager"/>);
+    await screen.findByRole('heading',{name:task.title});
+    expect(screen.getByRole('button',{name:'Edit '+task.title})).toBeTruthy();
+    expect(screen.getByLabelText('Status for '+task.title)).toBeTruthy();
+    expect(screen.queryByRole('button',{name:'Delete '+task.title})).toBeNull();
+  });
   it('lets a Senior assign a task with employee, due date and priority',async()=>{
     const user=userEvent.setup();
     render(<TasksPanel workspaceId="workspace" currentUserId="senior"/>);
