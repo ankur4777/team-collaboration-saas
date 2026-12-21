@@ -1,3 +1,4 @@
+import {useLogoutConfirmation} from './LogoutConfirmation';
 import { useAutoDismissMessage } from './useAutoDismissMessage';
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {Building2,Users,ShieldCheck,LogOut,Home,SlidersHorizontal,CalendarClock,Receipt,ChartNoAxesCombined,Headset,Wallet,Menu,X,Package,Settings,Bell,ClipboardList,DatabaseBackup,Trash2} from 'lucide-react';
@@ -83,10 +84,10 @@ const addBillingCycle=(date:string,cycle:'monthly'|'yearly')=>{
 export default function PlatformAdmin({session,onSession}:{session:Session|null;onSession:(s:Session|null)=>void}){
   const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
   async function login(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{const next=await api.login(email,password);setPassword('');onSession(next);}catch(e){setError(message(e));}finally{setBusy(false);}}
-  async function logout(){setBusy(true);setError('');try{await api.logout();onSession(null);}catch(e){setError(message(e));}finally{setBusy(false);}}
-  if(session?.user.is_platform_admin)return <Dashboard key={session.user.id} session={session} onLogout={()=>void logout()}/>;
+  const {requestLogout:logout,logoutDialog}=useLogoutConfirmation(()=>onSession(null));
+  if(session?.user.is_platform_admin)return <><Dashboard key={session.user.id} session={session} onLogout={logout}/>{logoutDialog}</>;
   return <main className="pa-login"><div className="pa-login-card"><Brand/><div className="pa-mark"><ShieldCheck/></div><div className="pa-eyebrow">TEAMWORKSPACE / PLATFORM ADMINISTRATION</div><h1>Super Admin sign in</h1><p>Restricted to authorized platform administrators.</p>{error&&<p className="pa-error" role="alert">{error}</p>}
-  {session?<><p role="alert">This is a company workspace account, not a Super Admin account. Sign out and use the account created with createsuperuser.</p><button className="primary-button" disabled={busy} onClick={()=>void logout()}>Sign out</button><a href="/">Return to workspace</a></>:<form onSubmit={login}><label>Administrator email<input type="email" value={email} autoComplete="username" onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" value={password} autoComplete="current-password" onChange={e=>setPassword(e.target.value)} required/></label><button className="primary-button" disabled={busy}>{busy?'Signing in…':'Sign in'}</button><a href="/forgot-password">Forgot password?</a><a href="/">Company workspace sign in</a></form>}</div></main>;
+  {session?<><p role="alert">This is a company workspace account, not a Super Admin account. Sign out and use the account created with createsuperuser.</p><button className="primary-button" disabled={busy} onClick={()=>void logout()}>Sign out</button><a href="/">Return to workspace</a></>:<form onSubmit={login}><label>Administrator email<input type="email" value={email} autoComplete="username" onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" value={password} autoComplete="current-password" onChange={e=>setPassword(e.target.value)} required/></label><button className="primary-button" disabled={busy}>{busy?'Signing in…':'Sign in'}</button><a href="/forgot-password">Forgot password?</a><a href="/">Company workspace sign in</a></form>}</div>{logoutDialog}</main>;
 }
 type EditorTab='profile'|'subscription'|'modules'|'renewal'|'requests'|'billing'|'usage'|'access'|'audit';
 type Section='overview'|'reports'|DirectoryMode|'users'|'support'|'revenue'|'plans'|'settings'|'notifications'|'security'|'audit'|'backups'|'deleted-groups';

@@ -1,0 +1,12 @@
+.org-work-dialog:has(.logout-confirmation){width:min(410px,calc(100vw - 32px));border:1px solid #dfe4eb;border-radius:14px}
+.org-work-dialog:has(.logout-confirmation)>header{padding:14px 18px;border-bottom-color:#dfe4eb}
+.org-work-dialog:has(.logout-confirmation) .org-work-dialog-body{padding:18px}
+.logout-confirmation-content{display:flex;gap:12px;align-items:flex-start}
+.logout-confirmation-icon{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:12px;color:var(--workspace-accent,#bd1728);background:color-mix(in srgb,var(--workspace-accent,#bd1728) 10%,white)}
+.logout-confirmation-content>div{min-width:0}
+.logout-confirmation-content strong{font-size:15px;color:#172033;font-weight:600}
+.logout-confirmation-content p{font-size:13px;line-height:1.5;color:#64748b;margin-top:6px}
+.logout-confirmation .org-work-error{margin-top:12px;overflow-wrap:anywhere}
+.logout-confirmation-actions{margin-top:20px;display:flex;gap:10px}
+.logout-confirmation-actions>button{min-height:40px;justify-content:center;flex:1;min-width:0}
+.logout-confirmation-actions>.primary-button{background:var(--workspace-accent,#bd1728);border-color:var(--workspace-accent,#bd1728);color:white}

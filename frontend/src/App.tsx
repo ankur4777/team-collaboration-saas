@@ -1,3 +1,4 @@
+import {useLogoutConfirmation} from './LogoutConfirmation';
 import {WorkspaceToastProvider} from './WorkspaceToastStack';
 import {useAndroidBack} from './useAndroidBack';
 import FileSharedNotifications from './FileSharedNotifications';
@@ -648,7 +649,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     }
   }
   function switchOrg(id:string){void action(async()=>{const next=await api.activate(id);onSession(next);setOpenChatRequest(null);setChannelJump(null);setView('overview');},false);}
-  async function signOut(){try{await api.logout();onLogout();}catch(e){setError(errorText(e));}}
+  const {requestLogout:signOut,logoutDialog}=useLogoutConfirmation(onLogout);
 
   function navigateWorkspace(id:string){
     if(id.startsWith('hod-')){
@@ -807,6 +808,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     </div>
   </section></div>}
   {session.active_organization_id&&moduleEnabled('files')&&<FileSharedNotifications key={session.active_organization_id+':'+session.user.id} workspaceId={session.active_organization_id} userId={session.user.id} onOpen={()=>navigateWorkspace('files')}/>}
+  {logoutDialog}
   </ChatCallProvider></WorkspaceToastProvider></div>;
 }
 
