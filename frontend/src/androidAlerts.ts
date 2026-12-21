@@ -16,6 +16,7 @@ function supportsAndroidAlertVersion(minor:number){
 export function androidAlertsSupported(){return supportsAndroidAlertVersion(2);}
 export function androidNotificationSettingsSupported(){return supportsAndroidAlertVersion(8);}
 export function extendedAndroidAlertsSupported(){return supportsAndroidAlertVersion(7);}
+export function backgroundAndroidAlertsSupported(){return supportsAndroidAlertVersion(9);}
 export function collectNewWorkspaceAlerts(previous:Set<string>|null,current:Set<string>){
   const result:Record<'meeting'|'task'|'mention',number>={meeting:0,task:0,mention:0};
   if(previous)for(const key of current){if(previous.has(key))continue;const kind=key.split(':')[0];if(kind==='meeting'||kind==='task'||kind==='mention')result[kind]++;}

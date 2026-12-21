@@ -77,7 +77,9 @@ public class MainActivity extends Activity {
     private int alertReadToken=0;
     private int pageGeneration=0;
     private String currentCallId=null;
-    private final Runnable alertPoll=new Runnable(){@Override public void run(){readWorkspaceAlerts(); if(!isFinishing()&&!isDestroyed())alertHandler.postDelayed(this,1000);}};
+    private boolean activityResumed=false;
+    private long lastBackgroundCheck=0;
+    private final Runnable alertPoll=new Runnable(){@Override public void run(){readWorkspaceAlerts(); if(activityResumed)syncBackgroundAlerts(false); if(!isFinishing()&&!isDestroyed())alertHandler.postDelayed(this,1000);}};
     private WebView web;
     private ProgressBar progress;
     private FrameLayout content;
@@ -165,7 +167,7 @@ public class MainActivity extends Activity {
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         web = new WebView(this); content.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings settings = web.getSettings();
-        settings.setUserAgentString(settings.getUserAgentString()+" TeamWorkspaceAndroid/1.8");
+        settings.setUserAgentString(settings.getUserAgentString()+" TeamWorkspaceAndroid/1.9");
         settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -175,6 +177,18 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri=request.getUrl();
+                if(trusted(uri)&&"/__teamworkspace_android_background_alerts".equals(uri.getPath())) {
+                    if(request.isForMainFrame()&&trusted(Uri.parse(view.getUrl()==null?"":view.getUrl()))){
+                        final int generation=pageGeneration;
+                        view.evaluateJavascript("Boolean(navigator.userActivation&&navigator.userActivation.isActive)",active->{
+                            if(("true".equals(active)||request.hasGesture())&&generation==pageGeneration&&activityResumed&&!isFinishing()&&!isDestroyed()){
+                                BackgroundAlertService.enable(MainActivity.this);syncBackgroundAlerts(true);
+                                if(!canNotify())enablePhoneAlerts();else message("Background workspace alerts enabled.");
+                            }
+                        });
+                    }
+                    return true;
+                }
                 if(trusted(uri)&&NOTIFICATION_SETTINGS_ACTION.equals(uri.getPath())) {
                     if(request.isForMainFrame()&&trusted(Uri.parse(view.getUrl()==null?"":view.getUrl()))){
                         if(request.hasGesture())enablePhoneAlerts();
@@ -294,6 +308,19 @@ public class MainActivity extends Activity {
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFICATION_PERMISSION);
         }
     }
+    private void syncBackgroundAlerts(boolean force){
+        if(!activityResumed||isFinishing()||isDestroyed())return;
+        long now=SystemClock.elapsedRealtime();if(!force&&now-lastBackgroundCheck<4000)return;lastBackgroundCheck=now;
+        String session=BackgroundAlertService.sessionCookie();
+        if(session.isEmpty()||!canNotify()||!BackgroundAlertService.enabled(this)){
+            if(BackgroundAlertService.running())stopService(new Intent(this,BackgroundAlertService.class));
+            return;
+        }
+        if(BackgroundAlertService.shouldStart(session)){
+            try{startForegroundService(new Intent(this,BackgroundAlertService.class));}
+            catch(RuntimeException failure){android.util.Log.w("TeamWorkspaceAlerts","Background service unavailable",failure);}
+        }
+    }
     private NotificationManager notifications(){return getSystemService(NotificationManager.class);}
     private void createNotificationChannels(){
         NotificationManager manager=notifications();
@@ -388,7 +415,8 @@ public class MainActivity extends Activity {
                     JSONObject event=events.optJSONObject(i);if(event==null)continue;
                     String kind=event.optString("kind"), id=event.optString("id");
                     if("clear".equals(kind)){clearPhoneAlerts();continue;}
-                    if("clear-messages".equals(kind)){clearNonCallAlerts();continue;}
+                    if("clear-messages".equals(kind)){if(!BackgroundAlertService.delivering("message"))clearNonCallAlerts();continue;}
+                    if(!"test".equals(kind)&&BackgroundAlertService.delivering("call-end".equals(kind)?"call":kind))continue;
                     if("call-end".equals(kind)){if(id.equals(currentCallId)){notifications().cancel(CALL_NOTICE);currentCallId=null;}continue;}
                     if(!canNotify()){
                         if("test".equals(kind))message("Phone notifications are disabled. Allow notifications in Android app settings.");
@@ -689,7 +717,7 @@ public class MainActivity extends Activity {
         if(resources.isEmpty()) mediaRequest.deny(); else mediaRequest.grant(resources.toArray(new String[0]));
         mediaRequest=null;
     }
-    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants) { super.onRequestPermissionsResult(code,permissions,grants); if(code==MEDIA_PERMISSION) grantMedia(); else if(code==VOICE_PERMISSION){if(voiceRequestId!=null)startVoice();} }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants) { super.onRequestPermissionsResult(code,permissions,grants); if(code==NOTIFICATION_PERMISSION)syncBackgroundAlerts(true); else if(code==MEDIA_PERMISSION) grantMedia(); else if(code==VOICE_PERMISSION){if(voiceRequestId!=null)startVoice();} }
     @Override public void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
         if(request==SAVE_FILE) {
@@ -738,17 +766,17 @@ public class MainActivity extends Activity {
         });
     }
     @Override public void onSaveInstanceState(Bundle state) { web.saveState(state); super.onSaveInstanceState(state); }
-    @Override protected void onPause() { CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
+    @Override protected void onPause() { activityResumed=false;CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
     @Override protected void onResume() {
-        super.onResume();
-        if(web!=null){web.onResume();readWorkspaceAlerts();}
+        super.onResume();activityResumed=true;
+        if(web!=null){web.onResume();syncBackgroundAlerts(true);readWorkspaceAlerts();}
     }
     @Override protected void onStop(){if(voiceRecorder!=null)finishVoice(false,"Recording stopped because the app went into the background.");super.onStop();}
     @Override protected void onDestroy() {
         finishVoice(false,null);
         if(exitDialog!=null)exitDialog.dismiss();
         releasePrintView();
-        alertHandler.removeCallbacks(alertPoll);clearPhoneAlerts();
+        alertHandler.removeCallbacks(alertPoll);if(!BackgroundAlertService.running())clearPhoneAlerts();
         if(pdfDialog!=null)pdfDialog.dismiss();
         if(mediaRequest!=null)mediaRequest.deny();
         if(fileCallback!=null)fileCallback.onReceiveValue(null);
