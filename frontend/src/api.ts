@@ -68,7 +68,7 @@ export interface ChatThread {
   can_manage_group?:boolean;
   is_muted?:boolean;is_pinned?:boolean;
   archived_at?: string|null;
-  id: string; kind: 'direct'|'group'; title: string;
+  id: string; kind: 'direct'|'group'; title: string; department_id?:string|null;
   created_at: string; updated_at: string; created_by: Person; unread_count: number;
   latest_incoming?: {id:string;created_at:string}|null;
   participants: Array<{user: Person; joined_at: string; last_read_at: string|null; is_workspace_admin?:boolean}>;
