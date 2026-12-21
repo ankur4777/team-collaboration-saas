@@ -5446,3 +5446,12 @@ h4,
   padding-inline: 4px;
   font-size: 9px;
 }
+
+
+/* Keep the notification dropdown above chat detail panels and their controls. */
+.app-layout .main-panel > .top-bar:has(.notification-popover) {
+  z-index: 1000;
+}
+.app-layout .top-bar .notification-popover {
+  z-index: 1001;
+}
