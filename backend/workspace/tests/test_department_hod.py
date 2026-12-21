@@ -278,7 +278,8 @@ class DepartmentHodTests(TestCase):
         group_id=result.json()['id']
         group=ChatConversation.objects.get(pk=group_id)
         self.assertEqual(group.department_id,self.sales.pk)
-        self.assertTrue(group.participants.filter(user=self.admin).exists())
+        self.assertSetEqual(set(group.participants.values_list('user_id',flat=True)),{self.head.user_id,self.staff.user_id})
+        self.assertFalse(group.participants.filter(user=self.admin).exists())
         foreign=ChatConversation.objects.create(organization=self.org,department=self.engineering,kind='group',title='Other group',created_by=self.other.user)
         self.assertEqual(self.hod_client.patch(f'/api/hod/groups/{foreign.pk}/',data,format='json').status_code,404)
         self.assertEqual(self.hod_client.patch(f'/api/chats/{group_id}/',{'title':'Bypass'},format='json').status_code,403)
