@@ -87,9 +87,16 @@ class ChatDirectoryView(APIView):
             departments.append({'id': str(department.pk), 'name': department.name,
                                 'head_name': head.user.full_name if linked else (department.head_name if not head else ''),
                                 'head_member_id': str(head.pk) if linked else None})
+        from .department_hod import head_department, effective_modules
+        from .license_access import access_allowed
+        from .permissions import member_feature_allowed
+        head = head_department(actor) if hod else None
+        hod_can_create = bool(head and access_allowed(actor.organization_id)
+                              and 'chats' in effective_modules(head)
+                              and member_feature_allowed(actor, 'chats'))
         return Response({'departments': departments,
                          'teams': teams, 'members': list(rows.values()),
-                         'can_manage': is_manager(actor), 'can_create_groups': is_senior(actor), 'can_assign_tasks': can_assign_tasks(actor)}, headers={'Cache-Control': 'private, no-store'})
+                         'can_manage': is_manager(actor), 'can_create_groups': is_senior(actor) or hod_can_create, 'can_assign_tasks': can_assign_tasks(actor)}, headers={'Cache-Control': 'private, no-store'})
 
 
 def department_head_name(value):
