@@ -25,6 +25,8 @@ import {
   Info,
   LogOut,
   MessageCircle,
+  Maximize2,
+  Minus,
   Pin,
   PinOff,
   Plus,
@@ -113,6 +115,11 @@ interface Props {
   callsEnabled?: boolean;
   section: 'chats'|'tasks';
   onSectionChange: (section:'chats'|'tasks')=>void;
+  floating?: boolean;
+  surfaceVisible?: boolean;
+  onMinimize?: ()=>void;
+  onExpand?: ()=>void;
+  onUnreadChange?: (count:number)=>void;
 }
 
 export default function ChatPanel({
@@ -126,6 +133,11 @@ export default function ChatPanel({
   callsEnabled = false,
   section,
   onSectionChange: setSection,
+  floating = false,
+  surfaceVisible = true,
+  onMinimize,
+  onExpand,
+  onUnreadChange,
 }: Props) {
   const [details, setDetails] = useState<"info" | "search" | "media" | null>(
       null,
@@ -184,6 +196,7 @@ export default function ChatPanel({
   const [showArchived, setShowArchived] = useState(false);
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const [threadsLoading, setThreadsLoading] = useState(true);
+  useEffect(()=>{onUnreadChange?.(threads.reduce((sum,thread)=>sum+thread.unread_count,0));},[threads,onUnreadChange]);
   const [selected, setSelected] = useState<string | null>(null);
   useEffect(() => {
     setDetails(null);
@@ -568,9 +581,11 @@ export default function ChatPanel({
     ? lastTimelineItem.kind === "message" ? "message:" + lastTimelineItem.message.id : "call:" + lastTimelineItem.call.id
     : null;
   useEffect(() => {
-    if (latestTimelineKey && section === "chats")
-      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [selected, latestTimelineKey, section]);
+    if (surfaceVisible && latestTimelineKey && section === "chats") {
+      if(floating && historyRef.current) historyRef.current.scrollTop=historyRef.current.scrollHeight;
+      else bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [selected, latestTimelineKey, section, surfaceVisible, floating]);
   useLayoutEffect(() => {
     const old = scrollRestoreRef.current;
     if (old && historyRef.current) {
@@ -581,6 +596,7 @@ export default function ChatPanel({
   }, [messages, loadingOlder]);
   useEffect(() => {
     if (
+      !surfaceVisible ||
       section !== "chats" ||
       !selected ||
       loadedChatId !== selected ||
@@ -592,11 +608,12 @@ export default function ChatPanel({
     if (lastMarkedRef.current === key) return;
     lastMarkedRef.current = key;
     void markViewed(selected, latestId);
-  }, [section, selected, loadedChatId, latestId, markViewed]);
+  }, [section, selected, loadedChatId, latestId, markViewed, surfaceVisible]);
 
   useEffect(() => {
     const handleVisibility = () => {
       if (
+        surfaceVisible &&
         section === "chats" &&
         document.visibilityState === "visible" &&
         selected &&
@@ -608,7 +625,7 @@ export default function ChatPanel({
     document.addEventListener("visibilitychange", handleVisibility);
     return () =>
       document.removeEventListener("visibilitychange", handleVisibility);
-  }, [section, selected, latestId, loadedChatId, markViewed]);
+  }, [section, selected, latestId, loadedChatId, markViewed, surfaceVisible]);
 
   function emitTyping(active: boolean) {
     const socket = socketRef.current;
@@ -631,6 +648,7 @@ export default function ChatPanel({
 
   const active = threads.find((thread) => thread.id === selected);
   useAndroidBack(20,()=>{
+    if(!surfaceVisible)return false;
     if(managingGroup){if(!working)setManagingGroup(false);return true;}
     if(details){setDetails(null);return true;}
     if(selected){setSelected(null);return true;}
@@ -1361,8 +1379,10 @@ export default function ChatPanel({
 
   return (
     <section
-      className={`private-chat-page simple-chats${active ? " has-chat" : ""}${!active && threadKind === "department" && !showArchived && directory?.can_create_groups ? " department-group-mode" : ""}`}
+      hidden={!surfaceVisible}
+      className={`private-chat-page simple-chats${floating ? " is-floating" : ""}${active ? " has-chat" : ""}${!active && threadKind === "department" && !showArchived && directory?.can_create_groups ? " department-group-mode" : ""}`}
     >
+      {floating && <header className="workspace-chat-float-header"><span><MessageCircle size={18}/> Chats &amp; Groups</span><div><button type="button" title="Expand to full chat" aria-label="Expand to full chat" onClick={onExpand}><Maximize2 size={16}/></button><button type="button" title="Minimize chat" aria-label="Minimize chat" onClick={onMinimize}><Minus size={18}/></button></div></header>}
       {notice && (
         <div className="pa-success-toast" role="status" aria-live="polite">
           <span>{notice}</span>
@@ -1427,6 +1447,7 @@ export default function ChatPanel({
       </div>
       {section === "chats" && (
           <div className="org-chat-heading-actions">
+            {!floating && onMinimize && <button className="outline-button" type="button" title="Minimize chat" aria-label="Minimize chat" onClick={onMinimize}><Minus size={17}/></button>}
             {directory?.can_create_groups && (
               <button
                 className="outline-button"

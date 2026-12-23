@@ -16,6 +16,7 @@ import RolePicker from './RolePicker';
 import ThemedPicker from './ThemedPicker';
 import {retainSelection} from './explicitSelection';
 import ChatPanel from './ChatPanel';
+import TasksPanel from './TasksPanel';
 import PlatformAdmin from './PlatformAdmin';
 import {showPlatformAdmin} from './adminRouting';
 import WorkspaceAnnouncements from './WorkspaceAnnouncements';
@@ -179,6 +180,14 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const [composeRequest,setComposeRequest]=useState<{nonce:number}|null>(null);
   const [openChatRequest,setOpenChatRequest] = useState<{id:string;nonce:number;messageId?:string}|null>(null);
   const [chatSection,setChatSection]=useState<'chats'|'tasks'>(initialPage==='tasks'?'tasks':'chats');
+  const [chatFloatOpen,setChatFloatOpen]=useState(false);
+  const [chatUnread,setChatUnread]=useState(0);
+  const lastNonChatView=useRef('overview');
+  const chatFull=view==='chats'&&chatSection==='chats';
+  useEffect(()=>{
+    if(chatFull){setChatFloatOpen(false);return;}
+    lastNonChatView.current=view==='chats'&&chatSection==='tasks'?'tasks':view;
+  },[view,chatSection,chatFull]);
   useEffect(()=>{
     const page=view==='chats'&&chatSection==='tasks'&&moduleEnabled('tasks')?'tasks':view;
     saveLastPage(pageKey,canRestorePage(page)?page:'overview');
@@ -786,7 +795,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
         </>:<Empty icon={<Hash size={32}/>} title="Select a channel" description="Choose a channel from the list to start collaborating."/>}</section></div>
     </>}
   </>:view==='members' ? <MembersDashboard key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} members={members} currentUserId={session.user.id} canManage={activeOrg?.role==='admin'} busyMemberId={memberBusyId} onInvite={openInviteModal} onChangeRole={changeMemberRole} onUpdate={updateEmployee} onResetPassword={resetEmployeePassword} onRemove={removeEmployee}/>
-   :view==='chats' ? <ChatPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} currentUser={session.user} members={members} presence={presence} callsEnabled={meetingsEnabled} requestedChat={openChatRequest} notificationVersion={chatNotificationVersion} onRead={()=>setNotificationRefresh(current=>current+1)} section={chatSection} onSectionChange={setChatSection}/>
+   :view==='chats' ? (chatSection==='tasks'&&moduleEnabled('tasks')?<section className="private-chat-page simple-chats"><div className="chat-section-toolbar"><div className="org-chat-section-switch" role="group" aria-label="Chats and groups sections"><button className="outline-button" type="button" aria-pressed={false} onClick={()=>setChatSection('chats')}><MessageCircle size={16}/> Chats &amp; Groups</button><button className="outline-button" type="button" aria-pressed={true}><CheckSquare size={16}/> Tasks</button></div></div><div className="org-chat-tasks"><TasksPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} currentUserId={session.user.id}/></div></section>:null)
    :view==='inbox' ? <EmailPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} user={session.user} composeRequest={composeRequest}/>
    :view==='files' ? <SharedFilesPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} departmentName={activeHod?.department_name}/>
    :view==='departments' ? <DepartmentDirectoryPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} currentUser={session.user} onOpenChat={id=>{setOpenChatRequest({id,nonce:Date.now()});setView('chats');setSidebarOpen(false);}}/>
@@ -800,6 +809,17 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
         onOpenChannel={(teamId,channelId,messageId)=>openChannel(teamId,channelId,messageId)}
         onOpenDeletedChat={id=>{setDeletedHistoryRequest(id);setView('deleted-groups');setSidebarOpen(false);}}/>
    : <div className="future-page"><div className="future-icon">{view==='inbox'?<Inbox size={32}/>:view==='meetings'?<Video size={32}/>:view==='calendar'?<CalendarDays size={32}/>:view==='files'?<FolderOpen size={32}/>:<Settings2 size={32}/>}</div><div className="eyebrow">COMING IN A FUTURE PHASE</div><h1>{navItems.find(n=>n.id===view)?.label||'Workspace settings'}</h1><p>{view==='inbox'?'Connect Gmail and Outlook accounts, read inbox threads and send, reply or forward emails from your own mailbox.':view==='meetings'?'Schedule secure team meetings with audio, video and screen sharing.':'This module is planned after the authentication and real-time team chat foundation.'}</p><button className="outline-button" onClick={()=>setView('teams')}><ArrowLeft size={16}/>Back to Teams</button></div>}
+  {moduleEnabled('chats')&&session.active_organization_id&&<>
+    <ChatPanel key={session.active_organization_id} workspaceId={session.active_organization_id} currentUser={session.user} members={members} presence={presence} callsEnabled={meetingsEnabled} requestedChat={openChatRequest} notificationVersion={chatNotificationVersion} onRead={()=>setNotificationRefresh(current=>current+1)} section="chats"
+      onSectionChange={section=>{if(section==='tasks')navigateWorkspace('tasks');else if(view==='chats')setChatSection('chats');}}
+      floating={!chatFull} surfaceVisible={chatFull||chatFloatOpen} onUnreadChange={setChatUnread}
+      onMinimize={()=>{setChatFloatOpen(false);if(chatFull)navigateWorkspace(lastNonChatView.current);}}
+      onExpand={()=>{setChatFloatOpen(false);setChatSection('chats');setView('chats');setSidebarOpen(false);}}/>
+    {!chatFull&&!chatFloatOpen&&<button className="workspace-chat-launcher" type="button" aria-label={chatUnread?`Open Chats & Groups, ${chatUnread} unread messages`:'Open Chats & Groups'} title="Chats & Groups" aria-expanded={false} onClick={()=>setChatFloatOpen(true)}>
+      <svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-8l-5 3v-3H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7 14c3 2.5 7 2.5 10 0" fill="none" stroke="white" strokeWidth="1.7" strokeLinecap="round"/></svg>
+      {chatUnread>0&&<span className="workspace-chat-launcher-dot" aria-hidden="true"/>}
+    </button>}
+  </>}
   </main>
   {view==='teams'&&selectedChannel&&forwardTarget&&<ForwardMessageDialog key={selectedChannel+forwardTarget.id} kind="channel" sourceId={selectedChannel} message={forwardTarget} onClose={()=>setForwardId(null)} onSent={result=>{if(result.kind==='channel'&&result.destination_id===selectedChannel)setMessages(old=>old.some(row=>row.id===result.message.id)?old:[...old,result.message]);}}/>}
   {modal&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!inviteSending.current)setModal(null);}}><div className={'modal'+(modal==='invite'?' invite-modal':'')} role="dialog" aria-modal="true"><div className="modal-head"><div><div className="eyebrow">TEAMWORKSPACE</div><h2>{modal==='team'?'Create a team':modal==='channel'?'Create a channel':modal==='invite'?'Invite a new employee':'Workspace employees'}</h2>{modal==='invite'&&<p className="invite-modal-subtitle">Add a colleague to {activeOrg?.name||'your workspace'}.</p>}</div><button className="icon-button" disabled={modal==='invite'&&pending} onClick={()=>setModal(null)} aria-label="Close"><X size={21}/></button></div>

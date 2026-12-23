@@ -2509,12 +2509,12 @@
 
 /* Compact the heading area so the conversation panel gets the available viewport height. */
 @media (min-width: 761px) {
-  .app-layout .main-panel:has(.private-chat-page.simple-chats) {
+  .app-layout .main-panel:has(.private-chat-page.simple-chats:not([hidden]):not(.is-floating)) {
     overflow: hidden;
   }
 
   .app-layout
-    .main-panel:has(.private-chat-page.simple-chats)
+    .main-panel:has(.private-chat-page.simple-chats:not([hidden]):not(.is-floating))
     > .company-admin-breadcrumb {
     padding-top: 4px;
   }
@@ -2624,7 +2624,7 @@
 
 /* Give the conversation panel room on shorter desktop screens. */
 @media (min-width:761px) {
-  .app-layout .main-panel:has(.private-chat-page.simple-chats) {
+  .app-layout .main-panel:has(.private-chat-page.simple-chats:not([hidden]):not(.is-floating)) {
     overflow-y:auto;
     overflow-x:hidden;
   }
@@ -2812,7 +2812,7 @@
 }
 
 /* Keep conversations directly below the workspace header. */
-.app-layout .main-panel:has(.private-chat-page.simple-chats) > .company-admin-breadcrumb {display:none}
+.app-layout .main-panel:has(.private-chat-page.simple-chats:not([hidden]):not(.is-floating)) > .company-admin-breadcrumb {display:none}
 .app-layout .main-panel > .private-chat-page.simple-chats {padding-top:4px;margin-top:0;gap:4px}
 .app-layout .main-panel .simple-chats .chat-section-toolbar {margin:0}
 @media(max-width:760px) {
@@ -2912,4 +2912,118 @@
   min-width: 0;
   min-height: 0;
   overflow: visible;
+}
+
+/* Floating workspace chat */
+.private-chat-page[hidden] { display: none !important; }
+.workspace-chat-launcher {
+  position: fixed;
+  left: 18px;
+  bottom: 18px;
+  z-index: 90;
+  width: 50px;
+  height: 50px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e4e8ed;
+  border-radius: 50%;
+  background: #fff;
+  color: #18212d;
+  box-shadow: 0 4px 16px #17203335;
+  cursor: pointer;
+}
+.workspace-chat-launcher:hover { background: #f6f8fa; }
+.workspace-chat-launcher-dot {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #ef4444;
+}
+.app-layout .main-panel > .private-chat-page.is-floating:not([hidden]) {
+  position: fixed;
+  left: 18px;
+  bottom: 78px;
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  width: min(390px, calc(100vw - 36px));
+  height: min(590px, calc(100dvh - 100px));
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--tw-border, #dce3eb);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 32px #17203335;
+}
+.workspace-chat-float-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e5eaf0;
+  color: #172033;
+  background: #fff;
+}
+.workspace-chat-float-header > span,
+.workspace-chat-float-header > div { display: flex; align-items: center; gap: 8px; }
+.workspace-chat-float-header > span { font-size: 14px; font-weight: 700; }
+.workspace-chat-float-header > span svg { color: var(--workspace-accent, #bd1728); }
+.workspace-chat-float-header button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  color: #526174;
+  background: transparent;
+  cursor: pointer;
+}
+.workspace-chat-float-header button:hover { background: #f1f5f9; }
+.app-layout .is-floating .chat-section-toolbar .org-chat-section-switch { display: none; }
+.app-layout .is-floating .chat-section-toolbar { padding: 5px 10px; flex: 0 0 auto; }
+.app-layout .is-floating .private-chat-layout {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  height: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+.app-layout .is-floating .private-chat-list {
+  display: flex;
+  flex: 1 1 0%;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+}
+.app-layout .is-floating .private-chat-conversation { display: none; min-height: 0; width: 100%; }
+.app-layout .is-floating.has-chat .private-chat-list { display: none; }
+.app-layout .is-floating.has-chat .private-chat-conversation { display: flex; flex: 1 1 0%; }
+.app-layout .is-floating .chat-back-button { display: inline-flex; flex-shrink: 0; }
+.app-layout .is-floating.department-group-mode .private-chat-list { display: flex; flex: 0 0 42%; max-height: 42%; }
+.app-layout .is-floating.department-group-mode .private-chat-conversation { display: flex; flex: 1 1 0%; overflow: auto; }
+.app-layout .is-floating .private-chat-toolbar { padding: 8px; gap: 5px; }
+.app-layout .is-floating .private-chat-history { padding: 12px; }
+.app-layout .is-floating .chat-list-controls { padding-left: 10px; padding-right: 10px; }
+.app-layout .is-floating .chat-contact-panel,
+.app-layout .is-floating .chat-details-panel { max-width: 100%; }
+@media (max-width: 760px) {
+  .workspace-chat-launcher { left: 12px; bottom: 12px; }
+  .app-layout .main-panel > .private-chat-page.is-floating:not([hidden]) {
+    left: 12px;
+    bottom: 70px;
+    width: min(390px, calc(100vw - 24px));
+    height: min(590px, calc(100dvh - 86px));
+  }
 }
