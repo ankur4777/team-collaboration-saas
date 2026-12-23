@@ -161,6 +161,42 @@ class WorkspaceAPITests(TestCase):
         self.post('/api/auth/login/', {'email':staff.email,'password':'SecurePass123!'})
         self.assertEqual(self.client.get(channel_url+'messages/').json(),[])
 
+    def test_presence_distinguishes_foreground_background_and_closed_tabs(self):
+        from datetime import timedelta
+        from uuid import uuid4
+        from django.utils import timezone
+        from workspace.models import PresenceConnection
+        session = self.register()
+        org_id = session['active_organization_id']
+        path = f'/api/organizations/{org_id}/presence/'
+        first, second = str(uuid4()), str(uuid4())
+
+        def status(tab, foreground, disconnect=False):
+            response = self.post(path, {
+                'tab_id': tab, 'foreground': foreground, 'disconnect': disconnect,
+            })
+            self.assertEqual(response.status_code, 200, response.content)
+            return response.json()['members'][0]['status']
+
+        self.assertEqual(status(first, True), 'online')
+        self.assertEqual(status(first, False), 'active')
+        self.assertEqual(status(second, True), 'online')
+        self.assertEqual(status(first, False), 'online')
+        self.assertEqual(status(second, False, True), 'active')
+        PresenceConnection.objects.filter(tab_id=first).update(
+            seen_at=timezone.now() - timedelta(seconds=301),
+        )
+        # A separate tab observes the expired connection without reviving it.
+        self.assertEqual(status(second, True, True), 'offline')
+        self.assertEqual(self.post(path, {'tab_id': 'invalid'}).status_code, 400)
+        self.assertEqual(self.post(path, {'foreground': 'false'}).status_code, 400)
+        self.assertEqual(status(first, False), 'active')
+        self.assertEqual(self.post('/api/auth/logout/', {}).status_code, 200)
+        self.assertFalse(PresenceConnection.objects.filter(
+            session__revoked_at__isnull=True,
+            session__session_key__in=__import__('django.contrib.sessions.models', fromlist=['Session']).Session.objects.values('session_key'),
+        ).exists())
+
     def test_presence_heartbeat_is_workspace_scoped_and_expires(self):
         from datetime import timedelta
         from django.utils import timezone

@@ -1,5 +1,5 @@
 import {downloadBlob} from './androidFiles';
-export interface Presence { user_id:string; online:boolean; last_seen_at:string|null }
+export interface Presence { user_id:string; online:boolean; status?:'online'|'active'|'offline'; last_seen_at:string|null }
 export type PresenceMap = Record<string,Presence>;
 export interface Person { id: string; email: string; full_name: string; job_title?:string; department?:string; hod_department?:string; email_verified: boolean; is_platform_admin?: boolean; avatar_url?:string|null }
 export interface NotificationPreferences { direct_chats: boolean; group_chats: boolean; team_channels: boolean; task_notifications:boolean; meeting_notifications:boolean; sound_enabled:boolean; desktop_notifications:boolean }
@@ -124,6 +124,7 @@ async function request<T>(path: string, method = 'GET', data?: unknown, cache?: 
   const multipart = data instanceof FormData;
   const response = await fetch(`/api/${path}`, {
     method,
+    ...(method === 'POST' && /^organizations\/[^/]+\/presence\/$/.test(path) ? {keepalive:true} : {}),
     ...(method === 'GET' ? {cache:cache??'no-store'} : cache ? {cache} : {}),
     credentials: 'same-origin',
     headers: { ...(data === undefined || multipart ? {} : { 'Content-Type': 'application/json' }),
@@ -432,7 +433,7 @@ export const api = {
   chatPreferences: (id:string,values:Partial<ConversationPreferences>) => post<ConversationPreferences>(`chats/${id}/preferences/`,values),
   channelPreferences: (id:string,values:Partial<ConversationPreferences>) => post<ConversationPreferences>(`channels/${id}/preferences/`,values),
   messageContext: (kind:'chat'|'channel',id:string,messageId:string) => request<{items:Message[]}>(`${kind==='chat'?'chats':'channels'}/${id}/messages/${messageId}/context/`),
-  workspacePresence: (id:string) => post<{workspace_id:string;members:Presence[]}>(`organizations/${id}/presence/`,{}),
+  workspacePresence: (id:string, foreground=true, tabId?:string, disconnect=false) => post<{workspace_id:string;members:Presence[]}>(`organizations/${id}/presence/`,{foreground,tab_id:tabId,disconnect}),
   chatAttachments: (chatId:string) => request<PrivateAttachment[]>(`chats/${chatId}/attachments/`),
   chatMedia:(chatId:string,cursor?:ChannelMessageCursor|null)=>request<{items:PrivateAttachment[];next_cursor:ChannelMessageCursor|null}>(`chats/${chatId}/attachments/?${new URLSearchParams({page:'1',...(cursor||{})}).toString()}`),
   searchChatMessages:(chatId:string,q:string,cursor?:ChannelMessageCursor|null)=>request<ChatMessagePage>(`chats/${chatId}/messages/?${new URLSearchParams({page:'1',q,...(cursor||{})}).toString()}`),

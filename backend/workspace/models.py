@@ -738,6 +738,20 @@ class AccountSession(models.Model):
 
 
 
+class PresenceConnection(models.Model):
+    """A browser tab's recent workspace heartbeat for an authenticated session."""
+    session = models.ForeignKey(AccountSession, on_delete=models.CASCADE, related_name='presence_connections')
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='+')
+    tab_id = models.UUIDField()
+    foreground = models.BooleanField(default=True)
+    seen_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['session', 'tab_id'], name='unique_session_presence_tab'),
+        ]
+
+
 class Meeting(models.Model):
     id = models.UUIDField(primary_key=True, default=make_id, editable=False)
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='meetings')
