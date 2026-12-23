@@ -1,3 +1,4 @@
+import {DEFAULT_WORKSPACE_ACCENT,WORKSPACE_ACCENT_SYNC,workspaceAccentStorageKey,isWorkspaceAccent,applyWorkspaceAccent,clearWorkspaceAccent,isWorkspaceAccentEditing,workspaceAccentEditVersion} from './workspaceAccent';
 import {lastPageKey,saveLastPage,workspaceStartPage} from './lastPage';
 import {useLogoutConfirmation} from './LogoutConfirmation';
 import {WorkspaceToastProvider} from './WorkspaceToastStack';
@@ -55,8 +56,6 @@ import ChatCallProvider from './ChatCallProvider';
 
 function initials(name: string) { return name.split(' ').filter(Boolean).slice(0, 2).map(t => t[0].toUpperCase()).join('') || 'TW'; }
 function errorText(error: unknown) { return error instanceof Error ? error.message : 'Something went wrong'; }
-const workspaceAccentStorageKey=(workspaceId:string)=>`teamworkspace:workspace-accent:${workspaceId}`;
-const isWorkspaceAccent=(value:string|null):value is string=>Boolean(value&&/^#[0-9a-f]{6}$/i.test(value));
 
 function Spinner() { return <div className="spin" aria-label="Loading"/>; }
 function ErrorBanner({ message, onClose }: {message:string;onClose?:()=>void}) {
@@ -335,21 +334,42 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     return()=>window.clearTimeout(timer);
   },[activeOrg?.id,subscription?.status,subscription?.expires_at,subscription?.remaining_seconds,expiryNoticeKey]);
   useEffect(()=>{
-    let active=true;
+    let active=true,inFlight=false;
     const workspaceId=session.active_organization_id;
-    if(!workspaceId){document.documentElement.style.setProperty('--workspace-accent','#f00018');return()=>{active=false;};}
+    if(!workspaceId){clearWorkspaceAccent();return()=>{active=false;};}
     const storageKey=workspaceAccentStorageKey(workspaceId);
     let cachedColor:string|null=null;
     try{cachedColor=localStorage.getItem(storageKey);}catch{}
-    const initialColor=isWorkspaceAccent(cachedColor)?cachedColor:'#f00018';
-    document.documentElement.style.setProperty('--workspace-accent',initialColor);
-    void api.organizationTheme().then(theme=>{
-      if(!active||!isWorkspaceAccent(theme.primary_color)||document.documentElement.style.getPropertyValue('--workspace-accent').trim()!==initialColor)return;
-      const color=theme.primary_color.toLowerCase();
-      document.documentElement.style.setProperty('--workspace-accent',color);
-      try{localStorage.setItem(storageKey,color);}catch{}
-    }).catch(()=>{});
-    return()=>{active=false;};
+    applyWorkspaceAccent(isWorkspaceAccent(cachedColor)?cachedColor:DEFAULT_WORKSPACE_ACCENT);
+    const sync=async()=>{
+      if(!active||inFlight||isWorkspaceAccentEditing()||navigator.onLine===false)return;
+      const version=workspaceAccentEditVersion();
+      inFlight=true;
+      try{
+        const theme=await api.organizationTheme();
+        if(active&&!isWorkspaceAccentEditing()&&version===workspaceAccentEditVersion()&&isWorkspaceAccent(theme.primary_color)){
+          applyWorkspaceAccent(theme.primary_color,workspaceId);
+        }
+      }catch{/* Retain the last saved color while offline. */}
+      finally{inFlight=false;if(active&&!isWorkspaceAccentEditing()&&version!==workspaceAccentEditVersion())void sync();}
+    };
+    const refresh=()=>{if(!document.hidden)void sync();};
+    const storage=(event:StorageEvent)=>{
+      if(event.key===storageKey&&isWorkspaceAccent(event.newValue)&&!isWorkspaceAccentEditing())applyWorkspaceAccent(event.newValue,workspaceId);
+    };
+    void sync();
+    const timer=window.setInterval(refresh,45000);
+    window.addEventListener('focus',refresh);
+    window.addEventListener('online',refresh);
+    window.addEventListener(WORKSPACE_ACCENT_SYNC,refresh);
+    window.addEventListener('storage',storage);
+    document.addEventListener('visibilitychange',refresh);
+    return()=>{
+      active=false;window.clearInterval(timer);
+      window.removeEventListener('focus',refresh);window.removeEventListener('online',refresh);
+      window.removeEventListener(WORKSPACE_ACCENT_SYNC,refresh);window.removeEventListener('storage',storage);
+      document.removeEventListener('visibilitychange',refresh);clearWorkspaceAccent();
+    };
   },[session.active_organization_id]);
   const activeTeam = teams.find(t=>t.id===selectedTeam);
   const activeChannel = channels.find(c=>c.id===selectedChannel);

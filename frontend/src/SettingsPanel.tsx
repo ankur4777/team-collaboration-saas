@@ -1,3 +1,4 @@
+import {DEFAULT_WORKSPACE_ACCENT,WORKSPACE_ACCENT_CHANGED,isWorkspaceAccent,applyWorkspaceAccent,beginWorkspaceAccentEdit,isWorkspaceAccentEditing} from './workspaceAccent';
 import { useEffect, useRef, useState, type FormEvent, type CSSProperties } from 'react';
 import { Bell, CheckCircle2, KeyRound, LockKeyhole, MailCheck, ShieldCheck, Laptop, RefreshCw, Palette, Trash2, ArrowRight, Receipt, Eye, EyeOff } from 'lucide-react';
 import { api, type AccountDeviceSession, type NotificationPreferences, type Person, type SubscriptionAccess } from './api';
@@ -38,8 +39,6 @@ interface Props{
   onOpenInvoiceHistory?:()=>void;
 }
 function errorText(err:unknown) {return err instanceof Error?err.message:'Something went wrong';}
-const workspaceAccentStorageKey=(workspaceId:string)=>`teamworkspace:workspace-accent:${workspaceId}`;
-const isWorkspaceAccent=(value:string|null):value is string=>Boolean(value&&/^#[0-9a-f]{6}$/i.test(value));
 function deviceName(agent:string){
   const browser = /Edg\//.test(agent)?'Edge':/Firefox\//.test(agent)?'Firefox':/Chrome\//.test(agent)?'Chrome':/Safari\//.test(agent)?'Safari':'Browser';
   const platform = /Windows/.test(agent)?'Windows':/Macintosh/.test(agent)?'macOS':/Android/.test(agent)?'Android':/iPhone|iPad/.test(agent)?'iOS':'Unknown device';
@@ -66,7 +65,7 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
   const [deviceBusy,setDeviceBusy]=useState<string|null>(null);
   const [deviceMessage,setDeviceMessage]=useState('');
   const [deviceError,setDeviceError]=useState('');
-  const [themeColor,setThemeColor]=useState(()=>{const applied=document.documentElement.style.getPropertyValue('--workspace-accent').trim();return isWorkspaceAccent(applied)?applied:'#f00018';});
+  const [themeColor,setThemeColor]=useState(()=>{const applied=document.documentElement.style.getPropertyValue('--workspace-accent').trim();return isWorkspaceAccent(applied)?applied:DEFAULT_WORKSPACE_ACCENT;});
   const [themeSaving,setThemeSaving]=useState(false);
   const [themeMessage,setThemeMessage]=useState('');
   const [themeError,setThemeError]=useState('');
@@ -79,6 +78,7 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
   function persistTheme(color:string){
     if(!workspaceId)return;
     const target=workspaceId, requestId=++themeRequest.current;
+    const finishEdit=beginWorkspaceAccentEdit();
     setThemeSaving(true);setThemeError('');setThemeMessage('');
     themeQueue.current=themeQueue.current.catch(()=>{}).then(async()=>{
       if(themeWorkspace.current!==target||requestId!==themeRequest.current)return;
@@ -87,15 +87,23 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
         if(themeWorkspace.current!==target||requestId!==themeRequest.current)return;
         const saved=result.primary_color.toLowerCase();
         setThemeColor(saved);
-        document.documentElement.style.setProperty('--workspace-accent',saved);
-        try{localStorage.setItem(workspaceAccentStorageKey(target),saved);}catch{}
+        applyWorkspaceAccent(saved,target);
         setThemeMessage('Company colors saved for this workspace.');
       }catch(e){
-        if(themeWorkspace.current===target&&requestId===themeRequest.current)setThemeError(errorText(e));
+        if(themeWorkspace.current===target&&requestId===themeRequest.current){
+          setThemeError(errorText(e));
+          try{
+            const current=await api.organizationTheme();
+            if(themeWorkspace.current===target&&requestId===themeRequest.current&&isWorkspaceAccent(current.primary_color)){
+              setThemeColor(current.primary_color.toLowerCase());
+              applyWorkspaceAccent(current.primary_color,target);
+            }
+          }catch{/* The next workspace sync will restore the saved color. */}
+        }
       }finally{
         if(themeWorkspace.current===target&&requestId===themeRequest.current)setThemeSaving(false);
       }
-    });
+    }).finally(finishEdit);
   }
 
   function saveTheme(e:FormEvent){
@@ -104,20 +112,28 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
 
   function previewTheme(color:string){
     setThemeColor(color);
-    document.documentElement.style.setProperty('--workspace-accent',color);
+    applyWorkspaceAccent(color);
     persistTheme(color);
   }
+
+  useEffect(()=>{
+    const update=(event:Event)=>{
+      const detail=(event as CustomEvent<{color:string;workspaceId?:string}>).detail;
+      if(detail?.workspaceId===workspaceId&&!isWorkspaceAccentEditing()&&isWorkspaceAccent(detail.color))setThemeColor(detail.color);
+    };
+    window.addEventListener(WORKSPACE_ACCENT_CHANGED,update);
+    return()=>window.removeEventListener(WORKSPACE_ACCENT_CHANGED,update);
+  },[workspaceId]);
 
   useEffect(()=>{
     let active=true;
     const requestId=++themeRequest.current;
     setThemeSaving(false);setThemeError('');setThemeMessage('');
     if(workspaceId)void api.organizationTheme().then(theme=>{
-      if(!active||requestId!==themeRequest.current||!isWorkspaceAccent(theme.primary_color))return;
+      if(!active||requestId!==themeRequest.current||isWorkspaceAccentEditing()||!isWorkspaceAccent(theme.primary_color))return;
       const saved=theme.primary_color.toLowerCase();
       setThemeColor(saved);
-      document.documentElement.style.setProperty('--workspace-accent',saved);
-      try{localStorage.setItem(workspaceAccentStorageKey(workspaceId),saved);}catch{}
+      applyWorkspaceAccent(saved,workspaceId);
     }).catch(e=>{if(active&&requestId===themeRequest.current)setThemeError(errorText(e));});
     return()=>{active=false;};
   },[workspaceId]);
