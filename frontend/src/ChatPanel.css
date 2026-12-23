@@ -2948,7 +2948,7 @@
   position: fixed;
   left: auto;
     right: 18px;
-  bottom: 78px;
+  bottom: 18px;
   z-index: 95;
   display: flex;
   flex-direction: column;
@@ -3026,8 +3026,8 @@
   .app-layout .main-panel > .private-chat-page.is-floating:not([hidden]) {
     left: auto;
     right: 12px;
-    bottom: 70px;
+    bottom: 12px;
     width: min(390px, calc(100vw - 24px));
-    height: min(590px, calc(100dvh - 86px));
+    height: min(590px, calc(100dvh - 82px));
   }
 }
