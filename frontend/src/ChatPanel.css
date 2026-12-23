@@ -2918,7 +2918,8 @@
 .private-chat-page[hidden] { display: none !important; }
 .workspace-chat-launcher {
   position: fixed;
-  left: 18px;
+  left: auto;
+    right: 18px;
   bottom: 18px;
   z-index: 90;
   width: 50px;
@@ -2945,7 +2946,8 @@
 }
 .app-layout .main-panel > .private-chat-page.is-floating:not([hidden]) {
   position: fixed;
-  left: 18px;
+  left: auto;
+    right: 18px;
   bottom: 78px;
   z-index: 95;
   display: flex;
@@ -3019,9 +3021,11 @@
 .app-layout .is-floating .chat-contact-panel,
 .app-layout .is-floating .chat-details-panel { max-width: 100%; }
 @media (max-width: 760px) {
-  .workspace-chat-launcher { left: 12px; bottom: 12px; }
+  .workspace-chat-launcher { left: auto;
+    right: 12px; bottom: 12px; }
   .app-layout .main-panel > .private-chat-page.is-floating:not([hidden]) {
-    left: 12px;
+    left: auto;
+    right: 12px;
     bottom: 70px;
     width: min(390px, calc(100vw - 24px));
     height: min(590px, calc(100dvh - 86px));
