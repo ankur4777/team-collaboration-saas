@@ -1677,7 +1677,10 @@ export default function ChatPanel({
                                       </span>
                                       <small className="department-browser-person-position">
                                         {person.job_title ||
-                                          "Designation not set"}
+                                          person.user.job_title ||
+                                          (person.role === "admin"
+                                            ? "Admin"
+                                            : "Designation not set")}
                                       </small>
                                     </span>
                                     <span
