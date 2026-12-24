@@ -2165,6 +2165,7 @@ export default function ChatPanel({
                               onEdit={
                                 message.sender.id === currentUser.id
                                   ? () => {
+                                      setReplyTo(null);
                                       setEditingId(message.id);
                                       setEditDraft(message.body);
                                     }
@@ -2191,57 +2192,27 @@ export default function ChatPanel({
                             )}
                           />
                         )}
-                        {editingId === message.id ? (
-                          <form
-                            className="message-edit-form"
-                            onSubmit={(e) => void editMessage(e, message.id)}
-                          >
-                            <input
-                              autoFocus
-                              aria-label="Edit message"
-                              maxLength={4000}
-                              value={editDraft}
-                              onChange={(e) => setEditDraft(e.target.value)}
-                            />
-                            <div>
-                              <button
-                                type="button"
-                                onClick={() => setEditingId(null)}
-                                disabled={working}
-                              >
-                                Cancel
-                              </button>
-                              <button
-                                type="submit"
-                                disabled={working || !editDraft.trim()}
-                              >
-                                Save
-                              </button>
-                            </div>
-                          </form>
-                        ) : (
-                          <div
-                            className={`private-message-body ${message.deleted_at ? "deleted" : ""}`}
-                          >
-                            {message.deleted_at ? (
-                              "Message deleted"
-                            ) : message.attachment ? (
-                              <>
-                                <ChatFileMessage file={message.attachment} />
-                                {message.body !== message.attachment.name && (
-                                  <div className="chat-file-caption">
-                                    {message.body}
-                                  </div>
-                                )}
-                              </>
-                            ) : (
-                              message.body
-                            )}
-                            {!message.deleted_at && message.edited_at && (
-                              <small className="edited-note"> (edited)</small>
-                            )}
-                          </div>
-                        )}
+                        <div
+                          className={`private-message-body ${message.deleted_at ? "deleted" : ""}`}
+                        >
+                          {message.deleted_at ? (
+                            "Message deleted"
+                          ) : message.attachment ? (
+                            <>
+                              <ChatFileMessage file={message.attachment} />
+                              {message.body !== message.attachment.name && (
+                                <div className="chat-file-caption">
+                                  {message.body}
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            message.body
+                          )}
+                          {!message.deleted_at && message.edited_at && (
+                            <small className="edited-note"> (edited)</small>
+                          )}
+                        </div>
                         {message.sender.id === currentUser.id && (
                           <div className="chat-read-receipt">
                             {active.participants.some(
@@ -2308,14 +2279,23 @@ export default function ChatPanel({
                 )}
                 <ChatComposer
                   key={"composer:" + workspaceId + ":" + selected}
-                  draft={draft}
-                  onDraft={changeDraft}
+                  draft={editingId ? editDraft : draft}
+                  onDraft={editingId ? setEditDraft : changeDraft}
                   onBlur={() => emitTyping(false)}
                   people={active.participants
                     .map((p) => p.user)
                     .filter((user) => user.id !== currentUser.id)}
                   busy={working}
-                  onSendText={send}
+                  editing={Boolean(editingId)}
+                  onCancelEdit={() => {
+                    setEditingId(null);
+                    setEditDraft("");
+                  }}
+                  onSendText={(event) =>
+                    editingId
+                      ? editMessage(event, editingId)
+                      : send(event)
+                  }
                   onSendFile={sendAttachment}
                 />
                 {details && (
