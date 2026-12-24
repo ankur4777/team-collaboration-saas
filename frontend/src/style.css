@@ -1859,23 +1859,38 @@ a:hover {
 .message-edit-form {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-width: min(270px, 65vw);
+  gap: 5px;
+  min-width: min(280px, 65vw);
 }
 .message-edit-form input {
-  border: 1px solid #dfb6b9;
-  border-radius: 8px;
-  padding: 9px 11px;
-  background: white;
-  color: #553335;
+  box-sizing: border-box;
+  min-height: 46px;
+  border: 1px solid color-mix(in srgb, var(--workspace-accent, #168c85) 42%, #dfe4eb);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: #fff;
+  color: #172033;
   outline: none;
-  font-size: 12px;
+  font-size: 13px;
   width: 100%;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.message-edit-form input:focus {
+  border-color: var(--workspace-accent, #168c85);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--workspace-accent, #168c85) 18%, transparent);
 }
 .message-edit-form div {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
+}
+.message-edit-form button {
+  font-size: 13px;
+  padding: 4px 6px;
+}
+.message-edit-form button[type="submit"] {
+  color: var(--workspace-accent, #168c85);
+  font-weight: 650;
 }
 .group-manage-add {
   display: flex;
