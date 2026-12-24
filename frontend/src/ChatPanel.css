@@ -3031,3 +3031,7 @@
     height: min(590px, calc(100dvh - 82px));
   }
 }
+
+
+/* Keep the floating chat launcher clear of the active meeting controls. */
+.app-layout:has(.call-room.in-call) .workspace-chat-launcher { bottom: 92px; }
