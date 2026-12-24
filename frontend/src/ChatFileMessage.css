@@ -63,3 +63,16 @@
 .chat-voice-preview-row .send-button{flex:0 0 40px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center}
 @media(max-width:380px){.chat-record-status small{display:none}.chat-record-center{gap:6px}.chat-inline-recording,.chat-voice-preview-row{gap:5px;padding:5px}}
 @media(prefers-reduced-motion:reduce){.chat-record-dot{animation:none}.chat-record-wave i{transition:none}}
+
+
+/* Composer edit mode */
+.chat-compose-editing{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 2px 6px;color:var(--workspace-accent,#168c85)}
+.chat-compose-editing strong{font-size:12px;font-weight:650}
+.chat-compose-editing button{width:28px;height:28px;min-width:28px;padding:0;color:#64748b}
+.chat-editing-compose .chat-compose-fields{grid-template-columns:36px minmax(0,1fr) 38px!important}
+.chat-editing-compose .chat-compose-fields>.chat-paperclip[hidden],
+.chat-editing-compose .chat-compose-fields>.chat-file-picker[hidden],
+.chat-editing-compose .chat-compose-fields>.chat-voice-recorder{display:none!important}
+.chat-editing-compose .chat-compose-fields>.chat-compose-emoji{grid-column:1;grid-row:2}
+.chat-editing-compose .chat-compose-fields>.send-button{grid-column:3;grid-row:2}
+.chat-editing-compose .chat-compose-fields>.mention-input>textarea{border-color:var(--workspace-accent,#168c85);box-shadow:0 0 0 2px color-mix(in srgb,var(--workspace-accent,#168c85) 16%,transparent)}
