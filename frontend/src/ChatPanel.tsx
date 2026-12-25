@@ -254,6 +254,8 @@ export default function ChatPanel({
   useEffect(()=>{setDeleteTarget(null);},[selected,workspaceId,section]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
+  const [readReceiptMessageId, setReadReceiptMessageId] = useState<string | null>(null);
+  useEffect(() => { setReadReceiptMessageId(null); }, [selected, workspaceId]);
   const [managingGroup, setManagingGroup] = useState(false);
   const [addEmail, setAddEmail] = useState("");
   const [groupAddError, setGroupAddError] = useState("");
@@ -2115,6 +2117,26 @@ export default function ChatPanel({
                       </div>
                     );
                     const { message } = item;
+                    const receiptRecipients = active.participants.filter(
+                      (participant) => participant.user.id !== currentUser.id,
+                    );
+                    const seenMembers = receiptRecipients.filter(
+                      (participant) =>
+                        participant.last_read_at &&
+                        new Date(participant.last_read_at).getTime() >=
+                          new Date(message.created_at).getTime(),
+                    );
+                    const everyoneSeen =
+                      receiptRecipients.length > 0 &&
+                      seenMembers.length === receiptRecipients.length;
+                    const receiptTitle = seenMembers.length
+                      ? seenMembers
+                          .map(
+                            (participant) =>
+                              `${participant.user.full_name} · ${new Date(participant.last_read_at!).toLocaleString()}`,
+                          )
+                          .join("\n")
+                      : "No one has read this message yet";
                     return (
                     <div key={message.id} className="chat-timeline-entry">
                       {dayBreak && (
@@ -2215,32 +2237,59 @@ export default function ChatPanel({
                         </div>
                         {message.sender.id === currentUser.id && (
                           <div className="chat-read-receipt">
-                            {active.participants.some(
-                              (p) =>
-                                p.user.id !== currentUser.id &&
-                                p.last_read_at &&
-                                new Date(p.last_read_at).getTime() >=
-                                  new Date(message.created_at).getTime(),
-                            ) ? (
-                              <span
-                                className="chat-read-ticks seen"
-                                aria-label={
-                                  active.kind === "direct"
-                                    ? "Seen"
-                                    : `Seen by ${active.participants.filter((p) => p.user.id !== currentUser.id && p.last_read_at && new Date(p.last_read_at).getTime() >= new Date(message.created_at).getTime()).length}`
-                                }
-                                title="Read"
-                              >
-                                <CheckCheck size={16} />
-                              </span>
-                            ) : (
-                              <span
-                                className="chat-read-ticks"
-                                aria-label="Sent"
-                                title="Sent"
-                              >
-                                <Check size={15} />
-                              </span>
+                            <button
+                              type="button"
+                              className={"chat-read-ticks" + (everyoneSeen ? " seen" : "")}
+                              aria-label={`Read receipts: ${seenMembers.length} of ${receiptRecipients.length} recipients have read this message. Open details.`}
+                              aria-expanded={readReceiptMessageId === message.id}
+                              title={receiptTitle}
+                              onClick={() =>
+                                setReadReceiptMessageId((current) =>
+                                  current === message.id ? null : message.id,
+                                )
+                              }
+                            >
+                              {everyoneSeen ? <CheckCheck size={16} /> : <Check size={15} />}
+                              {active.kind !== "direct" && (
+                                <small>{seenMembers.length}/{receiptRecipients.length}</small>
+                              )}
+                            </button>
+                            {readReceiptMessageId === message.id && (
+                              <div className="chat-read-details" role="status" aria-label="Message read receipts">
+                                <div className="chat-read-details-heading">
+                                  <strong>Read receipts</strong>
+                                  <button
+                                    type="button"
+                                    aria-label="Close read receipts"
+                                    onClick={() => setReadReceiptMessageId(null)}
+                                  >
+                                    <X size={14} />
+                                  </button>
+                                </div>
+                                <ul>
+                                  {receiptRecipients.map((participant) => {
+                                    const readAt = participant.last_read_at;
+                                    const hasRead = Boolean(
+                                      readAt &&
+                                        new Date(readAt).getTime() >=
+                                          new Date(message.created_at).getTime(),
+                                    );
+                                    return (
+                                      <li key={participant.user.id}>
+                                        <span>{participant.user.full_name}</span>
+                                        <small>
+                                          {hasRead && readAt
+                                            ? `Seen ${new Date(readAt).toLocaleString()}`
+                                            : "Not seen"}
+                                        </small>
+                                      </li>
+                                    );
+                                  })}
+                                  {!receiptRecipients.length && (
+                                    <li><span>No other participants</span></li>
+                                  )}
+                                </ul>
+                              </div>
                             )}
                           </div>
                         )}
