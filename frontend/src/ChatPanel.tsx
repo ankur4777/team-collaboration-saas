@@ -1499,7 +1499,144 @@ export default function ChatPanel({
                 <Users size={17} aria-hidden="true" />
               </button>
             )}
-            <button
+            {floating && active && section === "chats" && (
+            <div className="chat-toolbar-actions">
+                                {callsEnabled &&
+                                  !(
+                                    active.kind === "direct" && peerId === currentUser.id
+                                  ) && (
+                                    <ChatCallControls
+                                      key={"calls:" + selected}
+                                      chat={active}
+                                      userId={currentUser.id}
+                                      onActivity={onRead}
+                                    />
+                                  )}
+                                <button
+                                  type="button"
+                                  className="conversation-icon-button chat-search-button"
+                                  aria-label="Search in conversation"
+                                  title="Search in conversation"
+                                  onClick={() => setDetails("search")}
+                                >
+                                  <Search size={17} />
+                                </button>
+                                {active.kind === "group" && active.can_manage_group && (
+                                  <button
+                                    type="button"
+                                    className="conversation-icon-button chat-manage-button"
+                                    aria-label="Manage group"
+                                    title="Manage group / Add members"
+                                    disabled={working}
+                                    onClick={openGroupManagement}
+                                  >
+                                    <Users size={17} />
+                                  </button>
+                                )}
+                                <PinnedMessages
+                                  key={"chat-pins:" + selected}
+                                  kind="chat"
+                                  id={selected!}
+                                  compact
+                                  version={pinVersion}
+                                  onUnpin={(updated) => {
+                                    if ("reactions" in updated) {
+                                      setMessages((old) =>
+                                        old.map((row) =>
+                                          row.id === updated.id
+                                            ? (updated as ChatMessage)
+                                            : row,
+                                        ),
+                                      );
+                                      setPinVersion((value) => value + 1);
+                                    }
+                                  }}
+                                />
+                                <ChatOptionsMenu
+                                  key={selected}
+                                  busy={working}
+                                  items={[
+                                    {
+                                      label:
+                                        active.kind === "group"
+                                          ? "Group info"
+                                          : "Contact info",
+                                      icon: Info,
+                                      onSelect: () => setDetails("info"),
+                                    },
+                                    ...(active.kind === "group" && active.can_manage_group
+                                      ? [{ label: "Add members", icon: Users, onSelect: openGroupManagement }]
+                                      : []),
+                                    {
+                                      label: "Search in conversation",
+                                      icon: Search,
+                                      onSelect: () => setDetails("search"),
+                                    },
+                                    {
+                                      label: "Shared media and files",
+                                      icon: FileText,
+                                      onSelect: () => setDetails("media"),
+                                    },
+                                    {
+                                      label: active.is_pinned ? "Unpin chat" : "Pin chat",
+                                      icon: active.is_pinned ? PinOff : Pin,
+                                      onSelect: () =>
+                                        void changeChatPreference("is_pinned"),
+                                    },
+                                    {
+                                      label: active.is_muted ? "Unmute" : "Mute",
+                                      icon: active.is_muted ? Bell : BellOff,
+                                      onSelect: () => void changeChatPreference("is_muted"),
+                                    },
+                                    {
+                                      label: active.archived_at
+                                        ? "Restore chat"
+                                        : "Archive chat",
+                                      icon: active.archived_at ? ArchiveRestore : Archive,
+                                      onSelect: () => void archiveActiveChat(),
+                                    },
+                                    ...(active.kind === "direct"
+                                      ? [
+                                          {
+                                            label: "Delete chat",
+                                            icon: Trash2,
+                                            danger: true,
+                                            onSelect: () => void deleteDirectChatForMe(),
+                                          },
+                                        ]
+                                      : []),
+                                    ...(active.kind === "group" && !active.can_manage_group
+                                      ? [
+                                          {
+                                            label: "Leave group",
+                                            icon: LogOut,
+                                            onSelect: () => void leaveGroup(),
+                                          },
+                                        ]
+                                      : []),
+                                    ...(active.kind === "group" && active.can_delete
+                                      ? [
+                                          {
+                                            label: "Delete group",
+                                            icon: Trash2,
+                                            danger: true,
+                                            onSelect: () => void deleteGroup(),
+                                          },
+                                        ]
+                                      : []),
+                                  ]}
+                                />
+                                <span
+                                  className={`chat-connected ${connected ? "yes" : ""}`}
+                                  title={
+                                    connected
+                                      ? "Live updates connected"
+                                      : "Messages saved; live updates unavailable"
+                                  }
+                                />
+                              </div>
+          )}
+          <button
               className="primary-button"
               type="button"
               aria-label="New chat"
@@ -1964,141 +2101,143 @@ export default function ChatPanel({
                       </p>
                     )}
                   </div>
-                  <div className="chat-toolbar-actions">
-                    {callsEnabled &&
-                      !(
-                        active.kind === "direct" && peerId === currentUser.id
-                      ) && (
-                        <ChatCallControls
-                          key={"calls:" + selected}
-                          chat={active}
-                          userId={currentUser.id}
-                          onActivity={onRead}
-                        />
-                      )}
-                    <button
-                      type="button"
-                      className="conversation-icon-button chat-search-button"
-                      aria-label="Search in conversation"
-                      title="Search in conversation"
-                      onClick={() => setDetails("search")}
-                    >
-                      <Search size={17} />
-                    </button>
-                    {active.kind === "group" && active.can_manage_group && (
-                      <button
-                        type="button"
-                        className="conversation-icon-button chat-manage-button"
-                        aria-label="Manage group"
-                        title="Manage group / Add members"
-                        disabled={working}
-                        onClick={openGroupManagement}
-                      >
-                        <Users size={17} />
-                      </button>
-                    )}
-                    <PinnedMessages
-                      key={"chat-pins:" + selected}
-                      kind="chat"
-                      id={selected!}
-                      compact
-                      version={pinVersion}
-                      onUnpin={(updated) => {
-                        if ("reactions" in updated) {
-                          setMessages((old) =>
-                            old.map((row) =>
-                              row.id === updated.id
-                                ? (updated as ChatMessage)
-                                : row,
-                            ),
-                          );
-                          setPinVersion((value) => value + 1);
-                        }
-                      }}
-                    />
-                    <ChatOptionsMenu
-                      key={selected}
-                      busy={working}
-                      items={[
-                        {
-                          label:
-                            active.kind === "group"
-                              ? "Group info"
-                              : "Contact info",
-                          icon: Info,
-                          onSelect: () => setDetails("info"),
-                        },
-                        ...(active.kind === "group" && active.can_manage_group
-                          ? [{ label: "Add members", icon: Users, onSelect: openGroupManagement }]
-                          : []),
-                        {
-                          label: "Search in conversation",
-                          icon: Search,
-                          onSelect: () => setDetails("search"),
-                        },
-                        {
-                          label: "Shared media and files",
-                          icon: FileText,
-                          onSelect: () => setDetails("media"),
-                        },
-                        {
-                          label: active.is_pinned ? "Unpin chat" : "Pin chat",
-                          icon: active.is_pinned ? PinOff : Pin,
-                          onSelect: () =>
-                            void changeChatPreference("is_pinned"),
-                        },
-                        {
-                          label: active.is_muted ? "Unmute" : "Mute",
-                          icon: active.is_muted ? Bell : BellOff,
-                          onSelect: () => void changeChatPreference("is_muted"),
-                        },
-                        {
-                          label: active.archived_at
-                            ? "Restore chat"
-                            : "Archive chat",
-                          icon: active.archived_at ? ArchiveRestore : Archive,
-                          onSelect: () => void archiveActiveChat(),
-                        },
-                        ...(active.kind === "direct"
-                          ? [
-                              {
-                                label: "Delete chat",
-                                icon: Trash2,
-                                danger: true,
-                                onSelect: () => void deleteDirectChatForMe(),
-                              },
-                            ]
-                          : []),
-                        ...(active.kind === "group" && !active.can_manage_group
-                          ? [
-                              {
-                                label: "Leave group",
-                                icon: LogOut,
-                                onSelect: () => void leaveGroup(),
-                              },
-                            ]
-                          : []),
-                        ...(active.kind === "group" && active.can_delete
-                          ? [
-                              {
-                                label: "Delete group",
-                                icon: Trash2,
-                                danger: true,
-                                onSelect: () => void deleteGroup(),
-                              },
-                            ]
-                          : []),
-                      ]}
-                    />
-                    <span
-                      className={`chat-connected ${connected ? "yes" : ""}`}
-                      title={
-                        connected
-                          ? "Live updates connected"
-                          : "Messages saved; live updates unavailable"
-                      }
-                    />
-                  </div>
+                  {!floating && (
+                    <div className="chat-toolbar-actions">
+                                        {callsEnabled &&
+                                          !(
+                                            active.kind === "direct" && peerId === currentUser.id
+                                          ) && (
+                                            <ChatCallControls
+                                              key={"calls:" + selected}
+                                              chat={active}
+                                              userId={currentUser.id}
+                                              onActivity={onRead}
+                                            />
+                                          )}
+                                        <button
+                                          type="button"
+                                          className="conversation-icon-button chat-search-button"
+                                          aria-label="Search in conversation"
+                                          title="Search in conversation"
+                                          onClick={() => setDetails("search")}
+                                        >
+                                          <Search size={17} />
+                                        </button>
+                                        {active.kind === "group" && active.can_manage_group && (
+                                          <button
+                                            type="button"
+                                            className="conversation-icon-button chat-manage-button"
+                                            aria-label="Manage group"
+                                            title="Manage group / Add members"
+                                            disabled={working}
+                                            onClick={openGroupManagement}
+                                          >
+                                            <Users size={17} />
+                                          </button>
+                                        )}
+                                        <PinnedMessages
+                                          key={"chat-pins:" + selected}
+                                          kind="chat"
+                                          id={selected!}
+                                          compact
+                                          version={pinVersion}
+                                          onUnpin={(updated) => {
+                                            if ("reactions" in updated) {
+                                              setMessages((old) =>
+                                                old.map((row) =>
+                                                  row.id === updated.id
+                                                    ? (updated as ChatMessage)
+                                                    : row,
+                                                ),
+                                              );
+                                              setPinVersion((value) => value + 1);
+                                            }
+                                          }}
+                                        />
+                                        <ChatOptionsMenu
+                                          key={selected}
+                                          busy={working}
+                                          items={[
+                                            {
+                                              label:
+                                                active.kind === "group"
+                                                  ? "Group info"
+                                                  : "Contact info",
+                                              icon: Info,
+                                              onSelect: () => setDetails("info"),
+                                            },
+                                            ...(active.kind === "group" && active.can_manage_group
+                                              ? [{ label: "Add members", icon: Users, onSelect: openGroupManagement }]
+                                              : []),
+                                            {
+                                              label: "Search in conversation",
+                                              icon: Search,
+                                              onSelect: () => setDetails("search"),
+                                            },
+                                            {
+                                              label: "Shared media and files",
+                                              icon: FileText,
+                                              onSelect: () => setDetails("media"),
+                                            },
+                                            {
+                                              label: active.is_pinned ? "Unpin chat" : "Pin chat",
+                                              icon: active.is_pinned ? PinOff : Pin,
+                                              onSelect: () =>
+                                                void changeChatPreference("is_pinned"),
+                                            },
+                                            {
+                                              label: active.is_muted ? "Unmute" : "Mute",
+                                              icon: active.is_muted ? Bell : BellOff,
+                                              onSelect: () => void changeChatPreference("is_muted"),
+                                            },
+                                            {
+                                              label: active.archived_at
+                                                ? "Restore chat"
+                                                : "Archive chat",
+                                              icon: active.archived_at ? ArchiveRestore : Archive,
+                                              onSelect: () => void archiveActiveChat(),
+                                            },
+                                            ...(active.kind === "direct"
+                                              ? [
+                                                  {
+                                                    label: "Delete chat",
+                                                    icon: Trash2,
+                                                    danger: true,
+                                                    onSelect: () => void deleteDirectChatForMe(),
+                                                  },
+                                                ]
+                                              : []),
+                                            ...(active.kind === "group" && !active.can_manage_group
+                                              ? [
+                                                  {
+                                                    label: "Leave group",
+                                                    icon: LogOut,
+                                                    onSelect: () => void leaveGroup(),
+                                                  },
+                                                ]
+                                              : []),
+                                            ...(active.kind === "group" && active.can_delete
+                                              ? [
+                                                  {
+                                                    label: "Delete group",
+                                                    icon: Trash2,
+                                                    danger: true,
+                                                    onSelect: () => void deleteGroup(),
+                                                  },
+                                                ]
+                                              : []),
+                                          ]}
+                                        />
+                                        <span
+                                          className={`chat-connected ${connected ? "yes" : ""}`}
+                                          title={
+                                            connected
+                                              ? "Live updates connected"
+                                              : "Messages saved; live updates unavailable"
+                                          }
+                                        />
+                                      </div>
+                  )}
                 </header>
                 {requestedChat?.id === selected &&
                   requestedChat.messageId &&
