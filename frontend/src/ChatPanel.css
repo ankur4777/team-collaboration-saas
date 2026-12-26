@@ -3048,3 +3048,13 @@
 .chat-read-details ul{display:grid;gap:7px;margin:0;padding:8px 0 0;list-style:none}
 .chat-read-details li{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:11px}
 .chat-read-details li small{color:#64748b;font-size:10px}
+
+
+/* Give the floating conversation header separate space for actions and identity. */
+.app-layout .is-floating.has-chat .private-chat-toolbar{display:grid;grid-template-columns:30px 38px minmax(0,1fr);grid-template-rows:28px auto;column-gap:6px;row-gap:4px;align-items:center;padding:7px 10px;}
+.app-layout .is-floating.has-chat .private-chat-toolbar>.chat-back-button{grid-column:1;grid-row:2;display:grid;}
+.app-layout .is-floating.has-chat .private-chat-toolbar>.chat-profile-trigger{grid-column:2;grid-row:2;}
+.app-layout .is-floating.has-chat .private-chat-toolbar>.chat-conversation-title{grid-column:3;grid-row:2;width:100%;min-width:0;}
+.app-layout .is-floating.has-chat .private-chat-toolbar>.chat-toolbar-actions{grid-column:1/-1;grid-row:1;display:flex;align-items:center;justify-content:flex-start;width:100%;min-width:0;gap:6px;}
+.app-layout .is-floating.has-chat .chat-toolbar-actions>[aria-label="Conversation options"]{order:-1;margin-right:auto;}
+.app-layout .is-floating.has-chat .chat-conversation-title h2,.app-layout .is-floating.has-chat .chat-conversation-title .chat-title-button{max-width:100%;width:100%;}
