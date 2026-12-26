@@ -1632,14 +1632,6 @@ export default function ChatPanel({
                                       : []),
                                   ]}
                                 />
-                                <span
-                                  className={`chat-connected ${connected ? "yes" : ""}`}
-                                  title={
-                                    connected
-                                      ? "Live updates connected"
-                                      : "Messages saved; live updates unavailable"
-                                  }
-                                />
                               </div>
           )}
           {!compactPersonalChat && <button
@@ -2233,14 +2225,6 @@ export default function ChatPanel({
                                                 ]
                                               : []),
                                           ]}
-                                        />
-                                        <span
-                                          className={`chat-connected ${connected ? "yes" : ""}`}
-                                          title={
-                                            connected
-                                              ? "Live updates connected"
-                                              : "Messages saved; live updates unavailable"
-                                          }
                                         />
                                       </div>
                   )}
