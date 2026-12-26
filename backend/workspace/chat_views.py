@@ -341,6 +341,7 @@ class ChatsView(APIView):
             .filter(department_chat_filter(membership))
             .annotate(alert_message_id=Subquery(incoming.values('pk')[:1]),
                       alert_message_at=Subquery(incoming.values('created_at')[:1]))
+            .select_related('created_by')
             .prefetch_related('participants__user')
             .order_by('-updated_at', '-created_at')[:200]
         )
