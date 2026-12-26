@@ -58,6 +58,14 @@ test('tray keeps the workspace alive and only trusted calls show alerts', async 
   assert.equal(shown,0);
   ipc.emit('call:incoming',{sender:window.webContents,senderFrame:{url:'https://chat.example.com/'}},id,'Caller');
   assert.equal(shown,1);
+  const trusted={sender:window.webContents,senderFrame:{url:'https://chat.example.com/'}};
+  const untrusted={sender:window.webContents,senderFrame:{url:'https://evil.example/'}};
+  const notify=handlers.get('workspace:alert');
+  assert.equal(notify(untrusted,'New alert'),false);
+  assert.equal(notify(trusted,'x'.repeat(301)),false);
+  assert.equal(notify(trusted,'New message'),true);
+  assert.equal(notify(trusted,'New meeting'),true);
+  assert.equal(shown,3);
   ipc.emit('workspace:ready',{sender:window.webContents,senderFrame:{url:'https://chat.example.com/'}},true);
   activation({arguments:'call:'+id+':decline'});
   assert.deepEqual(sent.at(-1),['call:action',{callId:id,action:'decline'}]);

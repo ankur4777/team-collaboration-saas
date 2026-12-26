@@ -1,5 +1,6 @@
+import {showDesktopAlert} from './desktopAlerts';
 import {WorkspaceToast} from './WorkspaceToastStack';
-import {queueAndroidAlert,extendedAndroidAlertsSupported} from './androidAlerts';
+import {queueAndroidAlert,extendedAndroidAlertsSupported,androidAlertsSupported} from './androidAlerts';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {BellRing,X} from 'lucide-react';
 import {api} from './api';
@@ -88,6 +89,12 @@ export default function FileSharedNotifications({workspaceId,userId,onOpen}:{
         let sound=false;
         if(background)try{sound=(await api.notificationPreferences()).sound_enabled;}catch{}
         if(activeScope.current===storageKey)queueAndroidAlert({kind:'file',count:fresh.length,sound});
+      }else if(!androidAlertsSupported()){
+        try{
+          const preferences=await api.notificationPreferences();
+          if(preferences.desktop_notifications&&activeScope.current===storageKey)
+            void showDesktopAlert(`You have ${fresh.length} new shared file${fresh.length===1?'':'s'}.`,()=>activeScope.current===storageKey);
+        }catch{/* Do not send system alerts without confirmed preferences. */}
       }
     }catch{/* Retry on the next live update or polling interval. */}
   },[storageKey]);

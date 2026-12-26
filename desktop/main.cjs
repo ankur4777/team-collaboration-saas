@@ -11,6 +11,11 @@ const setupFile = path.join(__dirname, 'setup.html');
 const setupUrl = pathToFileURL(setupFile).href;
 let win, tray, origin = '', quitting = false, ready = false, startupTimer, pendingAction;
 const alerts = new Map();
+const workspaceAlerts = new Set();
+function clearWorkspaceAlerts() {
+  for (const alert of workspaceAlerts) alert.close();
+  workspaceAlerts.clear();
+}
 const permissionGrants = new Set();
 const configPath = () => path.join(app.getPath('userData'), 'workspace.json');
 
@@ -42,7 +47,7 @@ function clearAlert(id) {
   if (notification) { notification.close(); alerts.delete(id); }
   if (!alerts.size && tray) tray.setToolTip('TeamWorkspace Desktop');
 }
-function clearAll() { for (const id of [...alerts.keys()]) clearAlert(id); }
+function clearAll() { for (const id of [...alerts.keys()]) clearAlert(id); clearWorkspaceAlerts(); }
 function trustedSender(event) {
   return event.sender === win?.webContents && sameOrigin(event.senderFrame?.url, origin);
 }
@@ -156,6 +161,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('workspace:ready', (event, value) => {
       if (!trustedSender(event)) return;
       ready = value === true;
+      if (!ready) clearWorkspaceAlerts();
       if (ready && pendingAction) {
         win.webContents.send('call:action', pendingAction); pendingAction = undefined;
       }
@@ -163,6 +169,26 @@ if (!app.requestSingleInstanceLock()) {
       if (!ready && origin && !win.isVisible()) {
         startupTimer = setTimeout(() => { if (!ready && !quitting) showWindow(); }, 20000);
       }
+    });
+    ipcMain.handle('workspace:alert', (event, body) => {
+      if (!trustedSender(event) || typeof body !== 'string' || !body.trim() || body.length > 300) return false;
+      // The foreground window already displays its in-app toast.
+      if (win.isVisible() && win.isFocused() && !win.isMinimized()) return true;
+      if (!Notification.isSupported()) return false;
+      try {
+        const alert = new Notification({title:'TeamWorkspace',body,icon:path.join(__dirname,'assets','icon.png'),silent:true});
+        // Retain live notifications, but bound the number of native objects.
+        if (workspaceAlerts.size >= 64) {
+          const oldest=workspaceAlerts.values().next().value;
+          workspaceAlerts.delete(oldest);oldest.close();
+        }
+        workspaceAlerts.add(alert);
+        alert.on('click', () => { showWindow(); workspaceAlerts.delete(alert); });
+        alert.on('close', () => workspaceAlerts.delete(alert));
+        alert.on('failed', () => workspaceAlerts.delete(alert));
+        alert.show();
+        return true;
+      } catch { return false; }
     });
     ipcMain.on('call:incoming', (event, id, caller) => {
       if (!trustedSender(event) || !validId(id)) return;

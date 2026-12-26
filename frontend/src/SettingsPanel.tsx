@@ -25,7 +25,7 @@ const options: Array<{key:keyof NotificationPreferences;title:string;description
   {key:'task_notifications',title:'Task updates',description:'Show new task assignments and task view updates.'},
   {key:'meeting_notifications',title:'Meeting updates',description:'Show meeting invitations, changes, cancellations and reminders.'},
   {key:'sound_enabled',title:'Notification sound',description:'Play a brief sound when a new workspace alert arrives.'},
-  {key:'desktop_notifications',title:'Desktop notifications',description:'Show browser notifications while TeamWorkspace is open.'},
+  {key:'desktop_notifications',title:'Desktop notifications',description:'Show system notifications when you switch away from TeamWorkspace or minimize it.'},
 ];
 
 interface Props{
@@ -245,7 +245,7 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
           <div className="settings-options">{options.filter(option=>!isAndroidWorkspaceApp()||option.key!=='desktop_notifications').map(option=><label className="settings-option" key={option.key}>
             <span><strong>{option.title}</strong><small>{option.description}</small></span>
             <input type="checkbox" checked={prefs[option.key]} disabled={loading||saving}
-              onChange={async e=>{const checked=e.target.checked;if(option.key==='desktop_notifications'&&checked&&'Notification'in window&&Notification.permission==='default'){const permission=await Notification.requestPermission();if(permission!=='granted'){setPreferencesError('Allow browser notifications to enable desktop alerts.');return;}}if(option.key==='desktop_notifications'&&checked&&(!('Notification'in window)||Notification.permission==='denied')){setPreferencesError('Desktop notifications are blocked in this browser. Allow them in browser site settings.');return;}setPrefs(p=>({...p,[option.key]:checked}));setPreferencesMessage('');setPreferencesError('');}}/>
+              onChange={async e=>{const checked=e.target.checked;if(option.key==='desktop_notifications'&&checked&&!window.teamWorkspaceDesktop?.showWorkspaceAlert&&'Notification'in window&&Notification.permission==='default'){const permission=await Notification.requestPermission();if(permission!=='granted'){setPreferencesError('Allow browser notifications to enable desktop alerts.');return;}}if(option.key==='desktop_notifications'&&checked&&!window.teamWorkspaceDesktop?.showWorkspaceAlert&&(!('Notification'in window)||Notification.permission==='denied')){setPreferencesError('Desktop notifications are blocked in this browser. Allow them in browser site settings.');return;}setPrefs(p=>({...p,[option.key]:checked}));setPreferencesMessage('');setPreferencesError('');}}/>
           </label>)}</div>
           <p className="settings-help">Unread counts in chats and channels are still available even when bell alerts are hidden. This does not disable message delivery.</p>
           {preferencesError&&<p className="settings-error" role="alert">{preferencesError}</p>}

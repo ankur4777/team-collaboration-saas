@@ -1,3 +1,4 @@
+import {showDesktopAlert} from './desktopAlerts';
 import {WorkspaceToast} from './WorkspaceToastStack';
 import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
 import {connectConversationSocket} from './conversationSocket';
@@ -157,14 +158,15 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
       return; // Native channels handle sound and phone notifications, not desktop APIs.
     }
     if(!previous)return;
-    const fresh=[...current].filter(key=>!previous.has(key));
+    // Chat arrivals are tracked by message IDs, not unread-count changes.
+    const fresh=[...current].filter(key=>!key.startsWith('chat:')&&!previous.has(key));
     if(!fresh.length&&!newChatCount)return;
     if(settings.sound_enabled){
       try{const AudioContextClass=window.AudioContext||(window as typeof window&{webkitAudioContext?:typeof AudioContext}).webkitAudioContext;if(AudioContextClass){const context=new AudioContextClass();const oscillator=context.createOscillator();const gain=context.createGain();oscillator.type='sine';oscillator.frequency.value=880;gain.gain.setValueAtTime(0.0001,context.currentTime);gain.gain.exponentialRampToValueAtTime(0.07,context.currentTime+0.02);gain.gain.exponentialRampToValueAtTime(0.0001,context.currentTime+0.18);oscillator.connect(gain);gain.connect(context.destination);oscillator.start();oscillator.stop(context.currentTime+0.2);oscillator.onended=()=>void context.close();}}catch{/* Browser autoplay settings may block sound. */}
     }
-    if(settings.desktop_notifications&&'Notification'in window&&Notification.permission==='granted'){
-      const total=Math.max(fresh.length,newChatCount);
-      try{new Notification('TeamWorkspace',{body:`You have ${total} new workspace alert${total===1?'':'s'}.`,tag:'teamworkspace-alert'});}catch{/* Browser notifications are optional. */}
+    if(settings.desktop_notifications){
+      const total=fresh.length+newChatCount;
+      void showDesktopAlert(`You have ${total} new workspace alert${total===1?'':'s'}.`,()=>currentScope.current===scopeKey&&feed.current?.key===scopeKey);
     }
   }
 

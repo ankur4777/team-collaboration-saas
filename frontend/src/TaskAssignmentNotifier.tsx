@@ -42,8 +42,17 @@ export default function TaskAssignmentNotifier({workspaceId,currentUserId,isAdmi
   const currentEventKey=event?eventKey(event):null;
   useEffect(()=>{
     if(!event)return;
-    const timer=window.setTimeout(()=>void acknowledge(event),3_000);
-    return()=>window.clearTimeout(timer);
+    // Do not acknowledge an alert before the employee can see it.
+    let timer:number|undefined;
+    const schedule=()=>{
+      window.clearTimeout(timer);
+      if(!document.hidden&&document.hasFocus())timer=window.setTimeout(()=>void acknowledge(event),3_000);
+    };
+    schedule();
+    window.addEventListener('focus',schedule);
+    window.addEventListener('blur',schedule);
+    document.addEventListener('visibilitychange',schedule);
+    return()=>{window.clearTimeout(timer);window.removeEventListener('focus',schedule);window.removeEventListener('blur',schedule);document.removeEventListener('visibilitychange',schedule);};
   },[currentEventKey,acknowledge]);
   if(!event)return null;
   const due=event.task.due_date?new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short',year:'numeric'}).format(new Date(event.task.due_date+'T12:00:00')):null;

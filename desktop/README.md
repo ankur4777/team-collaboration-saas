@@ -46,6 +46,17 @@ session expires, open the app and sign in again. Quitting the desktop app,
 signing out, sleep, or a network outage prevents ringing. Windows notification
 settings control the pop-up, while app volume controls the ringtone.
 
+## Workspace notifications
+
+Enable **Desktop notifications** in workspace Settings and save the preference.
+The current installer supports native Windows notifications for new chat,
+meeting, task and shared-file alerts while minimized or hidden in the tray.
+Browser users must also grant site notification permission; general browser
+alerts require a running workspace page and are not guaranteed if the browser
+suspends or closes the page. The existing call push feature is separate.
+Windows Do Not Disturb, notification permissions and sleep can still suppress
+system banners. Install the latest Windows build to use the new native bridge.
+
 ## Development
 
 ```powershell

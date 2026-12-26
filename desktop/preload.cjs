@@ -2,6 +2,7 @@
 const {contextBridge, ipcRenderer} = require('electron');
 contextBridge.exposeInMainWorld('teamWorkspaceDesktop', {
   isDesktop: true,
+  showWorkspaceAlert: body => ipcRenderer.invoke('workspace:alert', body),
   incomingCall: (id, caller) => ipcRenderer.send('call:incoming', id, caller),
   clearCall: id => ipcRenderer.send('call:clear', id),
   onCallAction: listener => {
