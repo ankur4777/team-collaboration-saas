@@ -293,3 +293,11 @@
     background: rgb(100 116 139 / 60%);
   }
 }
+
+
+/* Show the rail toggle only while the full sidebar is closed. */
+@media (min-width: 861px) {
+  .app-layout.workspace-shell:not(.sidebar-collapsed) .workspace-rail .rail-brand,
+  .app-layout.workspace-shell.sidebar-preview .workspace-rail .rail-brand { display: none !important; }
+  .app-layout.workspace-shell.sidebar-collapsed:not(.sidebar-preview) .workspace-rail .rail-brand { display: grid !important; }
+}
