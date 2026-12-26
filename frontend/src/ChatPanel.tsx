@@ -262,7 +262,7 @@ export default function ChatPanel({
   const [groupAddError, setGroupAddError] = useState("");
   useEffect(() => { setManagingGroup(false); setAddEmail(""); setGroupAddError(""); }, [selected, workspaceId]);
   const [error, setError] = useState("");
-  const [connected, setConnected] = useState(false);
+  const [, setConnected] = useState(false);
   const [filter, setFilter] = useState("");
   const [searchOpen,setSearchOpen]=useState(false);
   const searchInputRef=useRef<HTMLInputElement>(null);
@@ -1418,90 +1418,8 @@ export default function ChatPanel({
     }
   }
 
-  return (
-    <section
-      hidden={!surfaceVisible}
-      className={`private-chat-page simple-chats${floating ? " is-floating" : ""}${active ? " has-chat" : ""}${!active && threadKind === "department" && !showArchived && directory?.can_create_groups ? " department-group-mode" : ""}`}
-    >
-      {floating && <header className="workspace-chat-float-header"><span><MessageCircle size={18}/> Chats &amp; Groups</span><div><button type="button" title="Expand to full chat" aria-label="Expand to full chat" onClick={onExpand}><Maximize2 size={16}/></button><button type="button" title="Minimize chat" aria-label="Minimize chat" onClick={onMinimize}><Minus size={18}/></button></div></header>}
-      {notice && (
-        <div className="pa-success-toast" role="status" aria-live="polite">
-          <span>{notice}</span>
-          <button
-            type="button"
-            aria-label="Dismiss confirmation"
-            onClick={() => setNotice("")}
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-      {deleteTarget && deleteTarget.chatId===selected && deleteTarget.workspaceId===workspaceId && section==='chats' && <DeleteMessageConfirmation key={deleteTarget.chatId+':'+deleteTarget.messageId} onClose={()=>setDeleteTarget(current=>current===deleteTarget?null:current)} onConfirm={()=>confirmDeleteMessage(deleteTarget)}/>}
-      {selected && forwardTarget && (
-        <ForwardMessageDialog
-          key={selected + forwardTarget.id}
-          kind="chat"
-          sourceId={selected}
-          message={forwardTarget}
-          onClose={() => setForwardId(null)}
-          onSent={(result) => {
-            if (
-              result.kind === "chat" &&
-              result.destination_id === selected &&
-              "reactions" in result.message
-            ) {
-              const sent = result.message;
-              setMessages((old) =>
-                old.some((row) => row.id === sent.id)
-                  ? old
-                  : [...old, sent].sort(messageOrder),
-              );
-            }
-            void loadThreads();
-          }}
-        />
-      )}
-      <div className="chat-section-toolbar">
-      <div
-        className="org-chat-section-switch"
-        role="group"
-        aria-label="Chats and groups sections"
-      >
-        <button
-          className="outline-button"
-          type="button"
-          aria-pressed={section === "chats"}
-          onClick={() => setSection("chats")}
-        >
-          <MessageCircle size={16} />
-          Chats &amp; Groups
-        </button>
-        <button
-          className="outline-button"
-          type="button"
-          aria-pressed={section === "tasks"}
-          onClick={() => setSection("tasks")}
-        >
-          <CheckSquare size={16} />
-          Tasks
-        </button>
-      </div>
-      {section === "chats" && (
-          <div className="org-chat-heading-actions">
-            {!floating && onMinimize && <button className="outline-button" type="button" title="Minimize chat" aria-label="Minimize chat" onClick={onMinimize}><Minus size={17}/></button>}
-            {!compactPersonalChat && directory?.can_create_groups && (
-              <button
-                className="outline-button"
-                type="button"
-                aria-label="New group"
-                title="New group"
-                onClick={() => setMode("group")}
-              >
-                <Users size={17} aria-hidden="true" />
-              </button>
-            )}
-            {floating && active && section === "chats" && (
-            <div className="chat-toolbar-actions">
+  const floatingConversationActions = floating && active && section === "chats" ? (
+    <div className="chat-toolbar-actions">
                                 {callsEnabled &&
                                   !(
                                     active.kind === "direct" && peerId === currentUser.id
@@ -1632,8 +1550,92 @@ export default function ChatPanel({
                                       : []),
                                   ]}
                                 />
-                              </div>
-          )}
+    </div>
+  ) : null;
+
+  return (
+    <section
+      hidden={!surfaceVisible}
+      className={`private-chat-page simple-chats${floating ? " is-floating" : ""}${active ? " has-chat" : ""}${compactPersonalChat ? " compact-personal-chat" : ""}${!active && threadKind === "department" && !showArchived && directory?.can_create_groups ? " department-group-mode" : ""}`}
+    >
+      {floating && <header className="workspace-chat-float-header"><span><MessageCircle size={18}/> Chats &amp; Groups</span><div><button type="button" title="Expand to full chat" aria-label="Expand to full chat" onClick={onExpand}><Maximize2 size={16}/></button><button type="button" title="Minimize chat" aria-label="Minimize chat" onClick={onMinimize}><Minus size={18}/></button></div></header>}
+      {notice && (
+        <div className="pa-success-toast" role="status" aria-live="polite">
+          <span>{notice}</span>
+          <button
+            type="button"
+            aria-label="Dismiss confirmation"
+            onClick={() => setNotice("")}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+      {deleteTarget && deleteTarget.chatId===selected && deleteTarget.workspaceId===workspaceId && section==='chats' && <DeleteMessageConfirmation key={deleteTarget.chatId+':'+deleteTarget.messageId} onClose={()=>setDeleteTarget(current=>current===deleteTarget?null:current)} onConfirm={()=>confirmDeleteMessage(deleteTarget)}/>}
+      {selected && forwardTarget && (
+        <ForwardMessageDialog
+          key={selected + forwardTarget.id}
+          kind="chat"
+          sourceId={selected}
+          message={forwardTarget}
+          onClose={() => setForwardId(null)}
+          onSent={(result) => {
+            if (
+              result.kind === "chat" &&
+              result.destination_id === selected &&
+              "reactions" in result.message
+            ) {
+              const sent = result.message;
+              setMessages((old) =>
+                old.some((row) => row.id === sent.id)
+                  ? old
+                  : [...old, sent].sort(messageOrder),
+              );
+            }
+            void loadThreads();
+          }}
+        />
+      )}
+      <div className="chat-section-toolbar">
+      <div
+        className="org-chat-section-switch"
+        role="group"
+        aria-label="Chats and groups sections"
+      >
+        <button
+          className="outline-button"
+          type="button"
+          aria-pressed={section === "chats"}
+          onClick={() => setSection("chats")}
+        >
+          <MessageCircle size={16} />
+          Chats &amp; Groups
+        </button>
+        <button
+          className="outline-button"
+          type="button"
+          aria-pressed={section === "tasks"}
+          onClick={() => setSection("tasks")}
+        >
+          <CheckSquare size={16} />
+          Tasks
+        </button>
+      </div>
+      {section === "chats" && (
+          <div className="org-chat-heading-actions">
+            {!floating && onMinimize && <button className="outline-button" type="button" title="Minimize chat" aria-label="Minimize chat" onClick={onMinimize}><Minus size={17}/></button>}
+            {!compactPersonalChat && directory?.can_create_groups && (
+              <button
+                className="outline-button"
+                type="button"
+                aria-label="New group"
+                title="New group"
+                onClick={() => setMode("group")}
+              >
+                <Users size={17} aria-hidden="true" />
+              </button>
+            )}
+            {!compactPersonalChat && floatingConversationActions}
           {!compactPersonalChat && <button
               className="primary-button"
               type="button"
@@ -2099,6 +2101,7 @@ export default function ChatPanel({
                       </p>
                     )}
                   </div>
+                  {compactPersonalChat && floatingConversationActions}
                   {!floating && (
                     <div className="chat-toolbar-actions">
                                         {callsEnabled &&

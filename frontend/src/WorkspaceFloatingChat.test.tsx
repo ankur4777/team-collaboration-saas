@@ -21,11 +21,16 @@ describe('floating workspace chat',()=>{
     vi.mocked(api.chatDirectory).mockResolvedValue({departments:[],teams:[],members:[],can_manage:true,can_create_groups:true,can_assign_tasks:true});
     vi.mocked(api.chatMessagePage).mockResolvedValue({items:[],has_more:false,next_cursor:null});
     vi.mocked(api.chatPins).mockResolvedValue({items:[],has_more:false});
-    render(<ChatPanel workspaceId="org" currentUser={me} members={[]} section="chats" onSectionChange={()=>{}} floating surfaceVisible/>);
+    render(<ChatPanel workspaceId="org" currentUser={me} members={[]} section="chats" onSectionChange={()=>{}} floating surfaceVisible callsEnabled/>);
     await screen.findByRole('button',{name:'New group'});
     expect(screen.getByRole('button',{name:'New chat'})).toBeTruthy();
     fireEvent.click(await screen.findByRole('button',{name:/Colleague/}));
     const options=await screen.findByRole('button',{name:'Conversation options'});
+    const toolbar=options.closest('.private-chat-toolbar');
+    expect(toolbar).not.toBeNull();
+    expect(toolbar?.contains(screen.getByRole('button',{name:'Start video call'}))).toBe(true);
+    expect(toolbar?.contains(screen.getByRole('button',{name:'Open contact info'}))).toBe(true);
+    expect(toolbar?.closest('.private-chat-page')?.querySelector('.chat-connected')).toBeNull();
     expect(screen.queryByRole('button',{name:'New group'})).toBeNull();
     expect(screen.queryByRole('button',{name:'New chat'})).toBeNull();
     expect(screen.queryByRole('button',{name:'Search in conversation'})).toBeNull();
