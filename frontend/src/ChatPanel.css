@@ -2957,10 +2957,13 @@
   min-height: 0;
   padding: 0;
   margin: 0;
-  overflow: hidden;
+  /* The shortcut is a standalone rounded surface, even on pages with
+     different layout or responsive styles. Keep child panels clipped to it. */
+  overflow: hidden !important;
   border: 1px solid var(--tw-border, #dce3eb);
-  border-radius: 16px;
+  border-radius: 16px !important;
   background: #fff;
+  background-clip: padding-box;
   box-shadow: 0 8px 32px #17203335;
 }
 .workspace-chat-float-header {
