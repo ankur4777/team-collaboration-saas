@@ -760,7 +760,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     <button className={`nav-item ${view==='members'?'active':''}`} onClick={()=>{setView('members');setSidebarOpen(false);}}><Users size={18}/><span>Employees</span>{countBadge('members')}</button>
     {firstDepartmentView&&<button type="button" className={`nav-item ${departmentTab?'active':''}`} onClick={()=>navigateWorkspace(firstDepartmentView)}><Building2 size={18}/><span>Department management</span></button>}
     <button className={`nav-item ${view==='settings'||view==='deleted-groups'?'active':''}`} onClick={()=>{setView('settings');setSidebarOpen(false);}}><Settings2 size={18}/>Settings</button>
-    {activeOrg&&<WorkspaceAnnouncements key={activeOrg.id+':'+session.user.id} companyId={activeOrg.id} openRequest={announcementRequest}/>}
+    {activeOrg?.role==='admin'&&<WorkspaceAnnouncements key={activeOrg.id+':'+session.user.id} companyId={activeOrg.id} openRequest={announcementRequest}/>}
     {activeOrg?.role==='admin'&&activeOrg.subscription&&<SubscriptionSummary subscription={activeOrg.subscription} compact onDetails={()=>{setView('settings');setSidebarOpen(false);}}/>}
     {teamsEnabled&&<><div className="sidebar-title teams-title">YOUR TEAMS <button className="icon-button" aria-label="Create team" onClick={()=>{openCreateTeamModal();setView('teams');}}><Plus size={17}/></button></div>
     <div className="team-tree">{teams.map(team=><div key={team.id}><button className={`tree-team ${selectedTeam===team.id&&view==='teams'?'selected':''}`} onClick={()=>selectTeam(team.id)}><span className="tree-team-icon">{initials(team.name)}</span><span>{team.name}{team.archived_at?' (Archived)':''}</span><ChevronDown size={13}/></button>
