@@ -2100,8 +2100,8 @@ export default function ChatPanel({
                         {onlineCount} online
                       </p>
                     )}
+                    {compactPersonalChat && floatingConversationActions}
                   </div>
-                  {compactPersonalChat && floatingConversationActions}
                   {!floating && (
                     <div className="chat-toolbar-actions">
                                         {callsEnabled &&

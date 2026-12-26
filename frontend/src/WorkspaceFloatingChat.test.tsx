@@ -30,6 +30,9 @@ describe('floating workspace chat',()=>{
     expect(toolbar).not.toBeNull();
     expect(toolbar?.contains(screen.getByRole('button',{name:'Start video call'}))).toBe(true);
     expect(toolbar?.contains(screen.getByRole('button',{name:'Open contact info'}))).toBe(true);
+    const identity=toolbar?.querySelector('.chat-conversation-title');
+    expect(options.closest('.chat-conversation-title')).toBe(identity);
+    expect(identity?.querySelector('.presence-status')).not.toBeNull();
     expect(toolbar?.closest('.private-chat-page')?.querySelector('.chat-connected')).toBeNull();
     expect(screen.queryByRole('button',{name:'New group'})).toBeNull();
     expect(screen.queryByRole('button',{name:'New chat'})).toBeNull();

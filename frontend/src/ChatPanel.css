@@ -3095,9 +3095,11 @@
   .app-layout .main-panel > .private-chat-page.simple-chats:not(.is-floating) .chat-editing-compose .chat-compose-fields{grid-template-columns:30px minmax(0,1fr) 32px!important}
 }
 
-/* Personal shortcut chats keep the identity and call/menu controls in one row. */
+/* Personal shortcut chat: keep the full name row and align actions with presence. */
 .app-layout .is-floating.compact-personal-chat > .chat-section-toolbar{display:none;}
-.app-layout .is-floating.compact-personal-chat .private-chat-toolbar{grid-template-columns:26px 38px minmax(0,1fr) auto;gap:5px;align-items:center;padding:8px 10px;}
-.app-layout .is-floating.compact-personal-chat .private-chat-toolbar>.chat-toolbar-actions{grid-column:4;grid-row:1;display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:2px;margin:0;min-width:0;}
-.app-layout .is-floating.compact-personal-chat .private-chat-toolbar>.chat-toolbar-actions .conversation-icon-button{width:30px;height:30px;min-width:30px;min-height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;}
-.app-layout .is-floating.compact-personal-chat .private-chat-toolbar>.chat-conversation-title{min-width:0;overflow:hidden;}
+.app-layout .is-floating.compact-personal-chat .private-chat-toolbar{grid-template-columns:26px 38px minmax(0,1fr);gap:5px;align-items:center;padding:8px 10px;}
+.app-layout .is-floating.compact-personal-chat .private-chat-toolbar>.chat-conversation-title{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;min-width:0;column-gap:4px;}
+.app-layout .is-floating.compact-personal-chat .chat-conversation-title>.chat-title-button{grid-column:1/-1;grid-row:1;min-width:0;}
+.app-layout .is-floating.compact-personal-chat .chat-conversation-title>.presence-status{grid-column:1;grid-row:2;min-width:0;justify-self:start;}
+.app-layout .is-floating.compact-personal-chat .chat-conversation-title>.chat-toolbar-actions{grid-column:2;grid-row:2;display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:2px;margin:0;min-width:0;}
+.app-layout .is-floating.compact-personal-chat .chat-conversation-title>.chat-toolbar-actions .conversation-icon-button{width:30px;height:26px;min-width:30px;min-height:26px;padding:0;display:inline-flex;align-items:center;justify-content:center;}
