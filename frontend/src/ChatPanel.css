@@ -3057,3 +3057,17 @@
 .app-layout .is-floating.has-chat .private-chat-toolbar>.chat-conversation-title{grid-column:3;grid-row:2;width:100%;min-width:0;}
 .app-layout .is-floating.has-chat .private-chat-toolbar>.chat-toolbar-actions{grid-column:1/-1;grid-row:1;display:flex;align-items:center;justify-content:flex-start;width:100%;min-width:0;gap:6px;}
 .app-layout .is-floating.has-chat .chat-conversation-title h2,.app-layout .is-floating.has-chat .chat-conversation-title .chat-title-button{max-width:100%;width:100%;}
+
+
+/* Compact the floating chat composer. */
+.app-layout .is-floating .private-chat-compose.chat-file-compose{padding:4px 8px;min-height:0}
+.app-layout .is-floating .chat-compose-fields{gap:6px;min-height:32px}
+.app-layout .is-floating .chat-compose-fields>.mention-input>textarea{min-height:32px;max-height:76px;padding:6px 8px;font-size:12px;line-height:17px;border-radius:12px}
+.app-layout .is-floating .chat-compose-fields>.chat-paperclip,
+.app-layout .is-floating .chat-compose-fields>.chat-compose-emoji>.icon-button,
+.app-layout .is-floating .chat-compose-fields>.chat-voice-recorder>.chat-mic-button,
+.app-layout .is-floating .chat-compose-fields>.send-button{width:30px;height:30px;min-width:30px;padding:0}
+.app-layout .is-floating .chat-compose-fields>.chat-paperclip svg,
+.app-layout .is-floating .chat-compose-fields>.chat-compose-emoji svg,
+.app-layout .is-floating .chat-compose-fields>.chat-voice-recorder svg{width:17px;height:17px}
+.app-layout .is-floating .chat-compose-fields>.send-button svg{width:16px;height:16px}
