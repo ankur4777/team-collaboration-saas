@@ -3071,3 +3071,22 @@
 .app-layout .is-floating .chat-compose-fields>.chat-compose-emoji svg,
 .app-layout .is-floating .chat-compose-fields>.chat-voice-recorder svg{width:17px;height:17px}
 .app-layout .is-floating .chat-compose-fields>.send-button svg{width:16px;height:16px}
+
+
+/* Compact the full Chats & Groups composer. */
+.app-layout .main-panel > .private-chat-page.simple-chats:not(.is-floating) .private-chat-compose.chat-file-compose{padding:4px 8px;min-height:0}
+.app-layout .main-panel > .private-chat-page.simple-chats:not(.is-floating) .chat-compose-fields{gap:6px;min-height:32px}
+.app-layout .main-panel > .private-chat-page.simple-chats:not(.is-floating) .chat-compose-fields>.mention-input>textarea{min-height:32px;max-height:96px;padding:6px 8px;font-size:12px;line-height:17px;border-radius:12px}
+.app-layout .main-panel > .private-chat-page.simple-chats:not(.is-floating) .chat-compose-fields>.chat-paperclip,
+.app-layout .main-panel > .private-chat-page.simple-chats:not(.is-floating) .chat-compose-fields>.chat-compose-emoji>.icon-button,
+.app-layout .main-panel > .private-chat-page.simple-chats:not(.is-floating) .chat-compose-fields>.chat-voice-recorder>.chat-mic-button,
+.app-layout .main-panel > .private-chat-page.simple-chats:not(.is-floating) .chat-compose-fields>.send-button{width:30px;height:30px;min-width:30px;padding:0}
+.app-layout .main-panel > .private-chat-page.simple-chats:not(.is-floating) .chat-compose-fields>.chat-paperclip svg,
+.app-layout .main-panel > .private-chat-page.simple-chats:not(.is-floating) .chat-compose-fields>.chat-compose-emoji svg,
+.app-layout .main-panel > .private-chat-page.simple-chats:not(.is-floating) .chat-compose-fields>.chat-voice-recorder svg{width:17px;height:17px}
+.app-layout .main-panel > .private-chat-page.simple-chats:not(.is-floating) .chat-compose-fields>.send-button svg{width:16px;height:16px}
+@media(max-width:420px){
+  .app-layout .main-panel > .private-chat-page.simple-chats:not(.is-floating) .chat-compose-fields{grid-template-columns:30px 30px minmax(0,1fr) 32px;grid-template-rows:auto 30px;gap:4px}
+  .app-layout .main-panel > .private-chat-page.simple-chats:not(.is-floating) .chat-compose-fields>.mention-input>textarea{min-height:32px}
+  .app-layout .main-panel > .private-chat-page.simple-chats:not(.is-floating) .chat-editing-compose .chat-compose-fields{grid-template-columns:30px minmax(0,1fr) 32px!important}
+}
