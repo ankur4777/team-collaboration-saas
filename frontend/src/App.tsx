@@ -303,7 +303,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const subscription=activeOrg?.subscription;
   const expiryNoticeKey=activeOrg?`subscription-expired:${activeOrg.id}:${subscription?.ends_on||subscription?.expires_at||'no-date'}`:'';
   async function requestSubscriptionRenewal(){
-    if(!subscription||renewalSending||renewalSent)return;
+    if(activeOrg?.role!=='admin'||!subscription||renewalSending||renewalSent)return;
     setRenewalSending(true);setRenewalError('');
     try{
       await api.createSupportTicket({
@@ -316,7 +316,8 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     finally{setRenewalSending(false);}
   }
   useEffect(()=>{
-    if(!activeOrg||!subscription||!expiryNoticeKey)return;
+    if(activeOrg?.role!=='admin'){setSubscriptionExpiryOpen(false);return;}
+    if(!subscription||!expiryNoticeKey)return;
     try{if(sessionStorage.getItem(expiryNoticeKey)==='shown')return;}catch{}
     const serverRemaining=subscription.remaining_seconds;
     const parsedExpiry=subscription.expires_at?Date.parse(subscription.expires_at):NaN;
@@ -332,7 +333,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     };
     timer=window.setTimeout(checkExpiry,Math.min(remainingMs,30000));
     return()=>window.clearTimeout(timer);
-  },[activeOrg?.id,subscription?.status,subscription?.expires_at,subscription?.remaining_seconds,expiryNoticeKey]);
+  },[activeOrg?.id,activeOrg?.role,subscription?.status,subscription?.expires_at,subscription?.remaining_seconds,expiryNoticeKey]);
   useEffect(()=>{
     let active=true,inFlight=false;
     const workspaceId=session.active_organization_id;
@@ -375,7 +376,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const activeChannel = channels.find(c=>c.id===selectedChannel);
   const channelReadOnly=Boolean(activeTeam?.archived_at||activeChannel?.archived_at);
   const canInvite = activeOrg?.role === 'admin';
-  const seatLimit=activeOrg?.subscription?.seat_limit;
+  const seatLimit=canInvite?activeOrg?.subscription?.seat_limit:undefined;
   const seatsUsed=members.length||activeOrg?.subscription?.seats_used||0;
   const seatsFull=seatLimit!=null&&seatsUsed>=seatLimit;
   const channelPreference=channelNotices.find(n=>n.channel_id===selectedChannel);
@@ -745,7 +746,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     <div className="wo-sidebar-caption">ROLE</div><div className="wo-sidebar-role">{activeOrg?.role==='admin'?<Settings2 size={16}/>:<UserRound size={16}/>} {activeOrg?.role==='admin'?'Workspace Admin':activeHod?'Employee · HOD':'Employee'}</div>
     <nav className="nav-list" aria-label="Workspace modules">
     <button className={`nav-item ${view==='overview'?'active':''}`} onClick={()=>navigateWorkspace('overview')}><Home size={18}/><span>Overview</span></button>
-    {visibleNav.map(item=><Fragment key={item.id}><button key={item.id} className={`nav-item ${(item.id==='chats'?view==='chats'&&chatSection==='chats':view===item.id)?'active':''} ${moduleEnabled(item.id)?'':'module-inactive'}`} disabled={!moduleEnabled(item.id)} title={item.id==='inbox'?'Coming soon':!moduleEnabled(item.id)?'Unavailable on the current subscription':undefined} onClick={()=>{setComposeRequest(null);if(item.id==='search')setSearchSeed('');if(item.id==='chats'){if(view!=='chats')setOpenChatRequest(null);setChatSection('chats');}if(item.id==='teams'&&view!=='teams'){setSelectedTeam(null);setSelectedChannel(null);setChannels([]);setChannelJump(null);}setView(item.id);setSidebarOpen(false);}}><item.icon size={18}/><span className="nav-item-label">{item.label}</span>{countBadge(item.id)}{item.id==='inbox'?<span className="nav-soon-label">Coming soon</span>:!item.ready&&<span className="soon-dot" title="Coming next"/>}</button>
+    {visibleNav.map(item=><Fragment key={item.id}><button key={item.id} className={`nav-item ${(item.id==='chats'?view==='chats'&&chatSection==='chats':view===item.id)?'active':''} ${moduleEnabled(item.id)?'':'module-inactive'}`} disabled={!moduleEnabled(item.id)} title={item.id==='inbox'?'Coming soon':!moduleEnabled(item.id)?(activeOrg?.role==='admin'?'Unavailable on the current subscription':'Module unavailable. Contact your workspace administrator.'):undefined} onClick={()=>{setComposeRequest(null);if(item.id==='search')setSearchSeed('');if(item.id==='chats'){if(view!=='chats')setOpenChatRequest(null);setChatSection('chats');}if(item.id==='teams'&&view!=='teams'){setSelectedTeam(null);setSelectedChannel(null);setChannels([]);setChannelJump(null);}setView(item.id);setSidebarOpen(false);}}><item.icon size={18}/><span className="nav-item-label">{item.label}</span>{countBadge(item.id)}{item.id==='inbox'?<span className="nav-soon-label">Coming soon</span>:!item.ready&&<span className="soon-dot" title="Coming next"/>}</button>
       {item.id==='chats'&&moduleEnabled('tasks')&&<button data-workspace-tasks className={`nav-item ${view==='chats'&&chatSection==='tasks'?'active':''}`} onClick={()=>navigateWorkspace('tasks')}><CheckSquare size={18}/><span>Tasks</span>{countBadge('tasks')}</button>}
     </Fragment>)}</nav>
     <button className={`nav-item ${view==='members'?'active':''}`} onClick={()=>{setView('members');setSidebarOpen(false);}}><Users size={18}/><span>Employees</span>{countBadge('members')}</button>
@@ -822,7 +823,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
    :view==='billing'&&activeOrg?.role==='admin' ? <WorkspaceBillingPanel key={activeOrg.id+':'+session.user.id} workspaceName={activeOrg.name} subscription={activeOrg.subscription}/>
    :view==='deleted-groups'&&activeOrg?.role==='admin' ? <DeletedGroupsPanel key={(session.active_organization_id||'none')+(deletedHistoryRequest||'')} initialId={deletedHistoryRequest} onBack={()=>setView('settings')} />
    :view==='meetings'||view==='calendar' ? <MeetingsPanel key={(session.active_organization_id||'none')+view} workspaceId={session.active_organization_id} userId={session.user.id} members={members} teams={teams} hod={activeHod||undefined} calendar={view==='calendar'} callsEnabled={meetingsEnabled} calendarDate={calendarAnchor&&calendarAnchor.workspaceId===session.active_organization_id&&calendarAnchor.userId===session.user.id?calendarAnchor.startsAt:undefined} requestedMeeting={openMeetingRequest} onMeetingSaved={row=>{setCalendarAnchor({workspaceId:session.active_organization_id,userId:session.user.id,startsAt:row.starts_at});setOpenMeetingRequest(null);}} onOpenCalendar={calendarEnabled?row=>{setCalendarAnchor({workspaceId:session.active_organization_id,userId:session.user.id,startsAt:row.starts_at});setOpenMeetingRequest(null);setView('calendar');setSidebarOpen(false);}:undefined} onChanged={()=>setNotificationRefresh(v=>v+1)}/>
-   :view==='settings' ? <SettingsPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} workspaceName={activeOrg?.name||'your workspace'} subscription={activeOrg?.subscription} user={session.user} canManageTheme={activeOrg?.role==='admin'} onOpenDeletedGroupHistory={()=>{setView('deleted-groups');setSidebarOpen(false);}} onOpenInvoiceHistory={activeOrg?.role==='admin'?()=>{setView('billing');setSidebarOpen(false);}:undefined} onPreferencesSaved={()=>setNotificationRefresh(v=>v+1)}/>
+   :view==='settings' ? <SettingsPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} workspaceName={activeOrg?.name||'your workspace'} subscription={activeOrg?.role==='admin'?activeOrg.subscription:undefined} user={session.user} canManageTheme={activeOrg?.role==='admin'} onOpenDeletedGroupHistory={()=>{setView('deleted-groups');setSidebarOpen(false);}} onOpenInvoiceHistory={activeOrg?.role==='admin'?()=>{setView('billing');setSidebarOpen(false);}:undefined} onPreferencesSaved={()=>setNotificationRefresh(v=>v+1)}/>
    :view==='search' ? <MessageSearchPanel key={(session.active_organization_id||'none')+':'+searchSeed} initialQuery={searchSeed} canSearchDeletedHistory={activeOrg?.role==='admin'}
         onOpenChat={(id,messageId)=>{setOpenChatRequest({id,messageId,nonce:Date.now()});setView('chats');setSidebarOpen(false);}}
         onOpenChannel={(teamId,channelId,messageId)=>openChannel(teamId,channelId,messageId)}
@@ -856,7 +857,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     <div style={{flex:1,minWidth:0}}><strong style={{display:'block',fontSize:14}}>{inviteNotice.success?'Invitation sent successfully':'Invitation failed'}</strong><p style={{margin:'4px 0 0',fontSize:13,lineHeight:1.5,overflowWrap:'anywhere'}}>{inviteNotice.message}</p></div>
     <button type="button" className="icon-button" aria-label="Dismiss invitation notification" onClick={()=>setInviteNotice(null)} style={{color:'inherit',flexShrink:0}}><X size={17}/></button>
   </div>}
-  {subscriptionExpiryOpen&&activeOrg?.subscription&&<div className="subscription-expired-overlay"><section className="subscription-expired-dialog" role="alertdialog" aria-modal="true" aria-labelledby="subscription-expired-title" aria-describedby="subscription-expired-description">
+  {subscriptionExpiryOpen&&activeOrg?.role==='admin'&&activeOrg.subscription&&<div className="subscription-expired-overlay"><section className="subscription-expired-dialog" role="alertdialog" aria-modal="true" aria-labelledby="subscription-expired-title" aria-describedby="subscription-expired-description">
     <button type="button" className="subscription-expired-close" aria-label="Close notice" onClick={()=>{try{sessionStorage.setItem(expiryNoticeKey,'shown');}catch{}setSubscriptionExpiryOpen(false);}}>×</button>
     <div className="subscription-expired-icon"><RefreshCw size={21}/></div><div className="eyebrow">SUBSCRIPTION NOTICE</div>
     <h2 id="subscription-expired-title">Subscription period ended</h2>

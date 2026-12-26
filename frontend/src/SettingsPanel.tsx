@@ -217,7 +217,7 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
   return <div className="settings-page">
     <div className="settings-title"><div className="eyebrow">WORKSPACE / SETTINGS</div><h1>Account & notifications</h1>
       <p>Manage your personal security and notification choices for {workspaceName}.</p></div>
-    {subscription&&<SubscriptionSummary subscription={subscription}/>}
+    {canManageTheme&&subscription&&<SubscriptionSummary subscription={subscription}/>}
     {canManageTheme&&onOpenInvoiceHistory&&<section className="settings-card">
       <div className="settings-card-head"><Receipt size={19}/><div><h2>Billing &amp; invoice history</h2><p>View invoices issued to this company, payment status and downloadable receipts.</p></div></div>
       <button type="button" className="outline-button" onClick={onOpenInvoiceHistory}>Open invoice history <ArrowRight size={16}/></button>
