@@ -12,7 +12,7 @@
   border-radius:10px; background:transparent; color:#dce5ef; cursor:pointer;
 }
 .workspace-rail button:hover,.workspace-rail button:focus-visible {background:#29384b;color:white}
-.workspace-rail button.active,.workspace-rail button.rail-brand {background:var(--workspace-accent);color:white}
+.workspace-rail button.active {background:var(--workspace-accent);color:white}
 .workspace-rail .rail-divider {width:34px;border-top:1px solid #415064;margin:10px 0}
 .app-layout.workspace-shell .sidebar {
   width:226px; flex:0 0 226px; padding:0 12px 12px; background:#fff;
@@ -213,13 +213,11 @@
 .app-layout.workspace-shell .sidebar-header .brand .brand-accent {
   color:var(--workspace-accent) !important;
 }
-.app-layout.workspace-shell .sidebar-header .brand .brand-mark,
-.app-layout.workspace-shell .workspace-rail .rail-brand {
+.app-layout.workspace-shell .sidebar-header .brand .brand-mark {
   background:var(--workspace-accent) !important;
   border-color:var(--workspace-accent) !important;
   box-shadow:none;
 }
-.app-layout.workspace-shell .workspace-rail .rail-brand { color:#fff !important; }
 
 /* Desktop navigation can be collapsed to give the workspace more room. */
 .workspace-shell .desktop-sidebar-close,
@@ -295,9 +293,4 @@
 }
 
 
-/* Show the rail toggle only while the full sidebar is closed. */
-@media (min-width: 861px) {
-  .app-layout.workspace-shell:not(.sidebar-collapsed) .workspace-rail .rail-brand,
-  .app-layout.workspace-shell.sidebar-preview .workspace-rail .rail-brand { display: none !important; }
-  .app-layout.workspace-shell.sidebar-collapsed:not(.sidebar-preview) .workspace-rail .rail-brand { display: grid !important; }
-}
+
