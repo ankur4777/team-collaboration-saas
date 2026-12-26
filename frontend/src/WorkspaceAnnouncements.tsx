@@ -1,9 +1,18 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Bell} from 'lucide-react';
 import {api,type WorkspaceAnnouncement} from './api';
 import './WorkspaceAnnouncements.css';
 
-export default function WorkspaceAnnouncements({companyId}:{companyId:string}){
+export default function WorkspaceAnnouncements({companyId,openRequest=0}:{companyId:string;openRequest?:number}){
+  const panelRef=useRef<HTMLDetailsElement>(null);
+  useEffect(()=>{
+    if(!openRequest)return;
+    const panel=panelRef.current;
+    if(!panel)return;
+    panel.open=true;
+    panel.querySelector('summary')?.focus({preventScroll:true});
+    panel.scrollIntoView?.({block:'nearest'});
+  },[openRequest]);
   const [data,setData]=useState<{items:WorkspaceAnnouncement[];total:number}|null>(null),[error,setError]=useState(false),[version,setVersion]=useState(0);
   const [history,setHistory]=useState(false),[page,setPage]=useState(1);
   const [archive,setArchive]=useState<{items:WorkspaceAnnouncement[];total:number;page:number;page_size:number}|null>(null),[archiveError,setArchiveError]=useState(false);
@@ -22,11 +31,12 @@ export default function WorkspaceAnnouncements({companyId}:{companyId:string}){
     refresh();const timer=window.setInterval(refresh,60000);
     return()=>{active=false;window.clearInterval(timer);};
   },[companyId,history,page,version]);
-  if(!data&&!error&&!history)return null;
+  if(!data&&!error&&!history&&!openRequest)return null;
   const shown=history?archive:data;
-  return <details className="workspace-announcements"><summary><Bell size={16}/> <span>Announcements</span>{data&&data.total>0&&<strong>{data.total}</strong>}</summary><div className="workspace-announcement-body">
+  return <details ref={panelRef} className="workspace-announcements"><summary><Bell size={16}/> <span>Announcements</span>{data&&data.total>0&&<strong>{data.total}</strong>}</summary><div className="workspace-announcement-body">
   <div className="announcement-history-tabs" role="group" aria-label="Announcement view"><button type="button" aria-pressed={!history} onClick={()=>setHistory(false)}>Current</button><button type="button" aria-pressed={history} onClick={()=>{setPage(1);setHistory(true);}}>History</button></div>
   {(history?archiveError:error)&&<p>Announcements could not be loaded.</p>}
+  {!history&&!data&&!error&&<p role="status">Loading announcements…</p>}
   {history&&!archive&&!archiveError&&<p role="status">Loading announcement history…</p>}
   {shown&&shown.items.length===0&&<p>{history?'No published announcement history.':'No current announcements.'}</p>}
   {shown?.items.map(r=><article key={r.id} className={r.severity==='important'?'important':''}><strong>{r.title}</strong><small>{r.severity==='important'?'Important · ':''}{new Date(r.created_at).toLocaleString()}</small><p>{r.body}</p></article>)}

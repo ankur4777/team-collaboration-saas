@@ -259,6 +259,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     backView.current=target;setOpenChatRequest(null);setOpenMeetingRequest(null);setView(target);return true;
   });
   const [sidebarPreview,setSidebarPreview]=useState(false);
+  const [announcementRequest,setAnnouncementRequest]=useState(0);
   const sidebarHoverTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   useEffect(()=>()=>clearTimeout(sidebarHoverTimer.current),[]);
   function enterSidebarHover(event:React.PointerEvent){
@@ -287,6 +288,12 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     if(item.bottom>area.bottom)scroll.scrollTop+=item.bottom-area.bottom+8;
     else if(item.top<area.top)scroll.scrollTop-=area.top-item.top+8;
   },[view,chatSection,sidebarCollapsed,sidebarPreview,sidebarOpen]);
+  function openAnnouncements(){
+    clearTimeout(sidebarHoverTimer.current);
+    setSidebarPreview(false);
+    setSidebarCollapsed(false);
+    setAnnouncementRequest(value=>value+1);
+  }
   function toggleDesktopSidebar(){
     clearTimeout(sidebarHoverTimer.current);
     setSidebarPreview(false);
@@ -701,7 +708,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
       }
     }
   }
-  function switchOrg(id:string){void action(async()=>{const next=await api.activate(id);onSession(next);setOpenChatRequest(null);setChannelJump(null);setView('overview');},false);}
+  function switchOrg(id:string){void action(async()=>{const next=await api.activate(id);setAnnouncementRequest(0);onSession(next);setOpenChatRequest(null);setChannelJump(null);setView('overview');},false);}
   const {requestLogout:signOut,logoutDialog}=useLogoutConfirmation(onLogout);
 
   function navigateWorkspace(id:string){
@@ -733,6 +740,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     {moduleEnabled('tasks')&&<button className={view==='chats'&&chatSection==='tasks'?'active':''} title="Tasks" aria-label="Tasks" onClick={()=>navigateWorkspace('tasks')}><CheckSquare size={21}/></button>}
     {visibleNav.filter(item=>['meetings','calendar','files','inbox','departments','members','reports','billing'].includes(item.id)&&(item.id==='inbox'||moduleEnabled(item.id))).map(item=><button key={item.id} className={view===item.id?'active':''} title={item.id==='inbox'?'Email inbox · Coming soon':item.label} aria-label={item.id==='inbox'?'Email inbox, coming soon':item.label} disabled={item.id==='inbox'} onClick={()=>navigateWorkspace(item.id)}><item.icon size={21}/></button>)}
     {firstDepartmentView&&<button type="button" className={departmentTab?'active':''} title="Department management" aria-label="Department management" onClick={()=>navigateWorkspace(firstDepartmentView)}><Building2 size={21}/></button>}
+    {activeOrg&&<button type="button" title="Announcements" aria-label="Announcements" onClick={openAnnouncements}><Bell size={21}/></button>}
     <span className="rail-divider"/>
     <button className={view==='settings'?'active':''} title="Settings" aria-label="Settings" onClick={()=>navigateWorkspace('settings')}><Settings2 size={21}/></button>
   </nav><aside id="workspace-navigation" aria-label="Workspace navigation" className={`sidebar ${sidebarOpen?'mobile-visible':''}`} onPointerEnter={enterSidebarHover} onPointerLeave={leaveSidebarHover} onKeyDown={event=>{if(event.key==='Escape'){
@@ -752,7 +760,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     <button className={`nav-item ${view==='members'?'active':''}`} onClick={()=>{setView('members');setSidebarOpen(false);}}><Users size={18}/><span>Employees</span>{countBadge('members')}</button>
     {firstDepartmentView&&<button type="button" className={`nav-item ${departmentTab?'active':''}`} onClick={()=>navigateWorkspace(firstDepartmentView)}><Building2 size={18}/><span>Department management</span></button>}
     <button className={`nav-item ${view==='settings'||view==='deleted-groups'?'active':''}`} onClick={()=>{setView('settings');setSidebarOpen(false);}}><Settings2 size={18}/>Settings</button>
-    {activeOrg&&<WorkspaceAnnouncements key={activeOrg.id+':'+session.user.id} companyId={activeOrg.id}/>}
+    {activeOrg&&<WorkspaceAnnouncements key={activeOrg.id+':'+session.user.id} companyId={activeOrg.id} openRequest={announcementRequest}/>}
     {activeOrg?.role==='admin'&&activeOrg.subscription&&<SubscriptionSummary subscription={activeOrg.subscription} compact onDetails={()=>{setView('settings');setSidebarOpen(false);}}/>}
     {teamsEnabled&&<><div className="sidebar-title teams-title">YOUR TEAMS <button className="icon-button" aria-label="Create team" onClick={()=>{openCreateTeamModal();setView('teams');}}><Plus size={17}/></button></div>
     <div className="team-tree">{teams.map(team=><div key={team.id}><button className={`tree-team ${selectedTeam===team.id&&view==='teams'?'selected':''}`} onClick={()=>selectTeam(team.id)}><span className="tree-team-icon">{initials(team.name)}</span><span>{team.name}{team.archived_at?' (Archived)':''}</span><ChevronDown size={13}/></button>
