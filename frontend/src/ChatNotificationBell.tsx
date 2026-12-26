@@ -6,8 +6,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import {createPortal} from 'react-dom';
 import './FileSharedNotifications.css';
 import {androidAlertsSupported,queueAndroidAlert,countNewAndroidMessages,collectNewWorkspaceAlerts} from './androidAlerts';
-import { AtSign, Bell, CheckSquare, Hash, Mail, MessageCircle, Video, X } from 'lucide-react';
-import { api, meetingsApi, type MeetingNotice, type ChannelNotice, type ChatThread, type MentionNotification, type NotificationPreferences, type EmployeeTask } from './api';
+import { AtSign, Bell, CheckSquare, Hash, Mail, MessageCircle, Video, FileText, X } from 'lucide-react';
+import { api, meetingsApi, type MeetingNotice, type ChannelNotice, type ChatThread, type MentionNotification, type NotificationPreferences, type EmployeeTask, type WorkspaceFileNotice } from './api';
 
 interface Props {
   workspaceId: string|null;
@@ -19,6 +19,7 @@ interface Props {
   onOpenChat: (chatId:string)=>void;
   onOpenChannel: (teamId:string, channelId:string)=>void;
   onOpenTasks?: ()=>void;
+  onOpenFiles?: ()=>void;
   refreshVersion?: number;
   onRealtimeNotification?: ()=>void;
 }
@@ -31,7 +32,7 @@ function chatTitle(thread:ChatThread,userId:string) {
   return thread.participants.find(p=>p.user.id!==userId)?.user.full_name || 'Direct chat';
 }
 
-export default function ChatNotificationBell({workspaceId,enabledModules,tasksEnabled:taskAccess,userId,emailVerified,onOpenMeeting,onOpenChat,onOpenChannel,onOpenTasks,onRealtimeNotification,refreshVersion=0}:Props) {
+export default function ChatNotificationBell({workspaceId,enabledModules,tasksEnabled:taskAccess,userId,emailVerified,onOpenMeeting,onOpenChat,onOpenChannel,onOpenTasks,onOpenFiles,onRealtimeNotification,refreshVersion=0}:Props) {
   const chatsEnabled=!enabledModules||enabledModules.includes('chats');
   const teamsEnabled=!enabledModules||enabledModules.includes('teams');
   const tasksEnabled=taskAccess??chatsEnabled;
@@ -70,6 +71,12 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
   const [tasks,setTasks] = useState<EmployeeTask[]>([]);
   const [preferences,setPreferences] = useState<NotificationPreferences>({direct_chats:true,group_chats:true,team_channels:true,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false});
   const [open,setOpen] = useState(false);
+  const [historyOpen,setHistoryOpen]=useState(false);
+  const [historyMeetings,setHistoryMeetings]=useState<MeetingNotice[]>([]);
+  const [historyFiles,setHistoryFiles]=useState<WorkspaceFileNotice[]>([]);
+  const [historyLoading,setHistoryLoading]=useState(false);
+  const [historyError,setHistoryError]=useState(false);
+  const filesEnabled=!enabledModules||enabledModules.includes('files');
   const bellButton=useRef<HTMLButtonElement>(null);
   const notificationPanel=useRef<HTMLDivElement>(null);
   const [panelStyle,setPanelStyle]=useState<CSSProperties>({visibility:'hidden'});
@@ -139,6 +146,19 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
   const scopeKey=JSON.stringify([workspaceId,userId,chatsEnabled,teamsEnabled,schedulingEnabled,tasksEnabled]);
   const currentScope=useRef(scopeKey);currentScope.current=scopeKey;
   const feed=useRef<{key:string;chatRows:ChatThread[];channelRows:ChannelNotice[];mentions:MentionNotification[];meetings:MeetingNotice[];tasks:EmployeeTask[];settings:NotificationPreferences;pending:Promise<void>|null;queued:boolean;chatReady:boolean;chatWatermarks:Map<string,{id:string;created_at:string}>;lastChatCheck:number}|null>(null);
+
+  useEffect(()=>{
+    if(!open||!historyOpen||!workspaceId)return;
+    let active=true;
+    setHistoryMeetings([]);setHistoryFiles([]);setHistoryLoading(true);setHistoryError(false);
+    const jobs:Promise<unknown>[]=[];
+    if(schedulingEnabled&&preferences.meeting_notifications)jobs.push(meetingsApi.notificationHistory().then(r=>{if(active)setHistoryMeetings(r.results);}));
+    if(filesEnabled)jobs.push(api.workspaceFileNotificationHistory().then(r=>{if(active)setHistoryFiles(r.results);}));
+    void Promise.allSettled(jobs).then(results=>{
+      if(active){setHistoryLoading(false);setHistoryError(results.some(r=>r.status==='rejected'));}
+    });
+    return()=>{active=false;};
+  },[open,historyOpen,scopeKey,workspaceId,schedulingEnabled,filesEnabled,preferences.meeting_notifications,refreshVersion]);
 
   function alertForNewItems(items:string[], settings:NotificationPreferences, newChatCount:number){
     const current=new Set(items);
@@ -262,6 +282,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
     setChatPopups([]);
     queueAndroidAlert({kind:'clear-messages'});
     setOpen(false);
+    setHistoryOpen(false);setHistoryMeetings([]);setHistoryFiles([]);
     void refresh();
     return ()=>{feed.current=null;queueAndroidAlert({kind:'clear-messages'});};
   },[refresh]);
@@ -309,6 +330,31 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
   const visibleMeetings=preferences.meeting_notifications?meetings:[];
   const unreadCount=unreadChats.reduce((sum,t)=>sum+t.unread_count,0)
     +unreadChannels.reduce((sum,c)=>sum+c.unread_count,0) + unreadMentions.length + visibleMeetings.length + taskNotifications.length + (emailVerified?0:1);
+  // This is recent history reconstructed from still-accessible server records,
+  // not a permanent archive of every delivered notification.
+  const historyRows:{key:string;title:string;detail:string;date:string;read:boolean;icon:typeof Bell;action:()=>void}[]=[];
+  if(historyOpen){
+    for(const t of threads){
+      if(!t.latest_incoming||t.is_muted||!(t.kind==='direct'?preferences.direct_chats:preferences.group_chats))continue;
+      historyRows.push({key:'chat:'+t.id,title:chatTitle(t,userId),detail:t.kind==='group'?'Group message':'Direct message',date:t.latest_incoming.created_at,read:!t.unread_count,icon:MessageCircle,action:()=>{setOpen(false);onOpenChat(t.id);}});
+    }
+    for(const m of mentions){
+      if(!(m.kind==='channel'?preferences.team_channels:m.chat_kind==='group'?preferences.group_chats:preferences.direct_chats))continue;
+      historyRows.push({key:'mention:'+m.id,title:m.sender_name+' mentioned you',detail:m.source_name||'Mention',date:m.created_at,read:Boolean(m.read_at),icon:AtSign,action:()=>void openMention(m)});
+    }
+    for(const t of tasks){
+      if(!preferences.task_notifications)continue;
+      if(t.assignee.id===userId&&t.assigned_by.id!==userId)historyRows.push({key:'task:assigned:'+t.id,title:'New task: '+t.title,detail:'Assigned by '+t.assigned_by.full_name,date:t.created_at,read:Boolean(t.assignment_dismissed_at),icon:CheckSquare,action:()=>void openTaskNotification({task:t,kind:'assigned'})});
+      if(t.assigned_by.id===userId&&t.assignee.id!==userId&&t.seen_at)historyRows.push({key:'task:viewed:'+t.id,title:'Task viewed: '+t.title,detail:t.assignee.full_name,date:t.seen_at,read:Boolean(t.seen_notification_dismissed_at),icon:CheckSquare,action:()=>void openTaskNotification({task:t,kind:'viewed'})});
+    }
+    for(const m of historyMeetings){
+      historyRows.push({key:'meeting:'+m.id,title:m.title,detail:m.kind==='reminder'?'Meeting reminder':m.kind==='cancelled'?'Meeting cancelled':m.kind==='response'?'Participant response':m.kind==='updated'?'Meeting updated':'Meeting invitation',date:m.created_at||m.starts_at,read:Boolean(m.read),icon:Video,action:()=>{setOpen(false);onOpenMeeting?.(m.id);if(!m.read)void meetingsApi.read(m.id).then(()=>void refresh()).catch(()=>{});}});
+    }
+    for(const f of historyFiles){
+      historyRows.push({key:'file:'+f.id,title:f.name,detail:'Shared by '+f.uploaded_by.full_name,date:f.created_at,read:f.read,icon:FileText,action:()=>{setOpen(false);onOpenFiles?.();if(!f.read)void api.markWorkspaceFileRead(f.id).then(()=>window.dispatchEvent(new Event('workspace-read-state-changed'))).catch(()=>{});}});
+    }
+    historyRows.sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));
+  }
   async function openTaskNotification(notice:TaskNotice) {
     setOpen(false);
     try{await api.dismissEmployeeTaskNotification(notice.task.id,notice.kind);}catch{/* The task page and popup can still be opened if acknowledgement fails. */}
@@ -355,8 +401,18 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
     </button>
     {open&&createPortal(<div ref={notificationPanel} className="notification-popover" style={panelStyle} role="dialog" aria-label="Workspace notifications">
       <div className="notification-head"><div><strong>Notifications</strong><small>Tasks, meetings, account reminders and conversations</small></div><button className="icon-button" type="button" aria-label="Close notifications" onClick={()=>setOpen(false)}><X size={17}/></button></div>
+      <div className="notification-history-tabs" role="group" aria-label="Notification view">
+        <button type="button" aria-pressed={!historyOpen} onClick={()=>setHistoryOpen(false)}>Unread{unreadCount>0?' ('+unreadCount+')':''}</button>
+        <button type="button" aria-pressed={historyOpen} onClick={()=>setHistoryOpen(true)}>History</button>
+      </div>
       {error&&<div className="notification-error">{error}</div>}
-      {(!emailVerified||visibleMeetings.length>0||taskNotifications.length>0||unreadMentions.length>0||unreadChats.length>0||unreadChannels.length>0) ? <div className="notification-items">
+      {historyOpen?<div className="notification-items notification-history-list" aria-label="Notification history">
+        {historyLoading&&<div className="notification-empty" role="status">Loading notification history…</div>}
+        {historyError&&<div className="notification-error">Some history could not be loaded. Reopen notifications to retry.</div>}
+        {!historyLoading&&!historyRows.length&&<div className="notification-empty">No recent notification history.</div>}
+        {historyRows.slice(0,100).map(row=><button key={row.key} type="button" className="notification-item" onClick={row.action}><row.icon size={18}/><span><strong>{row.title}</strong><small>{row.detail} · {new Date(row.date).toLocaleString()}</small></span><b className={row.read?'notification-history-read':''}>{row.read?'Read':'New'}</b></button>)}
+        {historyRows.length>0&&<div className="notification-history-note">Recent available records · Latest message per conversation</div>}
+      </div>:(!emailVerified||visibleMeetings.length>0||taskNotifications.length>0||unreadMentions.length>0||unreadChats.length>0||unreadChannels.length>0) ? <div className="notification-items">
         {!emailVerified&&<section className="verification-notification" aria-label="Email verification reminder">
           <Mail size={18} aria-hidden="true"/>
           <div><strong>Please verify your email address</strong>

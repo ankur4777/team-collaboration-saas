@@ -47,6 +47,16 @@ class SharedFileDeleteTests(TransactionTestCase):
     def delete(self, file_id):
         return self.client.delete(f'/api/files/{file_id}/', HTTP_X_CSRFTOKEN=self.csrf)
 
+    def test_notification_history_keeps_read_visible_files(self):
+        own = self.file()
+        received = self.file(self.other)
+        received.read_by.add(self.member)
+        history = self.client.get('/api/files/?notification_history=1')
+        self.assertEqual(history.status_code, 200, history.content)
+        self.assertEqual([r['id'] for r in history.json()['results']], [str(received.pk)])
+        self.assertTrue(history.json()['results'][0]['read'])
+        self.assertEqual(self.client.get('/api/files/?notifications=1').json()['results'], [])
+
     def test_uploader_deletes_record_and_stored_bytes(self):
         row = self.file()
         storage, name = row.file.storage, row.file.name

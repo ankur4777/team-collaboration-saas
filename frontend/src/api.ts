@@ -417,6 +417,8 @@ export const api = {
   publishAnnouncement:(data:AnnouncementInput)=>post<PlatformAnnouncement>('platform/announcements/',data),
   setAnnouncementActive:(id:string,is_active:boolean)=>request<PlatformAnnouncement>(`platform/announcements/${id}/`,'PATCH',{is_active}),
   workspaceAnnouncements:(companyId:string)=>request<{items:WorkspaceAnnouncement[];total:number}>(`workspace-announcements/${companyId}/`),
+  workspaceAnnouncementHistory:(companyId:string,page=1)=>request<{items:WorkspaceAnnouncement[];total:number;page:number;page_size:number}>(`workspace-announcements/${companyId}/?history=1&page=${page}`),
+  workspaceFileNotificationHistory:()=>request<{results:WorkspaceFileNotice[]}>('files/?notification_history=1'),
   platformSettings:()=>request<PlatformConfiguration>('platform/settings/'),
   updatePlatformSettings:(data:PlatformConfigurationInput)=>request<PlatformConfiguration>('platform/settings/','PATCH',data),
   subscriptionPlans:()=>request<{items:SubscriptionPlan[]}>('platform/plans/'),
@@ -560,7 +562,8 @@ export interface MeetingPayload {
   title:string;agenda:string;starts_at:string;ends_at:string;time_zone:string;
   attendee_ids:string[];channel_id:string|null;invite_channel:boolean;notes?:string;revision?:number;
 }
-export interface MeetingNotice {id:string;title:string;starts_at:string;kind:string}
+export interface MeetingNotice {id:string;title:string;starts_at:string;kind:string;read?:boolean;created_at?:string}
+export interface WorkspaceFileNotice {id:string;name:string;uploaded_by:{full_name:string};created_at:string;read:boolean}
 export interface ChatVideoCall {
   id:string;chat_id:string;caller:string;caller_id:string;title:string;started_at:string;ended_at:string|null;duration_seconds?:number|null;
   state:'ringing'|'connected'|'completed'|'declined'|'missed';response:'pending'|'accepted'|'declined'|'tentative';
@@ -582,6 +585,7 @@ export const meetingsApi = {
   cancel:(id:string,revision:number)=>post<MeetingRecord>(`meetings/${id}/cancel/`,{revision}),
   rsvp:(id:string,response:string,reason='')=>post<MeetingRecord>(`meetings/${id}/rsvp/`,{response,...(reason?{reason}:{})}),
   notifications:()=>request<{results:MeetingNotice[]}>('meetings/notifications/'),
+  notificationHistory:()=>request<{results:MeetingNotice[]}>('meetings/notifications/?history=1'),
   read:(id:string)=>post<{status:string}>(`meetings/${id}/read/`,{}),
   addAction:(id:string,data:{title:string;assignee_id:string|null;due_date:string|null})=>post<MeetingRecord>(`meetings/${id}/actions/`,data),
   completeAction:(id:string,item:string,done:boolean)=>request<MeetingRecord>(`meetings/${id}/actions/${item}/`,'PATCH',{done}),

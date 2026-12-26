@@ -386,19 +386,30 @@ def reminder_due(row, attendee, now):
 class MeetingNotificationsView(APIView):
     def get(self, request):
         now, result = timezone.now(), []
-        # Administrators can list all meetings, but only invited users have notices.
-        rows = scheduled_rows(request).filter(attendees__user=request.user).filter(
-            Q(attendees__user=request.user, attendees__notice_read=False) |
-            Q(starts_at__gte=now, starts_at__lte=now+timedelta(minutes=15))
-        ).order_by('-updated_at')
+        # History uses the same current access scope as unread notifications.
+        history = request.query_params.get('history') == '1'
+        rows = scheduled_rows(request).filter(attendees__user=request.user)
+        if not history:
+            rows = rows.filter(
+                Q(attendees__user=request.user, attendees__notice_read=False) |
+                Q(starts_at__gte=now, starts_at__lte=now+timedelta(minutes=15))
+            )
+        rows = rows.order_by('-updated_at', '-pk')
         for row in rows[:500]:
             attendee = next((a for a in row.attendees.all() if a.user_id == request.user.pk), None)
             if attendee is None:
                 continue
             due = reminder_due(row, attendee, now)
-            if not attendee.notice_read or due:
-                result.append({'id': str(row.pk), 'title': row.title, 'starts_at': row.starts_at.isoformat(), 'kind': 'reminder' if due else attendee.notice_kind})
-        return Response({'results': result})
+            if history and row.organizer_id == request.user.pk and attendee.notice_kind != 'response' and not due and not attendee.reminder_read_start:
+                continue
+            if history or not attendee.notice_read or due:
+                item = {'id': str(row.pk), 'title': row.title, 'starts_at': row.starts_at.isoformat(), 'kind': 'reminder' if due else attendee.notice_kind}
+                if history:
+                    item.update(read=attendee.notice_read and not due, created_at=row.updated_at.isoformat())
+                result.append(item)
+                if history and len(result) >= 100:
+                    break
+        return Response({'results': result}, headers={'Cache-Control':'private, no-store'})
 
 
 class MeetingReadView(APIView):

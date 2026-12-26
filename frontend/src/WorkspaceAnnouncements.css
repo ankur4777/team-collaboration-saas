@@ -8,3 +8,5 @@
 .workspace-announcement-body article.important{border-left:3px solid #e5484d}
 .workspace-announcement-body small{display:block;opacity:.8}
 .workspace-announcement-body p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+
+.announcement-history-tabs{display:flex;gap:4px;border-bottom:1px solid #dce3eb;margin-bottom:8px}.announcement-history-tabs button{flex:1;border:0;background:transparent;color:inherit;padding:6px 3px;font:inherit;font-size:12px;cursor:pointer;border-bottom:2px solid transparent}.announcement-history-tabs button[aria-pressed=true]{color:var(--workspace-accent,#bd1728);border-bottom-color:var(--workspace-accent,#bd1728);font-weight:600}.announcement-history-pagination{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:8px 0}.announcement-history-pagination button{padding:4px;font-size:11px}

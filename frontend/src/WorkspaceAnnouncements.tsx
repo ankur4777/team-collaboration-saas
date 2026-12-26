@@ -5,6 +5,8 @@ import './WorkspaceAnnouncements.css';
 
 export default function WorkspaceAnnouncements({companyId}:{companyId:string}){
   const [data,setData]=useState<{items:WorkspaceAnnouncement[];total:number}|null>(null),[error,setError]=useState(false),[version,setVersion]=useState(0);
+  const [history,setHistory]=useState(false),[page,setPage]=useState(1);
+  const [archive,setArchive]=useState<{items:WorkspaceAnnouncement[];total:number;page:number;page_size:number}|null>(null),[archiveError,setArchiveError]=useState(false);
   useEffect(()=>{
     let active=true;
     setData(null);setError(false);
@@ -13,11 +15,23 @@ export default function WorkspaceAnnouncements({companyId}:{companyId:string}){
     const timer=window.setInterval(refresh,60000);
     return()=>{active=false;window.clearInterval(timer);};
   },[companyId,version]);
-  if(!data&&!error)return null;
+  useEffect(()=>{
+    if(!history)return;
+    let active=true;setArchive(null);setArchiveError(false);
+    const refresh=()=>{if(document.hidden)return;api.workspaceAnnouncementHistory(companyId,page).then(r=>{if(active){setArchive(r);setArchiveError(false);}}).catch(()=>{if(active){setArchive(null);setArchiveError(true);}});};
+    refresh();const timer=window.setInterval(refresh,60000);
+    return()=>{active=false;window.clearInterval(timer);};
+  },[companyId,history,page,version]);
+  if(!data&&!error&&!history)return null;
+  const shown=history?archive:data;
   return <details className="workspace-announcements"><summary><Bell size={16}/> <span>Announcements</span>{data&&data.total>0&&<strong>{data.total}</strong>}</summary><div className="workspace-announcement-body">
-  {error&&<p>Announcements could not be loaded.</p>}
-  {data&&data.items.length===0&&<p>No current announcements.</p>}
-  {data?.items.map(r=><article key={r.id} className={r.severity==='important'?'important':''}><strong>{r.title}</strong><small>{r.severity==='important'?'Important · ':''}{new Date(r.created_at).toLocaleDateString()}</small><p>{r.body}</p></article>)}
-  {data&&data.total>data.items.length&&<small>Showing the latest {data.items.length} active announcements.</small>}
+  <div className="announcement-history-tabs" role="group" aria-label="Announcement view"><button type="button" aria-pressed={!history} onClick={()=>setHistory(false)}>Current</button><button type="button" aria-pressed={history} onClick={()=>{setPage(1);setHistory(true);}}>History</button></div>
+  {(history?archiveError:error)&&<p>Announcements could not be loaded.</p>}
+  {history&&!archive&&!archiveError&&<p role="status">Loading announcement history…</p>}
+  {shown&&shown.items.length===0&&<p>{history?'No published announcement history.':'No current announcements.'}</p>}
+  {shown?.items.map(r=><article key={r.id} className={r.severity==='important'?'important':''}><strong>{r.title}</strong><small>{r.severity==='important'?'Important · ':''}{new Date(r.created_at).toLocaleString()}</small><p>{r.body}</p></article>)}
+  {!history&&data&&data.total>data.items.length&&<small>Showing the latest {data.items.length} active announcements.</small>}
+  {history&&archive&&archive.total>archive.page_size&&<div className="announcement-history-pagination"><button type="button" className="outline-button" disabled={page===1} onClick={()=>setPage(p=>p-1)}>Previous</button><small>Page {page}</small><button type="button" className="outline-button" disabled={page*archive.page_size>=archive.total} onClick={()=>setPage(p=>p+1)}>Next</button></div>}
+  {history&&<small>Previously published announcements still available to your workspace. Withdrawn announcements are hidden.</small>}
   <button type="button" className="outline-button" onClick={()=>setVersion(v=>v+1)}>Refresh</button></div></details>;
 }

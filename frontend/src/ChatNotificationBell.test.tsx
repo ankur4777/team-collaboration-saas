@@ -5,9 +5,11 @@ import ChatNotificationBell from './ChatNotificationBell';
 import {api,meetingsApi,type EmployeeTask,type ChatThread} from './api';
 import {WORKSPACE_LIVE_REFRESH} from './useWorkspaceLiveRefresh';
 
-vi.mock('./api',()=>({api:{chats:vi.fn(),channelNotifications:vi.fn(),notificationPreferences:vi.fn(),mentionNotifications:vi.fn(),employeeTasks:vi.fn(),resendVerification:vi.fn()},meetingsApi:{notifications:vi.fn(),read:vi.fn()}}));
+vi.mock('./api',()=>({api:{chats:vi.fn(),channelNotifications:vi.fn(),notificationPreferences:vi.fn(),mentionNotifications:vi.fn(),employeeTasks:vi.fn(),resendVerification:vi.fn(),workspaceFileNotificationHistory:vi.fn()},meetingsApi:{notifications:vi.fn(),notificationHistory:vi.fn(),read:vi.fn()}}));
 beforeEach(()=>{
   vi.mocked(meetingsApi.notifications).mockResolvedValue({results:[]});
+  vi.mocked(meetingsApi.notificationHistory).mockResolvedValue({results:[]});
+  vi.mocked(api.workspaceFileNotificationHistory).mockResolvedValue({results:[]});
   vi.mocked(meetingsApi.read).mockResolvedValue({status:'read'});
   vi.stubGlobal('WebSocket',class {close(){}});
   vi.mocked(api.chats).mockResolvedValue([]);
@@ -73,6 +75,20 @@ describe('Email verification in notifications',()=>{
 });
 
 
+describe('Recent notification history',()=>{
+  it('shows read meetings and shared files without increasing the unread badge',async()=>{
+    vi.mocked(meetingsApi.notificationHistory).mockResolvedValue({results:[{id:'past',title:'Past review',starts_at:'2026-12-01T10:00:00Z',kind:'invited',read:true}]});
+    vi.mocked(api.workspaceFileNotificationHistory).mockResolvedValue({results:[{id:'file',name:'Notes.pdf',uploaded_by:{full_name:'Colleague'},created_at:'2026-12-02T10:00:00Z',read:true}]});
+    const user=userEvent.setup();mount(true);
+    await user.click(screen.getByRole('button',{name:'Notifications, 0 unread notifications'}));
+    await user.click(screen.getByRole('button',{name:'History'}));
+    expect(await screen.findByText('Past review')).toBeTruthy();
+    expect(await screen.findByText('Notes.pdf')).toBeTruthy();
+    expect(screen.getByRole('button',{name:'Notifications, 0 unread notifications'})).toBeTruthy();
+    await user.click(screen.getByRole('button',{name:'Unread'}));
+    expect(screen.queryByText('Past review')).toBeNull();
+  });
+});
 describe('Independent automatic notification feeds',()=>{
   it('receives new meetings and messages even if a different endpoint fails',async()=>{
     vi.mocked(api.mentionNotifications).mockRejectedValue(Object.assign(new Error('Restricted'),{status:403}));

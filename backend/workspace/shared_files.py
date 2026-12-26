@@ -197,6 +197,15 @@ class WorkspaceFilesView(APIView):
     def get(self, request):
         membership = get_active_membership(request)
         rows = visible_files(membership).select_related('uploaded_by')
+        if request.query_params.get('notification_history') == '1':
+            received = rows.exclude(uploaded_by=request.user).order_by('-created_at', '-pk')[:100]
+            read_ids = set(WorkspaceFile.objects.filter(pk__in=[r.pk for r in received], read_by=request.user).values_list('pk', flat=True))
+            return Response({'results': [
+                {'id': str(row.pk), 'name': row.original_name,
+                 'uploaded_by': {'full_name': row.uploaded_by.full_name},
+                 'created_at': row.created_at.isoformat(), 'read': row.pk in read_ids}
+                for row in received
+            ]}, headers={'Cache-Control': 'private, no-store'})
         if request.query_params.get('notifications') == '1':
             unread = rows.exclude(uploaded_by=request.user).exclude(read_by=request.user)[:100]
             return Response({'results': [

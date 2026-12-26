@@ -36,6 +36,11 @@ class MeetingTests(TestCase):
         r=self.client.post(f"/api/meetings/{row['id']}/rsvp/",{'response':'tentative'},format='json')
         self.assertEqual(r.status_code,200,r.content);self.assertEqual(r.json()['my_response'],'tentative')
         self.assertEqual(self.client.get('/api/meetings/notifications/').json()['results'],[])
+        history=self.client.get('/api/meetings/notifications/?history=1').json()['results']
+        self.assertEqual(history[0]['id'],row['id'])
+        self.assertTrue(history[0]['read'])
+        self.login(self.stranger)
+        self.assertEqual(self.client.get('/api/meetings/notifications/?history=1').json()['results'],[])
         self.login(self.owner);self.assertEqual(self.client.get('/api/meetings/notifications/').json()['results'][0]['kind'],'response')
     def test_decline_reason_visible_to_self_and_organizer_not_other_invitees(self):
         row=self.create(attendee_ids=[str(self.member.pk),str(self.stranger.pk)])

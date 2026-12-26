@@ -89,6 +89,12 @@ class WorkspaceAnnouncementsView(APIView):
         if membership.organization_id!=company_id:
             raise PermissionDenied('Choose the requested workspace first')
         rows=PlatformAnnouncement.objects.filter(is_active=True).filter(Q(organization__isnull=True)|Q(organization_id=company_id))
-        result=Response({'items':[announcement_data(r) for r in rows[:20]],'total':rows.count()})
+        # Withdrawn content stays hidden, including in history.
+        if request.query_params.get('history') == '1':
+            page=serializers.IntegerField(min_value=1,max_value=100000).run_validation(request.query_params.get('page','1'))
+            offset=(page-1)*20
+            result=Response({'items':[announcement_data(r) for r in rows[offset:offset+20]],'total':rows.count(),'page':page,'page_size':20})
+        else:
+            result=Response({'items':[announcement_data(r) for r in rows[:20]],'total':rows.count()})
         result['Cache-Control']='private, no-store'
         return result
