@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -205,7 +206,7 @@ export default function ChatPanel({
   const [pinVersion, setPinVersion] = useState(0);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const callHistory = useChatCallHistory(section === "chats" ? selected : null);
-  const timeline = chatTimeline(messages, callHistory.rows);
+  const timeline = useMemo(()=>chatTimeline(messages, callHistory.rows),[messages,callHistory.rows]);
   const [historyCursor, setHistoryCursor] =
     useState<ChannelMessageCursor | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -283,30 +284,41 @@ export default function ChatPanel({
   requestedChatRef.current = requestedChat;
 
   const listRequest = useRef(0);
-  const loadThreads = useCallback(async (silent=false) => {
-    const run = ++listRequest.current;
+  const listFlight = useRef<{org:string;run:number;queued:boolean;promise:Promise<void>}|null>(null);
+  const loadThreads = useCallback((silent=false):Promise<void> => {
     const org = scopeRef.current.workspaceId;
     if (!org) {
       setThreadsLoading(false);
-      return;
+      return Promise.resolve();
     }
+    const current=listFlight.current;
+    if(current&&current.org===org&&current.run===listRequest.current){
+      current.queued=true;
+      return current.promise;
+    }
+    const run = ++listRequest.current;
+    const flight={org,run,queued:false,promise:Promise.resolve()};
+    listFlight.current=flight;
     if(!silent)setThreadsLoading(true);
-    try {
-      const rows = await api.chats();
-      if (run !== listRequest.current || scopeRef.current.workspaceId !== org)
-        return;
-      setThreads(rows);
-      // Loading or refreshing the list must never open a conversation by itself.
-      setSelected((current) =>
-        current && rows.some((row) => row.id === current) ? current : null,
-      );
-    } catch (e) {
-      if (run === listRequest.current && scopeRef.current.workspaceId === org)
-        setError(e instanceof Error ? e.message : "Could not load chats");
-    } finally {
-      if (run === listRequest.current && scopeRef.current.workspaceId === org)
-        setThreadsLoading(false);
-    }
+    const valid=()=>run===listRequest.current&&scopeRef.current.workspaceId===org;
+    flight.promise=(async()=>{
+      do{
+        flight.queued=false;
+        try{
+          const rows=await api.chats();
+          if(!valid())return;
+          setThreads(rows);
+          setSelected(current=>current&&rows.some(row=>row.id===current)?current:null);
+          setThreadsLoading(false);
+        }catch(e){
+          if(valid())setError(e instanceof Error?e.message:"Could not load chats");
+        }
+      }while(valid()&&flight.queued);
+    })().finally(()=>{
+      if(listFlight.current===flight)listFlight.current=null;
+      if(valid())setThreadsLoading(false);
+    });
+    return flight.promise;
   }, []);
 
   useEffect(() => {
@@ -324,7 +336,15 @@ export default function ChatPanel({
     };
   }, [workspaceId, loadThreads]);
 
-  useWorkspaceLiveRefresh(()=>Promise.all([loadThreads(true),loadDirectory(true)]),Boolean(workspaceId),10000);
+  useWorkspaceLiveRefresh(()=>loadThreads(true),Boolean(workspaceId),15000);
+  // Employee/team directory is not message history; avoid reloading it for every message.
+  useEffect(()=>{
+    if(!workspaceId)return;
+    const update=()=>{if(navigator.onLine&&!document.hidden)void loadDirectory(true);};
+    const timer=window.setInterval(update,60000);
+    window.addEventListener('focus',update);
+    return()=>{window.clearInterval(timer);window.removeEventListener('focus',update);};
+  },[workspaceId,loadDirectory]);
   useEffect(() => {
     if (notificationVersion > 0 && workspaceId) void loadThreads(true);
   }, [notificationVersion, workspaceId, loadThreads]);
@@ -385,12 +405,16 @@ export default function ChatPanel({
     setConnected(false);
     let revision = 0,
       syncing = false,
+      historyLoaded = false,
+      refreshAfterConnect = false,
+      initialTimer:ReturnType<typeof setTimeout>|undefined,
       stopSocket = () => {};
     const live = new Map<string, ChatMessage>();
     let reconciliation:Map<string,ChatMessage>|null=null;
     function denied() {
       if (!valid) return;
       valid = false;
+      clearTimeout(initialTimer);
       revision++;
       historyRequestRef.current++;
       stopSocket();
@@ -408,19 +432,26 @@ export default function ChatPanel({
       void loadThreads();
     }
     async function refresh() {
+      if(!valid)return;
+      if(syncing){refreshAfterConnect=true;return;}
       const run = ++revision;
       syncing = true;
       live.clear();
-      historyRequestRef.current++;
-      setLoadingOlder(false);
-      setHistoryCursor(null);
-      scrollRestoreRef.current = null;
+      const initial=!historyLoaded;
+      if(initial){
+        historyRequestRef.current++;
+        setLoadingOlder(false);
+        setHistoryCursor(null);
+        scrollRestoreRef.current = null;
+      }
       try {
         const page = await api.chatMessagePage(selected!);
         if (!valid || run !== revision) return;
-        setHistoryCursor(page.next_cursor);
+        if(initial)setHistoryCursor(page.next_cursor);
         setLoadedChatId(selected);
-        setMessages(mergeFreshHistory(page.items, live));
+        const incoming=mergeFreshHistory(page.items,live);
+        setMessages(old=>initial?incoming:mergeFreshHistory(old,new Map(incoming.map(row=>[row.id,row]))));
+        historyLoaded=true;
         setPinVersion((v) => v + 1);
       } catch (e) {
         if (!valid || run !== revision) return;
@@ -433,19 +464,24 @@ export default function ChatPanel({
         if (valid && run === revision) {
           syncing = false;
           live.clear();
+          if(refreshAfterConnect){refreshAfterConnect=false;void refresh();}
         }
       }
     }
     stopSocket = connectConversationSocket(`/ws/chats/${selected}/`, {
       onAttempt: () => {
-        void refresh();
+        clearTimeout(initialTimer);
+        // Usually the socket connects first. If slow/unavailable, fetch history
+        // independently without discarding the first successful response.
+        initialTimer=setTimeout(()=>{if(!historyLoaded)void refresh();},150);
       },
       onOpen: (socket) => {
         if (valid) {
+          clearTimeout(initialTimer);
           socketRef.current = socket;
           setConnected(true);
           void refresh();
-          void loadThreads();
+          void loadThreads(true);
         }
       },
       onDisconnected: () => {
@@ -552,6 +588,7 @@ export default function ChatPanel({
     });
     const stopReconciliation=subscribeWorkspaceRefresh(async()=>{
       if(!valid||syncing)return;
+      if(!historyLoaded){void refresh();return;}
       const run=revision,events=new Map<string,ChatMessage>();
       reconciliation=events;
       try{
@@ -564,6 +601,7 @@ export default function ChatPanel({
     },10000);
     if (!navigator.onLine) void refresh();
     return () => {
+      clearTimeout(initialTimer);
       stopReconciliation();
       valid = false;
       revision++;
@@ -1008,7 +1046,7 @@ export default function ChatPanel({
           ? current
           : [...current, sent].sort(messageOrder),
       );
-      await loadThreads();
+      void loadThreads(true);
     } catch (e) {
       if (scopeRef.current.workspaceId === orgId) {
         writeDraft(chatId, (current) => current || originalDraft);
@@ -1049,7 +1087,7 @@ export default function ChatPanel({
             : [...rows, result.message].sort(messageOrder),
         );
       }
-      await loadThreads();
+      void loadThreads(true);
     } finally {
       setWorking(false);
     }

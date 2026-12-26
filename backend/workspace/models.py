@@ -580,6 +580,7 @@ class ChatMessage(models.Model):
 
     class Meta:
         ordering = ['created_at', 'id']
+        indexes = [models.Index(fields=['conversation', '-created_at', '-id'], name='chat_message_recent_idx')]
 
 
 class DeletedGroupHistory(models.Model):

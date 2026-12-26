@@ -10,7 +10,8 @@ from uuid import UUID
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.db import transaction
-from django.db.models import Q, OuterRef, Subquery
+from django.db.models import Q, OuterRef, Subquery, Count
+from django.db.models.functions import Coalesce, Greatest
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -24,7 +25,7 @@ from .permissions import get_active_membership
 from .notification_events import publish_notification_refresh
 from .mentions import create_mentions
 from .message_replies import resolve_reply_target
-from .serializers import ChatConversationSerializer, ChatMessageSerializer
+from .serializers import ChatConversationSerializer, ChatMessageSerializer, chat_serializer_context
 
 
 logger = logging.getLogger(__name__)
@@ -343,7 +344,25 @@ class ChatsView(APIView):
             .prefetch_related('participants__user')
             .order_by('-updated_at', '-created_at')[:200]
         )
-        return Response(ChatConversationSerializer(conversations, many=True, context={'request': request}).data)
+        conversations = list(conversations)
+        user_ids = {chat.created_by_id for chat in conversations}
+        user_ids.update(p.user_id for chat in conversations for p in chat.participants.all())
+        context = chat_serializer_context(request, membership.organization_id, user_ids)
+        # Count unread messages for all visible conversations in one database request.
+        unread = ChatMessage.objects.filter(
+            conversation_id=OuterRef('conversation_id'),
+            created_at__gt=OuterRef('read_baseline'), deleted_at__isnull=True,
+        ).exclude(sender_id=request.user.pk).order_by().values('conversation_id').annotate(
+            total=Count('pk'),
+        ).values('total')
+        context['_chat_unread_counts'] = dict(ChatParticipant.objects.filter(
+            conversation_id__in=[chat.pk for chat in conversations], user=request.user,
+        ).annotate(
+            read_baseline=Greatest('joined_at', Coalesce('last_read_at', 'joined_at')),
+            unread_total=Coalesce(Subquery(unread), 0),
+        ).values_list('conversation_id', 'unread_total'))
+        context['_management_memberships'] = {(membership.organization_id, request.user.pk): membership}
+        return Response(ChatConversationSerializer(conversations, many=True, context=context).data)
 
     def post(self, request):
         membership = get_active_membership(request)
@@ -501,12 +520,21 @@ class ChatMessagesView(APIView):
             } if has_more and oldest else None)
             rows.reverse()
             return Response({
-                'items': ChatMessageSerializer(rows, many=True, context={'request': request}).data,
+                'items': ChatMessageSerializer(rows, many=True, context=self.history_context(request, chat, rows)).data,
                 'has_more': has_more,
                 'next_cursor': cursor,
             })
         rows.reverse()
-        return Response(ChatMessageSerializer(rows, many=True, context={'request': request}).data)
+        return Response(ChatMessageSerializer(rows, many=True, context=self.history_context(request, chat, rows)).data)
+
+    @staticmethod
+    def history_context(request, chat, rows):
+        user_ids = {row.sender_id for row in rows}
+        for row in rows:
+            attachment = getattr(row, 'file_attachment', None)
+            if attachment:
+                user_ids.add(attachment.uploaded_by_id)
+        return chat_serializer_context(request, chat.organization_id, user_ids)
 
     def post(self, request, chat_id):
         chat = accessible_chat(request, chat_id)

@@ -1,7 +1,37 @@
 from pathlib import Path
 
+from django.utils import timezone
 from rest_framework import serializers
 from .models import User, Organization, OrganizationMember, Team, Channel, Message, ChatConversation, ChatParticipant, ChatMessage
+
+def chat_serializer_context(request, organization_id, user_ids):
+    """Populate the request-local display caches in one tenant-scoped query."""
+    from .designations import display_designation
+    ids = set(user_ids)
+    org = str(organization_id)
+    titles = {(org, str(uid)): '' for uid in ids}
+    departments = titles.copy()
+    heads = titles.copy()
+    admin_flags = {(org, str(uid)): False for uid in ids}
+    now = timezone.now()
+    members = OrganizationMember.objects.filter(
+        organization_id=organization_id, user_id__in=ids,
+    ).select_related('user', 'department', 'headed_department')
+    for member in members:
+        key = (org, str(member.user_id))
+        titles[key] = display_designation(member)
+        departments[key] = member.department.name.strip() if member.department_id else ''
+        admin_flags[key] = member.role == OrganizationMember.Role.ADMIN
+        head = getattr(member, 'headed_department', None)
+        if (member.role == OrganizationMember.Role.MEMBER and member.user.is_active
+                and (not member.suspended_until or member.suspended_until <= now)
+                and head and head.pk == member.department_id
+                and head.organization_id == organization_id):
+            heads[key] = head.name
+    return {'request': request, 'organization_id': organization_id,
+            '_employee_job_titles': titles, '_employee_departments': departments,
+            '_employee_hod_departments': heads, '_chat_admin_flags': admin_flags}
+
 
 class UserSerializer(serializers.ModelSerializer):
     job_title = serializers.SerializerMethodField()
@@ -114,11 +144,15 @@ class ChatParticipantSerializer(serializers.ModelSerializer):
         return data
 
     def get_is_workspace_admin(self, participant):
-        return OrganizationMember.objects.filter(
-            organization_id=participant.conversation.organization_id,
-            user_id=participant.user_id,
-            role=OrganizationMember.Role.ADMIN,
-        ).exists()
+        organization_id = participant.conversation.organization_id
+        key = (str(organization_id), str(participant.user_id))
+        cache = self.context.setdefault('_chat_admin_flags', {})
+        if key not in cache:
+            cache[key] = OrganizationMember.objects.filter(
+                organization_id=organization_id, user_id=participant.user_id,
+                role=OrganizationMember.Role.ADMIN,
+            ).exists()
+        return cache[key]
 
     class Meta:
         model = ChatParticipant
@@ -208,6 +242,9 @@ class ChatConversationSerializer(serializers.ModelSerializer):
                         if member.user_id == request.user.pk), None)
         if current is None:
             return 0
+        counts = self.context.get('_chat_unread_counts')
+        if counts is not None:
+            return counts.get(obj.pk, 0)
         baseline = max(filter(None, (current.joined_at, current.last_read_at)))
         return obj.messages.filter(
             created_at__gt=baseline, deleted_at__isnull=True,
@@ -224,9 +261,10 @@ class ChatMessageSerializer(serializers.ModelSerializer):
         # Resolve the designation in the conversation's workspace rather than
         # relying on session state, so workspace admins and employees see the
         # correct workspace-specific title on chat messages.
+        org_id = self.context.get('organization_id') or obj.conversation.organization_id
         return UserSerializer(
             obj.sender,
-            context={**self.context, 'organization_id': obj.conversation.organization_id},
+            context={**self.context, 'organization_id': org_id},
         ).data
 
     def get_attachment(self, obj):

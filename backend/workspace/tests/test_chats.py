@@ -66,6 +66,28 @@ class PrivateChatTests(TestCase):
         self.assertEqual(len(self.client.get('/api/chats/').json()), 1)
         self.assertEqual(ChatMessage.objects.count(), 1)
 
+    def test_chat_list_query_count_does_not_grow_per_conversation(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        org = self.register()
+        other, member = self.staff(org, 'first-speed@company-a.test')
+        member.job_title = 'Developer'
+        member.save(update_fields=['job_title'])
+        self.assertEqual(self.post('/api/chats/', {'kind': 'direct', 'email': other.email}).status_code, 201)
+        with CaptureQueriesContext(connection) as initial:
+            response = self.client.get('/api/chats/')
+            self.assertEqual(response.status_code, 200, response.content)
+        for number in range(5):
+            peer, _ = self.staff(org, f'speed-{number}@company-a.test')
+            self.assertEqual(self.post('/api/chats/', {'kind': 'direct', 'email': peer.email}).status_code, 201)
+        with CaptureQueriesContext(connection) as expanded:
+            response = self.client.get('/api/chats/')
+            self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(len(response.json()), 6)
+        self.assertLessEqual(len(expanded), len(initial) + 2)
+        labels = [p['user']['job_title'] for row in response.json() for p in row['participants']]
+        self.assertIn('Developer', labels)
+
     def test_group_chat_requires_two_other_active_workspace_members(self):
         org = self.register()
         u1, _ = self.staff(org, 'a@company-a.test')
