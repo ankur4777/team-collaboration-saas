@@ -2,8 +2,9 @@ import {useEffect,useRef,useState} from 'react';
 import {api,type Message} from './api';
 import {Pin} from 'lucide-react';
 
-export default function PinnedMessages({kind,id,version,onUnpin,readOnly=false,compact=false}:{kind:'chat'|'channel';id:string;version:number;onUnpin:(message:Message)=>void;readOnly?:boolean;compact?:boolean}){
-  const [open,setOpen]=useState(false);
+export default function PinnedMessages({kind,id,version,onUnpin,readOnly=false,compact=false,embedded=false}:{kind:'chat'|'channel';id:string;version:number;onUnpin:(message:Message)=>void;readOnly?:boolean;compact?:boolean;embedded?:boolean}){
+  const [expanded,setOpen]=useState(false);
+  const open=embedded||expanded;
   const [rows,setRows]=useState<Message[]>([]);
   const [more,setMore]=useState(false);
   const [loading,setLoading]=useState(false);
@@ -43,7 +44,7 @@ export default function PinnedMessages({kind,id,version,onUnpin,readOnly=false,c
     finally{if(alive.current)setBusy('');}
   }
   return <div ref={root} className={'pinned-messages'+(compact?' pinned-messages-compact':'')}>
-    <button ref={trigger} type="button" className={compact?'conversation-icon-button':'outline-button'} title={open?'Hide pinned messages':'Pinned messages'} aria-label={open?'Hide pinned messages':'Pinned messages'} aria-expanded={open} onClick={()=>setOpen(value=>!value)}>{compact?<Pin size={17}/>:open?'Hide pinned messages':'Pinned messages'}</button>
+    {!embedded&&<button ref={trigger} type="button" className={compact?'conversation-icon-button':'outline-button'} title={open?'Hide pinned messages':'Pinned messages'} aria-label={open?'Hide pinned messages':'Pinned messages'} aria-expanded={open} onClick={()=>setOpen(value=>!value)}>{compact?<Pin size={17}/>:open?'Hide pinned messages':'Pinned messages'}</button>}
     {open&&<div className="pinned-message-list" aria-label="Pinned messages">{compact&&<h4>Pinned messages</h4>}
       {error&&<p role="alert">{error}</p>}
       {loading&&rows.length===0&&<p>Loading pins…</p>}

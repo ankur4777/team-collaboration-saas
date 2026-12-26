@@ -1,11 +1,11 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
-import {act,cleanup,render,screen,waitFor} from '@testing-library/react';
+import {act,cleanup,render,screen,waitFor,fireEvent,within} from '@testing-library/react';
 import ChatPanel from './ChatPanel';
 import {api,type ChatThread,type Person} from './api';
 
 vi.mock('./api',async importOriginal=>{
   const actual=await importOriginal<typeof import('./api')>();
-  return {...actual,api:{...actual.api,chats:vi.fn(),chatDirectory:vi.fn(),chatMessagePage:vi.fn(),markChatRead:vi.fn()}};
+  return {...actual,api:{...actual.api,chats:vi.fn(),chatDirectory:vi.fn(),chatMessagePage:vi.fn(),markChatRead:vi.fn(),chatPins:vi.fn()}};
 });
 vi.mock('./conversationSocket',async importOriginal=>({...await importOriginal<typeof import('./conversationSocket')>(),connectConversationSocket:(_path:string,callbacks:{onAttempt:()=>void})=>{callbacks.onAttempt();return ()=>{};}}));
 const me:Person={id:'me',full_name:'Owner',email:'me@example.test',email_verified:true};
@@ -15,6 +15,32 @@ const thread:ChatThread={id:'chat',kind:'direct',title:'',created_at:now,updated
 afterEach(()=>{cleanup();vi.resetAllMocks();});
 
 describe('floating workspace chat',()=>{
+  it('hides personal-chat shortcuts and opens pinned messages from the conversation menu',async()=>{
+    HTMLElement.prototype.scrollIntoView=vi.fn();
+    vi.mocked(api.chats).mockResolvedValue([thread]);
+    vi.mocked(api.chatDirectory).mockResolvedValue({departments:[],teams:[],members:[],can_manage:true,can_create_groups:true,can_assign_tasks:true});
+    vi.mocked(api.chatMessagePage).mockResolvedValue({items:[],has_more:false,next_cursor:null});
+    vi.mocked(api.chatPins).mockResolvedValue({items:[],has_more:false});
+    render(<ChatPanel workspaceId="org" currentUser={me} members={[]} section="chats" onSectionChange={()=>{}} floating surfaceVisible/>);
+    await screen.findByRole('button',{name:'New group'});
+    expect(screen.getByRole('button',{name:'New chat'})).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button',{name:/Colleague/}));
+    const options=await screen.findByRole('button',{name:'Conversation options'});
+    expect(screen.queryByRole('button',{name:'New group'})).toBeNull();
+    expect(screen.queryByRole('button',{name:'New chat'})).toBeNull();
+    expect(screen.queryByRole('button',{name:'Search in conversation'})).toBeNull();
+    expect(screen.queryByRole('button',{name:'Pinned messages'})).toBeNull();
+    fireEvent.click(options);
+    const menu=screen.getByRole('group',{name:'Conversation actions'});
+    expect(within(menu).getByRole('button',{name:'Search in conversation'})).toBeTruthy();
+    fireEvent.click(within(menu).getByRole('button',{name:'Pinned messages'}));
+    expect(await screen.findByText('No pinned messages yet.')).toBeTruthy();
+    expect(api.chatPins).toHaveBeenCalledWith('chat');
+    fireEvent.click(screen.getByRole('button',{name:'Close pinned messages'}));
+    fireEvent.click(screen.getByRole('button',{name:'Back to conversations'}));
+    expect(screen.getByRole('button',{name:'New group'})).toBeTruthy();
+    expect(screen.getByRole('button',{name:'New chat'})).toBeTruthy();
+  });
   it('keeps the conversation hidden and unread until the surface is opened',async()=>{
     HTMLElement.prototype.scrollIntoView=vi.fn();
     vi.spyOn(document,'visibilityState','get').mockReturnValue('visible');

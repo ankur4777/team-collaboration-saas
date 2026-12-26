@@ -140,7 +140,7 @@ export default function ChatPanel({
   onExpand,
   onUnreadChange,
 }: Props) {
-  const [details, setDetails] = useState<"info" | "search" | "media" | null>(
+  const [details, setDetails] = useState<"info" | "search" | "media" | "pins" | null>(
       null,
     ),
     [searchJump, setSearchJump] = useState<{
@@ -687,6 +687,7 @@ export default function ChatPanel({
   }
 
   const active = threads.find((thread) => thread.id === selected);
+  const compactPersonalChat = floating && active?.kind === "direct";
   useAndroidBack(20,()=>{
     if(!surfaceVisible)return false;
     if(managingGroup){if(!working)setManagingGroup(false);return true;}
@@ -1488,7 +1489,7 @@ export default function ChatPanel({
       {section === "chats" && (
           <div className="org-chat-heading-actions">
             {!floating && onMinimize && <button className="outline-button" type="button" title="Minimize chat" aria-label="Minimize chat" onClick={onMinimize}><Minus size={17}/></button>}
-            {directory?.can_create_groups && (
+            {!compactPersonalChat && directory?.can_create_groups && (
               <button
                 className="outline-button"
                 type="button"
@@ -1512,7 +1513,7 @@ export default function ChatPanel({
                                       onActivity={onRead}
                                     />
                                   )}
-                                <button
+                                {!compactPersonalChat && <button
                                   type="button"
                                   className="conversation-icon-button chat-search-button"
                                   aria-label="Search in conversation"
@@ -1520,7 +1521,7 @@ export default function ChatPanel({
                                   onClick={() => setDetails("search")}
                                 >
                                   <Search size={17} />
-                                </button>
+                                </button>}
                                 {active.kind === "group" && active.can_manage_group && (
                                   <button
                                     type="button"
@@ -1533,7 +1534,7 @@ export default function ChatPanel({
                                     <Users size={17} />
                                   </button>
                                 )}
-                                <PinnedMessages
+                                {!compactPersonalChat && <PinnedMessages
                                   key={"chat-pins:" + selected}
                                   kind="chat"
                                   id={selected!}
@@ -1551,7 +1552,7 @@ export default function ChatPanel({
                                       setPinVersion((value) => value + 1);
                                     }
                                   }}
-                                />
+                                />}
                                 <ChatOptionsMenu
                                   key={selected}
                                   busy={working}
@@ -1572,6 +1573,11 @@ export default function ChatPanel({
                                       icon: Search,
                                       onSelect: () => setDetails("search"),
                                     },
+                                    ...(compactPersonalChat ? [{
+                                      label: "Pinned messages",
+                                      icon: Pin,
+                                      onSelect: () => setDetails("pins"),
+                                    }] : []),
                                     {
                                       label: "Shared media and files",
                                       icon: FileText,
@@ -1636,7 +1642,7 @@ export default function ChatPanel({
                                 />
                               </div>
           )}
-          <button
+          {!compactPersonalChat && <button
               className="primary-button"
               type="button"
               aria-label="New chat"
@@ -1644,7 +1650,7 @@ export default function ChatPanel({
               onClick={() => setMode("direct")}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a9 9 0 0 1-9 9 9.5 9.5 0 0 1-4-.9L3 21l1.5-4.5A9 9 0 1 1 21 11.5Z"/><path d="M12 8v7m-3.5-3.5h7"/></svg>
-            </button>
+            </button>}
           </div>
       )}
       </div>
@@ -2524,7 +2530,27 @@ export default function ChatPanel({
                   }
                   onSendFile={sendAttachment}
                 />
-                {details && (
+                {details === "pins" && (
+                  <aside className="chat-details-panel" aria-label="Pinned messages" onKeyDown={(event)=>{if(event.key==="Escape")setDetails(null);}}>
+                    <header><h3>Pinned messages</h3><button type="button" className="icon-button" aria-label="Close pinned messages" autoFocus onClick={()=>setDetails(null)}><X size={19}/></button></header>
+                    <div className="chat-details-content">
+                      <PinnedMessages
+                        key={"chat-menu-pins:" + selected}
+                        kind="chat"
+                        id={selected!}
+                        version={pinVersion}
+                        embedded
+                        onUnpin={(updated)=>{
+                          if ("reactions" in updated) {
+                            setMessages(old=>old.map(row=>row.id===updated.id?updated as ChatMessage:row));
+                            setPinVersion(value=>value+1);
+                          }
+                        }}
+                      />
+                    </div>
+                  </aside>
+                )}
+                {details && details !== "pins" && (
                   <ChatDetails
                     key={selected + ":" + details}
                     chat={active}
