@@ -3056,5 +3056,4 @@
 .app-layout .is-floating.has-chat .private-chat-toolbar>.chat-profile-trigger{grid-column:2;grid-row:2;}
 .app-layout .is-floating.has-chat .private-chat-toolbar>.chat-conversation-title{grid-column:3;grid-row:2;width:100%;min-width:0;}
 .app-layout .is-floating.has-chat .private-chat-toolbar>.chat-toolbar-actions{grid-column:1/-1;grid-row:1;display:flex;align-items:center;justify-content:flex-start;width:100%;min-width:0;gap:6px;}
-.app-layout .is-floating.has-chat .chat-toolbar-actions>[aria-label="Conversation options"]{order:-1;margin-right:auto;}
 .app-layout .is-floating.has-chat .chat-conversation-title h2,.app-layout .is-floating.has-chat .chat-conversation-title .chat-title-button{max-width:100%;width:100%;}
