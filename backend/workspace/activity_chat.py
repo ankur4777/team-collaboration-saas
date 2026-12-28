@@ -13,7 +13,7 @@ from .license_access import module_allowed
 from .permissions import member_feature_allowed
 
 
-def send_activity(organization_id, sender_id, recipient_ids, heading, lines=()):
+def send_activity(organization_id, sender_id, recipient_ids, heading, lines=(), *, card=None):
     from .chat_views import chat_key, publish_chat_message
     from .serializers import ChatMessageSerializer
     from .notification_events import publish_notification_refresh
@@ -49,7 +49,8 @@ def send_activity(organization_id, sender_id, recipient_ids, heading, lines=()):
             for user_id in (sender.user_id, target.user_id):
                 ChatParticipant.objects.get_or_create(conversation=chat, user_id=user_id)
             ChatParticipant.objects.filter(conversation=chat).update(deleted_at=None)
-            message = ChatMessage.objects.create(conversation=chat, sender_id=sender.user_id, body=body)
+            message = ChatMessage.objects.create(conversation=chat, sender_id=sender.user_id, body=body,
+                card=card or {'kind':'activity', 'heading':heading})
             ChatConversation.objects.filter(pk=chat.pk).update(updated_at=timezone.now())
             payload = ChatMessageSerializer(message, context={'organization_id': organization_id}).data
             transaction.on_commit(lambda cid=chat.pk, data=payload: publish_chat_message(cid, data), robust=True)

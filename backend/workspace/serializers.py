@@ -280,6 +280,11 @@ class ChatConversationSerializer(serializers.ModelSerializer):
 
 
 class ChatMessageSerializer(serializers.ModelSerializer):
+    card = serializers.SerializerMethodField()
+
+    def get_card(self, obj):
+        return None if obj.deleted_at else obj.card
+
     reply_to_id = serializers.UUIDField(read_only=True, allow_null=True)
     sender = serializers.SerializerMethodField()
     reactions = serializers.SerializerMethodField()
@@ -321,5 +326,5 @@ class ChatMessageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ChatMessage
-        fields = ('id', 'body', 'created_at', 'edited_at', 'deleted_at', 'sender', 'reactions', 'reply_to_id', 'is_forwarded', 'pinned_at', 'attachment')
+        fields = ('id', 'body', 'created_at', 'edited_at', 'deleted_at', 'sender', 'reactions', 'reply_to_id', 'is_forwarded', 'pinned_at', 'attachment', 'card')
 

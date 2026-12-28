@@ -573,6 +573,7 @@ class ChatMessage(models.Model):
     conversation = models.ForeignKey(ChatConversation, on_delete=models.CASCADE, related_name='messages')
     sender = models.ForeignKey(User, on_delete=models.PROTECT, related_name='private_messages_sent')
     body = models.TextField(max_length=4000)
+    card = models.JSONField(null=True, blank=True)
     reply_to = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     is_forwarded = models.BooleanField(default=False)
     pinned_at = models.DateTimeField(null=True, blank=True)

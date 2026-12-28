@@ -12,6 +12,7 @@ from . import message_pins
 from . import presence
 from . import conversation_tools
 from . import workspace_billing, advanced_billing, platform_admin, platform_billing, platform_reports, support, platform_users, platform_plans, platform_configuration, platform_notifications, platform_security, platform_audit
+from . import chat_cards
 from . import auth_views, views, member_views, chat_views, channel_notifications, account_recovery, settings_views, session_views, message_search, mentions
 from . import deleted_group_history, workspace_reports, platform_workspace_reports
 
@@ -172,6 +173,8 @@ urlpatterns = [
     path('chats/<uuid:chat_id>/pins/', message_pins.ChatPinsView.as_view()),
     path('chats/<uuid:chat_id>/messages/<uuid:message_id>/pin/', message_pins.ChatPinView.as_view()),
     path('chats/<uuid:chat_id>/messages/', chat_views.ChatMessagesView.as_view()),
+    path('chats/<uuid:chat_id>/cards/', chat_cards.ChatCardsView.as_view()),
+    path('chats/<uuid:chat_id>/cards/<uuid:message_id>/', chat_cards.ChatCardDetailView.as_view()),
     path('chats/<uuid:chat_id>/attachments/', private_attachments.ChatAttachmentsView.as_view()),
     path('chats/<uuid:chat_id>/read/', chat_views.ChatReadView.as_view()),
     path('chats/<uuid:chat_id>/messages/<uuid:message_id>/', chat_views.ChatMessageDetailView.as_view()),

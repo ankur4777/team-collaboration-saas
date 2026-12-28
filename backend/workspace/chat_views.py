@@ -594,6 +594,8 @@ class ChatMessageDetailView(APIView):
                 raise PermissionDenied('Only the author can edit this message')
             if message.deleted_at:
                 raise ValidationError({'detail': 'Deleted messages cannot be edited'})
+            if message.card:
+                raise ValidationError({'detail': 'Use the card controls to update this message.'})
             message.body = body
             message.edited_at = timezone.now()
             message.save(update_fields=['body', 'edited_at'])
@@ -617,7 +619,8 @@ class ChatMessageDetailView(APIView):
                 message.body = ''
                 message.deleted_at = timezone.now()
                 message.pinned_at = None
-                message.save(update_fields=['body', 'deleted_at', 'pinned_at'])
+                message.card = None
+                message.save(update_fields=['body', 'deleted_at', 'pinned_at', 'card'])
                 message.reactions.all().delete()
                 payload = ChatMessageSerializer(message, context={'request': request}).data
                 transaction.on_commit(
