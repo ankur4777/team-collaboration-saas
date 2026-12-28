@@ -244,6 +244,8 @@
     color: var(--workspace-accent);
     background: var(--workspace-accent-soft, #f1f5f9);
   }
+  /* Exactly one desktop navigation surface is visible at any time. */
+  .app-layout.workspace-shell:not(.sidebar-collapsed) .workspace-rail { display: none !important; }
   .app-layout.workspace-shell.sidebar-collapsed .sidebar { display: none !important; }
   .app-layout.workspace-shell.sidebar-collapsed .main-panel { flex: 1 1 0; min-width: 0; width: auto; }
 }
@@ -253,13 +255,6 @@
   .app-layout.workspace-shell .sidebar .sidebar-scroll {
     margin-right: -12px;
     padding-right: 8px;
-  }
-}
-
-/* Peek at collapsed navigation while hovering over the shortcut rail. */
-@media (min-width: 861px) and (hover: hover) {
-  .app-layout.workspace-shell.sidebar-collapsed.sidebar-preview .sidebar {
-    display: flex !important;
   }
 }
 

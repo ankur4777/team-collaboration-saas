@@ -258,20 +258,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     if(target.startsWith('hod-')?!hodTabForView(activeHod,target):!['overview','settings','members','deleted-groups'].includes(target)&&!moduleEnabled(target))target='overview';
     backView.current=target;setOpenChatRequest(null);setOpenMeetingRequest(null);setView(target);return true;
   });
-  const [sidebarPreview,setSidebarPreview]=useState(false);
   const [announcementRequest,setAnnouncementRequest]=useState(0);
-  const sidebarHoverTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
-  useEffect(()=>()=>clearTimeout(sidebarHoverTimer.current),[]);
-  function enterSidebarHover(event:React.PointerEvent){
-    if(event.pointerType!=='mouse'||!window.matchMedia('(min-width: 861px) and (hover: hover)').matches)return;
-    clearTimeout(sidebarHoverTimer.current);
-    if(sidebarCollapsed)setSidebarPreview(true);
-  }
-  function leaveSidebarHover(event:React.PointerEvent){
-    if(event.pointerType!=='mouse')return;
-    clearTimeout(sidebarHoverTimer.current);
-    sidebarHoverTimer.current=setTimeout(()=>setSidebarPreview(false),180);
-  }
   const [sidebarCollapsed,setSidebarCollapsed]=useState(()=>{
     try{return localStorage.getItem('teamworkspace:sidebar-collapsed')==='true';}catch{return false;}
   });
@@ -280,23 +267,19 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     if(view!=='chats')setChatSection('chats');
   },[view]);
   useEffect(()=>{
-    if(view!=='chats'||chatSection!=='tasks'||(sidebarCollapsed&&!sidebarPreview&&!sidebarOpen))return;
+    if(view!=='chats'||chatSection!=='tasks'||(sidebarCollapsed&&!sidebarOpen))return;
     const scroll=document.querySelector<HTMLElement>('#workspace-navigation .sidebar-scroll');
     const task=scroll?.querySelector<HTMLElement>('[data-workspace-tasks]');
     if(!scroll||!task)return;
     const area=scroll.getBoundingClientRect(),item=task.getBoundingClientRect();
     if(item.bottom>area.bottom)scroll.scrollTop+=item.bottom-area.bottom+8;
     else if(item.top<area.top)scroll.scrollTop-=area.top-item.top+8;
-  },[view,chatSection,sidebarCollapsed,sidebarPreview,sidebarOpen]);
+  },[view,chatSection,sidebarCollapsed,sidebarOpen]);
   function openAnnouncements(){
-    clearTimeout(sidebarHoverTimer.current);
-    setSidebarPreview(false);
     setSidebarCollapsed(false);
     setAnnouncementRequest(value=>value+1);
   }
   function toggleDesktopSidebar(){
-    clearTimeout(sidebarHoverTimer.current);
-    setSidebarPreview(false);
     setSidebarCollapsed(value=>!value);
     requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(sidebarCollapsed?'.desktop-sidebar-close':'.desktop-sidebar-open')?.focus());
   }
@@ -742,7 +725,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const currentViewLabel = view==='chats'&&chatSection==='tasks'?'Tasks':departmentTab?'Department management':view==='overview'?'Overview':view==='announcements'?'Announcements':view==='teams'?(activeTeam?.name||'Teams'):view==='members'?'Employees':view==='deleted-groups'?'Deleted group history':view==='search'?'Search in Chats & Groups':navItems.find(n=>n.id===view)?.label||'Settings';
   const moduleCount=(id:string)=>id==='members'?members.length:moduleCounts[id];
   const countBadge=(id:string)=>{const count=moduleCount(id);return count===undefined||(id!=='members'&&!count)?null:<span className="count-chip" aria-label={id==='members'?`${count} employees`:`${count} unread ${id}`}>{count>99?'99+':count}</span>;};
-  return <div className={`app-layout workspace-shell${activeOrg?.role==='admin'?' company-admin-layout':''}${view==='inbox'?' mail-view':''}${sidebarCollapsed?' sidebar-collapsed':''}${sidebarCollapsed&&sidebarPreview?' sidebar-preview':''}`}><WorkspaceToastProvider><ChatCallProvider enabled={meetingsEnabled&&moduleEnabled('chats')} userId={session.user.id} refreshVersion={chatNotificationVersion}><nav className="workspace-rail" aria-label="Workspace shortcuts" onPointerEnter={enterSidebarHover} onPointerLeave={leaveSidebarHover}>
+  return <div className={`app-layout workspace-shell${activeOrg?.role==='admin'?' company-admin-layout':''}${view==='inbox'?' mail-view':''}${sidebarCollapsed?' sidebar-collapsed':''}`}><WorkspaceToastProvider><ChatCallProvider enabled={meetingsEnabled&&moduleEnabled('chats')} userId={session.user.id} refreshVersion={chatNotificationVersion}><nav className="workspace-rail" aria-label="Workspace shortcuts">
     <button className={view==='overview'?'active':''} title="Overview" aria-label="Overview" onClick={()=>navigateWorkspace('overview')}><Home size={21}/></button>
     {moduleEnabled('chats')&&<button className={view==='chats'&&chatSection==='chats'?'active':''} title="Chats & Groups" aria-label="Chats & Groups" onClick={()=>navigateWorkspace('chats')}><MessageCircle size={21}/></button>}
     {moduleEnabled('tasks')&&<button className={view==='chats'&&chatSection==='tasks'?'active':''} title="Tasks" aria-label="Tasks" onClick={()=>navigateWorkspace('tasks')}><CheckSquare size={21}/></button>}
@@ -751,11 +734,11 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     {activeOrg&&<button type="button" title="Announcements" aria-label="Announcements" onClick={openAnnouncements}><Bell size={21}/></button>}
     <span className="rail-divider"/>
     <button className={view==='settings'?'active':''} title="Settings" aria-label="Settings" onClick={()=>navigateWorkspace('settings')}><Settings2 size={21}/></button>
-  </nav><aside id="workspace-navigation" aria-label="Workspace navigation" className={`sidebar ${sidebarOpen?'mobile-visible':''}`} onPointerEnter={enterSidebarHover} onPointerLeave={leaveSidebarHover} onKeyDown={event=>{if(event.key==='Escape'){
-    if(sidebarCollapsed&&sidebarPreview){clearTimeout(sidebarHoverTimer.current);setSidebarPreview(false);document.querySelector<HTMLButtonElement>('.desktop-sidebar-open')?.focus();return;}
+  </nav><aside id="workspace-navigation" aria-label="Workspace navigation" className={`sidebar ${sidebarOpen?'mobile-visible':''}`} onKeyDown={event=>{if(event.key==='Escape'){
+    if(window.matchMedia('(min-width: 861px)').matches&&!sidebarCollapsed){event.preventDefault();toggleDesktopSidebar();return;}
     setSidebarOpen(false);document.querySelector<HTMLButtonElement>('.mobile-menu')?.focus();
   }}}><div className="sidebar-scroll"><div className="sidebar-header"><Brand name={activeOrg?.name||"TeamWorkspace"} logoUrl={activeOrg?.logo_url} onLogoChange={activeOrg?.role==='admin'?changeCompanyLogo:undefined}/>
-    <button type="button" className="desktop-sidebar-close icon-button" aria-label="Hide sidebar" title="Hide sidebar" aria-controls="workspace-navigation" aria-expanded={!sidebarCollapsed||sidebarPreview} onClick={()=>{if(sidebarCollapsed){clearTimeout(sidebarHoverTimer.current);setSidebarPreview(false);document.querySelector<HTMLButtonElement>('.desktop-sidebar-open')?.focus();}else toggleDesktopSidebar();}}><X size={18}/></button>
+    <button type="button" className="desktop-sidebar-close icon-button" aria-label="Hide sidebar" title="Hide sidebar" aria-controls="workspace-navigation" aria-expanded={!sidebarCollapsed} onClick={toggleDesktopSidebar}><X size={18}/></button>
     <button type="button" className="mobile-close icon-button" aria-label="Close navigation" onClick={()=>{setSidebarOpen(false);document.querySelector<HTMLButtonElement>('.mobile-menu')?.focus();}}><X size={20}/></button></div>
     {session.organizations.length>1&&<><div className="wo-sidebar-caption">WORKSPACE</div>
     <WorkspacePicker organizations={session.organizations} activeId={session.active_organization_id} disabled={pending} onSelect={switchOrg}/></>}

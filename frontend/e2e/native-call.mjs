@@ -77,6 +77,19 @@ try {
       await page.goto(base + '/');
       // Footer controls must stay inside short desktop viewports in every module.
       await page.setViewportSize({ width: 1366, height: 633 });
+      // Desktop navigation uses one sidebar at a time; hovering must not open it.
+      const expandedSidebar = page.locator('#workspace-navigation');
+      const iconSidebar = page.locator('.workspace-rail');
+      await expandedSidebar.waitFor({state:'visible'});
+      await iconSidebar.waitFor({state:'hidden'});
+      await page.getByRole('button',{name:'Hide sidebar',exact:true}).click();
+      await expandedSidebar.waitFor({state:'hidden'});
+      await iconSidebar.waitFor({state:'visible'});
+      await iconSidebar.hover();
+      await expandedSidebar.waitFor({state:'hidden'});
+      await page.getByRole('button',{name:'Show sidebar',exact:true}).click();
+      await expandedSidebar.waitFor({state:'visible'});
+      await iconSidebar.waitFor({state:'hidden'});
       // Email Inbox is intentionally non-interactive in the current workspace UI.
       const emailInbox = page.locator('.sidebar').getByRole('button', { name: /^Email inbox/ });
       await emailInbox.waitFor();
