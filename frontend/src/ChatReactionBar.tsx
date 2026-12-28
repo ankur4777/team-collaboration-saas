@@ -45,7 +45,7 @@ export default function ChatReactionBar({chatId,message,currentUserId,participan
     {applied.map(row=>{
       const mine=row.user_ids.includes(currentUserId);
       const label=LABELS[row.emoji]||'Reaction';
-      return <button key={row.emoji} type="button" className={'chat-reaction-button'+(mine?' mine':'')} title={label+': '+row.user_ids.map(name).join(', ')} aria-label={row.emoji+' '+row.count+' reactions: '+row.user_ids.map(name).join(', ')} aria-expanded={detail===row.emoji} onClick={()=>{setExpanded(false);setDetail(value=>value===row.emoji?null:row.emoji);}}>
+      return <button key={row.emoji} type="button" className={'chat-reaction-button'+(mine?' mine':'')} title={label+': '+row.user_ids.map(name).join(', ')+(mine?' · Click to remove your reaction':'')} aria-label={row.emoji+' '+row.count+' reactions: '+row.user_ids.map(name).join(', ')+(mine?' · Remove my reaction':'')} aria-expanded={mine?undefined:detail===row.emoji} disabled={working} onClick={()=>{if(mine){void toggle(row.emoji);return;}setExpanded(false);setDetail(value=>value===row.emoji?null:row.emoji);}}>
         <span>{row.emoji}</span><small>{row.count}</small>
       </button>;
     })}
