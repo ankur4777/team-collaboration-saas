@@ -35,8 +35,21 @@ describe('workspace role dashboards',()=>{
     expect(props.onTasks).toHaveBeenCalled();
     expect(screen.queryByText('Department overview')).toBeNull();
   });
+  it('fills the personal dashboard with enabled metrics and preserves navigation',async()=>{
+    const {container}=render(<WorkspaceOverview {...props} enabled={module=>['tasks','meetings','calendar','chats'].includes(module)}/>);
+    expect(container.querySelector('.personal-workspace-overview')).toBeTruthy();
+    expect(container.querySelector('.wo-personal-split')).toBeTruthy();
+    expect(container.querySelectorAll('.wo-metrics button')).toHaveLength(3);
+    expect(await screen.findByText('No recent chats yet.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button',{name:/Unread chats/}));
+    expect(props.onNavigate).toHaveBeenCalledWith('chats');
+    expect(screen.queryByRole('heading',{name:'Email inbox'})).toBeNull();
+    fireEvent.click(screen.getByRole('button',{name:/View calendar/}));
+    expect(props.onNavigate).toHaveBeenCalledWith('calendar');
+  });
   it('shows admin workload and department navigation',async()=>{
-    render(<WorkspaceOverview {...props} admin/>);
+    const {container}=render(<WorkspaceOverview {...props} admin/>);
+    expect(container.querySelector('.personal-workspace-overview')).toBeNull();
     expect(screen.getByRole('heading',{name:'Workspace overview'})).toBeTruthy();
     expect(await screen.findByText('1 open / 2')).toBeTruthy();
     fireEvent.click(screen.getByRole('button',{name:/View departments/}));

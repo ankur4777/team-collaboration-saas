@@ -1,0 +1,75 @@
+/* Personal overview only: the shared admin dashboard and navigation retain
+   their current styles. Accent values follow the active workspace theme. */
+.app-layout .personal-workspace-overview {
+  --pw-accent:var(--workspace-accent,#f00018);
+  --pw-soft:color-mix(in srgb,var(--pw-accent) 10%,white);
+  --pw-accent-ink:color-mix(in srgb,var(--pw-accent) 70%,#172033);
+  --pw-border:#e1e6ee;
+  --pw-muted:#526174;
+  container:personal-overview / inline-size;
+  min-width:0;
+  background:#f5f7fa;
+}
+.app-layout .personal-workspace-overview .wo-heading { margin-bottom:20px; }
+.app-layout .personal-workspace-overview .wo-heading h1 { font-size:clamp(25px,2.5vw,34px); letter-spacing:-.035em; }
+.app-layout .personal-workspace-overview .wo-heading p { font-size:14px; }
+.app-layout .personal-workspace-overview .wo-refresh { width:40px;height:40px;border-radius:10px;color:var(--pw-accent-ink); }
+.app-layout .personal-workspace-overview .wo-metrics {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));
+  gap:14px;margin:0 0 16px;padding:0;border:0;background:transparent;box-shadow:none;
+}
+.app-layout .personal-workspace-overview .wo-metrics:empty { display:none; }
+.app-layout .personal-workspace-overview .wo-metrics button {
+  display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;
+  padding:16px;min-height:92px;min-width:0;border:1px solid var(--pw-border);border-radius:14px;
+  background:#fff;color:var(--wo-ink,#172033);box-shadow:0 3px 12px #17203306;
+}
+.app-layout .personal-workspace-overview .wo-metrics button:hover { border-color:var(--pw-accent);background:var(--pw-soft); }
+.app-layout .personal-workspace-overview .wo-personal-metric-icon,
+.app-layout .personal-workspace-overview .wo-personal-card-icon,
+.app-layout .personal-workspace-overview .wo-personal-empty-icon {
+  display:grid;place-items:center;flex-shrink:0;border-radius:11px;background:var(--pw-soft);color:var(--pw-accent-ink);
+}
+.app-layout .personal-workspace-overview .wo-personal-metric-icon { width:45px;height:45px; }
+.app-layout .personal-workspace-overview .wo-metric-copy { flex:1;min-width:0; }
+.app-layout .personal-workspace-overview .wo-metrics strong { font-size:29px;line-height:1.1; }
+.app-layout .personal-workspace-overview .wo-metrics small { font-size:12px;line-height:1.4;margin-top:5px; }
+.app-layout .personal-workspace-overview .wo-metric-arrow,
+.app-layout .personal-workspace-overview .wo-chat-arrow { color:var(--pw-muted);flex-shrink:0; }
+.app-layout .personal-workspace-overview .wo-overview-content { display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start; }
+.app-layout .personal-workspace-overview .wo-overview-content.wo-personal-split { grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch; }
+.app-layout .personal-workspace-overview .wo-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px; }
+.app-layout .personal-workspace-overview .wo-personal-split>.wo-grid { grid-template-columns:minmax(0,1fr);align-content:start; }
+.app-layout .personal-workspace-overview .wo-card {
+  padding:18px;margin:0;border:1px solid var(--pw-border);border-radius:14px;background:#fff;box-shadow:0 3px 12px #17203306;
+}
+.app-layout .personal-workspace-overview .wo-card-head { padding-bottom:12px;min-height:38px;border-color:var(--pw-border);align-items:center;gap:10px; }
+.app-layout .personal-workspace-overview .wo-card h2 { font-size:17px;letter-spacing:-.015em;gap:9px; }
+.app-layout .personal-workspace-overview .wo-personal-card-icon { width:32px;height:32px;border-radius:8px; }
+.app-layout .personal-workspace-overview .wo-link { color:var(--pw-accent-ink);font-size:12px; }
+.app-layout .personal-workspace-overview .wo-personal-empty { display:flex;align-items:center;gap:12px;min-height:76px;padding:10px 0; }
+.app-layout .personal-workspace-overview .wo-personal-empty-icon { width:40px;height:40px;background:#f1f5f9;color:var(--pw-muted); }
+.app-layout .personal-workspace-overview .wo-empty { color:var(--pw-muted);font-size:13px; }
+.app-layout .personal-workspace-overview .wo-chat-row { padding:13px 3px;align-items:center;flex-wrap:nowrap;gap:10px; }
+.app-layout .personal-workspace-overview .wo-chat-row:hover { background:var(--pw-soft); }
+.app-layout .personal-workspace-overview .wo-chat-row>span:nth-child(2) { flex:1;min-width:0; }
+.app-layout .personal-workspace-overview .wo-chat-row strong { font-size:13px;overflow-wrap:anywhere; }
+.app-layout .personal-workspace-overview .wo-chat-row small { font-size:12px;color:var(--pw-muted); }
+.app-layout .personal-workspace-overview .wo-avatar { width:39px;height:39px;background:var(--pw-soft);color:var(--pw-accent-ink); }
+.app-layout .personal-workspace-overview .wo-chat-row time { font-size:11px;color:var(--pw-muted); }
+.app-layout .personal-workspace-overview .wo-task input { accent-color:var(--pw-accent); }
+.app-layout .personal-workspace-overview :is(.wo-metrics button,.wo-chat-row,.wo-link,.wo-refresh):focus-visible { outline:2px solid var(--pw-accent);outline-offset:2px; }
+@container personal-overview (max-width:760px) {
+  .app-layout .personal-workspace-overview .wo-overview-content.wo-personal-split { grid-template-columns:minmax(0,1fr); }
+  .app-layout .personal-workspace-overview .wo-grid { grid-template-columns:minmax(0,1fr); }
+}
+@container personal-overview (max-width:420px) {
+  .app-layout .personal-workspace-overview .wo-metrics { grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr));gap:9px; }
+  .app-layout .personal-workspace-overview .wo-metrics button { padding:11px;gap:8px;min-height:80px; }
+  .app-layout .personal-workspace-overview .wo-metrics strong { font-size:24px; }
+  .app-layout .personal-workspace-overview .wo-personal-metric-icon { width:34px;height:34px;border-radius:8px; }
+  .app-layout .personal-workspace-overview .wo-metric-arrow { display:none; }
+  .app-layout .personal-workspace-overview .wo-card { padding:13px; }
+  .app-layout .personal-workspace-overview .wo-chat-arrow { display:none; }
+  .app-layout .personal-workspace-overview .wo-chat-row { gap:8px; }
+}

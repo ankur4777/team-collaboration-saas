@@ -4,6 +4,7 @@ import {useEffect,useState,type ComponentType} from 'react';
 import {CalendarDays,CheckSquare,Mail,MessageCircle,Users,Video,ArrowRight,Layers,RefreshCw,Pencil} from 'lucide-react';
 import {api,meetingsApi,type WorkspaceOverviewData,type ChatThread,type EmployeeTask,type MeetingRecord} from './api';
 import {mailApi,type MailMessage,type FolderId} from './mailApi';
+import './PersonalWorkspaceOverview.css';
 
 type Props={
   workspaceId:string|null; userId:string; admin:boolean; enabled:(module:string)=>boolean;
@@ -96,18 +97,23 @@ export default function WorkspaceOverview({workspaceId,userId,admin,enabled,onNa
     finally{setBusyTask('');}
   }
   function state(name:string,loaded:boolean,empty:string){
+    if(!admin&&loaded&&!failed.includes(name)){
+      const EmptyIcon=name==='tasks'?CheckSquare:name==='meetings'?CalendarDays:MessageCircle;
+      return <div className="wo-personal-empty"><span className="wo-personal-empty-icon"><EmptyIcon size={23} strokeWidth={1.7} aria-hidden="true"/></span><p className="wo-empty">{empty}</p></div>;
+    }
     return <p className="wo-empty">{failed.includes(name)?'Could not load. Use refresh to try again.':loaded?empty:'Loading…'}</p>;
   }
-  return <section className="workspace-overview">
+  return <section className={'workspace-overview'+(!admin?' personal-workspace-overview':'')}>
     <div className="wo-heading"><div><h1>{admin?'Workspace overview':'My workspace'}</h1>
       <p>{admin?"Your team’s activity, workload, and upcoming schedule.":'Your work, meetings, messages, and tasks in one place.'}</p></div>
       <button type="button" className="wo-refresh" title="Refresh dashboard" aria-label="Refresh dashboard" onClick={()=>setVersion(v=>v+1)}><RefreshCw size={18}/></button>
     </div>
     <div className="wo-metrics">{visibleMetrics.map(({icon:Icon,value,label,action})=><button type="button" key={label} onClick={action}>
-      <Icon size={27} strokeWidth={1.8}/><span><strong>{value}</strong><small>{label}</small></span>
+      {admin?<Icon size={27} strokeWidth={1.8}/>:<span className="wo-personal-metric-icon"><Icon size={23} strokeWidth={1.8}/></span>}<span className="wo-metric-copy"><strong>{value}</strong><small>{label}</small></span>{!admin&&<ArrowRight className="wo-metric-arrow" size={16} aria-hidden="true"/>}
     </button>)}</div>
+    <div className={'wo-overview-content'+(!admin&&!hasMail&&hasChats&&(hasTasks||hasMeetings)?' wo-personal-split':'')}>
     {(hasTasks||hasMeetings)&&<div className="wo-grid">
-      {hasTasks&&<section className="wo-card"><div className="wo-card-head"><h2>{admin?'Team workload':'My tasks'}</h2><button className="wo-link" onClick={onTasks}>{admin?'View tasks':'View all'} <ArrowRight size={14}/></button></div>
+      {hasTasks&&<section className="wo-card"><div className="wo-card-head"><h2>{!admin&&<span className="wo-personal-card-icon"><CheckSquare size={18} aria-hidden="true"/></span>}{admin?'Team workload':'My tasks'}</h2><button className="wo-link" onClick={onTasks}>{admin?'View tasks':'View all'} <ArrowRight size={14}/></button></div>
       {admin?(departments.length?departments.slice(0,5).map(dept=>{
         const incomplete=dept.open_tasks;
         const percent=dept.total_tasks?Math.round(incomplete/dept.total_tasks*100):0;
@@ -120,7 +126,7 @@ export default function WorkspaceOverview({workspaceId,userId,admin,enabled,onNa
       </div>):state('tasks',Boolean(summary),'No open tasks assigned to you.')}
       {taskError&&<p role="alert" className="wo-empty">{taskError}</p>}
       </section>}
-      {hasMeetings&&<section className="wo-card"><div className="wo-card-head"><h2>{admin?'Upcoming meetings':"Today’s schedule"}</h2>
+      {hasMeetings&&<section className="wo-card"><div className="wo-card-head"><h2>{!admin&&<span className="wo-personal-card-icon"><CalendarDays size={18} aria-hidden="true"/></span>}{admin?'Upcoming meetings':"Today’s schedule"}</h2>
         <button className="wo-link" onClick={()=>onNavigate(enabled('calendar')?'calendar':'meetings')}>View calendar <ArrowRight size={14}/></button></div>
         {upcoming.length?upcoming.slice(0,3).map(m=><div className="wo-meeting" key={m.id}><span className="wo-timeline-dot"/>
           <div><small>{admin?shortDate(m.starts_at)+' · ':''}{time(m.starts_at)} – {time(m.ends_at)}</small><strong>{m.title}</strong><span>{m.organizer.full_name}</span></div>
@@ -138,11 +144,12 @@ export default function WorkspaceOverview({workspaceId,userId,admin,enabled,onNa
     </section>}
     {admin&&hasChats?<section className="wo-card"><div className="wo-card-head"><h2>Department overview</h2><button className="wo-link" onClick={()=>onNavigate('departments')}>View departments <ArrowRight size={14}/></button></div>
       {departments.length?<div className="wo-departments">{departments.map(d=><button key={d.id} onClick={()=>onNavigate('departments')}><Layers size={20}/><strong>{d.name}</strong><b>{d.employees}</b><small>Employees</small></button>)}</div>:state('tasks',Boolean(summary),'No departments yet.')}
-    </section>:hasChats&&<section className="wo-card"><div className="wo-card-head"><h2>Recent chats</h2><button className="wo-link" onClick={()=>onNavigate('chats')}>View all <ArrowRight size={14}/></button></div>
+    </section>:hasChats&&<section className="wo-card wo-personal-recent"><div className="wo-card-head"><h2><span className="wo-personal-card-icon"><MessageCircle size={18} aria-hidden="true"/></span>Recent chats</h2><button className="wo-link" onClick={()=>onNavigate('chats')}>View all <ArrowRight size={14}/></button></div>
       {chats?.length?chats.slice(0,4).map(c=><button className="wo-chat-row" key={c.id} onClick={()=>onChat(c.id)}>
-        <span className="wo-avatar">{initials(chatName(c,userId))}</span><span><strong>{chatName(c,userId)}</strong><small>{c.kind==='group'?'Group conversation':'Direct conversation'}</small></span><time>{shortDate(c.updated_at)}</time>
+        <span className="wo-avatar" aria-hidden="true">{c.kind==='group'?<Users size={19}/>:initials(chatName(c,userId))}</span><span><strong>{chatName(c,userId)}</strong><small>{c.kind==='group'?'Group conversation':'Direct conversation'}</small></span><time>{shortDate(c.updated_at)}</time><ArrowRight className="wo-chat-arrow" size={14} aria-hidden="true"/>
       </button>):state('chats',Boolean(chats),'No recent chats yet.')}
     </section>}
     {!hasTasks&&!hasMeetings&&!hasMail&&!admin&&<p className="wo-empty">Your workspace modules will appear here when enabled.</p>}
+    </div>
   </section>;
 }
