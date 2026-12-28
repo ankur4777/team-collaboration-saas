@@ -294,3 +294,14 @@
 .app-layout .workspace-chat-launcher-dot {
   background: var(--workspace-accent);
 }
+
+
+/* Keep notification counts and the New chat glyph readable on every theme. */
+.app-layout .bell-badge {
+  color: #fff !important;
+}
+.app-layout .chat-section-toolbar .org-chat-heading-actions > .primary-button[aria-label="New chat"],
+.app-layout .chat-section-toolbar .org-chat-heading-actions > .primary-button[aria-label="New chat"] svg {
+  color: #fff !important;
+  stroke: #fff !important;
+}
