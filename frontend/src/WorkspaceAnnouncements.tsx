@@ -19,6 +19,7 @@ export default function WorkspaceAnnouncements({companyId,openRequest=0,onOpenAl
   const [notice,setNotice]=useState<WorkspaceAnnouncement|null>(null);
   const seenNoticeIds=useRef<Set<string>|null>(null);
   useEffect(()=>{seenNoticeIds.current=null;setNotice(null);},[companyId]);
+  useEffect(()=>{if(!notice)return;const timer=window.setTimeout(()=>setNotice(null),5000);return()=>window.clearTimeout(timer);},[notice]);
   const [archive,setArchive]=useState<{items:WorkspaceAnnouncement[];total:number;page:number;page_size:number}|null>(null),[archiveError,setArchiveError]=useState(false);
   useEffect(()=>{
     let active=true;
