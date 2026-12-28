@@ -353,6 +353,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
   const visibleMeetings=preferences.meeting_notifications?meetings:[];
   const unreadCount=unreadChats.reduce((sum,t)=>sum+t.unread_count,0)
     +unreadChannels.reduce((sum,c)=>sum+c.unread_count,0) + unreadMentions.length + visibleMeetings.length + taskNotifications.length + (emailVerified?0:1);
+  const unreadItemsCount=unreadChats.length+unreadChannels.length+unreadMentions.length+visibleMeetings.length+taskNotifications.length+(emailVerified?0:1);
   // This is recent history reconstructed from still-accessible server records,
   // not a permanent archive of every delivered notification.
   const historyRows:{key:string;title:string;detail:string;date:string;read:boolean;icon:typeof Bell;action:()=>void}[]=[];
@@ -469,6 +470,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
           <Hash size={18}/><span><strong>#{c.channel_name}</strong><small>{c.team_name} · Team channel</small></span><b>{c.unread_count}</b>
         </button>)}
       </div> : <div className="notification-empty">No new task, mention, meeting, or conversation notifications.</div>}
+      {!historyOpen&&unreadItemsCount>5&&<button type="button" className="notification-see-all" onClick={()=>setHistoryOpen(true)}>See all notifications <span aria-hidden="true">→</span></button>}
       <div className="notification-foot">{live?'Live notifications connected':'Checking for updates automatically'} · Manage alerts in Settings.</div>
     </div>,document.body)}
   </div>;
