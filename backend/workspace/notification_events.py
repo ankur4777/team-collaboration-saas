@@ -26,3 +26,22 @@ def publish_notification_refresh(organization_id, recipient_ids):
             )
         except Exception:
             logger.exception('Notification refresh broadcast failed')
+
+
+def publish_reaction_notification(organization_id, recipient_id, chat_id, chat_kind, source_name, actor_name, emoji):
+    """Send a minimal, recipient-scoped live alert for a new message reaction."""
+    layer = get_channel_layer()
+    try:
+        async_to_sync(layer.group_send)(
+            notification_group(organization_id, recipient_id),
+            {
+                'type': 'notification.reaction',
+                'chat_id': str(chat_id),
+                'chat_kind': chat_kind,
+                'source_name': source_name,
+                'actor_name': actor_name,
+                'emoji': emoji,
+            },
+        )
+    except Exception:
+        logger.exception('Reaction notification broadcast failed')
