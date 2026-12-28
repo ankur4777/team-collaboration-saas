@@ -749,8 +749,8 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   }}}><div className="sidebar-scroll"><div className="sidebar-header"><Brand name={activeOrg?.name||"TeamWorkspace"} logoUrl={activeOrg?.logo_url}/>
     <button type="button" className="desktop-sidebar-close icon-button" aria-label="Hide sidebar" title="Hide sidebar" aria-controls="workspace-navigation" aria-expanded={!sidebarCollapsed||sidebarPreview} onClick={()=>{if(sidebarCollapsed){clearTimeout(sidebarHoverTimer.current);setSidebarPreview(false);document.querySelector<HTMLButtonElement>('.desktop-sidebar-open')?.focus();}else toggleDesktopSidebar();}}><X size={18}/></button>
     <button type="button" className="mobile-close icon-button" aria-label="Close navigation" onClick={()=>{setSidebarOpen(false);document.querySelector<HTMLButtonElement>('.mobile-menu')?.focus();}}><X size={20}/></button></div>
-    <div className="wo-sidebar-caption">WORKSPACE</div>
-    <WorkspacePicker organizations={session.organizations} activeId={session.active_organization_id} disabled={pending} onSelect={switchOrg}/>
+    {session.organizations.length>1&&<><div className="wo-sidebar-caption">WORKSPACE</div>
+    <WorkspacePicker organizations={session.organizations} activeId={session.active_organization_id} disabled={pending} onSelect={switchOrg}/></>}
     <div className="wo-sidebar-caption">ROLE</div><div className="wo-sidebar-role">{activeOrg?.role==='admin'?<Settings2 size={16}/>:<UserRound size={16}/>} {activeOrg?.role==='admin'?'Workspace Admin':activeHod?'Employee · HOD':'Employee'}</div>
     <nav className="nav-list" aria-label="Workspace modules">
     <button className={`nav-item ${view==='overview'?'active':''}`} onClick={()=>navigateWorkspace('overview')}><Home size={18}/><span>Overview</span></button>
