@@ -1277,3 +1277,177 @@
 
 .call-room.in-call .call-stage-tools{color:#526575}
 .call-room.in-call .call-stage-tools select{background:#fff;color:#253547;border-color:#f0d3d8}
+
+
+/* Chat initiated calls use a compact WhatsApp-style dark call surface.
+   Scheduled Meetings keep the existing Meeting Room styling above. */
+.call-room.chat-call-room {
+  background: #111b21;
+  color: #e9edef;
+}
+.call-room.chat-call-room > header,
+.call-room.chat-call-room.in-call > header {
+  background: #202c33;
+  color: #e9edef;
+  border-bottom: 1px solid #2a3942;
+  box-shadow: none;
+  padding: 12px 20px;
+}
+.call-room.chat-call-room h2,
+.call-room.chat-call-room .call-timer {
+  color: #e9edef;
+}
+.call-room.chat-call-room .call-brand,
+.call-room.chat-call-room .call-eyebrow {
+  color: #00a884;
+}
+.call-room.chat-call-room .call-count {
+  background: #2a3942;
+  color: #d1f4e8;
+}
+.call-room.chat-call-room > header > button {
+  background: #2a3942;
+  border-color: #3b4a54;
+  color: #e9edef;
+}
+.call-room.chat-call-room > header > button:hover:not(:disabled) {
+  background: #374750;
+  border-color: #52636d;
+}
+.call-room.chat-call-room .call-prejoin {
+  background: #111b21;
+  color: #e9edef;
+}
+.call-room.chat-call-room .call-prejoin h3 {
+  color: #e9edef;
+}
+.call-room.chat-call-room .call-prejoin p,
+.call-room.chat-call-room .call-prejoin small {
+  color: #aebac1;
+}
+.call-room.chat-call-room .call-prejoin-icon {
+  background: #1f3b35;
+  color: #00a884;
+}
+.call-room.chat-call-room .call-prejoin-controls button {
+  background: #202c33;
+  border-color: #374750;
+  color: #e9edef;
+}
+.call-room.chat-call-room .call-join {
+  background: #00a884;
+  border-color: #00a884;
+  color: #fff;
+}
+.call-room.chat-call-room .call-join:hover:not(:disabled) {
+  background: #008f72;
+  border-color: #008f72;
+}
+.call-room.chat-call-room.in-call {
+  background: #111b21;
+}
+.call-room.chat-call-room.in-call > header,
+.call-room.chat-call-room.in-call > footer {
+  background: #202c33;
+  border-color: #2a3942;
+}
+.call-room.chat-call-room .call-stage-tools {
+  display: none;
+}
+.call-room.chat-call-room .call-workspace {
+  background: #111b21;
+}
+.call-room.chat-call-room .call-grid {
+  gap: 10px;
+  padding: 12px;
+}
+.call-room.chat-call-room .call-tile,
+.call-room.chat-call-room .call-tile video {
+  background: #202c33;
+  border-color: #2a3942;
+}
+.call-room.chat-call-room .call-tile {
+  border-radius: 14px;
+}
+.call-room.chat-call-room .call-person {
+  background: linear-gradient(transparent, #0009);
+  color: #fff;
+}
+.call-room.chat-call-room .call-avatar-disc {
+  background: #00a884;
+  color: #fff;
+}
+.call-room.chat-call-room.in-call > footer {
+  padding: 12px 18px;
+}
+.call-room.chat-call-room.in-call .call-control-dock,
+.call-room.chat-call-room.in-call .call-panel-controls {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.call-room.chat-call-room.in-call .call-control-dock > button,
+.call-room.chat-call-room.in-call .call-device-controls > button,
+.call-room.chat-call-room.in-call .call-panel-controls > button {
+  background: #2a3942;
+  border-color: transparent;
+  color: #e9edef;
+}
+.call-room.chat-call-room.in-call .call-control-dock > button:hover:not(:disabled),
+.call-room.chat-call-room.in-call .call-device-controls > button:hover:not(:disabled),
+.call-room.chat-call-room.in-call .call-panel-controls > button:hover:not(:disabled) {
+  background: #374750;
+  border-color: transparent;
+  color: #fff;
+}
+.call-room.chat-call-room.in-call .call-control-dock > .call-leave {
+  background: #ea4335;
+  color: #fff;
+  border-color: #ea4335;
+}
+.call-room.chat-call-room.in-call .call-device-controls > button[aria-label='Turn camera on'],
+.call-room.chat-call-room.in-call .call-device-controls > button[aria-label='Unmute microphone'] {
+  background: #374750;
+  color: #e9edef;
+  border-color: transparent;
+}
+.call-room.chat-call-room .call-sidebar {
+  background: #202c33;
+  color: #e9edef;
+  border-left-color: #2a3942;
+}
+.call-room.chat-call-room .call-sidebar h3 {
+  color: #e9edef;
+}
+.call-room.chat-call-room .call-sidebar-head {
+  border-color: #2a3942;
+}
+.call-room.chat-call-room .call-messages article {
+  background: #2a3942;
+  color: #e9edef;
+  border-color: #374750;
+}
+.call-room.chat-call-room .call-messages article.own {
+  background: #005c4b;
+  color: #e9edef;
+}
+.call-room.chat-call-room .call-chat-form textarea {
+  background: #2a3942;
+  color: #e9edef;
+  border-color: #374750;
+}
+.call-room.chat-call-room .call-chat-form textarea::placeholder {
+  color: #aebac1;
+}
+@media (max-width: 680px) {
+  .call-room.chat-call-room > header {
+    padding: 10px 12px;
+  }
+  .call-room.chat-call-room.in-call > footer {
+    padding: 8px;
+  }
+  .call-room.chat-call-room .call-grid {
+    gap: 7px;
+    padding: 8px;
+  }
+}
