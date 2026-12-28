@@ -44,6 +44,21 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
             return
         await self.send_json({'type': 'refresh'})
 
+    async def notification_reaction(self, event):
+        # Reaction alerts are sent only to the message author through their
+        # workspace-scoped notification group; never include message content.
+        if not await self.check_access():
+            await self.close(code=4403)
+            return
+        await self.send_json({
+            'type': 'reaction',
+            'chat_id': event.get('chat_id'),
+            'chat_kind': event.get('chat_kind'),
+            'source_name': event.get('source_name'),
+            'actor_name': event.get('actor_name'),
+            'emoji': event.get('emoji'),
+        })
+
     async def check_access(self):
         user = self.scope.get('user')
         if not user or not user.is_authenticated:
