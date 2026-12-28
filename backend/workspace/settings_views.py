@@ -60,8 +60,6 @@ class NotificationPreferencesView(APIView):
         return Response(values)
 
 
-@method_decorator(never_cache, name='dispatch')
-
 LOGO_TYPES = {'.png': ('PNG', 'image/png'), '.jpg': ('JPEG', 'image/jpeg'),
               '.jpeg': ('JPEG', 'image/jpeg'), '.webp': ('WEBP', 'image/webp')}
 MAX_LOGO_BYTES = 2 * 1024 * 1024
@@ -166,6 +164,7 @@ class OrganizationBrandingLogoView(APIView):
         return response
 
 
+@method_decorator(never_cache, name='dispatch')
 class OrganizationThemeView(APIView):
     """Read company branding; only company admins may change it."""
 
