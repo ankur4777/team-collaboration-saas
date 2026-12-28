@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {BarChart3,CalendarDays,CheckSquare,ClipboardList,FileText,NotebookPen,ShieldCheck} from 'lucide-react';
 import {api,type ChatMessage} from './api';
 
-export default function ChatCardContent({chatId,message,userId,onUpdated,onOpenModule}:{chatId:string;message:ChatMessage;userId:string;onUpdated:(message:ChatMessage)=>void;onOpenModule?:(module:'tasks'|'meetings'|'files')=>void}){
+export default function ChatCardContent({chatId,message,userId,onUpdated,onOpenModule}:{chatId:string;message:ChatMessage;userId:string;onUpdated:(message:ChatMessage)=>void;onOpenModule?:(module:'tasks'|'meetings'|'files',recordId?:string)=>void}){
   const card=message.card;
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[editing,setEditing]=useState(false),[draft,setDraft]=useState(''),[revision,setRevision]=useState(0);
   async function change(data:{index:number}|{text:string;revision:number}|{status:'approved'|'declined'}){
@@ -11,10 +11,12 @@ export default function ChatCardContent({chatId,message,userId,onUpdated,onOpenM
   }
   if(!card)return <>{message.body}</>;
   if(card.kind==='activity'){
-    const module=card.heading.startsWith('Meeting')?'meetings':card.heading.startsWith('Task')?'tasks':card.heading.startsWith('File')?'files':null;
+    const module=card.module||(card.heading.startsWith('Meeting')?'meetings':card.heading.startsWith('Task')?'tasks':card.heading.startsWith('File')?'files':null);
     const Icon=module==='meetings'?CalendarDays:module==='tasks'?CheckSquare:FileText;
     const lines=message.body.split('\n').slice(1);
-    return <div className="chat-collaboration-card"><header><Icon size={20}/><strong>{card.heading}</strong></header><div className="chat-activity-lines">{lines.join('\n')}</div>{module&&onOpenModule&&<button type="button" className="chat-card-open" onClick={()=>onOpenModule(module)}>Open {module==='files'?'Shared files':module==='tasks'?'Tasks':'Meetings'}</button>}</div>;
+    const body=<><header><Icon size={20}/><strong>{card.heading}</strong></header><div className="chat-activity-lines">{lines.join('\n')}</div></>;
+    if(module&&onOpenModule&&card.heading!=='Task removed')return <button type="button" className="chat-collaboration-card chat-activity-link" onClick={()=>onOpenModule(module,card.record_id)}>{body}<span className="chat-card-open">{card.record_id?(module==='meetings'?'View meeting details':module==='tasks'?'View task details':'Preview file'):(module==='files'?'Open Shared files':module==='tasks'?'Open Tasks':'Open Meetings')} →</span></button>;
+    return <div className="chat-collaboration-card">{body}</div>;
   }
   const Icon=card.kind==='poll'?BarChart3:card.kind==='checklist'?ClipboardList:card.kind==='note'?NotebookPen:ShieldCheck;
   const label=card.kind==='poll'?'Poll':card.kind==='checklist'?'Shared checklist':card.kind==='note'?'Shared note':'Approval request';

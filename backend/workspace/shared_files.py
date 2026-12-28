@@ -18,7 +18,7 @@ from .serializers import UserSerializer
 from .permissions import get_active_membership, hod_grants
 from .private_attachments import validate_upload
 from .notification_events import publish_notification_refresh
-from .activity_chat import send_activity
+from .activity_chat import send_activity, activity_card
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +128,8 @@ def file_chat_recipients(row):
 def notify_file_chat(row, actor_id, previous=None):
     recipients = file_chat_recipients(row) - (previous or set())
     send_activity(row.organization_id, actor_id, recipients, 'File shared',
-                  [row.original_name, 'Open Shared files to preview or download.'])
+                  [row.original_name, f'{max(1, (row.size+1023)//1024)} KB'],
+                  card=activity_card('File shared', 'files', row.pk))
 
 
 def notify_file_recipients(row, previous=None):
@@ -294,6 +295,11 @@ class WorkspaceFilesView(APIView):
 
 
 class WorkspaceFileDetailView(APIView):
+    def get(self, request, file_id):
+        membership = get_active_membership(request)
+        row = get_object_or_404(visible_files(membership), pk=file_id)
+        return Response(file_row(row, membership), headers={'Cache-Control':'private, no-store'})
+
     def patch(self, request, file_id):
         membership = get_active_membership(request)
         sharing = parse_sharing(request.data, membership)

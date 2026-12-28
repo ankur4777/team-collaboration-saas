@@ -75,7 +75,7 @@ export interface ChatThread {
 }
 export interface ReactionSummary {emoji:string; count:number; user_ids:string[]}
 export type ChatCard =
-  | {kind:'activity';heading:string}
+  | {kind:'activity';heading:string;module?:'tasks'|'meetings'|'files';record_id?:string}
   | {kind:'poll';title:string;items:string[];votes:Record<string,number>;revision:number}
   | {kind:'checklist';title:string;items:string[];checked:number[];revision:number}
   | {kind:'note';title:string;text:string;revision:number}
@@ -367,6 +367,7 @@ export const api = {
   addDirectoryTeamMember:(id:string,user_id:string)=>post(`chat-directory/teams/${id}/members/`,{user_id}),
   deleteTeam:(id:string,confirm_name:string)=>request<void>('teams/'+id+'/','DELETE',{confirm_name}),
   workspaceOverview:()=>request<WorkspaceOverviewData>('overview/?'+new URLSearchParams({tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'})),
+  employeeTaskDetail:(id:string)=>request<EmployeeTask>(`tasks/${encodeURIComponent(id)}/`,'GET',undefined,'no-store'),
   employeeTasks:(status='',scope='all')=>request<{results:EmployeeTask[];can_assign:boolean;assignment_department_id?:string|null;limit:number}>(`tasks/?${new URLSearchParams({status,scope})}`),
   createEmployeeTask:(data:TaskInput)=>post<{created_count:number}>('tasks/',data),
   markEmployeeTaskSeen:(id:string)=>post<{task_id:string;seen_at:string}>(`tasks/${id}/seen/`,{}),
@@ -458,6 +459,7 @@ export const api = {
   privateAttachmentPreviewUrl:(row:PrivateAttachment)=>`/api/attachments/${encodeURIComponent(row.id)}/download/?preview=1`,
   uploadChannelAttachment: (channelId:string,file:File) => uploadPrivateFile(`channels/${channelId}/attachments/`,file),
   downloadPrivateAttachment: (row:PrivateAttachment) => downloadPrivateFile(row),
+  workspaceFileDetail:(id:string)=>request<WorkspaceFile>(`files/${encodeURIComponent(id)}/`,'GET',undefined,'no-store'),
   workspaceFiles: (query='',category:'all'|'images'|'documents'='all',page=1) => request<{results:WorkspaceFile[];total?:number;page?:number;page_size?:number;limit?:number;unread_count?:number}>(`files/?${new URLSearchParams({q:query,category,page:String(page)}).toString()}`),
   markWorkspaceFileRead:(id:string)=>post<{file_id:string;read:boolean}>(`files/${encodeURIComponent(id)}/read/`,{}),
   uploadWorkspaceFile: (file:File,sharing?:FileSharingInput) => uploadPrivateFile<WorkspaceFile>('files/',file,undefined,undefined,sharing),

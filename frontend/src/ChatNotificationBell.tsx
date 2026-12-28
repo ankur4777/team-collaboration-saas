@@ -324,7 +324,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
         if(payload.type==='refresh'){signal();return;}
         if(payload.type!=='reaction'||!payload.chat_id||!payload.actor_name||!payload.emoji)return;
         const settings=preferencesRef.current;
-        const chatKind=payload.chat_kind==='group'?'group':'direct';
+        const chatKind:ReactionPopup['chatKind']=payload.chat_kind==='group'?'group':'direct';
         if(chatKind==='group'?!settings.group_chats:!settings.direct_chats)return;
         const sourceName=payload.source_name||'Chat';
         const key=payload.chat_id+':'+Date.now()+':'+Math.random().toString(36).slice(2);

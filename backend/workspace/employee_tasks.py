@@ -196,14 +196,19 @@ class EmployeeTasksView(APIView):
                          assignment_target_name=target_name, **data)
             for user_id in user_ids
         ])
-        if created_rows:
-            task_activity(created_rows[0], actor.user_id, recipients=user_ids)
+        for created in created_rows:
+            task_activity(created, actor.user_id)
         audit_hod_task(actor, department_scope, 'task.created', batch_id, assignment_type=assignment_type, created_count=len(user_ids))
         notify_task_change(actor.organization_id, [actor.user_id, *user_ids])
         return Response({'created_count': len(user_ids)}, status=201)
 
 
 class EmployeeTaskDetailView(APIView):
+    def get(self, request, task_id):
+        actor = get_active_membership(request)
+        row = get_object_or_404(visible_tasks(actor), pk=task_id)
+        return Response(task_row(row, actor), headers={'Cache-Control':'private, no-store'})
+
     @transaction.atomic
     def patch(self, request, task_id):
         actor = task_actor(request)

@@ -60,11 +60,20 @@ def send_activity(organization_id, sender_id, recipient_ids, heading, lines=(), 
     return delivered
 
 
+def summary(value, limit=240):
+    value = ' '.join((value or '').split())
+    return value if len(value) <= limit else value[:limit-1].rstrip() + '…'
+
+
+def activity_card(heading, module, record_id):
+    return {'kind':'activity', 'heading':heading, 'module':module, 'record_id':str(record_id)}
+
+
 def task_activity(row, actor_id, heading='Task assigned', recipients=None):
     send_activity(row.organization_id, actor_id, [row.assignee_id] if recipients is None else recipients,
                   heading, [row.title, 'Priority: ' + row.priority, 'Status: ' + row.status.replace('_', ' '),
                             'Due: ' + str(row.due_date) if row.due_date else 'No deadline',
-                            row.description, 'Open Tasks for details.'])
+                            summary(row.description)], card=activity_card(heading, 'tasks', row.pk) if heading != 'Task removed' else None)
 
 
 def meeting_activity(row, actor_id, heading='Meeting invitation', recipients=None):
@@ -77,5 +86,5 @@ def meeting_activity(row, actor_id, heading='Meeting invitation', recipients=Non
     send_activity(row.organization_id, actor_id,
                   row.attendees.values_list('user_id', flat=True) if recipients is None else recipients,
                   heading, [row.title, 'Starts: ' + date(row.starts_at), 'Ends: ' + date(row.ends_at),
-                            'Time zone: ' + str(zone), 'Agenda: ' + row.agenda if row.agenda else '',
-                            'Open Meetings or Calendar for details.'])
+                            'Time zone: ' + str(zone), 'Agenda: ' + summary(row.agenda) if row.agenda else ''],
+                  card=activity_card(heading, 'meetings', row.pk))

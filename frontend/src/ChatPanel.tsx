@@ -113,7 +113,7 @@ interface Props {
   callsEnabled?: boolean;
   tasksEnabled?: boolean;
   filesEnabled?: boolean;
-  onOpenActivityModule?: (module:'tasks'|'meetings'|'files')=>void;
+  onOpenActivityModule?: (module:'tasks'|'meetings'|'files',recordId?:string)=>void;
   section: 'chats'|'tasks';
   onSectionChange: (section:'chats'|'tasks')=>void;
   floating?: boolean;

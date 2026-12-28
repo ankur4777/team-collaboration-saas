@@ -17,7 +17,7 @@ from rest_framework.views import APIView
 from .models import Meeting, MeetingAttendee, MeetingActionItem, MeetingCallPeer, OrganizationMember, TeamMember, Channel
 from .permissions import get_active_membership, require_channel_access
 from .notification_events import publish_notification_refresh
-from .activity_chat import meeting_activity, send_activity
+from .activity_chat import meeting_activity, send_activity, activity_card
 
 
 def active_users(org_id):
@@ -444,7 +444,7 @@ class MeetingActionItemsView(APIView):
                 raise ValidationError({'assignee_id': 'Assign an invited workspace member.'})
             MeetingActionItem.objects.create(meeting=row, **data)
             if data['assignee_id']:
-                send_activity(row.organization_id, request.user.pk, [data['assignee_id']], 'Meeting action item assigned', [data['title'], 'Meeting: '+row.title, 'Due: '+str(data['due_date']) if data['due_date'] else 'No deadline', 'Open Meetings for details.'])
+                send_activity(row.organization_id, request.user.pk, [data['assignee_id']], 'Meeting action item assigned', [data['title'], 'Meeting: '+row.title, 'Due: '+str(data['due_date']) if data['due_date'] else 'No deadline', ], card=activity_card('Meeting action item assigned','meetings',row.pk))
             broadcast(row)
         return Response(serialize(get_meeting(request, meeting_id), request.user), status=201)
 

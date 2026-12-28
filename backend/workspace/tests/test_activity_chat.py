@@ -2,7 +2,7 @@ from datetime import timedelta
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
-from workspace.models import User, Organization, OrganizationMember, CompanyLicense, ChatMessage, ChatConversation, WorkspaceFile
+from workspace.models import User, Organization, OrganizationMember, CompanyLicense, ChatMessage, ChatConversation, WorkspaceFile, EmployeeTask
 from workspace.activity_chat import send_activity
 from workspace.shared_files import file_chat_recipients
 
@@ -42,11 +42,18 @@ class ActivityChatTests(TestCase):
         self.assertEqual(response.status_code,201,response.content)
         self.assert_recipients(self.users[1:3], 'Meeting invitation')
         self.assertTrue(ChatMessage.objects.filter(body__contains='Agenda: Review plans').exists())
+        for msg in ChatMessage.objects.filter(body__startswith='[Workspace activity] Meeting invitation'):
+            self.assertEqual(msg.card['record_id'], response.json()['id'])
+            self.assertEqual(msg.card['module'], 'meetings')
 
     def test_selected_task_assignees_get_one_message_each(self):
         response = self.client.post('/api/tasks/', {'title':'Private task','assignee_ids':[str(self.users[1].pk),str(self.users[1].pk),str(self.users[2].pk)]},format='json')
         self.assertEqual(response.status_code,201,response.content)
         self.assert_recipients(self.users[1:3], 'Task assigned')
+        for msg in ChatMessage.objects.filter(body__startswith='[Workspace activity] Task assigned'):
+            task = EmployeeTask.objects.get(pk=msg.card['record_id'])
+            self.assertEqual(set(msg.conversation.participants.values_list('user_id',flat=True)),{self.users[0].pk,task.assignee_id})
+            self.assertEqual(msg.card['module'],'tasks')
 
     def test_selected_file_scope_does_not_include_unselected_admin(self):
         row = WorkspaceFile.objects.create(organization=self.org, uploaded_by=self.users[0],

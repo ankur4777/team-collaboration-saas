@@ -22,7 +22,7 @@ function FileGlyph({type}:{type:string}) {
   return type.startsWith('image/') ? <Image size={21}/> : type === 'application/pdf' ? <FileText size={21}/> : <FileIcon size={21}/>;
 }
 
-export default function SharedFilesPanel({workspaceId,departmentName}:{workspaceId:string|null;departmentName?:string}) {
+export default function SharedFilesPanel({workspaceId,departmentName,requestedFile,onRequestHandled}:{workspaceId:string|null;departmentName?:string;requestedFile?:{id:string;nonce:number}|null;onRequestHandled?:()=>void}) {
   const [files,setFiles] = useState<WorkspaceFile[]>([]);
   const [query,setQuery] = useState('');
   const [category,setCategory] = useState<Category>('all');
@@ -50,6 +50,8 @@ export default function SharedFilesPanel({workspaceId,departmentName}:{workspace
   activeWorkspace.current = workspaceId;
 
   useEffect(() => { setPreview(null); setDeleteTarget(null); setDeleteError(''); setShareTarget(null); setShareError(''); setSharing(workspaceSharing()); }, [workspaceId]);
+
+  useEffect(()=>{if(!workspaceId||!requestedFile)return;let active=true;api.workspaceFileDetail(requestedFile.id).then(file=>{if(active){setPreview({file,workspaceId});onRequestHandled?.();}}).catch(reason=>{if(active){setError(reason instanceof Error?reason.message:'File unavailable.');onRequestHandled?.();}});return()=>{active=false;};},[workspaceId,requestedFile?.nonce]);
 
   async function load(nextQuery=query, nextCategory=category, nextPage=page, silent=false) {
     const sequence=++loadSequence.current;
