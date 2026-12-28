@@ -185,7 +185,8 @@ class WorkspaceFileRecipientsView(APIView):
             departments = departments.filter(pk=department.pk)
         return Response({
             'members': [{'id': str(m.pk), 'name': m.user.full_name, 'email': m.user.email,
-                         'department': m.department.name if m.department_id else ''} for m in members],
+                         'department': m.department.name if m.department_id else '',
+                         'person': UserSerializer(m.user, context={'organization_id': membership.organization_id}).data} for m in members],
             'departments': [{'id': str(d.pk), 'name': d.name} for d in departments],
         })
 
@@ -199,7 +200,7 @@ class WorkspaceFilesView(APIView):
             read_ids = set(WorkspaceFile.objects.filter(pk__in=[r.pk for r in received], read_by=request.user).values_list('pk', flat=True))
             return Response({'results': [
                 {'id': str(row.pk), 'name': row.original_name,
-                 'uploaded_by': {'full_name': row.uploaded_by.full_name},
+                 'uploaded_by': UserSerializer(row.uploaded_by, context={'organization_id': membership.organization_id}).data,
                  'created_at': row.created_at.isoformat(), 'read': row.pk in read_ids}
                 for row in received
             ]}, headers={'Cache-Control': 'private, no-store'})
@@ -207,7 +208,7 @@ class WorkspaceFilesView(APIView):
             unread = rows.exclude(uploaded_by=request.user).exclude(read_by=request.user)[:100]
             return Response({'results': [
                 {'id': str(row.pk), 'name': row.original_name,
-                 'uploaded_by': {'full_name': row.uploaded_by.full_name},
+                 'uploaded_by': UserSerializer(row.uploaded_by, context={'organization_id': membership.organization_id}).data,
                  'created_at': row.created_at.isoformat()} for row in unread
             ]}, headers={'Cache-Control': 'private, no-store'})
         unread_count = rows.exclude(uploaded_by=request.user).exclude(read_by=request.user).count()

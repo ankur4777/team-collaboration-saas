@@ -12,10 +12,10 @@ export interface SubscriptionTiming {server_now?:string;expires_at?:string|null;
 export interface SubscriptionAccess extends SubscriptionTiming {status:string;allowed:boolean;plan:string;starts_on:string|null;ends_on:string|null;starts_time?:string|null;ends_time?:string|null;time_zone?:string;billing_cycle?:'monthly'|'yearly';modules?:string[];enforce_modules?:boolean;seat_limit?:number|null;seats_used?:number;seats_remaining?:number|null}
 export type HodModule='employees'|'tasks'|'reports'|'meetings'|'calendar'|'files'|'invitations'|'chats';
 export interface HodGroup {id:string;title:string;member_ids:string[]}
-export interface HodFile {id:string;name:string;size:number;created_at:string;uploaded_by:{full_name:string}}
+export interface HodFile {id:string;name:string;size:number;created_at:string;uploaded_by:Pick<Person,'full_name'|'avatar_url'|'job_title'|'workspace_role'|'hod_department'>}
 export interface HodMeeting {id:string;title:string;agenda:string;starts_at:string;ends_at:string;time_zone:string;cancelled:boolean;revision:number;organizer_id:string;attendee_ids:string[]}
 export type HodMeetingInput=Pick<HodMeeting,'title'|'agenda'|'starts_at'|'ends_at'|'time_zone'|'attendee_ids'>;
-export interface HodMeetingAdmin {id:string;user_id:string;name:string;email:string}
+export interface HodMeetingAdmin {person?:Person;id:string;user_id:string;name:string;email:string}
 export interface HodInfo {department_id:string;department_name:string;modules:HodModule[];stats?:Partial<Record<'employees'|'open_tasks'|'completed_tasks'|'upcoming_meetings',number>>}
 export interface HodEmployee {person?:Person;module_overrides?:Partial<Record<HodModule,boolean>>;id:string;user_id:string;name:string;email:string;job_title:string;position_rank:number;suspended_until:string|null;suspension_reason:string}
 export interface HodTask {id:string;title:string;description:string;assignee_id:string;assignee_name:string;priority:'low'|'normal'|'high';status:'todo'|'in_progress'|'done';due_date:string|null}
@@ -55,7 +55,7 @@ export interface FileSharingInput {
   scope:'workspace'|'selected'; member_ids:string[]; department_ids:string[];
 }
 export interface FileRecipients {
-  members:{id:string;name:string;email:string;department:string}[];
+  members:{id:string;name:string;email:string;department:string;person?:Person}[];
   departments:{id:string;name:string}[];
 }
 export interface Message { id: string; body: string; created_at: string; edited_at: string|null; deleted_at: string|null; sender: Person; reply_to_id?: string|null; is_forwarded?: boolean; pinned_at?: string|null; attachment?:PrivateAttachment|null }
@@ -88,6 +88,7 @@ export interface MessageSearchResult {
   team_id:string|null;
   team_name?:string;
   sender_name:string;
+  sender_person?:Person;
   created_at:string;
   excerpt:string;
 }
@@ -570,7 +571,7 @@ export interface MeetingPayload {
   attendee_ids:string[];channel_id:string|null;invite_channel:boolean;notes?:string;revision?:number;
 }
 export interface MeetingNotice {id:string;title:string;starts_at:string;kind:string;read?:boolean;created_at?:string}
-export interface WorkspaceFileNotice {id:string;name:string;uploaded_by:{full_name:string};created_at:string;read:boolean}
+export interface WorkspaceFileNotice {id:string;name:string;uploaded_by:Pick<Person,'full_name'|'avatar_url'|'job_title'|'workspace_role'|'hod_department'>;created_at:string;read:boolean}
 export interface ChatVideoCall {
   id:string;chat_id:string;caller:string;caller_id:string;title:string;started_at:string;ended_at:string|null;duration_seconds?:number|null;
   state:'ringing'|'connected'|'completed'|'declined'|'missed';response:'pending'|'accepted'|'declined'|'tentative';

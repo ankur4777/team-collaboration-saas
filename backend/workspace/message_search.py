@@ -13,6 +13,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .serializers import UserSerializer
 from .models import ChatMessage, DeletedGroupHistory, Message, OrganizationMember, PrivateChannelMember
 from .permissions import get_active_membership
 from .license_access import enabled_modules, workspace_license
@@ -147,6 +148,7 @@ class MessageSearchView(APIView):
                     'chat_kind': message.conversation.kind,
                     'team_id': None,
                     'sender_name': message.sender.full_name,
+                    'sender_person': UserSerializer(message.sender, context={'organization_id': member.organization_id}).data,
                     'created_at': message.created_at.isoformat(),
                     'excerpt': message.body[:300],
                 })
@@ -180,6 +182,7 @@ class MessageSearchView(APIView):
                     'team_id': str(message.channel.team_id),
                     'team_name': message.channel.team.name,
                     'sender_name': message.sender.full_name,
+                    'sender_person': UserSerializer(message.sender, context={'organization_id': member.organization_id}).data,
                     'created_at': message.created_at.isoformat(),
                     'excerpt': message.body[:300],
                 })

@@ -1,3 +1,4 @@
+import EmployeeIdentity from './EmployeeIdentity';
 import { useEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { api, type FileRecipients, type FileSharingInput, type WorkspaceFile } from './api';
@@ -41,7 +42,7 @@ export function FileSharingPicker({value,onChange,disabled=false,departmentName}
           {departments.map(d=><label key={d.id}><input type="checkbox" checked={value.department_ids.includes(d.id)} onChange={()=>toggle('department_ids',d.id)}/>{d.name}</label>)}
           {!departments.length&&<small>No matching departments</small>}
           <strong>Employees</strong>
-          {members.map(m=><label key={m.id}><input type="checkbox" checked={value.member_ids.includes(m.id)} onChange={()=>toggle('member_ids',m.id)}/><span>{m.name} <small>{m.department||m.email}</small></span></label>)}
+          {members.map(m=><label key={m.id}><input type="checkbox" checked={value.member_ids.includes(m.id)} onChange={()=>toggle('member_ids',m.id)}/><span><EmployeeIdentity person={m.person||{full_name:m.name}}/> <small>{m.department||m.email}</small></span></label>)}
           {!members.length&&<small>No matching employees</small>}
         </div>}
       <small>{value.member_ids.length} employees and {value.department_ids.length} departments selected</small>

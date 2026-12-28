@@ -308,8 +308,7 @@ class HodMeetingsView(APIView):
     def get(self,request):
         actor,department,_=scope(request,'meetings')
         invitees=department_meeting_invitees(department)
-        admins=[{'id':str(row.pk),'user_id':str(row.user_id),'name':row.user.full_name,
-                 'email':row.user.email} for row in invitees.filter(role=OrganizationMember.Role.ADMIN).select_related('user').order_by('user__full_name','pk')]
+        admins=[employee_row(row) for row in invitees.filter(role=OrganizationMember.Role.ADMIN).select_related('user').order_by('user__full_name','pk')]
         if request.query_params.get('invitees_only') == '1':
             return Response({'admins':admins},headers={'Cache-Control':'private, no-store'})
         rows=department_meetings(department).order_by('-starts_at')[:200]

@@ -1,3 +1,4 @@
+import EmployeeIdentity from './EmployeeIdentity';
 import {useEffect,useState,type FormEvent} from 'react';
 import {hodApi,type HodEmployee,type HodMeeting,type HodMeetingInput,type HodMeetingAdmin} from './api';
 
@@ -36,7 +37,7 @@ export default function HodMeetingsPanel({calendar,departmentId,onOpenMeeting,us
       <label>Meeting title<input required maxLength={180} value={draft.title} onChange={e=>setDraft(d=>({...d,title:e.target.value}))}/></label>
       <label>Agenda<textarea maxLength={10000} value={draft.agenda} onChange={e=>setDraft(d=>({...d,agenda:e.target.value}))}/></label>
       <div className="hod-task-form"><label>Starts<input type="datetime-local" required value={draft.starts_at} onChange={e=>setDraft(d=>({...d,starts_at:e.target.value}))}/></label><label>Ends<input type="datetime-local" required value={draft.ends_at} onChange={e=>setDraft(d=>({...d,ends_at:e.target.value}))}/></label></div>
-      <fieldset><legend>Department attendees and workspace admins</legend>{[...employees,...admins].map(person=><label key={person.id} style={{display:'flex',alignItems:'center',gap:8}}><input type="checkbox" style={{width:'auto'}} checked={draft.attendee_ids.includes(person.user_id)} onChange={e=>setDraft(d=>({...d,attendee_ids:e.target.checked?[...d.attendee_ids,person.user_id]:d.attendee_ids.filter(id=>id!==person.user_id)}))}/>{person.name}{admins.some(admin=>admin.id===person.id)?' · Workspace Admin':''}</label>)}</fieldset>
+      <fieldset><legend>Department attendees and workspace admins</legend>{[...employees,...admins].map(person=><label key={person.id} style={{display:'flex',alignItems:'center',gap:8}}><input type="checkbox" style={{width:'auto'}} checked={draft.attendee_ids.includes(person.user_id)} onChange={e=>setDraft(d=>({...d,attendee_ids:e.target.checked?[...d.attendee_ids,person.user_id]:d.attendee_ids.filter(id=>id!==person.user_id)}))}/><EmployeeIdentity person={person.person||{full_name:person.name,workspace_role:admins.some(admin=>admin.id===person.id)?'admin':'member'}}/></label>)}</fieldset>
       <div className="department-dialog-actions">{editing&&<button type="button" className="outline-button" onClick={()=>{setEditing(null);setDraft(initial());}}>Cancel edit</button>}<button className="primary-button" disabled={busy||loading}>{editing?'Save meeting':'Schedule meeting'}</button></div>
     </form>}
     <div className="hod-list">{rows.map(row=><div className="hod-row" key={row.id}><div><strong>{row.title}</strong><small>{new Date(row.starts_at).toLocaleString()} – {new Date(row.ends_at).toLocaleString()}</small><small>{row.cancelled?'Cancelled':new Date(row.ends_at).getTime()<=Date.now()?'Ended':'Scheduled'} · {row.attendee_ids.length} attendees</small></div>

@@ -1,3 +1,4 @@
+import EmployeeIdentity from './EmployeeIdentity';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Hash, MessageCircle, Search } from 'lucide-react';
 import { api, type MessageSearchResult, type SearchScope } from './api';
@@ -121,7 +122,7 @@ export default function MessageSearchPanel({onOpenChat,onOpenChannel,onOpenDelet
         <span className="message-search-result-content">
           <span className="message-search-result-title">{destinationName(result)}</span>
           <span className="message-search-result-body">{result.excerpt}</span>
-          <span className="message-search-result-meta">{result.sender_name} · {new Date(result.created_at).toLocaleString()}</span>
+          <span className="message-search-result-meta">{result.sender_person?<EmployeeIdentity person={result.sender_person}/>:result.sender_name} · {new Date(result.created_at).toLocaleString()}</span>
         </span>
       </button>)}
       {searched&&cursor&&<button type="button" className="outline-button" disabled={busy} onClick={()=>void search(undefined,true)}>{busy?'Loading…':'Load more results'}</button>}

@@ -1,3 +1,4 @@
+import EmployeeIdentity from './EmployeeIdentity';
 import {useEffect,useRef,useState} from 'react';
 import {api,type Message} from './api';
 import {Pin} from 'lucide-react';
@@ -49,7 +50,7 @@ export default function PinnedMessages({kind,id,version,onUnpin,readOnly=false,c
       {error&&<p role="alert">{error}</p>}
       {loading&&rows.length===0&&<p>Loading pins…</p>}
       {!loading&&!error&&rows.length===0&&<p>No pinned messages yet.</p>}
-      {rows.map(row=><div className="pinned-message-row" key={row.id}><div><strong>{row.sender.full_name}</strong><small>{new Date(row.created_at).toLocaleString()}</small><p>{row.body}</p></div><button type="button" className="outline-button" disabled={Boolean(busy)||readOnly} onClick={()=>void unpin(row)}>{busy===row.id?'Working…':'Unpin'}</button></div>)}
+      {rows.map(row=><div className="pinned-message-row" key={row.id}><div><EmployeeIdentity person={row.sender}/><small>{new Date(row.created_at).toLocaleString()}</small><p>{row.body}</p></div><button type="button" className="outline-button" disabled={Boolean(busy)||readOnly} onClick={()=>void unpin(row)}>{busy===row.id?'Working…':'Unpin'}</button></div>)}
       {more&&<p className="muted">Showing the latest 100 pins. Earlier pins are available in message history.</p>}
     </div>}
   </div>;
