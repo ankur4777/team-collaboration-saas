@@ -105,6 +105,7 @@ interface Props {
   presence?: PresenceMap;
   requestedChat?: { id: string; nonce: number; messageId?: string } | null;
   onRead?: () => void;
+  onSearchMessages?: (query:string)=>void;
   notificationVersion?: number;
   callsEnabled?: boolean;
   section: 'chats'|'tasks';
@@ -123,6 +124,7 @@ export default function ChatPanel({
   presence = {},
   requestedChat,
   onRead,
+  onSearchMessages,
   notificationVersion = 0,
   callsEnabled = false,
   section,
@@ -1706,7 +1708,7 @@ export default function ChatPanel({
                     onKeyDown={e=>{if(e.key==="Escape")closeConversationSearch();}}
                     className="chat-filter"
                     aria-label="Search conversations"
-                    placeholder="Search by name"
+                    placeholder="Search people or group names"
                     value={filter}
                     onChange={(e) => setFilter(e.target.value)}
                   />
@@ -1721,6 +1723,12 @@ export default function ChatPanel({
                     </button>
                   )}
                 </div>}
+                {searchOpen&&<button
+                  type="button"
+                  className="chat-search-message-action"
+                  disabled={filter.trim().length<2}
+                  onClick={()=>onSearchMessages?.(filter.trim())}
+                ><Search size={14}/> Search messages</button>}
                 <div
                   className="org-chat-kind-filter"
                   role="group"
