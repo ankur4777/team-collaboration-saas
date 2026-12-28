@@ -22,4 +22,23 @@ describe('Department management inside the employee portal',()=>{
     expect(navigate).toHaveBeenCalledWith('tasks');
     await waitFor(()=>expect(load).toHaveBeenCalledTimes(1));
   });
+  it('keeps employee editing and self-protection in the aligned list',async()=>{
+    const rows=[{id:'self',user_id:'head',name:'Head Employee',email:'head@example.test',job_title:'Lead',position_rank:100,suspended_until:null,suspension_reason:''},{id:'peer',user_id:'employee',name:'Other Employee',email:'employee@example.test',job_title:'Developer',position_rank:100,suspended_until:null,suspension_reason:''}];
+    vi.spyOn(hodApi,'employees').mockResolvedValue({results:rows});
+    const update=vi.spyOn(hodApi,'updateEmployee').mockResolvedValue({...rows[1],job_title:'Senior Developer'});
+    const {container}=render(<HodDepartmentPanel session={session} info={info} tab="employees" onNavigate={vi.fn()} onOpenChat={vi.fn()} onOpenMeeting={vi.fn()}/>);
+    await screen.findByText('2 employees');
+    expect(container.querySelector('.hod-employee-columns')).toBeTruthy();
+    const self=screen.getByLabelText('Designation for Head Employee') as HTMLInputElement;
+    expect(self.disabled).toBe(true);
+    const selfRow=self.closest('.hod-employee-row') as HTMLElement;
+    expect(within(selfRow).queryByRole('button',{name:'Remove'})).toBeNull();
+    const peer=screen.getByLabelText('Designation for Other Employee');
+    const peerRow=peer.closest('.hod-employee-row') as HTMLElement;
+    expect(within(peerRow).getByRole('button',{name:'Suspend'})).toBeTruthy();
+    expect(within(peerRow).getByRole('button',{name:'Remove'})).toBeTruthy();
+    fireEvent.change(peer,{target:{value:'Senior Developer'}});
+    fireEvent.click(within(peerRow).getByRole('button',{name:'Save'}));
+    await waitFor(()=>expect(update).toHaveBeenCalledWith('peer','Senior Developer',100));
+  });
 });
