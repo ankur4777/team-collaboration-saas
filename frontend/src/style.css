@@ -5555,3 +5555,15 @@ h4,
 .brand-logo-input {
   display: none !important;
 }
+
+/* Workspace-wide message search in the top header. */
+.workspace-header-search{display:flex;align-items:center;gap:8px;width:min(320px,30vw);min-width:210px;height:40px;box-sizing:border-box;padding:0 7px 0 12px;border:1px solid #dce3eb;border-radius:10px;background:#f6f8fa;color:#718096}
+.workspace-header-search:focus-within{border-color:var(--workspace-accent,#087e70);box-shadow:0 0 0 3px color-mix(in srgb,var(--workspace-accent,#087e70) 12%,transparent)}
+.workspace-header-search>svg{flex:0 0 auto;color:var(--workspace-accent,#087e70)}
+.workspace-header-search input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:transparent;color:#172033;font:inherit;font-size:13px}
+.workspace-header-search input::placeholder{color:#82909e}
+.workspace-header-search button{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--workspace-accent,#087e70);cursor:pointer}
+.workspace-header-search button:hover:not(:disabled){background:var(--workspace-accent-soft,#eaf6f3)}
+.workspace-header-search button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:900px){.workspace-header-search{width:min(250px,26vw);min-width:170px}}
+@media(max-width:640px){.workspace-header-search{width:38px;min-width:38px;padding:0;justify-content:center;border:0;background:transparent}.workspace-header-search>svg,.workspace-header-search input{display:none}.workspace-header-search button{width:36px;height:36px;flex-basis:36px}.workspace-header-search:focus-within{box-shadow:none}}
