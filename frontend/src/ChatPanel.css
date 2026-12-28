@@ -3103,3 +3103,10 @@
 .app-layout .is-floating.compact-personal-chat .chat-conversation-title>.presence-status{grid-column:1;grid-row:2;min-width:0;justify-self:start;}
 .app-layout .is-floating.compact-personal-chat .chat-conversation-title>.chat-toolbar-actions{grid-column:2;grid-row:2;display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:2px;margin:0;min-width:0;}
 .app-layout .is-floating.compact-personal-chat .chat-conversation-title>.chat-toolbar-actions .conversation-icon-button{width:30px;height:26px;min-width:30px;min-height:26px;padding:0;display:inline-flex;align-items:center;justify-content:center;}
+
+
+/* Keep text legible on outgoing bubbles using the workspace theme color. */
+.app-layout .simple-chats .private-message.mine .private-message-body:not(.deleted),
+.app-layout .simple-chats .private-message.mine .private-message-body:not(.deleted) * {
+  color: #fff !important;
+}
