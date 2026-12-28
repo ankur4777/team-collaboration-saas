@@ -103,6 +103,12 @@ export type TaskStatus='todo'|'in_progress'|'done';
 export interface EmployeeTask {id:string;title:string;description:string;assignment_batch_id:string;assignment_type:'employee'|'team'|'department';assignment_target_name:string;assignee:Person;assigned_by:Person;status:TaskStatus;priority:'low'|'normal'|'high';due_date:string|null;created_at:string;updated_at:string;seen_at:string|null;assignment_dismissed_at:string|null;seen_notification_dismissed_at:string|null;can_manage:boolean;can_update_status:boolean}
 export interface WorkspaceOverviewData {
   open_tasks:number;tasks:EmployeeTask[];active_employees?:number;
+  task_stats?:{total:number;completed:number;pending:number;overdue:number;undated_completed:number};
+  weekly_completed?:{date:string;count:number}[];
+  deadline_tasks?:{id:string;title:string;due_date:string}[];
+  recent_assignments?:{id:string;title:string;created_at:string}[];
+  shared_file_count?:number;
+  recent_files?:{id:string;name:string;created_at:string;uploaded_by:string}[];
   departments?:{id:string;name:string;employees:number;open_tasks:number;total_tasks:number}[];
 }
 export interface TaskInput {title:string;description:string;assignee_id?:string;assignment_type?:'employee'|'team'|'department';target_id?:string;priority:EmployeeTask['priority'];due_date:string|null}
@@ -352,7 +358,7 @@ export const api = {
   updateDirectoryMember:(id:string,data:{job_title:string;position_rank:number;is_senior:boolean})=>request<DirectoryMember>(`chat-directory/members/${id}/`,'PATCH',data),
   addDirectoryTeamMember:(id:string,user_id:string)=>post(`chat-directory/teams/${id}/members/`,{user_id}),
   deleteTeam:(id:string,confirm_name:string)=>request<void>('teams/'+id+'/','DELETE',{confirm_name}),
-  workspaceOverview:()=>request<WorkspaceOverviewData>('overview/'),
+  workspaceOverview:()=>request<WorkspaceOverviewData>('overview/?'+new URLSearchParams({tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'})),
   employeeTasks:(status='',scope='all')=>request<{results:EmployeeTask[];can_assign:boolean;assignment_department_id?:string|null;limit:number}>(`tasks/?${new URLSearchParams({status,scope})}`),
   createEmployeeTask:(data:TaskInput)=>post<{created_count:number}>('tasks/',data),
   markEmployeeTaskSeen:(id:string)=>post<{task_id:string;seen_at:string}>(`tasks/${id}/seen/`,{}),

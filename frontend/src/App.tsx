@@ -778,7 +778,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   {error&&<div className="floating-error"><ErrorBanner message={error} onClose={()=>setError('')}/></div>}
   {moduleEnabled('tasks')&&<TaskAssignmentNotifier workspaceId={session.active_organization_id} currentUserId={session.user.id} isAdmin={activeOrg?.role==='admin'||Boolean(activeHod?.modules.includes('tasks'))} onOpenTasks={()=>navigateWorkspace('tasks')}/>}
   {activeHod&&departmentTab ? <HodDepartmentPanel key={activeHod.department_id+':'+departmentTab} session={session} info={activeHod} tab={departmentTab} onNavigate={tab=>navigateWorkspace('hod-'+tab)} onOpenChat={id=>{if(moduleEnabled('chats')){setOpenChatRequest({id,nonce:Date.now()});setView('chats');}}} onOpenMeeting={id=>{if(meetingsEnabled||calendarEnabled){setOpenMeetingRequest({id,nonce:Date.now()});setView(meetingsEnabled?'meetings':'calendar');}}}/>
-  :view==='overview' ? <WorkspaceOverview key={(session.active_organization_id||'none')+':'+session.user.id} workspaceId={session.active_organization_id} userId={session.user.id} admin={activeOrg?.role==='admin'} enabled={moduleEnabled}
+  :view==='overview' ? <WorkspaceOverview key={(session.active_organization_id||'none')+':'+session.user.id} workspaceId={session.active_organization_id} userId={session.user.id} userName={session.user.full_name} admin={activeOrg?.role==='admin'} enabled={moduleEnabled}
       onNavigate={navigateWorkspace} onTasks={()=>navigateWorkspace('tasks')}
       onChat={id=>{setOpenChatRequest({id,nonce:Date.now()});setView('chats');}}
       onMeeting={id=>{setOpenMeetingRequest({id,nonce:Date.now()});setView(meetingsEnabled?'meetings':'calendar');}}

@@ -204,6 +204,8 @@ class HodTasksView(APIView):
         data=task_data(request,department)
         if 'assignee_id' not in data:
             raise ValidationError({'assignee_id':'Choose a department employee.'})
+        if data.get('status') == EmployeeTask.Status.DONE:
+            data['completed_at'] = timezone.now()
         row=EmployeeTask.objects.create(organization_id=department.organization_id,assigned_by=request.user,
             assignment_type='employee', **data)
         record_hod_action(actor,department,'task.created',row.pk)
@@ -231,6 +233,8 @@ class HodTaskDetailView(APIView):
         data=task_data(request,department,partial=True)
         if row.assignment_type!='employee' and set(data)!={'status'}:
             raise PermissionDenied('Only status changes are allowed for shared assignments.')
+        if 'status' in data and data['status'] != row.status:
+            row.completed_at = timezone.now() if data['status'] == EmployeeTask.Status.DONE else None
         for key,value in data.items():
             setattr(row,key,value)
         row.save()

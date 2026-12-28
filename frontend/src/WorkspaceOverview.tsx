@@ -5,9 +5,10 @@ import {CalendarDays,CheckSquare,Mail,MessageCircle,Users,Video,ArrowRight,Layer
 import {api,meetingsApi,type WorkspaceOverviewData,type ChatThread,type EmployeeTask,type MeetingRecord} from './api';
 import {mailApi,type MailMessage,type FolderId} from './mailApi';
 import './PersonalWorkspaceOverview.css';
+import PersonalOverviewExtras from './PersonalOverviewExtras';
 
 type Props={
-  workspaceId:string|null; userId:string; admin:boolean; enabled:(module:string)=>boolean;
+  workspaceId:string|null; userId:string; userName?:string; admin:boolean; enabled:(module:string)=>boolean;
   onNavigate:(view:string)=>void; onTasks:()=>void; onChat:(id:string)=>void;
   onMeeting:(id:string)=>void; onCompose:()=>void;
 };
@@ -18,7 +19,7 @@ const time=(value:string)=>new Date(value).toLocaleTimeString(undefined,{hour:'n
 const initials=(name:string)=>name.trim().split(/\s+/).slice(0,2).map(s=>s[0]||'').join('').toUpperCase()||'TW';
 const chatName=(chat:ChatThread,userId:string)=>chat.kind==='group'?chat.title:chat.participants.find(p=>p.user.id!==userId)?.user.full_name||chat.title||'Direct chat';
 
-export default function WorkspaceOverview({workspaceId,userId,admin,enabled,onNavigate,onTasks,onChat,onMeeting,onCompose}:Props){
+export default function WorkspaceOverview({workspaceId,userId,userName,admin,enabled,onNavigate,onTasks,onChat,onMeeting,onCompose}:Props){
   const [summary,setSummary]=useState<WorkspaceOverviewData|null>(null);
   const [chats,setChats]=useState<ChatThread[]|null>(null);
   const [meetings,setMeetings]=useState<MeetingRecord[]|null>(null);
@@ -29,29 +30,31 @@ export default function WorkspaceOverview({workspaceId,userId,admin,enabled,onNa
   const [failed,setFailed]=useState<string[]>([]);
   const [version,setVersion]=useState(0);
   const summaryScope=useRef<string|null>(null),mailScope=useRef<string|null>(null);
-  useWorkspaceLiveRefresh(()=>setVersion(v=>v+1),Boolean(workspaceId));
+  const [meetingNotices,setMeetingNotices]=useState<import('./api').MeetingNotice[]|null>(null);
+  useWorkspaceLiveRefresh(()=>setVersion(v=>v+1),Boolean(workspaceId),20000);
   const [busyTask,setBusyTask]=useState('');
   const [taskError,setTaskError]=useState('');
   // A stable primitive list keeps requests independent of parent renders.
-  const hasChats=enabled('chats'),hasMeetings=enabled('meetings')||enabled('calendar'),hasMail=enabled('email'),hasTasks=enabled('tasks');
+  const hasChats=enabled('chats'),hasMeetings=enabled('meetings')||enabled('calendar'),hasMail=enabled('email'),hasTasks=enabled('tasks'),hasFiles=enabled('files');
   useEffect(()=>{
     let active=true;
-    const scope=JSON.stringify([workspaceId,userId,admin,hasChats,hasMeetings,hasTasks]);
-    if(summaryScope.current!==scope){summaryScope.current=scope;setSummary(null);setChats(null);setMeetings(null);setTaskError('');}
+    const scope=JSON.stringify([workspaceId,userId,admin,hasChats,hasMeetings,hasTasks,hasFiles]);
+    if(summaryScope.current!==scope){summaryScope.current=scope;setSummary(null);setChats(null);setMeetings(null);setMeetingNotices(null);setTaskError('');}
     setFailed([]);
     if(!workspaceId)return()=>{active=false;};
     const load=<T,>(name:string,promise:Promise<T>,save:(value:T)=>void)=>{
       void promise.then(value=>{if(active)save(value);}).catch(()=>{if(active)setFailed(old=>[...old,name]);});
     };
-    if(hasTasks||admin)load('tasks',api.workspaceOverview(),setSummary);
+    if(hasTasks||admin||hasFiles)load('tasks',api.workspaceOverview(),setSummary);
     if(hasChats)load('chats',api.chats(),r=>setChats(r.filter(c=>!c.archived_at).sort((a,b)=>b.updated_at.localeCompare(a.updated_at))));
     if(hasMeetings){
       const start=new Date();start.setHours(0,0,0,0);
       const end=new Date(start);end.setDate(end.getDate()+7);
       load('meetings',meetingsApi.list(start.toISOString(),end.toISOString()),r=>setMeetings(r.results.filter(m=>!m.cancelled&&!m.is_chat_call&&new Date(m.ends_at).getTime()>Date.now()).sort((a,b)=>a.starts_at.localeCompare(b.starts_at))));
+      if(!admin)load('meeting activity',meetingsApi.notificationHistory(),r=>setMeetingNotices(r.results));
     }
     return()=>{active=false;};
-  },[workspaceId,userId,admin,hasChats,hasMeetings,hasTasks,version]);
+  },[workspaceId,userId,admin,hasChats,hasMeetings,hasTasks,hasFiles,version]);
   useEffect(()=>{
     let active=true;const controller=new AbortController();
     const scope=JSON.stringify([workspaceId,folder,hasMail]);
@@ -81,7 +84,7 @@ export default function WorkspaceOverview({workspaceId,userId,admin,enabled,onNa
     {icon:MessageCircle,value:chats?unread:'—',label:'My unread chats',action:()=>onNavigate('chats')}
   ]:[
     {icon:CheckSquare,value:summary?.open_tasks??'—',label:'My open tasks',action:onTasks},
-    {icon:CalendarDays,value:meetings?todays.length:'—',label:"Today's meetings",action:()=>onNavigate('meetings')},
+    {icon:CalendarDays,value:meetings?todays.length:'—',label:"Today's meetings",action:()=>onNavigate(enabled('meetings')?'meetings':'calendar')},
     {icon:Mail,value:unreadMail??'—',label:'Unread emails',action:()=>onNavigate('inbox')},
     {icon:MessageCircle,value:chats?unread:'—',label:'Unread chats',action:()=>onNavigate('chats')}
   ];
@@ -105,12 +108,14 @@ export default function WorkspaceOverview({workspaceId,userId,admin,enabled,onNa
   }
   return <section className={'workspace-overview'+(!admin?' personal-workspace-overview':'')}>
     <div className="wo-heading"><div><h1>{admin?'Workspace overview':'My workspace'}</h1>
-      <p>{admin?"Your team’s activity, workload, and upcoming schedule.":'Your work, meetings, messages, and tasks in one place.'}</p></div>
+      <p>{admin?"Your team’s activity, workload, and upcoming schedule.":'Your work, meetings, messages, and tasks in one place.'}</p>
+      {!admin&&<p className="pw-welcome">{userName?'Welcome, '+userName+' · ':''}{new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>}</div>
       <button type="button" className="wo-refresh" title="Refresh dashboard" aria-label="Refresh dashboard" onClick={()=>setVersion(v=>v+1)}><RefreshCw size={18}/></button>
     </div>
     <div className="wo-metrics">{visibleMetrics.map(({icon:Icon,value,label,action})=><button type="button" key={label} onClick={action}>
       {admin?<Icon size={27} strokeWidth={1.8}/>:<span className="wo-personal-metric-icon"><Icon size={23} strokeWidth={1.8}/></span>}<span className="wo-metric-copy"><strong>{value}</strong><small>{label}</small></span>{!admin&&<ArrowRight className="wo-metric-arrow" size={16} aria-hidden="true"/>}
     </button>)}</div>
+    {!admin&&<PersonalOverviewExtras section="top" summary={summary} chats={chats} meetings={meetings} meetingNotices={meetingNotices} enabled={enabled} failed={failed} userId={userId} onNavigate={onNavigate} onTasks={onTasks} onChat={onChat} onMeeting={onMeeting}/>}
     <div className={'wo-overview-content'+(!admin&&!hasMail&&hasChats&&(hasTasks||hasMeetings)?' wo-personal-split':'')}>
     {(hasTasks||hasMeetings)&&<div className="wo-grid">
       {hasTasks&&<section className="wo-card"><div className="wo-card-head"><h2>{!admin&&<span className="wo-personal-card-icon"><CheckSquare size={18} aria-hidden="true"/></span>}{admin?'Team workload':'My tasks'}</h2><button className="wo-link" onClick={onTasks}>{admin?'View tasks':'View all'} <ArrowRight size={14}/></button></div>
@@ -151,5 +156,6 @@ export default function WorkspaceOverview({workspaceId,userId,admin,enabled,onNa
     </section>}
     {!hasTasks&&!hasMeetings&&!hasMail&&!admin&&<p className="wo-empty">Your workspace modules will appear here when enabled.</p>}
     </div>
+    {!admin&&<PersonalOverviewExtras section="details" summary={summary} chats={chats} meetings={meetings} meetingNotices={meetingNotices} enabled={enabled} failed={failed} userId={userId} onNavigate={onNavigate} onTasks={onTasks} onChat={onChat} onMeeting={onMeeting}/>}
   </section>;
 }

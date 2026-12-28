@@ -1,0 +1,43 @@
+/* New personal overview sections only. All emphasis uses the existing theme. */
+.personal-workspace-overview .pw-welcome{margin-top:7px;color:var(--pw-accent-ink);font-weight:600;font-size:13px}
+.personal-workspace-overview .pw-top-extras{display:grid;gap:16px;margin-bottom:16px}
+.personal-workspace-overview .pw-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:10px}
+.personal-workspace-overview .pw-stat{display:flex;align-items:center;gap:9px;text-align:left;background:white;border:1px solid var(--pw-border);border-radius:12px;padding:11px;min-width:0;color:var(--wo-ink);cursor:pointer}
+.personal-workspace-overview .pw-stat:hover,.personal-workspace-overview .pw-shortcuts button:hover,.personal-workspace-overview .pw-list-row:hover{background:var(--pw-soft);border-color:var(--pw-accent)}
+.personal-workspace-overview .pw-stat .wo-personal-metric-icon{width:36px;height:36px}
+.personal-workspace-overview .pw-stat strong{display:block;font-size:23px;line-height:1.1}
+.personal-workspace-overview .pw-stat small{display:block;font-size:11px;color:var(--pw-muted);margin-top:4px;overflow-wrap:anywhere}
+.personal-workspace-overview .pw-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,118px),1fr));gap:8px;padding-top:12px}
+.personal-workspace-overview .pw-shortcuts button{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 7px;border:1px solid var(--pw-border);border-radius:9px;background:white;color:var(--pw-accent-ink);font-size:12px;cursor:pointer;white-space:normal}
+.personal-workspace-overview .pw-shortcuts svg{flex-shrink:0}
+.personal-workspace-overview .pw-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px;align-items:stretch}
+.personal-workspace-overview .pw-detail-grid>:last-child:nth-child(odd){grid-column:1/-1}
+.personal-workspace-overview .pw-progress-summary{display:flex;align-items:center;justify-content:center;gap:20px;padding:16px 0}
+.personal-workspace-overview .pw-donut{width:124px;height:124px;flex-shrink:0}
+.personal-workspace-overview .pw-donut-value{font-size:20px;font-weight:750;fill:var(--wo-ink)}
+.personal-workspace-overview .pw-donut-caption{font-size:10px;fill:var(--pw-muted)}
+.personal-workspace-overview .pw-donut .pw-completed{stroke:var(--pw-accent)}
+.personal-workspace-overview .pw-donut .pw-pending{stroke:color-mix(in srgb,var(--pw-accent) 34%,white)}
+.personal-workspace-overview .pw-donut .pw-overdue{stroke:#64748b}
+.personal-workspace-overview .pw-legend{display:grid;gap:10px;min-width:0;flex:1;max-width:240px;font-size:12px}
+.personal-workspace-overview .pw-legend>div{display:flex;align-items:center;gap:8px}
+.personal-workspace-overview .pw-legend i{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.personal-workspace-overview .pw-legend .pw-completed{background:var(--pw-accent)}
+.personal-workspace-overview .pw-legend .pw-pending{background:color-mix(in srgb,var(--pw-accent) 34%,white)}
+.personal-workspace-overview .pw-legend .pw-overdue{background:#64748b}
+.personal-workspace-overview .pw-legend strong{margin-left:auto}
+.personal-workspace-overview .pw-note{font-size:11px;color:var(--pw-muted);line-height:1.5;margin:10px 0 0}
+.personal-workspace-overview .pw-week-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:12px 0 0}
+.personal-workspace-overview .pw-day{display:grid;grid-template-rows:auto 80px auto;justify-items:center;gap:5px;color:var(--pw-muted);font-size:11px}
+.personal-workspace-overview .pw-day strong{color:var(--wo-ink)}
+.personal-workspace-overview .pw-bar-track{display:flex;align-items:end;width:min(100%,28px);background:#edf1f5;border-radius:5px;overflow:hidden}
+.personal-workspace-overview .pw-bar-track span{width:100%;background:var(--pw-accent);border-radius:5px}
+.personal-workspace-overview .pw-list-row{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:10px;width:100%;border:0;border-bottom:1px solid var(--pw-border);background:white;color:var(--wo-ink);padding:11px 4px;cursor:pointer}
+.personal-workspace-overview .pw-list-row:last-child{border-bottom:0}
+.personal-workspace-overview .pw-list-row>span{min-width:0;flex:1}
+.personal-workspace-overview .pw-list-row strong,.personal-workspace-overview .pw-list-row small{display:block;overflow-wrap:anywhere;font-size:13px}
+.personal-workspace-overview .pw-list-row small,.personal-workspace-overview .pw-list-row time{font-size:11px;color:var(--pw-muted);margin-top:4px}
+.personal-workspace-overview .pw-list-row time{white-space:nowrap}
+.personal-workspace-overview :is(.pw-stat,.pw-shortcuts button,.pw-list-row):focus-visible{outline:2px solid var(--pw-accent);outline-offset:2px}
+@container personal-overview (max-width:760px){.personal-workspace-overview .pw-detail-grid{grid-template-columns:minmax(0,1fr)}}
+@container personal-overview (max-width:420px){.personal-workspace-overview .pw-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.personal-workspace-overview .pw-stat{padding:9px;gap:6px}.personal-workspace-overview .pw-progress-summary{gap:10px}.personal-workspace-overview .pw-donut{width:100px;height:100px}.personal-workspace-overview .pw-week-bars{gap:4px}}

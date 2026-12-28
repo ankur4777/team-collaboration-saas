@@ -1,6 +1,6 @@
 """Tenant-scoped assignments; employees see only tasks assigned to them."""
 import uuid
-from django.db.models import Q
+from django.db.models import Q, Case, When, Value, F, DateTimeField
 from django.db import transaction
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
@@ -175,6 +175,8 @@ class EmployeeTasksView(APIView):
         if not user_ids:
             raise ValidationError({'target_id': 'This selection has no active employees to assign the task to.'})
         batch_id = uuid.uuid4()
+        if data.get('status') == EmployeeTask.Status.DONE:
+            data['completed_at'] = timezone.now()
         EmployeeTask.objects.bulk_create([
             EmployeeTask(organization_id=actor.organization_id, assigned_by=request.user, assignee_id=user_id,
                          assignment_batch_id=batch_id, assignment_type=assignment_type,
@@ -207,9 +209,17 @@ class EmployeeTaskDetailView(APIView):
             if department:
                 batch = batch.filter(assignee_id__in=department_employees(actor, department).values('user_id'))
             recipients.update(batch.values_list('assignee_id', flat=True))
-            batch.update(**data, updated_at=timezone.now())
+            now = timezone.now()
+            if 'status' in data:
+                data['completed_at'] = (Case(
+                    When(status=EmployeeTask.Status.DONE, then=F('completed_at')),
+                    default=Value(now), output_field=DateTimeField(),
+                ) if data['status'] == EmployeeTask.Status.DONE else None)
+            batch.update(**data, updated_at=now)
             row.refresh_from_db()
         else:
+            if 'status' in data and data['status'] != row.status:
+                row.completed_at = timezone.now() if data['status'] == EmployeeTask.Status.DONE else None
             for key, value in data.items():
                 setattr(row, key, value)
             row.save()

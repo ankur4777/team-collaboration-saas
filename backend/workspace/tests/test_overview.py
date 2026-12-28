@@ -1,3 +1,5 @@
+from datetime import timedelta
+from django.utils import timezone
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from workspace.models import CompanyLicense, Department, EmployeeTask, Organization, OrganizationMember
@@ -37,6 +39,40 @@ class WorkspaceOverviewTests(TestCase):
         self.assertEqual([task['title'] for task in data['tasks']], ['Open'])
         self.assertNotIn('departments', data)
         self.assertNotIn('active_employees', data)
+
+    def test_personal_stats_count_all_tasks_and_only_recorded_completion_dates(self):
+        today = timezone.localdate()
+        EmployeeTask.objects.filter(organization=self.org, title='Open').update(due_date=today-timedelta(days=1))
+        EmployeeTask.objects.filter(organization=self.org, title='Done').update(completed_at=timezone.now())
+        EmployeeTask.objects.create(organization=self.org, assignee=self.employee, assigned_by=self.admin, title='Legacy done', status='done')
+        EmployeeTask.objects.create(organization=self.org, assignee=self.employee, assigned_by=self.admin, title='Due soon', due_date=today+timedelta(days=1))
+        EmployeeTask.objects.create(organization=self.org, assignee=self.admin, assigned_by=self.admin, title='Not mine')
+        data=self.client_for(self.employee,self.org).get('/api/overview/?tz=UTC').json()
+        self.assertEqual(data['task_stats'], {'total':4,'completed':2,'overdue':1,'pending':1,'undated_completed':1})
+        self.assertEqual(sum(day['count'] for day in data['weekly_completed']),1)
+        self.assertEqual(len(data['weekly_completed']),7)
+        self.assertEqual([row['title'] for row in data['deadline_tasks']],['Open','Due soon'])
+        self.assertNotIn('Not mine',str(data))
+        self.assertNotIn('Private',str(data))
+
+    def test_completion_timestamp_is_set_and_cleared_by_status_changes(self):
+        import json
+        row=EmployeeTask.objects.get(organization=self.org,title='Open')
+        client=self.client_for(self.employee,self.org)
+        url=f'/api/tasks/{row.pk}/'
+        response=client.patch(url,json.dumps({'status':'done'}),content_type='application/json')
+        self.assertEqual(response.status_code,200,response.content)
+        row.refresh_from_db()
+        self.assertIsNotNone(row.completed_at)
+        original=row.completed_at
+        response=client.patch(url,json.dumps({'status':'done'}),content_type='application/json')
+        self.assertEqual(response.status_code,200,response.content)
+        row.refresh_from_db()
+        self.assertEqual(row.completed_at,original)
+        response=client.patch(url,json.dumps({'status':'todo'}),content_type='application/json')
+        self.assertEqual(response.status_code,200,response.content)
+        row.refresh_from_db()
+        self.assertIsNone(row.completed_at)
 
     def test_admin_summary_is_scoped_and_counts_all_tasks(self):
         EmployeeTask.objects.bulk_create([

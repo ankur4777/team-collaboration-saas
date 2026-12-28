@@ -1,5 +1,8 @@
 """Small, workspace-scoped summaries for the role dashboards."""
+from datetime import timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django.db.models import Count, F, Q
+from django.db.models.functions import TruncDate
 from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -27,6 +30,46 @@ class WorkspaceOverviewView(APIView):
             'open_tasks': counts['open'],
             'tasks': [task_row(row, actor) for row in preview],
         }
+        if not admin:
+            try:
+                zone = ZoneInfo(request.query_params.get('tz', 'UTC'))
+            except (ValueError, ZoneInfoNotFoundError):
+                zone = ZoneInfo('UTC')
+            today = timezone.localdate(timezone=zone)
+            week_start = today - timedelta(days=today.weekday())
+            week_end = week_start + timedelta(days=7)
+            if chats_enabled:
+                done = Q(status=EmployeeTask.Status.DONE)
+                overdue = ~done & Q(due_date__lt=today)
+                stats = tasks.aggregate(
+                    total=Count('pk'), completed=Count('pk', filter=done),
+                    overdue=Count('pk', filter=overdue),
+                    pending=Count('pk', filter=~done & (Q(due_date__gte=today) | Q(due_date__isnull=True))),
+                    undated_completed=Count('pk', filter=done & Q(completed_at__isnull=True)),
+                )
+                daily = dict(tasks.filter(status=EmployeeTask.Status.DONE, completed_at__isnull=False)
+                    .annotate(day=TruncDate('completed_at', tzinfo=zone))
+                    .filter(day__gte=week_start, day__lt=week_end)
+                    .order_by().values('day').annotate(total=Count('pk')).values_list('day', 'total'))
+                result['task_stats'] = stats
+                result['weekly_completed'] = [
+                    {'date': (week_start + timedelta(days=i)).isoformat(),
+                     'count': daily.get(week_start + timedelta(days=i), 0)}
+                    for i in range(7)
+                ]
+                result['deadline_tasks'] = list(open_tasks.filter(due_date__isnull=False)
+                    .order_by('due_date', 'pk').values('id', 'title', 'due_date')[:5])
+                result['recent_assignments'] = list(tasks.order_by('-created_at', '-pk')
+                    .values('id', 'title', 'created_at')[:5])
+            if module_allowed(actor.organization_id, 'files') and member_feature_allowed(actor, 'files'):
+                from .shared_files import visible_files
+                files = visible_files(actor)
+                result['shared_file_count'] = files.count()
+                result['recent_files'] = [
+                    {'id': str(row.pk), 'name': row.original_name, 'created_at': row.created_at,
+                     'uploaded_by': row.uploaded_by.full_name}
+                    for row in files.select_related('uploaded_by').order_by('-created_at', '-pk')[:5]
+                ]
         if admin:
             members = list(OrganizationMember.objects.filter(organization_id=actor.organization_id)
                            .values('user_id', 'user__is_active', 'suspended_until', 'department_id'))
@@ -50,4 +93,4 @@ class WorkspaceOverviewView(APIView):
                     if row['status'] != EmployeeTask.Status.DONE:
                         department['open_tasks'] += row['total']
             result['departments'] = list(departments.values()) if chats_enabled else []
-        return Response(result)
+        return Response(result, headers={'Cache-Control': 'private, no-store'})

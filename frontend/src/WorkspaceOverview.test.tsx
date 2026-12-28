@@ -6,7 +6,7 @@ import {mailApi} from './mailApi';
 
 vi.mock('./api',()=>({
   api:{workspaceOverview:vi.fn(),chats:vi.fn(),updateEmployeeTask:vi.fn()},
-  meetingsApi:{list:vi.fn()}
+  meetingsApi:{list:vi.fn(),notificationHistory:vi.fn()}
 }));
 vi.mock('./mailApi',()=>({mailApi:{accounts:vi.fn(),messages:vi.fn(),folders:vi.fn()}}));
 
@@ -18,10 +18,15 @@ beforeEach(()=>{
   vi.clearAllMocks();
   vi.mocked(api.workspaceOverview).mockResolvedValue({
     open_tasks:1,tasks:[task],active_employees:3,
+    task_stats:{total:4,completed:2,pending:1,overdue:1,undated_completed:0},
+    weekly_completed:[{date:'2026-12-28',count:2}],
+    deadline_tasks:[{id:'task-1',title:'Upcoming review',due_date:'2026-12-29'}],
+    recent_assignments:[],shared_file_count:1,recent_files:[{id:'file',name:'Notes.pdf',created_at:'2026-12-28T10:00:00Z',uploaded_by:'Colleague'}],
     departments:[{id:'dept',name:'Product',employees:3,open_tasks:1,total_tasks:2}]
   } as Awaited<ReturnType<typeof api.workspaceOverview>>);
   vi.mocked(api.chats).mockResolvedValue([]);
   vi.mocked(meetingsApi.list).mockResolvedValue({results:[],limit:500});
+  vi.mocked(meetingsApi.notificationHistory).mockResolvedValue({results:[]});
   vi.mocked(mailApi.accounts).mockResolvedValue([]);
 });
 afterEach(cleanup);
@@ -41,6 +46,9 @@ describe('workspace role dashboards',()=>{
     expect(container.querySelector('.wo-personal-split')).toBeTruthy();
     expect(container.querySelectorAll('.wo-metrics button')).toHaveLength(3);
     expect(await screen.findByText('No recent chats yet.')).toBeTruthy();
+    expect(await screen.findByRole('heading',{name:'My task progress'})).toBeTruthy();
+    expect(screen.getByText('Upcoming review')).toBeTruthy();
+    expect(screen.queryByRole('heading',{name:'Recent shared files'})).toBeNull();
     fireEvent.click(screen.getByRole('button',{name:/Unread chats/}));
     expect(props.onNavigate).toHaveBeenCalledWith('chats');
     expect(screen.queryByRole('heading',{name:'Email inbox'})).toBeNull();
@@ -65,6 +73,8 @@ describe('workspace role dashboards',()=>{
     render(<WorkspaceOverview {...props} enabled={()=>false}/>);
     expect(screen.queryByRole('heading',{name:'Email inbox'})).toBeNull();
     expect(screen.queryByRole('heading',{name:'My tasks'})).toBeNull();
+    expect(screen.queryByRole('heading',{name:'My task progress'})).toBeNull();
+    expect(screen.queryByRole('heading',{name:'Recent shared files'})).toBeNull();
     expect(api.workspaceOverview).not.toHaveBeenCalled();
   });
 });
