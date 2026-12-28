@@ -815,7 +815,7 @@ export default function CallRoom({
   }
   return (
     <div
-      className={'call-room' + (joined ? ' in-call' : '')}
+      className={'call-room' + (joined ? ' in-call' : '') + (meeting.is_chat_call ? ' chat-call-room' : '')}
       ref={room}
       tabIndex={-1}
       onKeyDown={trapFocus}
@@ -825,8 +825,8 @@ export default function CallRoom({
     >
       <header>
         <div>
-          <span className="call-brand">TEAMWORKSPACE CALL</span>
-          <h2>{meeting.title}</h2>
+          <span className="call-brand">{meeting.is_chat_call ? 'TEAMWORKSPACE CHAT CALL' : 'TEAMWORKSPACE CALL'}</span>
+          <h2>{meeting.is_chat_call ? 'Video call' : meeting.title}</h2>
         </div>
         {joined && (
           <span className="call-timer" aria-label="Time in call">
@@ -867,9 +867,9 @@ export default function CallRoom({
           <div className="call-prejoin-icon">
             <Video size={34} />
           </div>
-          <span className="call-eyebrow">YOUR TEAM. ONE ROOM.</span>
-          <h3>Ready to join?</h3>
-          <p>Speak, present and collaborate right here in TeamWorkspace.</p>
+          <span className="call-eyebrow">{meeting.is_chat_call ? 'CHAT CALL' : 'YOUR TEAM. ONE ROOM.'}</span>
+          <h3>{meeting.is_chat_call ? 'Ready to call?' : 'Ready to join?'}</h3>
+          <p>{meeting.is_chat_call ? 'Talk face to face with your chat, right here in TeamWorkspace.' : 'Speak, present and collaborate right here in TeamWorkspace.'}</p>
           <div className="call-prejoin-controls">
             <button
               aria-pressed={audio}
@@ -922,7 +922,7 @@ export default function CallRoom({
                       ? 'Waiting for teammates'
                       : meeting.is_chat_call ? 'Video call' : 'Meeting room'}
                 </span>
-                <label>
+                {!meeting.is_chat_call && <label>
                   <LayoutGrid size={15} />
                   <select
                     aria-label="Call layout"
@@ -936,7 +936,7 @@ export default function CallRoom({
                     <option value="tiled">Tiled</option>
                     <option value="spotlight">Spotlight</option>
                   </select>
-                </label>
+                </label>}
               </div>
               <div
                 className={
@@ -1224,7 +1224,7 @@ export default function CallRoom({
                 <PhoneOff />
                 <span>Leave call</span>
               </button>
-              {owner && (
+              {owner && !meeting.is_chat_call && (
                 <button
                   className="call-end"
                   disabled={ending}
@@ -1253,13 +1253,13 @@ export default function CallRoom({
                   <b className="call-unread">{unread > 9 ? '9+' : unread}</b>
                 )}
               </button>
-              <button
-                aria-label={meeting.is_chat_call ? "Call details" : "Meeting details"}
+              {!meeting.is_chat_call && <button
+                aria-label="Meeting details"
                 aria-expanded={panel === 'info'}
                 onClick={() => setPanel(panel === 'info' ? null : 'info')}
               >
                 <Info />
-              </button>
+              </button>}
             </div>
           </footer>
         </>
