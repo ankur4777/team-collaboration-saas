@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
-import {Bell} from 'lucide-react';
+import {ArrowLeft,Bell} from 'lucide-react';
 import {api,type WorkspaceAnnouncement} from './api';
 import './WorkspaceAnnouncements.css';
 
-export default function WorkspaceAnnouncements({companyId,openRequest=0}:{companyId:string;openRequest?:number}){
+export default function WorkspaceAnnouncements({companyId,openRequest=0,onOpenAll,fullPage=false,onBack}:{companyId:string;openRequest?:number;onOpenAll?:()=>void;fullPage?:boolean;onBack?:()=>void}){
   const panelRef=useRef<HTMLDetailsElement>(null);
   useEffect(()=>{
     if(!openRequest)return;
@@ -33,15 +33,21 @@ export default function WorkspaceAnnouncements({companyId,openRequest=0}:{compan
   },[companyId,history,page,version]);
   if(!data&&!error&&!history&&!openRequest)return null;
   const shown=history?archive:data;
-  return <details ref={panelRef} className="workspace-announcements"><summary><Bell size={16}/> <span>Announcements</span>{data&&data.total>0&&<strong>{data.total}</strong>}</summary><div className="workspace-announcement-body">
-  <div className="announcement-history-tabs" role="group" aria-label="Announcement view"><button type="button" aria-pressed={!history} onClick={()=>setHistory(false)}>Current</button><button type="button" aria-pressed={history} onClick={()=>{setPage(1);setHistory(true);}}>History</button></div>
-  {(history?archiveError:error)&&<p>Announcements could not be loaded.</p>}
-  {!history&&!data&&!error&&<p role="status">Loading announcements…</p>}
-  {history&&!archive&&!archiveError&&<p role="status">Loading announcement history…</p>}
-  {shown&&shown.items.length===0&&<p>{history?'No published announcement history.':'No current announcements.'}</p>}
-  {shown?.items.map(r=><article key={r.id} className={r.severity==='important'?'important':''}><strong>{r.title}</strong><small>{r.severity==='important'?'Important · ':''}{new Date(r.created_at).toLocaleString()}</small><p>{r.body}</p></article>)}
-  {!history&&data&&data.total>data.items.length&&<small>Showing the latest {data.items.length} active announcements.</small>}
-  {history&&archive&&archive.total>archive.page_size&&<div className="announcement-history-pagination"><button type="button" className="outline-button" disabled={page===1} onClick={()=>setPage(p=>p-1)}>Previous</button><small>Page {page}</small><button type="button" className="outline-button" disabled={page*archive.page_size>=archive.total} onClick={()=>setPage(p=>p+1)}>Next</button></div>}
-  {history&&<small>Previously published announcements still available to your workspace. Withdrawn announcements are hidden.</small>}
-  <button type="button" className="outline-button" onClick={()=>setVersion(v=>v+1)}>Refresh</button></div></details>;
+  const content=<>
+    <div className="announcement-history-tabs" role="group" aria-label="Announcement view"><button type="button" aria-pressed={!history} onClick={()=>setHistory(false)}>Current</button><button type="button" aria-pressed={history} onClick={()=>{setPage(1);setHistory(true);}}>History</button></div>
+    {(history?archiveError:error)&&<p>Announcements could not be loaded.</p>}
+    {!history&&!data&&!error&&<p role="status">Loading announcements…</p>}
+    {history&&!archive&&!archiveError&&<p role="status">Loading announcement history…</p>}
+    {shown&&shown.items.length===0&&<p>{history?'No published announcement history.':'No current announcements.'}</p>}
+    {shown?.items.map(r=><article key={r.id} className={r.severity==='important'?'important':''} onClick={!fullPage?onOpenAll:undefined} onKeyDown={!fullPage?e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onOpenAll?.();}}:undefined} role={!fullPage&&onOpenAll?'button':undefined} tabIndex={!fullPage&&onOpenAll?0:undefined} aria-label={!fullPage&&onOpenAll?('Open all announcements. '+r.title):undefined}><strong>{r.title}</strong><small>{r.severity==='important'?'Important · ':''}{new Date(r.created_at).toLocaleString()}</small><p>{r.body}</p></article>)}
+    {!history&&data&&data.total>data.items.length&&<small>Showing the latest {data.items.length} active announcements.</small>}
+    {history&&archive&&archive.total>archive.page_size&&<div className="announcement-history-pagination"><button type="button" className="outline-button" disabled={page===1} onClick={()=>setPage(p=>p-1)}>Previous</button><small>Page {page}</small><button type="button" className="outline-button" disabled={page*archive.page_size>=archive.total} onClick={()=>setPage(p=>p+1)}>Next</button></div>}
+    {history&&<small>Previously published announcements still available to your workspace. Withdrawn announcements are hidden.</small>}
+    {!fullPage&&<button type="button" className="outline-button" onClick={()=>setVersion(v=>v+1)}>Refresh</button>}
+  </>;
+  if(fullPage)return <section className="workspace-announcements-page">
+    <div className="workspace-announcements-page-heading"><div><h1>Announcements</h1><p>Current and previously published announcements for your workspace.</p></div>{onBack&&<button type="button" className="outline-button" onClick={onBack}><ArrowLeft size={16}/> Back</button>}</div>
+    <div className="workspace-announcements-page-content">{content}</div>
+  </section>;
+  return <details ref={panelRef} className="workspace-announcements"><summary><Bell size={16}/> <span>Announcements</span>{data&&data.total>0&&<strong>{data.total}</strong>}</summary><div className="workspace-announcement-body">{content}</div></details>;
 }
