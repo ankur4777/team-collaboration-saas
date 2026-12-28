@@ -67,6 +67,8 @@ class Organization(models.Model):
     id = models.UUIDField(primary_key=True, default=make_id, editable=False)
     name = models.CharField(max_length=140)
     slug = models.SlugField(max_length=160, unique=True)
+    logo = models.FileField(upload_to='organization-logos/', blank=True, default='')
+    logo_updated_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name='created_organizations')
     created_at = models.DateTimeField(auto_now_add=True)
     deleted_at = models.DateTimeField(null=True, blank=True)
