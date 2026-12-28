@@ -32,6 +32,8 @@ const options: Array<{key:keyof NotificationPreferences;title:string;description
 interface Props{
   workspaceId:string|null;
   workspaceName:string;
+  workspaceLogoUrl?:string|null;
+  onBrandingSaved:(logoUrl:string|null)=>void;
   subscription?:SubscriptionAccess;
   user:Person;
   onPreferencesSaved:()=>void;
@@ -47,7 +49,7 @@ function deviceName(agent:string){
 }
 function dateTime(value:string){return new Date(value).toLocaleString();}
 
-export default function SettingsPanel({workspaceId,workspaceName,subscription,user,onPreferencesSaved,canManageTheme,onOpenDeletedGroupHistory,onOpenInvoiceHistory}:Props){
+export default function SettingsPanel({workspaceId,workspaceName,workspaceLogoUrl,onBrandingSaved,subscription,user,onPreferencesSaved,canManageTheme,onOpenDeletedGroupHistory,onOpenInvoiceHistory}:Props){
   const [prefs,setPrefs]=useState<NotificationPreferences>(initialPrefs);
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
@@ -70,6 +72,10 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
   const [themeSaving,setThemeSaving]=useState(false);
   const [themeMessage,setThemeMessage]=useState('');
   const [themeError,setThemeError]=useState('');
+  const [logoSaving,setLogoSaving]=useState(false);
+  const [logoMessage,setLogoMessage]=useState('');
+  const [logoError,setLogoError]=useState('');
+  const logoInput=useRef<HTMLInputElement>(null);
 
   const themeRequest=useRef(0);
   const themeQueue=useRef<Promise<void>>(Promise.resolve());
@@ -105,6 +111,18 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
         if(themeWorkspace.current===target&&requestId===themeRequest.current)setThemeSaving(false);
       }
     }).finally(finishEdit);
+  }
+
+  async function saveCompanyLogo(file:File|null){
+    if(!file)return;
+    setLogoSaving(true);setLogoError('');setLogoMessage('');
+    try{
+      const result=await api.updateOrganizationLogo(file);
+      onBrandingSaved(result.logo_url);
+      setLogoMessage('Company logo saved for all workspace members.');
+      if(logoInput.current)logoInput.current.value='';
+    }catch(e){setLogoError(errorText(e));}
+    finally{setLogoSaving(false);}
   }
 
   function saveTheme(e:FormEvent){
@@ -232,6 +250,16 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
         <label className="theme-custom-color">Custom color<input type="color" value={themeColor} onChange={e=>previewTheme(e.target.value)}/><span>{themeColor.toUpperCase()}</span></label>
         {themeError&&<p className="settings-error" role="alert">{themeError}</p>}{themeMessage&&<p className="settings-success" role="status">{themeMessage}</p>}
         <button type="submit" className="primary-button" disabled={themeSaving}>{themeSaving?'Saving…':'Save company colors'}</button>
+        <div className="company-logo-settings">
+          <div className="company-logo-preview" aria-label="Current company logo">
+            {workspaceLogoUrl?<img src={workspaceLogoUrl} alt="" onError={event=>{event.currentTarget.hidden=true;}}/>:<Palette size={20}/>}
+          </div>
+          <label className="company-logo-upload">Company logo
+            <input ref={logoInput} type="file" accept="image/png,image/jpeg,image/webp" disabled={logoSaving} onChange={event=>void saveCompanyLogo(event.target.files?.[0]||null)}/>
+          </label>
+          <small>PNG, JPEG or WebP · up to 2 MB. Your logo appears beside the company name for all workspace members.</small>
+        </div>
+        {logoError&&<p className="settings-error" role="alert">{logoError}</p>}{logoMessage&&<p className="settings-success" role="status">{logoMessage}</p>}
       </form>
     </section>}
     {canManageTheme&&<section className="settings-card">
