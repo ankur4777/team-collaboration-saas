@@ -107,9 +107,9 @@ export default function WorkspaceOverview({workspaceId,userId,userName,admin,ena
     return <p className="wo-empty">{failed.includes(name)?'Could not load. Use refresh to try again.':loaded?empty:'Loading…'}</p>;
   }
   return <section className={'workspace-overview'+(!admin?' personal-workspace-overview':'')}>
-    <div className="wo-heading"><div><h1>{admin?'Workspace overview':'My workspace'}</h1>
+    <div className="wo-heading"><div><h1>{admin?'Admin':(userName?'Welcome, '+userName:'Welcome')}</h1>
       <p>{admin?"Your team’s activity, workload, and upcoming schedule.":'Your work, meetings, messages, and tasks in one place.'}</p>
-      {!admin&&<p className="pw-welcome">{userName?'Welcome, '+userName+' · ':''}{new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>}</div>
+      {!admin&&<p className="pw-welcome">{new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>}</div>
       <button type="button" className="wo-refresh" title="Refresh dashboard" aria-label="Refresh dashboard" onClick={()=>setVersion(v=>v+1)}><RefreshCw size={18}/></button>
     </div>
     <div className="wo-metrics">{visibleMetrics.map(({icon:Icon,value,label,action})=><button type="button" key={label} onClick={action}>
