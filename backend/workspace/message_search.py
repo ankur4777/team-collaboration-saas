@@ -64,7 +64,7 @@ class MessageSearchView(APIView):
             for history in rows:
                 for index, item in enumerate(history.messages or []):
                     created_at = parse_datetime(item.get('created_at', ''))
-                    if not created_at or item.get('deleted_at') or query.casefold() not in (item.get('body') or '').casefold():
+                    if not created_at or item.get('deleted_at') or not any(query.casefold() in value.casefold() for value in (item.get('body') or '', item.get('sender') or '', history.group_title or '')):
                         continue
                     sender_name = item.get('sender') or ''
                     sender_email = item.get('sender_email') or ''
@@ -126,7 +126,7 @@ class MessageSearchView(APIView):
                     conversation__participants__deleted_at__isnull=True,
                     created_at__gte=F('conversation__participants__joined_at'),
                     deleted_at__isnull=True,
-                    body__icontains=query,
+                    (Q(body__icontains=query) | Q(sender__full_name__icontains=query) | Q(sender__email__icontains=query) | Q(conversation__title__icontains=query)),
                 )
                 .select_related('sender', 'conversation')
             )
@@ -161,7 +161,7 @@ class MessageSearchView(APIView):
                     channel__team__organization_id=member.organization_id,
                     channel__team__members__user=request.user,
                     created_at__gte=F('channel__team__members__joined_at'),
-                    body__icontains=query,
+                    (Q(body__icontains=query) | Q(sender__full_name__icontains=query) | Q(sender__email__icontains=query) | Q(channel__name__icontains=query) | Q(channel__team__name__icontains=query)),
                     deleted_at__isnull=True,
                 )
                 .filter(Q(channel__is_private=False) | Exists(PrivateChannelMember.objects.filter(
