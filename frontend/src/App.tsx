@@ -9,7 +9,7 @@ import {WORKSPACE_LIVE_REFRESH} from './useWorkspaceLiveRefresh';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Hash, Inbox, MessageCircle,
   LayoutGrid, LockKeyhole, LogOut, Mail, Menu, Plus, Send,
-  Settings2, Sparkles, Users, Video, X, CalendarDays, FolderOpen, Search, Building2, ChartNoAxesCombined, Ellipsis, Pencil, Archive, ArchiveRestore, Pin, PinOff, Bell, BellOff, Trash2, RefreshCw, Eye, EyeOff, Receipt } from 'lucide-react';
+  Settings2, Sparkles, Users, Video, X, CalendarDays, FolderOpen, Building2, ChartNoAxesCombined, Ellipsis, Pencil, Archive, ArchiveRestore, Pin, PinOff, Bell, BellOff, Trash2, RefreshCw, Eye, EyeOff, Receipt } from 'lucide-react';
 import { api, csrf, type Channel, type ChannelMessageCursor, type ChannelNotice, type Member, type Message, type Person, type Session, type Team } from './api';
 import Brand from './Brand';
 import WorkspacePicker from './WorkspacePicker';
