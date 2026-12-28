@@ -20,7 +20,7 @@ export interface HodInfo {department_id:string;department_name:string;modules:Ho
 export interface HodEmployee {module_overrides?:Partial<Record<HodModule,boolean>>;id:string;user_id:string;name:string;email:string;job_title:string;position_rank:number;suspended_until:string|null;suspension_reason:string}
 export interface HodTask {id:string;title:string;description:string;assignee_id:string;assignee_name:string;priority:'low'|'normal'|'high';status:'todo'|'in_progress'|'done';due_date:string|null}
 export interface HodAccess {department_id:string;member_id:string|null;modules:HodModule[];effective_modules:HodModule[];available_modules:HodModule[];employees:HodEmployee[]}
-export interface Org { hod?:HodInfo|null; subscription?:SubscriptionAccess; id: string; name: string; slug: string; role: 'admin' | 'member' }
+export interface Org { hod?:HodInfo|null; subscription?:SubscriptionAccess; logo_url?:string|null; id: string; name: string; slug: string; role: 'admin' | 'member' }
 export interface Session { user: Person; organizations: Org[]; active_organization_id: string | null }
 export interface Team { id: string; name: string; description: string; created_at: string; archived_at?: string|null }
 export interface Channel { id: string; name: string; description: string; created_at: string; archived_at?: string|null; is_private?:boolean }
@@ -478,6 +478,7 @@ export const api = {
     request<NotificationPreferences>('notification-preferences/','PATCH',values),
   organizationTheme: () => request<OrganizationTheme>('organization-theme/','GET',undefined,'no-store'),
   saveOrganizationTheme: (primary_color:string) => request<OrganizationTheme>('organization-theme/','PATCH',{primary_color}),
+  updateOrganizationLogo:(logo:File)=>{const data=new FormData();data.append('logo',logo);return request<{name:string;logo_url:string|null}>('organization/branding/','PATCH',data)},
   logout: async () => { await post('auth/logout/', {}); await csrf(); },
   activate: (id: string) => post<Session>(`organizations/${id}/activate/`, {}),
   members: (id:string) => request<Member[]>(`organizations/${id}/members/`),
