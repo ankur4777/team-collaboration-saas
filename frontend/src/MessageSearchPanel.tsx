@@ -76,14 +76,14 @@ export default function MessageSearchPanel({onOpenChat,onOpenChannel,onOpenDelet
   return <div className="message-search-page">
     <div className="message-search-intro">
       <div className="eyebrow">WORKSPACE / SEARCH</div>
-      <h1>Find a message</h1>
-      <p>Search messages in your departments and active conversations. Results are limited to your current company.</p>
+      <h1>Search Chats &amp; Groups</h1>
+      <p>Search by a person’s name, group name, or message text in your current workspace.</p>
     </div>
     <form className="message-search-form" onSubmit={e=>void search(e)}>
       <label className="message-search-field">
         <Search size={19}/>
         <span className="sr-only">Search message text</span>
-        <input type="search" placeholder="Search message text" aria-label="Search message text"
+        <input type="search" placeholder="Search by name, group, or message" aria-label="Search by name, group, or message"
           value={phrase} maxLength={100}
           onChange={e=>{setPhrase(e.target.value);resetResults();}}/>
       </label>
