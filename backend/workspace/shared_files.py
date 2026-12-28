@@ -18,6 +18,7 @@ from .serializers import UserSerializer
 from .permissions import get_active_membership, hod_grants
 from .private_attachments import validate_upload
 from .notification_events import publish_notification_refresh
+from .activity_chat import send_activity
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +109,26 @@ def file_notification_recipients(row):
         active, organization_id=row.organization_id, user__is_active=True,
     ).exclude(user_id=row.uploaded_by_id).select_related('user', 'department')
     return {member.user_id for member in members if visible_files(member).filter(pk=row.pk).exists()}
+
+
+def file_chat_recipients(row):
+    """Explicit share scope, not the extra moderation visibility of admins/HODs."""
+    members = OrganizationMember.objects.filter(
+        Q(suspended_until__isnull=True)|Q(suspended_until__lte=timezone.now()),
+        organization_id=row.organization_id, user__is_active=True,
+    )
+    if row.share_scope == WorkspaceFile.ShareScope.SELECTED:
+        members = members.filter(Q(pk__in=row.shared_members.values('pk')) |
+                                 Q(department_id__in=row.shared_departments.values('pk')))
+    elif row.department_id:
+        members = members.filter(department_id=row.department_id)
+    return {member.user_id for member in members if visible_files(member).filter(pk=row.pk).exists()}
+
+
+def notify_file_chat(row, actor_id, previous=None):
+    recipients = file_chat_recipients(row) - (previous or set())
+    send_activity(row.organization_id, actor_id, recipients, 'File shared',
+                  [row.original_name, 'Open Shared files to preview or download.'])
 
 
 def notify_file_recipients(row, previous=None):
@@ -255,6 +276,7 @@ class WorkspaceFilesView(APIView):
                 if department:
                     record_hod_action(membership, department, 'file.uploaded', row.pk)
                 notify_file_recipients(row)
+                notify_file_chat(row, request.user.pk)
                 payload = file_row(row, membership)
         except Exception as exc:
             # Storage writes are not rolled back by a database transaction.
@@ -280,8 +302,10 @@ class WorkspaceFileDetailView(APIView):
             if not can_manage_file(row, membership):
                 raise PermissionDenied('Only the uploader or a workspace administrator can change sharing.')
             previous = file_notification_recipients(row)
+            previous_chat = file_chat_recipients(row)
             apply_sharing(row, sharing)
             notify_file_recipients(row, previous)
+            notify_file_chat(row, request.user.pk, previous_chat)
         return Response(file_row(row, membership))
 
     def delete(self, request, file_id):

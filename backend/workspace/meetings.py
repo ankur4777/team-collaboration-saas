@@ -17,6 +17,7 @@ from rest_framework.views import APIView
 from .models import Meeting, MeetingAttendee, MeetingActionItem, MeetingCallPeer, OrganizationMember, TeamMember, Channel
 from .permissions import get_active_membership, require_channel_access
 from .notification_events import publish_notification_refresh
+from .activity_chat import meeting_activity, send_activity
 
 
 def active_users(org_id):
@@ -228,6 +229,7 @@ def save_input(request, data, row=None, *, department=None):
     ids, channel = data.pop('_ids'), data.pop('_channel')
     for key in ('attendee_ids', 'channel_id', 'invite_channel', 'revision'):
         data.pop(key, None)
+    updating = row is not None
     changed_schedule = row and (row.starts_at != data['starts_at'] or row.ends_at != data['ends_at'])
     if row:
         for name, value in data.items():
@@ -261,6 +263,7 @@ def save_input(request, data, row=None, *, department=None):
         elif changed_schedule:
             attendee.response = 'pending'
         attendee.save()
+    meeting_activity(row, request.user.pk, 'Meeting updated' if updating else 'Meeting invitation', ids)
     broadcast(row)
     return visible(request).get(pk=row.pk)
 
@@ -349,6 +352,7 @@ class MeetingCancelView(APIView):
                 row.revision += 1
                 row.save()
                 row.attendees.exclude(user=request.user).update(notice_kind='cancelled', notice_read=False)
+                meeting_activity(row, request.user.pk, 'Meeting cancelled')
                 broadcast(row)
                 audit_department_meeting(request, row, 'meeting.cancelled')
         return Response(serialize(get_meeting(request, meeting_id), request.user))
@@ -439,6 +443,8 @@ class MeetingActionItemsView(APIView):
             if data['assignee_id'] and not row.attendees.filter(user_id=data['assignee_id'], user_id__in=active_users(row.organization_id)).exists():
                 raise ValidationError({'assignee_id': 'Assign an invited workspace member.'})
             MeetingActionItem.objects.create(meeting=row, **data)
+            if data['assignee_id']:
+                send_activity(row.organization_id, request.user.pk, [data['assignee_id']], 'Meeting action item assigned', [data['title'], 'Meeting: '+row.title, 'Due: '+str(data['due_date']) if data['due_date'] else 'No deadline', 'Open Meetings for details.'])
             broadcast(row)
         return Response(serialize(get_meeting(request, meeting_id), request.user), status=201)
 

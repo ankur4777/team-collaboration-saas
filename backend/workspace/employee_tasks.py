@@ -12,12 +12,14 @@ from .directory import is_manager, is_senior, can_assign_tasks, task_assignment_
 from .models import Department, EmployeeTask, Organization, OrganizationMember, Team, TeamMember
 from .permissions import get_active_membership
 from .serializers import UserSerializer
+from .activity_chat import task_activity
 
 
 class TaskInput(serializers.Serializer):
     title = serializers.CharField(max_length=200)
     description = serializers.CharField(max_length=4000, allow_blank=True, required=False)
     assignee_id = serializers.UUIDField(required=False)
+    assignee_ids = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=100, required=False)
     assignment_type = serializers.ChoiceField(choices=['employee', 'team', 'department'], required=False, default='employee')
     target_id = serializers.UUIDField(required=False)
     status = serializers.ChoiceField(choices=EmployeeTask.Status.choices, required=False)
@@ -108,6 +110,16 @@ def validated_changes(request, actor, partial=False):
             Q(suspended_until__isnull=True)|Q(suspended_until__lte=timezone.now())
         ).exists():
             raise ValidationError({'assignee_id': 'Choose an active employee in this workspace.'})
+    if 'assignee_ids' in data:
+        ids = set(data['assignee_ids'])
+        if partial or 'assignee_id' in data or data.get('assignment_type', 'employee') != 'employee':
+            raise ValidationError({'assignee_ids': 'Choose individual employees for a new assignment.'})
+        eligible = OrganizationMember.objects.filter(organization_id=actor.organization_id, user_id__in=ids, user__is_active=True).filter(Q(suspended_until__isnull=True)|Q(suspended_until__lte=timezone.now()))
+        if department:
+            eligible = eligible.filter(department_id=department.pk, role=OrganizationMember.Role.MEMBER)
+        if set(eligible.values_list('user_id', flat=True)) != ids:
+            raise ValidationError({'assignee_ids': 'Choose active employees within your permitted scope.'})
+        data['assignee_ids'] = sorted(ids, key=str)
     if partial and ('assignment_type' in data or 'target_id' in data):
         raise ValidationError({'detail': 'Change task assignments by editing the assigned employee.'})
     return data
@@ -143,9 +155,10 @@ class EmployeeTasksView(APIView):
         assignment_type = data.pop('assignment_type', 'employee')
         target_id = data.pop('target_id', None)
         assignee_id = data.pop('assignee_id', None)
+        assignee_ids = data.pop('assignee_ids', None)
         target_name = ''
         if assignment_type == 'employee':
-            user_ids = [assignee_id] if assignee_id else []
+            user_ids = assignee_ids if assignee_ids is not None else [assignee_id] if assignee_id else []
         elif assignment_type == 'team':
             team = Team.objects.filter(organization_id=actor.organization_id, pk=target_id, archived_at__isnull=True).first()
             if not team:
@@ -177,12 +190,14 @@ class EmployeeTasksView(APIView):
         batch_id = uuid.uuid4()
         if data.get('status') == EmployeeTask.Status.DONE:
             data['completed_at'] = timezone.now()
-        EmployeeTask.objects.bulk_create([
+        created_rows = EmployeeTask.objects.bulk_create([
             EmployeeTask(organization_id=actor.organization_id, assigned_by=request.user, assignee_id=user_id,
                          assignment_batch_id=batch_id, assignment_type=assignment_type,
                          assignment_target_name=target_name, **data)
             for user_id in user_ids
         ])
+        if created_rows:
+            task_activity(created_rows[0], actor.user_id, recipients=user_ids)
         audit_hod_task(actor, department_scope, 'task.created', batch_id, assignment_type=assignment_type, created_count=len(user_ids))
         notify_task_change(actor.organization_id, [actor.user_id, *user_ids])
         return Response({'created_count': len(user_ids)}, status=201)
@@ -202,6 +217,9 @@ class EmployeeTaskDetailView(APIView):
         data = validated_changes(request, actor, partial=True)
         if not data:
             raise ValidationError({'detail': 'Provide a task change.'})
+        batch = None
+        original_status = row.status
+        original_assignee = row.assignee_id
         if can_manage and any(key != 'status' for key in data) and row.assignment_type in {'team', 'department'}:
             if department and 'assignee_id' in data:
                 raise ValidationError({'assignee_id': 'Shared assignments cannot be reassigned as a batch.'})
@@ -223,6 +241,15 @@ class EmployeeTaskDetailView(APIView):
             for key, value in data.items():
                 setattr(row, key, value)
             row.save()
+        if batch is not None:
+            # Each current assignee gets only their own task details.
+            for changed in batch:
+                task_activity(changed, actor.user_id, 'Task updated')
+        elif set(request.data) == {'status'}:
+            if row.status != original_status:
+                task_activity(row, actor.user_id, 'Task status updated', [row.assignee_id, row.assigned_by_id])
+        else:
+            task_activity(row, actor.user_id, 'Task assigned' if original_assignee != row.assignee_id else 'Task updated')
         audit_hod_task(actor, department, 'task.updated', row.pk)
         notify_task_change(actor.organization_id, recipients | {row.assignee_id})
         return Response(task_row(row, actor))
@@ -241,8 +268,11 @@ class EmployeeTaskDetailView(APIView):
             if department:
                 batch = batch.filter(assignee_id__in=department_employees(actor, department).values('user_id'))
             recipients.update(batch.values_list('assignee_id', flat=True))
+            for removed in batch:
+                task_activity(removed, actor.user_id, 'Task removed')
             batch.delete()
         else:
+            task_activity(row, actor.user_id, 'Task removed')
             row.delete()
         notify_task_change(actor.organization_id, recipients)
         return Response(status=204)

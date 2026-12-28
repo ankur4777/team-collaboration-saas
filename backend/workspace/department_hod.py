@@ -17,6 +17,7 @@ from .license_access import enabled_modules, workspace_license, access_allowed
 from .directory import uuid_value
 from .employee_tasks import TaskInput
 from .meetings import MeetingInput, broadcast, department_meeting_invitees
+from .activity_chat import task_activity, meeting_activity
 
 MODULES = {'employees': 'chats', 'tasks': 'chats', 'reports': 'reports', 'meetings': 'meetings', 'calendar': 'calendar', 'files': 'files', 'invitations': 'chats', 'chats': 'chats'}
 
@@ -209,6 +210,7 @@ class HodTasksView(APIView):
             data['completed_at'] = timezone.now()
         row=EmployeeTask.objects.create(organization_id=department.organization_id,assigned_by=request.user,
             assignment_type='employee', **data)
+        task_activity(row, actor.user_id)
         record_hod_action(actor,department,'task.created',row.pk)
         return Response(task_row(row),status=201)
 
@@ -239,6 +241,7 @@ class HodTaskDetailView(APIView):
         for key,value in data.items():
             setattr(row,key,value)
         row.save()
+        task_activity(row, actor.user_id, 'Task updated')
         record_hod_action(actor,department,'task.updated',row.pk)
         return Response(task_row(row))
 
@@ -248,6 +251,7 @@ class HodTaskDetailView(APIView):
         row=get_object_or_404(task_rows(department).select_for_update(),pk=task_id)
         if row.assignment_type!='employee':
             raise PermissionDenied('Shared assignments must be removed by the company admin.')
+        task_activity(row, actor.user_id, 'Task removed')
         record_hod_action(actor,department,'task.deleted',row.pk)
         row.delete()
         return Response(status=204)
@@ -322,6 +326,7 @@ class HodMeetingsView(APIView):
         data,ids=meeting_data(request,department)
         row=Meeting.objects.create(organization_id=department.organization_id,department=department,organizer=request.user,**data)
         update_attendees(row,ids,actor)
+        meeting_activity(row, actor.user_id, recipients=ids)
         record_hod_action(actor,department,'meeting.created',row.pk)
         return Response(meeting_row(row),status=201)
 
@@ -355,6 +360,7 @@ class HodMeetingDetailView(APIView):
             row.revision+=1
             row.save()
             update_attendees(row,ids,actor)
+        meeting_activity(row, actor.user_id, 'Meeting cancelled' if row.cancelled else 'Meeting updated')
         record_hod_action(actor,department,'meeting.cancelled' if row.cancelled else 'meeting.updated',row.pk)
         return Response(meeting_row(row))
 
@@ -381,12 +387,13 @@ class HodFilesView(APIView):
     def post(self,request):
         actor,department,_=scope(request,'files',lock=True)
         from .private_attachments import validate_upload
-        from .shared_files import file_row, notify_file_recipients
+        from .shared_files import file_row, notify_file_recipients, notify_file_chat
         upload=request.FILES.get('file')
         name,content_type=validate_upload(upload)
         row=WorkspaceFile.objects.create(organization_id=department.organization_id,department=department,
             uploaded_by=request.user,file=upload,original_name=name,content_type=content_type,size=upload.size)
         notify_file_recipients(row)
+        notify_file_chat(row, actor.user_id)
         record_hod_action(actor,department,'file.uploaded',row.pk)
         return Response(dict(file_row(row,actor),can_delete=True),status=201)
 
