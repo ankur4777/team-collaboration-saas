@@ -121,12 +121,12 @@ class MessageSearchView(APIView):
             # Group search is limited to messages sent after this participant joined.
             chats = (
                 ChatMessage.objects.filter(
+                    (Q(body__icontains=query) | Q(sender__full_name__icontains=query) | Q(sender__email__icontains=query) | Q(conversation__title__icontains=query)),
                     conversation__organization_id=member.organization_id,
                     conversation__participants__user=request.user,
                     conversation__participants__deleted_at__isnull=True,
                     created_at__gte=F('conversation__participants__joined_at'),
                     deleted_at__isnull=True,
-                    (Q(body__icontains=query) | Q(sender__full_name__icontains=query) | Q(sender__email__icontains=query) | Q(conversation__title__icontains=query)),
                 )
                 .select_related('sender', 'conversation')
             )
@@ -158,6 +158,7 @@ class MessageSearchView(APIView):
             # returns messages predating the employee's latest team admission.
             channels = (
                 Message.objects.filter(
+                    (Q(body__icontains=query) | Q(sender__full_name__icontains=query) | Q(sender__email__icontains=query) | Q(channel__name__icontains=query) | Q(channel__team__name__icontains=query)),
                     channel__team__organization_id=member.organization_id,
                     channel__team__members__user=request.user,
                     created_at__gte=F('channel__team__members__joined_at'),
