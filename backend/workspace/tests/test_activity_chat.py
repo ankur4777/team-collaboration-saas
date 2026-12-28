@@ -55,6 +55,23 @@ class ActivityChatTests(TestCase):
             self.assertEqual(set(msg.conversation.participants.values_list('user_id',flat=True)),{self.users[0].pk,task.assignee_id})
             self.assertEqual(msg.card['module'],'tasks')
 
+    def test_delete_one_individual_assignment_keeps_other_assignees(self):
+        response = self.client.post('/api/tasks/', {'title':'Independent task','assignee_ids':[str(u.pk) for u in self.users[1:3]]},format='json')
+        self.assertEqual(response.status_code,201,response.content)
+        first = EmployeeTask.objects.get(organization=self.org,assignee=self.users[1],title='Independent task')
+        second = EmployeeTask.objects.get(organization=self.org,assignee=self.users[2],title='Independent task')
+        employee = APIClient()
+        employee.force_authenticate(self.users[1])
+        session = employee.session
+        session['active_organization_id'] = str(self.org.pk)
+        session.save()
+        url = f'/api/tasks/{first.pk}/'
+        self.assertEqual(employee.delete(url).status_code,403)
+        self.assertEqual(self.client.delete(url).status_code,204)
+        self.assertFalse(EmployeeTask.objects.filter(pk=first.pk).exists())
+        self.assertTrue(EmployeeTask.objects.filter(pk=second.pk).exists())
+        self.assert_recipients([self.users[1]], 'Task removed')
+
     def test_selected_file_scope_does_not_include_unselected_admin(self):
         row = WorkspaceFile.objects.create(organization=self.org, uploaded_by=self.users[0],
             original_name='private.txt',file='private.txt',size=1,content_type='text/plain',share_scope=WorkspaceFile.ShareScope.SELECTED)

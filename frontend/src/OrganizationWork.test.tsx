@@ -33,9 +33,9 @@ describe('HOD task assignment',()=>{
     render(<TasksPanel workspaceId="workspace" currentUserId="senior"/>);
     await user.click(await screen.findByRole('button',{name:'Assign task'}));
     const dialog=screen.getByRole('dialog',{name:'Assign task'});
-    expect(within(dialog).queryByRole('option',{name:/Other department/})).toBeNull();
-    expect(within(dialog).queryByRole('option',{name:/Company Admin/})).toBeNull();
-    await user.selectOptions(within(dialog).getByLabelText('Employee'),'employee');
+    expect(within(dialog).queryByRole('checkbox',{name:/Other department/})).toBeNull();
+    expect(within(dialog).queryByRole('checkbox',{name:/Company Admin/})).toBeNull();
+    await user.click(within(dialog).getByRole('checkbox',{name:'Select Junior Employee'}));
     await user.type(within(dialog).getByLabelText('Task title'),'Review project');
     await user.click(within(dialog).getByRole('button',{name:'Assign task'}));
     await waitFor(()=>expect(api.createEmployeeTask).toHaveBeenCalledWith({title:'Review project',description:'',priority:'normal',due_date:null,assignment_type:'employee',assignee_id:'employee'}));
@@ -51,7 +51,7 @@ describe('Tasks board presentation',()=>{
     await screen.findByRole('heading',{name:'Build release'});
     await user.type(screen.getByRole('textbox',{name:'Search shown tasks'}),'Ananya');
     expect(screen.getByText('Ankur')).toBeTruthy();
-    expect(screen.queryByRole('button',{name:'Delete '+task.title})).toBeNull();
+    expect(screen.getByRole('button',{name:'Delete entire assignment '+task.title})).toBeTruthy();
     expect(screen.getByRole('progressbar',{name:'Build release completion'}).getAttribute('aria-valuenow')).toBe('1');
     expect(within(screen.getByRole('article')).getByText('In progress')).toBeTruthy();
     await user.clear(screen.getByRole('textbox',{name:'Search shown tasks'}));
@@ -118,12 +118,12 @@ describe('Department employee directory',()=>{
 });
 
 describe('Employee tasks',()=>{
-  it('retains edit and status controls but hides task deletion from managers',async()=>{
+  it('retains edit and status controls and offers deletion to managers',async()=>{
     render(<TasksPanel workspaceId="workspace" currentUserId="manager"/>);
     await screen.findByRole('heading',{name:task.title});
     expect(screen.getByRole('button',{name:'Edit '+task.title})).toBeTruthy();
     expect(screen.getByLabelText('Status for '+task.title)).toBeTruthy();
-    expect(screen.queryByRole('button',{name:'Delete '+task.title})).toBeNull();
+    expect(screen.getByRole('button',{name:'Delete '+task.title})).toBeTruthy();
   });
   it('lets a Senior assign a task with employee, due date and priority',async()=>{
     const user=userEvent.setup();
@@ -132,7 +132,7 @@ describe('Employee tasks',()=>{
     const dialog=within(screen.getByRole('dialog'));
     await user.type(dialog.getByLabelText('Task title'),'Review release');
     await user.type(dialog.getByLabelText('Description'),'Review all checks');
-    await user.selectOptions(dialog.getByLabelText('Employee'),employee.user.id);
+    await user.click(dialog.getByRole('checkbox',{name:'Select Junior Employee'}));
     await user.type(dialog.getByLabelText('Due date'),'2026-12-20');
     await user.selectOptions(dialog.getByLabelText('Priority'),'high');
     await user.click(dialog.getByRole('button',{name:'Assign task'}));
@@ -140,6 +140,36 @@ describe('Employee tasks',()=>{
     await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('assigns a task to multiple selected employees using a single request',async()=>{
+    const user=userEvent.setup();
+    render(<TasksPanel workspaceId="workspace" currentUserId="manager"/>);
+    await user.click(await screen.findByRole('button',{name:'Assign task'}));
+    const dialog=within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText('Task title'),'Joint review');
+    expect((dialog.getByRole('button',{name:'Assign task'}) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(dialog.getByRole('checkbox',{name:'Select Senior Employee'}));
+    await user.click(dialog.getByRole('checkbox',{name:'Select Junior Employee'}));
+    await user.click(dialog.getByRole('button',{name:'Assign task'}));
+    await waitFor(()=>expect(api.createEmployeeTask).toHaveBeenCalledWith({title:'Joint review',description:'',assignment_type:'employee',assignee_ids:['senior','employee'],priority:'normal',due_date:null}));
+    expect(api.createEmployeeTask).toHaveBeenCalledTimes(1);
+  });
+  it('requires confirmation and removes a task only after successful deletion',async()=>{
+    const user=userEvent.setup();
+    render(<TasksPanel workspaceId="workspace" currentUserId="manager"/>);
+    await user.click(await screen.findByRole('button',{name:'Delete '+task.title}));
+    await user.click(within(screen.getByRole('dialog',{name:'Delete task'})).getByRole('button',{name:'Cancel'}));
+    expect(api.deleteEmployeeTask).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button',{name:'Delete '+task.title}));
+    vi.mocked(api.deleteEmployeeTask).mockRejectedValueOnce(new Error('Permission denied'));
+    await user.click(within(screen.getByRole('dialog',{name:'Delete task'})).getByRole('button',{name:'Delete task'}));
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent','Permission denied');
+    expect(screen.getByRole('heading',{name:task.title})).toBeTruthy();
+    vi.mocked(api.employeeTasks).mockResolvedValue({results:[],can_assign:true,limit:200});
+    await user.click(within(screen.getByRole('dialog',{name:'Delete task'})).getByRole('button',{name:'Delete task'}));
+    await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.deleteEmployeeTask).toHaveBeenCalledWith(task.id);
+    expect(screen.queryByRole('heading',{name:task.title})).toBeNull();
+  });
   it('employees can change status without seeing management controls',async()=>{
     vi.mocked(api.employeeTasks).mockResolvedValue({results:[{...task,can_manage:false}],can_assign:false,limit:200});
     const user=userEvent.setup();
@@ -159,7 +189,7 @@ describe('Employee tasks',()=>{
     await user.click(await screen.findByRole('button',{name:'Assign task'}));
     const dialog=within(screen.getByRole('dialog'));
     await user.type(dialog.getByLabelText('Task title'),'Review');
-    await user.selectOptions(dialog.getByLabelText('Employee'),employee.user.id);
+    await user.click(dialog.getByRole('checkbox',{name:'Select Junior Employee'}));
     await user.click(dialog.getByRole('button',{name:'Assign task'}));
     expect(await screen.findByRole('alert')).toHaveProperty('textContent','Employee no longer belongs to this workspace');
     expect(screen.getByRole('dialog')).toBeTruthy();
