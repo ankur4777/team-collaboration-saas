@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Department, OrganizationMember, WorkspaceFile
+from .serializers import UserSerializer
 from .permissions import get_active_membership, hod_grants
 from .private_attachments import validate_upload
 from .notification_events import publish_notification_refresh
@@ -158,11 +159,7 @@ def file_row(row, membership):
         'content_type': row.content_type, 'can_delete': can_delete_file(row, membership),
         'can_share': can_share, 'created_at': row.created_at.isoformat(),
         'share_scope': WorkspaceFile.ShareScope.SELECTED if row.department_id else row.share_scope,
-        'uploaded_by': {
-            'id': str(row.uploaded_by_id), 'full_name': row.uploaded_by.full_name,
-            'email': row.uploaded_by.email,
-            'job_title': member_designation(row.organization_id, row.uploaded_by_id),
-        },
+        'uploaded_by': UserSerializer(row.uploaded_by, context={'organization_id': row.organization_id}).data,
     }
     if can_share:
         result['member_ids'] = [str(pk) for pk in row.shared_members.values_list('pk', flat=True)]

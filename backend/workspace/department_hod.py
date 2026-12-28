@@ -67,7 +67,8 @@ def employees(department):
 
 
 def employee_row(row):
-    return {'id': str(row.pk), 'user_id': str(row.user_id), 'name': row.user.full_name,
+    from .serializers import UserSerializer
+    return {'person': UserSerializer(row.user, context={'organization_id': row.organization_id}).data, 'id': str(row.pk), 'user_id': str(row.user_id), 'name': row.user.full_name,
             'email': row.user.email, 'job_title': row.job_title, 'position_rank': row.position_rank, 'suspended_until': row.suspended_until, 'suspension_reason': row.suspension_reason, 'module_overrides': row.department_module_overrides}
 
 

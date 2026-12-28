@@ -48,13 +48,16 @@ def member_row(member):
     if '@' in designation:
         designation = ''
     from .designations import hod_department_name
+    from .serializers import workspace_avatar_url
     return {'id': str(member.pk), 'role': member.role, 'job_title': designation,
             'position_rank': member.position_rank, 'is_senior': member.is_senior,
             'department_id': str(member.department_id) if member.department_id else None,
             'suspended_until': member.suspended_until.isoformat() if member.suspended_until else None,
             'user': {'id': str(member.user_id), 'full_name': member.user.full_name, 'email': member.user.email,
                      'job_title': designation or ('Admin' if member.role == OrganizationMember.Role.ADMIN else ''),
-                     'hod_department': hod_department_name(member)}}
+                     'hod_department': hod_department_name(member),
+                     'workspace_role': 'admin' if member.role == OrganizationMember.Role.ADMIN else 'senior' if member.is_senior else 'member',
+                     'avatar_url': workspace_avatar_url(member.user, member.organization_id)}}
 
 
 class ChatDirectoryView(APIView):

@@ -153,6 +153,29 @@ class ProfileTests(TransactionTestCase):
         OrganizationMember.objects.filter(organization=workspace, user=self.user).delete()
         self.assertEqual(peer.get(url).status_code, 404)
 
+    def test_workspace_photo_requires_current_same_workspace_membership(self):
+        workspace = Organization.objects.create(name='Photo workspace', slug='photo-workspace', created_by=self.user)
+        OrganizationMember.objects.create(organization=workspace, user=self.user, role='admin')
+        OrganizationMember.objects.create(organization=workspace, user=self.other, role='member', job_title='Developer')
+        self.assertEqual(self.upload(self.image()).status_code, 200)
+        peer = Client()
+        peer.force_login(self.other)
+        session = peer.session
+        session['active_organization_id'] = str(workspace.pk)
+        session.save()
+        from workspace.serializers import UserSerializer
+        self.user.refresh_from_db()
+        data = UserSerializer(self.user, context={'organization_id': workspace.pk}).data
+        self.assertEqual(data['workspace_role'], 'admin')
+        url = data['avatar_url']
+        response = peer.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'image/png')
+        response.close()
+        self.assertEqual(Client().get(url).status_code, 403)
+        OrganizationMember.objects.filter(organization=workspace, user=self.user).delete()
+        self.assertEqual(peer.get(url).status_code, 404)
+
     def test_admin_and_member_can_edit_only_their_own_profile(self):
         workspace = Organization.objects.create(
             name='Workspace', slug='profile-role-test', created_by=self.user,

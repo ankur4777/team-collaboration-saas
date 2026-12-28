@@ -13,6 +13,7 @@ def chat_serializer_context(request, organization_id, user_ids):
     departments = titles.copy()
     heads = titles.copy()
     admin_flags = {(org, str(uid)): False for uid in ids}
+    roles = titles.copy()
     now = timezone.now()
     members = OrganizationMember.objects.filter(
         organization_id=organization_id, user_id__in=ids,
@@ -22,6 +23,7 @@ def chat_serializer_context(request, organization_id, user_ids):
         titles[key] = display_designation(member)
         departments[key] = member.department.name.strip() if member.department_id else ''
         admin_flags[key] = member.role == OrganizationMember.Role.ADMIN
+        roles[key] = 'admin' if admin_flags[key] else 'senior' if member.is_senior else 'member'
         head = getattr(member, 'headed_department', None)
         if (member.role == OrganizationMember.Role.MEMBER and member.user.is_active
                 and (not member.suspended_until or member.suspended_until <= now)
@@ -30,10 +32,36 @@ def chat_serializer_context(request, organization_id, user_ids):
             heads[key] = head.name
     return {'request': request, 'organization_id': organization_id,
             '_employee_job_titles': titles, '_employee_departments': departments,
-            '_employee_hod_departments': heads, '_chat_admin_flags': admin_flags}
+            '_employee_hod_departments': heads, '_chat_admin_flags': admin_flags, '_employee_roles': roles}
+
+
+def workspace_avatar_url(user, organization_id):
+    if not organization_id or not user.is_active or not user.avatar:
+        return None
+    return f'/api/workspace-profiles/{organization_id}/{user.pk}/avatar/?v={Path(user.avatar.name).stem}'
 
 
 class UserSerializer(serializers.ModelSerializer):
+    avatar_url = serializers.SerializerMethodField()
+    workspace_role = serializers.SerializerMethodField()
+
+    def organization_id(self):
+        request = self.context.get('request')
+        return self.context.get('organization_id') or (request.session.get('active_organization_id') if request is not None else None)
+
+    def get_avatar_url(self, user):
+        return workspace_avatar_url(user, self.organization_id())
+
+    def get_workspace_role(self, user):
+        org_id = self.organization_id()
+        if not org_id:
+            return ''
+        cache = self.context.setdefault('_employee_roles', {})
+        key = (str(org_id), str(user.pk))
+        if key not in cache:
+            row = OrganizationMember.objects.filter(organization_id=org_id, user_id=user.pk).values_list('role', 'is_senior').first()
+            cache[key] = ('admin' if row[0] == OrganizationMember.Role.ADMIN else 'senior' if row[1] else 'member') if row else ''
+        return cache[key]
     job_title = serializers.SerializerMethodField()
     department = serializers.SerializerMethodField()
     hod_department = serializers.SerializerMethodField()
@@ -89,7 +117,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ('id', 'email', 'full_name', 'job_title', 'department', 'hod_department')
+        fields = ('id', 'email', 'full_name', 'job_title', 'department', 'hod_department', 'avatar_url', 'workspace_role')
 
 class OrganizationSerializer(serializers.ModelSerializer):
     class Meta:

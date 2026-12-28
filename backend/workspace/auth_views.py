@@ -52,8 +52,13 @@ def auth_payload(request):
     active_id = request.session.get('active_organization_id')
     if active_id and not any(str(m.organization_id) == str(active_id) for m in memberships):
         request.session['active_organization_id'] = None
+    from .designations import display_designation, hod_department_name
+    active = next((m for m in memberships if str(m.organization_id) == str(active_id)), None)
     return {
-        'user': {'id': str(request.user.id), 'email': request.user.email, 'full_name': request.user.full_name,
+        'user': {'job_title': display_designation(active),
+                 'hod_department': hod_department_name(active),
+                 'workspace_role': ('admin' if active.role == OrganizationMember.Role.ADMIN else 'senior' if active.is_senior else 'member') if active else '',
+                 'id': str(request.user.id), 'email': request.user.email, 'full_name': request.user.full_name,
                  'email_verified': request.user.email_verified_at is not None,
                  'avatar_url': f'/api/auth/profile/avatar/?v={Path(request.user.avatar.name).stem}' if request.user.avatar else None,
                  'is_platform_admin': bool(request.user.is_active and request.user.is_staff and request.user.is_superuser)},

@@ -23,6 +23,7 @@ urlpatterns = [
     path('auth/profile/password-change/request/', account_recovery.profile_password_change_request),
     path('auth/profile/password-change/confirm/', account_recovery.profile_password_change_confirm),
     path('auth/profile/avatar/', profile_views.ProfileAvatarView.as_view()),
+    path('workspace-profiles/<uuid:organization_id>/<uuid:user_id>/avatar/', profile_views.WorkspaceProfileAvatarView.as_view()),
     path('chats/<uuid:chat_id>/profiles/<uuid:user_id>/avatar/', profile_views.ChatProfileAvatarView.as_view()),
     path('chat-directory/', directory.ChatDirectoryView.as_view()),
     path('reports/workspace/', workspace_reports.WorkspaceReportsView.as_view()),

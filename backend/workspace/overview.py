@@ -63,11 +63,13 @@ class WorkspaceOverviewView(APIView):
                     .values('id', 'title', 'created_at')[:5])
             if module_allowed(actor.organization_id, 'files') and member_feature_allowed(actor, 'files'):
                 from .shared_files import visible_files
+                from .serializers import UserSerializer
                 files = visible_files(actor)
                 result['shared_file_count'] = files.count()
                 result['recent_files'] = [
                     {'id': str(row.pk), 'name': row.original_name, 'created_at': row.created_at,
-                     'uploaded_by': row.uploaded_by.full_name}
+                     'uploaded_by': row.uploaded_by.full_name,
+                     'uploader': UserSerializer(row.uploaded_by, context={'organization_id': actor.organization_id}).data}
                     for row in files.select_related('uploaded_by').order_by('-created_at', '-pk')[:5]
                 ]
         if admin:

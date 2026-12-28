@@ -121,6 +121,28 @@ class ChatProfileAvatarView(APIView):
         return avatar_response(participant.user.avatar)
 
 
+class WorkspaceProfileAvatarView(APIView):
+    """Read a current teammate's photo only inside the active workspace."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, organization_id, user_id):
+        from django.db.models import Q
+        from .permissions import get_active_membership, hod_grants
+        from .models import OrganizationMember
+        actor = get_active_membership(request)
+        if actor.organization_id != organization_id:
+            raise NotFound('Profile photo is unavailable.')
+        rows = OrganizationMember.objects.filter(
+            organization_id=actor.organization_id, user_id=user_id, user__is_active=True,
+        ).select_related('user')
+        if hod_grants(actor) is not None:
+            rows = rows.filter(Q(department_id=actor.department_id) | Q(role=OrganizationMember.Role.ADMIN))
+        member = rows.first()
+        if member is None:
+            raise NotFound('Profile photo is unavailable.')
+        return avatar_response(member.user.avatar)
+
+
 def avatar_response(avatar):
     kind = AVATAR_TYPES.get(Path(avatar.name).suffix.lower()) if avatar else None
     if not kind:

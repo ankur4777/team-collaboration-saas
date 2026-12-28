@@ -94,9 +94,8 @@ def get_meeting(request, meeting_id, *, lock=False, organizer=False, allow_chat_
 
 
 def person(user, organization_id):
-    membership = OrganizationMember.objects.filter(organization_id=organization_id, user_id=user.pk).only('job_title', 'role').first()
-    return {'id': str(user.pk), 'full_name': user.full_name, 'email': user.email,
-            'job_title': display_designation(membership)}
+    from .serializers import UserSerializer
+    return UserSerializer(user, context={'organization_id': organization_id}).data
 
 
 def serialize(row, user):
