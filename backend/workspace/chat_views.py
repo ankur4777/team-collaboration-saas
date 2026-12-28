@@ -22,7 +22,7 @@ from rest_framework.views import APIView
 
 from .models import ChatConversation, ChatMessage, ChatParticipant, ChatReaction, DeletedGroupHistory, OrganizationMember
 from .permissions import get_active_membership
-from .notification_events import publish_notification_refresh
+from .notification_events import publish_notification_refresh, publish_reaction_notification
 from .mentions import create_mentions
 from .message_replies import resolve_reply_target
 from .serializers import ChatConversationSerializer, ChatMessageSerializer, chat_serializer_context
@@ -656,6 +656,15 @@ class ChatReactionView(APIView):
             transaction.on_commit(
                 lambda: publish_chat_message(chat.pk, payload, action='message.updated')
             )
+            author_is_active_participant = ChatParticipant.objects.filter(
+                conversation=chat, user_id=message.sender_id, deleted_at__isnull=True,
+            ).exists()
+            if not same and message.sender_id != request.user.pk and author_is_active_participant:
+                transaction.on_commit(lambda: publish_reaction_notification(
+                    chat.organization_id, message.sender_id, chat.pk, chat.kind,
+                    chat.title or ('Group chat' if chat.kind == ChatConversation.Kind.GROUP else 'Direct chat'),
+                    request.user.full_name, emoji,
+                ))
         return Response(payload)
 
 
