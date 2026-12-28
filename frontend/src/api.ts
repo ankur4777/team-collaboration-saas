@@ -74,7 +74,14 @@ export interface ChatThread {
   participants: Array<{user: Person; joined_at: string; last_read_at: string|null; is_workspace_admin?:boolean}>;
 }
 export interface ReactionSummary {emoji:string; count:number; user_ids:string[]}
-export type ChatMessage = Message & { edited_at: string|null; deleted_at: string|null; reactions:ReactionSummary[] };
+export type ChatCard =
+  | {kind:'activity';heading:string}
+  | {kind:'poll';title:string;items:string[];votes:Record<string,number>;revision:number}
+  | {kind:'checklist';title:string;items:string[];checked:number[];revision:number}
+  | {kind:'note';title:string;text:string;revision:number}
+  | {kind:'approval';title:string;text:string;approver_id:string;status:'pending'|'approved'|'declined';revision:number};
+export type ChatCardInput={kind:'poll'|'checklist'|'note'|'approval';title:string;items?:string[];text?:string;recipient_id?:string};
+export type ChatMessage = Message & { edited_at: string|null; deleted_at: string|null; reactions:ReactionSummary[];card?:ChatCard|null };
 export interface DeletedGroupMessage {id?:string;sender:string;sender_email:string;body:string;created_at:string;edited_at:string|null;deleted_at:string|null;attachment:{name:string;size:number;content_type:string;created_at:string}|null}
 export interface DeletedGroupRecord {id:string;kind:'group'|'direct';workspace_id:string;workspace:string;group_title:string;group_created_at:string;deleted_at:string;deleted_by:string;deleted_by_email:string;deleted_by_role:'admin'|'member';participants:Array<{name:string;email:string;joined_at:string}>;messages:DeletedGroupMessage[]}
 export interface ChatMessagePage { items:ChatMessage[]; has_more:boolean; next_cursor:ChannelMessageCursor|null }
@@ -112,7 +119,7 @@ export interface WorkspaceOverviewData {
   recent_files?:{id:string;name:string;created_at:string;uploaded_by:string;uploader?:Person}[];
   departments?:{id:string;name:string;employees:number;open_tasks:number;total_tasks:number}[];
 }
-export interface TaskInput {title:string;description:string;assignee_id?:string;assignment_type?:'employee'|'team'|'department';target_id?:string;priority:EmployeeTask['priority'];due_date:string|null}
+export interface TaskInput {title:string;description:string;assignee_id?:string;assignee_ids?:string[];assignment_type?:'employee'|'team'|'department';target_id?:string;priority:EmployeeTask['priority'];due_date:string|null}
 export interface InvitePreview { email: string; organization_name: string; role: string; full_name?: string; job_title?:string }
 
 let csrfToken = '';
@@ -515,6 +522,8 @@ export const api = {
     if(cursor) { query.set('before',cursor.before); query.set('before_id',cursor.before_id); }
     return request<ChatMessagePage>(`chats/${id}/messages/?${query.toString()}`);
   },
+  createChatCard:(chatId:string,data:ChatCardInput)=>post<{message?:ChatMessage;delivered?:number}>(`chats/${chatId}/cards/`,data),
+  updateChatCard:(chatId:string,messageId:string,data:{index:number}|{text:string;revision:number}|{status:'approved'|'declined'})=>request<ChatMessage>(`chats/${chatId}/cards/${messageId}/`,'PATCH',data),
   sendChatMessage: (id:string, body:string, replyTo?:string|null) => post<ChatMessage>(`chats/${id}/messages/`,{body,...(replyTo?{reply_to_id:replyTo}:{})}),
   toggleChatReaction: (chatId:string,messageId:string,emoji:string) => post<ChatMessage>(`chats/${chatId}/messages/${messageId}/reactions/`,{emoji}),
   markChatRead: (id:string, messageId:string) => post<{last_read_at:string}>(`chats/${id}/read/`,{message_id:messageId}),

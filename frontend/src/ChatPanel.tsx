@@ -57,6 +57,9 @@ import {
 } from "./conversationSocket";
 import { ApiError } from "./api";
 import { ChatComposer, ChatFileMessage } from "./ChatFileMessage";
+import ChatCreateDialog from "./ChatCreateDialog";
+import ChatCardContent from "./ChatCardContent";
+import "./ChatCollaboration.css";
 import { useConversationDraft } from "./conversationDrafts";
 import ReplyPreview from "./ReplyPreview";
 import MessageActions from "./MessageActions";
@@ -108,6 +111,9 @@ interface Props {
   onSearchMessages?: (query:string)=>void;
   notificationVersion?: number;
   callsEnabled?: boolean;
+  tasksEnabled?: boolean;
+  filesEnabled?: boolean;
+  onOpenActivityModule?: (module:'tasks'|'meetings'|'files')=>void;
   section: 'chats'|'tasks';
   onSectionChange: (section:'chats'|'tasks')=>void;
   floating?: boolean;
@@ -127,6 +133,9 @@ export default function ChatPanel({
   onSearchMessages,
   notificationVersion = 0,
   callsEnabled = false,
+  tasksEnabled = false,
+  filesEnabled = false,
+  onOpenActivityModule,
   section,
   onSectionChange: setSection,
   floating = false,
@@ -682,6 +691,16 @@ export default function ChatPanel({
   }
 
   const active = threads.find((thread) => thread.id === selected);
+  const [createFor,setCreateFor]=useState<string|null>(null);
+  useEffect(()=>{setCreateFor(null);},[selected,workspaceId,surfaceVisible]);
+  function applyCardMessage(updated:ChatMessage){
+    setMessages(rows=>rows.some(row=>row.id===updated.id)?rows.map(row=>{
+      if(row.id!==updated.id||row.deleted_at)return row;
+      const oldRevision=row.card&&'revision' in row.card?row.card.revision:0;
+      const newRevision=updated.card&&'revision' in updated.card?updated.card.revision:0;
+      return oldRevision>newRevision?row:updated;
+    }):[...rows,updated].sort(messageOrder));
+  }
   const compactPersonalChat = floating && active?.kind === "direct";
   useAndroidBack(20,()=>{
     if(!surfaceVisible)return false;
@@ -2356,7 +2375,7 @@ export default function ChatPanel({
                               }}
                               onPin={() => void pinMessage(message)}
                               onEdit={
-                                message.sender.id === currentUser.id
+                                message.sender.id === currentUser.id && !message.card
                                   ? () => {
                                       setReplyTo(null);
                                       setEditingId(message.id);
@@ -2399,6 +2418,8 @@ export default function ChatPanel({
                                 </div>
                               )}
                             </>
+                          ) : message.card ? (
+                            <ChatCardContent chatId={active.id} message={message} userId={currentUser.id} onUpdated={applyCardMessage} onOpenModule={onOpenActivityModule}/>
                           ) : (
                             message.body
                           )}
@@ -2517,7 +2538,12 @@ export default function ChatPanel({
                       : send(event)
                   }
                   onSendFile={sendAttachment}
+                  onCreate={()=>setCreateFor(active.id)}
                 />
+                {createFor===active.id&&surfaceVisible&&<ChatCreateDialog key={active.id} chat={active} userId={currentUser.id} tasksEnabled={tasksEnabled} meetingsEnabled={callsEnabled} filesEnabled={filesEnabled} onClose={()=>setCreateFor(null)} onCreated={message=>{
+                  if(scopeRef.current.selected===active.id&&message)applyCardMessage(message);
+                  setCreateFor(null);void loadThreads(true);
+                }}/>} 
                 {details === "pins" && (
                   <aside className="chat-details-panel" aria-label="Pinned messages" onKeyDown={(event)=>{if(event.key==="Escape")setDetails(null);}}>
                     <header><h3>Pinned messages</h3><button type="button" className="icon-button" aria-label="Close pinned messages" autoFocus onClick={()=>setDetails(null)}><X size={19}/></button></header>
