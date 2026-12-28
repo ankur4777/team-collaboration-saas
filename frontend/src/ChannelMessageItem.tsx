@@ -1,3 +1,4 @@
+import {EmployeePhoto,EmployeeMeta} from './EmployeeIdentity';
 import { useState, type FormEvent } from 'react';
 import { api, type Message } from './api';
 import ReplyPreview from './ReplyPreview';
@@ -15,10 +16,6 @@ interface Props {
   readOnly?:boolean;
 }
 
-function initials(name: string) {
-  return name.split(' ').filter(Boolean).slice(0, 2)
-    .map(value => value[0].toUpperCase()).join('') || '?';
-}
 
 export default function ChannelMessageItem({channelId,message,isMine,samePerson,onUpdated,replyTarget,onReply,onForward,readOnly=false}:Props) {
   const [editing,setEditing] = useState(false);
@@ -58,9 +55,9 @@ export default function ChannelMessageItem({channelId,message,isMine,samePerson,
   }
 
   return <div className={`message ${samePerson?'consecutive':''}`}>
-    {!samePerson?<div className="msg-avatar">{initials(message.sender.full_name)}</div>:<div className="msg-avatar-placeholder"/>}
+    {!samePerson?<EmployeePhoto className="msg-avatar" person={message.sender}/>:<div className="msg-avatar-placeholder"/>}
     <div className="msg-content">
-      <div className="msg-meta">{!samePerson&&<strong>{message.sender.full_name}{message.sender.job_title&&<small className="employee-designation-inline"> · {message.sender.job_title}</small>}</strong>}<span>{new Date(message.created_at).toLocaleString([], {hour:'2-digit',minute:'2-digit'})}</span>
+      <div className="msg-meta">{!samePerson&&<strong>{message.sender.full_name}<EmployeeMeta person={message.sender}/></strong>}<span>{new Date(message.created_at).toLocaleString([], {hour:'2-digit',minute:'2-digit'})}</span>
         {!message.deleted_at&&!editing&&<MessageActions busy={busy} pinned={Boolean(message.pinned_at)}
         onReply={!readOnly?onReply:undefined} onForward={onForward}
         onPin={!readOnly?()=>void pin():undefined}

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import type { Person } from './api';
+import type { IdentityPerson } from './EmployeeIdentity';
 
-export default function ChatAvatar({ person }: { person?: Person }) {
+export default function ChatAvatar({ person }: { person?: IdentityPerson }) {
   const [failedUrl, setFailedUrl] = useState<string>();
   const url = person?.avatar_url;
   if (url && url !== failedUrl) {

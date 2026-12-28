@@ -1,3 +1,4 @@
+import EmployeeIdentity from './EmployeeIdentity';
 import {useEffect,useRef,useState} from 'react';
 import {api,type ChatMessage,type Person,type ReactionSummary} from './api';
 import {SmilePlus} from 'lucide-react';
@@ -58,7 +59,7 @@ export default function ChatReactionBar({chatId,message,currentUserId,participan
     </div>}
     {selected&&<div className="chat-reaction-detail" role="group" aria-label="People who reacted">
       <strong>{selected.emoji} {LABELS[selected.emoji]||'Reaction'} · {selected.count}</strong>
-      {selected.user_ids.map(id=><span key={id}>{name(id)}</span>)}
+      {selected.user_ids.map(id=>{const person=participants.find(p=>p.id===id);return <span key={id}>{person?<EmployeeIdentity person={{...person,full_name:name(id)}}/>:name(id)}</span>;})}
     </div>}
     {error&&<small role="alert" className="chat-reaction-error">{error}</small>}
   </div>;

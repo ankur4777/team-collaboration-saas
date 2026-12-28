@@ -1,3 +1,4 @@
+import {EmployeeMeta} from './EmployeeIdentity';
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import {Camera,Maximize2,Pencil,Settings2,Trash2,Eye,EyeOff} from 'lucide-react';
 import {api,type Person} from './api';
@@ -88,7 +89,7 @@ export default function ProfileMenu({user,onSaved,onOpenSettings,variant='header
       {user.avatar_url&&failedUrl!==user.avatar_url?<img src={user.avatar_url} alt="" onError={()=>setFailedUrl(user.avatar_url||null)}/>:initials(user.full_name)}
     </button>
     {open&&<div className="profile-popover" id={menuId} role="group" aria-label="Your profile">
-      <div className="profile-popover-identity"><strong>{user.full_name}</strong><small>{user.email}</small></div>
+      <div className="profile-popover-identity"><strong>{user.full_name}</strong><EmployeeMeta person={user}/><small>{user.email}</small></div>
       {user.avatar_url&&failedUrl!==user.avatar_url&&<button type="button" onClick={()=>{trigger.current?.focus();setOpen(false);setViewingPhoto(true);}}><Maximize2 size={16}/>View photo</button>}
       <button ref={editButton} type="button" onClick={()=>{trigger.current?.focus();setOpen(false);setEditing(true);}}><Pencil size={16}/>Edit profile</button>
       {onOpenSettings&&<button type="button" onClick={()=>{setOpen(false);trigger.current?.focus();onOpenSettings();}}><Settings2 size={16}/>Account settings</button>}

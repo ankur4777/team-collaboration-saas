@@ -1,3 +1,4 @@
+import {EmployeeMeta} from './EmployeeIdentity';
 import {DEFAULT_WORKSPACE_ACCENT,WORKSPACE_ACCENT_CHANGED,isWorkspaceAccent,applyWorkspaceAccent,beginWorkspaceAccentEdit,isWorkspaceAccentEditing} from './workspaceAccent';
 import { useEffect, useRef, useState, type FormEvent, type CSSProperties } from 'react';
 import { Bell, CheckCircle2, KeyRound, LockKeyhole, MailCheck, ShieldCheck, Laptop, RefreshCw, Palette, Trash2, ArrowRight, Receipt, Eye, EyeOff } from 'lucide-react';
@@ -288,7 +289,7 @@ export default function SettingsPanel({workspaceId,workspaceName,workspaceLogoUr
         <div className="settings-account">
           <div className="settings-account-person">
             <span className="settings-account-avatar" aria-hidden="true">{user.full_name.split(' ').filter(Boolean).slice(0,2).map(part=>part[0].toUpperCase()).join('')||'TW'}{user.avatar_url&&<img key={user.avatar_url} src={user.avatar_url} alt="" onError={event=>{event.currentTarget.hidden=true;}}/>}</span>
-            <span><strong>{user.full_name}</strong><small>{user.email}</small></span>
+            <span><strong>{user.full_name}</strong><EmployeeMeta person={user}/><small>{user.email}</small></span>
           </div>
           <span className={`settings-verified ${user.email_verified?'yes':''}`}><MailCheck size={15}/>{user.email_verified?'Email verified':'Email unverified'}</span>
         </div>

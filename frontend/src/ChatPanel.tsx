@@ -1,3 +1,4 @@
+import EmployeeIdentity,{employeeRole} from './EmployeeIdentity';
 import DeleteMessageConfirmation from './DeleteMessageConfirmation';
 import {useAndroidBack} from './useAndroidBack';
 import {useWorkspaceLiveRefresh,subscribeWorkspaceRefresh} from './useWorkspaceLiveRefresh';
@@ -92,14 +93,6 @@ function timeFor(value: string) {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-function initials(name: string) {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0].toUpperCase())
-    .join("");
 }
 function messageOrder(a: ChatMessage, b: ChatMessage) {
   return a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
@@ -822,11 +815,11 @@ export default function ChatPanel({
         }
       />
       <span className="group-person-avatar" aria-hidden="true">
-        {initials(m.user.full_name)}
+        <ChatAvatar person={m.user}/>
       </span>
       <span className="group-person-details">
         <strong>
-          {m.user.full_name}<HodTitle person={m.user}/>
+          {m.user.full_name}<HodTitle person={m.user}/>{!m.user.hod_department&&<span className="employee-role-inline">{employeeRole(m.user)}</span>}
           {(m.job_title || m.user.job_title) && (
             <small className="employee-designation-inline">
               {" "}
@@ -1846,11 +1839,11 @@ export default function ChatPanel({
                                     title="Drag into the group area or click to select"
                                   >
                                     <span className="department-browser-avatar">
-                                      {initials(person.user.full_name)}
+                                      <ChatAvatar person={person.user}/>
                                     </span>
                                     <span className="department-browser-person-copy">
                                       <span className="department-browser-person-name">
-                                        {person.user.full_name}<HodTitle person={person.user}/>
+                                        {person.user.full_name}<HodTitle person={person.user}/>{!person.user.hod_department&&<span className="employee-role-inline">{employeeRole(person.user)}</span>}
                                       </span>
                                       <small className="department-browser-person-position">
                                         {person.job_title ||
@@ -1932,7 +1925,7 @@ export default function ChatPanel({
                         <span className="chat-thread-details">
                           <strong>
                             {titleFor(thread, currentUser.id)}
-                            {thread.kind === "direct" && <HodTitle person={contactFor(thread, currentUser.id)}/>}
+                            {thread.kind === "direct" && <><HodTitle person={contactFor(thread, currentUser.id)}/>{!contactFor(thread,currentUser.id)?.hod_department&&<span className="employee-role-inline">{employeeRole(contactFor(thread,currentUser.id))}</span>}</>}
                             {thread.kind === "direct" &&
                               contactFor(thread, currentUser.id)?.job_title && (
                                 <small className="employee-designation-inline">
@@ -2082,7 +2075,7 @@ export default function ChatPanel({
                     >
                       <h2>
                         {titleFor(active, currentUser.id)}
-                        {active.kind === "direct" && <HodTitle person={contactFor(active, currentUser.id)}/>}
+                        {active.kind === "direct" && <><HodTitle person={contactFor(active, currentUser.id)}/>{!contactFor(active,currentUser.id)?.hod_department&&<span className="employee-role-inline">{employeeRole(contactFor(active,currentUser.id))}</span>}</>}
                         {active.kind === "direct" &&
                           contactFor(active, currentUser.id)?.job_title && (
                             <small className="employee-designation-inline">
@@ -2319,7 +2312,7 @@ export default function ChatPanel({
                       >
                         <div className="private-message-meta">
                           <strong>
-                            {message.sender.full_name}<HodTitle person={message.sender}/>
+                            <EmployeeIdentity person={message.sender} showMeta={false}/><HodTitle person={message.sender}/>{!message.sender.hod_department&&<span className="employee-role-inline">{employeeRole(message.sender)}</span>}
                             {message.sender.job_title && (
                               <small className="employee-designation-inline">
                                 {" "}
@@ -2446,7 +2439,7 @@ export default function ChatPanel({
                                     );
                                     return (
                                       <li key={participant.user.id}>
-                                        <span>{participant.user.full_name}</span>
+                                        <EmployeeIdentity person={participant.user}/>
                                         <small>
                                           {hasRead && readAt
                                             ? `Seen ${new Date(readAt).toLocaleString()}`
@@ -2874,11 +2867,11 @@ export default function ChatPanel({
                 {active.participants.map((p) => (
                   <div className="member-row" key={p.user.id}>
                     <div className="avatar small-avatar">
-                      {initials(p.user.full_name)}
+                      <ChatAvatar person={p.user}/>
                     </div>
                     <div>
                       <strong>
-                        {p.user.full_name}<HodTitle person={p.user}/>
+                        {p.user.full_name}<HodTitle person={p.user}/>{!p.user.hod_department&&<span className="employee-role-inline">{employeeRole(p.user)}</span>}
                         {p.user.job_title && (
                           <small className="employee-designation-inline">
                             {" "}
@@ -3096,7 +3089,7 @@ export default function ChatPanel({
                               }
                               aria-label={"Remove " + m.user.full_name}
                             >
-                              <span>{initials(m.user.full_name)}</span>
+                              <span><ChatAvatar person={m.user}/></span>
                               {m.user.full_name}
                               <X size={12} />
                             </button>

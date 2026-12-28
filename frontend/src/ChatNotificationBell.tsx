@@ -1,3 +1,4 @@
+import EmployeeIdentity from './EmployeeIdentity';
 import {showDesktopAlert} from './desktopAlerts';
 import {WorkspaceToast} from './WorkspaceToastStack';
 import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
@@ -455,14 +456,14 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
           </div>
         </section>}
         {taskNotifications.map(notice=><button key={'task-'+notice.kind+'-'+notice.task.id} type="button" className="notification-item task-notification-item" onClick={()=>void openTaskNotification(notice)}>
-          <CheckSquare size={18}/><span><strong>{notice.kind==='assigned'?'New task: '+notice.task.title:'Task viewed: '+notice.task.title}</strong><small>{notice.kind==='assigned'?'Assigned by '+notice.task.assigned_by.full_name+(notice.task.assigned_by.job_title?' · '+notice.task.assigned_by.job_title:''):notice.task.assignee.full_name+(notice.task.assignee.job_title?' · '+notice.task.assignee.job_title:'')+' viewed this task'}</small></span><b>New</b>
+          <CheckSquare size={18}/><span><strong>{notice.kind==='assigned'?'New task: '+notice.task.title:'Task viewed: '+notice.task.title}</strong><small>{notice.kind==='assigned'?'Assigned by ': 'Viewed by '}<EmployeeIdentity person={notice.kind==='assigned'?notice.task.assigned_by:notice.task.assignee}/></small></span><b>New</b>
         </button>)}
         {visibleMeetings.map(m=><button key={'meeting-'+m.id} type="button" className="notification-item" onClick={()=>{setOpen(false);onOpenMeeting?.(m.id);void meetingsApi.read(m.id).then(()=>void refresh()).catch(()=>{});}}><Video size={18}/><span><strong>{m.title}</strong><small>{m.kind==='reminder'?'Starts within 15 minutes':m.kind==='cancelled'?'Meeting cancelled':m.kind==='response'?'Participant response':m.kind==='updated'?'Meeting updated':'Meeting invitation'} · {new Date(m.starts_at).toLocaleString()}</small></span></button>)}
         {unreadMentions.map(m=><button key={m.id} type="button" className="notification-item mention-item" onClick={()=>void openMention(m)}>
           <AtSign size={18}/><span><strong>{m.sender_name} mentioned you</strong><small>{m.kind==='channel'?`#${m.source_name}`:m.source_name||'Direct chat'} · Mention</small></span><b>New</b>
         </button>)}
         {unreadChats.map(t=><button key={t.id} type="button" className="notification-item" onClick={()=>{onOpenChat(t.id);setOpen(false);}}>
-          <MessageCircle size={18}/><span><strong>{chatTitle(t,userId)}</strong><small>{t.kind==='group'?'Group chat':'Direct message'}</small></span><b>{t.unread_count}</b>
+          <MessageCircle size={18}/><span>{t.kind==='direct'&&t.participants.find(p=>p.user.id!==userId)?<EmployeeIdentity person={t.participants.find(p=>p.user.id!==userId)!.user}/>:<strong>{chatTitle(t,userId)}</strong>}<small>{t.kind==='group'?'Group chat':'Direct message'}</small></span><b>{t.unread_count}</b>
         </button>)}
         {unreadChannels.map(c=><button key={c.channel_id} type="button" className="notification-item" onClick={()=>{onOpenChannel(c.team_id,c.channel_id);setOpen(false);}}>
           <Hash size={18}/><span><strong>#{c.channel_name}</strong><small>{c.team_name} · Team channel</small></span><b>{c.unread_count}</b>
