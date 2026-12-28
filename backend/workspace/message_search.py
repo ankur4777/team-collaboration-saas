@@ -162,7 +162,6 @@ class MessageSearchView(APIView):
                     channel__team__organization_id=member.organization_id,
                     channel__team__members__user=request.user,
                     created_at__gte=F('channel__team__members__joined_at'),
-                    (Q(body__icontains=query) | Q(sender__full_name__icontains=query) | Q(sender__email__icontains=query) | Q(channel__name__icontains=query) | Q(channel__team__name__icontains=query)),
                     deleted_at__isnull=True,
                 )
                 .filter(Q(channel__is_private=False) | Exists(PrivateChannelMember.objects.filter(
