@@ -5565,5 +5565,6 @@ h4,
 .workspace-header-search button{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--workspace-accent,#087e70);cursor:pointer}
 .workspace-header-search button:hover:not(:disabled){background:var(--workspace-accent-soft,#eaf6f3)}
 .workspace-header-search button:disabled{opacity:.45;cursor:not-allowed}
+@media(min-width:641px){.workspace-header-search button{display:none}.workspace-header-search{padding-right:12px}}
 @media(max-width:900px){.workspace-header-search{width:min(250px,26vw);min-width:170px}}
 @media(max-width:640px){.top-bar-right{position:relative}.workspace-header-search{width:38px;min-width:38px;padding:0;justify-content:center;border:0;background:transparent}.workspace-header-search>svg,.workspace-header-search input{display:none}.workspace-header-search button{width:36px;height:36px;flex-basis:36px}.workspace-header-search:focus-within{box-shadow:none}.workspace-header-search.is-open{position:absolute;right:42px;top:0;width:min(300px,calc(100vw - 112px));min-width:0;padding:0 6px 0 10px;border:1px solid #dce3eb;background:#fff;box-shadow:0 6px 18px #17203318;z-index:20}.workspace-header-search.is-open>svg,.workspace-header-search.is-open input{display:block}.workspace-header-search.is-open button{flex-basis:30px;width:30px;height:30px}}
