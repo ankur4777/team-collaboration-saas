@@ -16,6 +16,13 @@ describe('subscription settings visibility',()=>{
     expect(screen.queryByLabelText('Company subscription')).toBeNull();
     expect(screen.queryByText(/Private company plan/)).toBeNull();
     expect(screen.getByText('Account security')).toBeTruthy();
+    const security=screen.getByRole('heading',{name:'Account security'}).closest('section');
+    const devices=screen.getByRole('heading',{name:'Active sessions & devices'}).closest('section');
+    expect(security?.parentElement).toBe(devices?.parentElement);
+    expect(screen.getByLabelText('Current password')).toBeTruthy();
+    expect(screen.getByLabelText('New password',{exact:true})).toBeTruthy();
+    expect(screen.getByLabelText('Confirm new password')).toBeTruthy();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(7);
   });
   it('retains subscription details for Workspace Admin',async()=>{
     render(<SettingsPanel workspaceId={null} workspaceName="Example" user={user} subscription={subscription} canManageTheme onPreferencesSaved={()=>{}} onOpenDeletedGroupHistory={()=>{}}/>);

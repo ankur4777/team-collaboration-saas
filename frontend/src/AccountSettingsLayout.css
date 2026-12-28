@@ -1,0 +1,157 @@
+/* Account settings only. Shared by Workspace Admin, HOD and Employee.
+   Keep existing controls and tenant accent logic; no global component overrides. */
+.app-layout .account-settings-page {
+  --as-ink: #172033;
+  --as-muted: #526174;
+  --as-line: #e1e6ee;
+  --as-accent: var(--workspace-accent, #f00018);
+  --as-soft: color-mix(in srgb, var(--as-accent) 9%, #fff);
+  --as-accent-ink: color-mix(in srgb, var(--as-accent) 72%, #172033);
+  min-width: 0;
+  container: account-settings / inline-size;
+}
+.app-layout .account-settings-page .settings-title { margin-bottom: 18px; }
+.app-layout .account-settings-page .settings-title p { color: var(--as-muted); margin-top: 5px; }
+.app-layout .account-settings-page .settings-layout {
+  width: 100%;
+  max-width: none;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+.app-layout .account-settings-page :is(.settings-layout > .settings-card,.support-settings) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid var(--as-line);
+  border-radius: 14px;
+  box-shadow: 0 3px 12px #17203306;
+  color: var(--as-ink);
+  overflow-wrap: anywhere;
+}
+.app-layout .account-settings-page .support-settings { margin-bottom: 16px; }
+.app-layout .account-settings-page .settings-layout > .settings-card { display: flex; flex-direction: column; }
+.app-layout .account-settings-page .settings-layout .settings-card-head {
+  display: flex; flex-wrap: nowrap; gap: 12px; align-items: center;
+  padding: 0 0 14px; border-bottom: 1px solid var(--as-line);
+}
+.app-layout .account-settings-page .settings-layout .settings-card-head > svg,
+.app-layout .account-settings-page .account-support-icon {
+  box-sizing: border-box; flex: 0 0 40px; width: 40px; height: 40px;
+  border-radius: 10px; background: var(--as-soft); color: var(--as-accent-ink) !important;
+  padding: 10px; margin: 0; display: grid; place-items: center;
+}
+.app-layout .account-settings-page .account-support-icon { padding: 0; }
+.app-layout .account-settings-page .settings-layout .settings-card-head > div { min-width: 0; }
+.app-layout .account-settings-page :is(.settings-layout .settings-card-head h2,.account-support-heading h2) {
+  color: var(--as-ink); margin: 0; font-size: 17px; line-height: 1.35; font-weight: 700;
+}
+.app-layout .account-settings-page :is(.settings-layout .settings-card-head p,.account-support-heading p) {
+  color: var(--as-muted); margin: 4px 0 0; font-size: 12px; line-height: 1.55;
+}
+.app-layout .account-settings-page .account-support-head,
+.app-layout .account-settings-page .account-support-heading,
+.app-layout .account-settings-page .account-support-actions {
+  display: flex; align-items: center; gap: 12px; min-width: 0;
+}
+.app-layout .account-settings-page .account-support-head { justify-content: space-between; flex-wrap: wrap; gap: 14px; }
+.app-layout .account-settings-page .account-support-heading { flex: 1 1 360px; }
+.app-layout .account-settings-page .account-support-heading > div { min-width: 0; }
+.app-layout .account-settings-page .account-support-actions { flex-wrap: wrap; gap: 8px; }
+.app-layout .account-settings-page .account-support-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.app-layout .account-settings-page .support-settings .pa-ticket-filter { max-width: 100%; margin: 12px 0 8px; }
+.app-layout .account-settings-page .support-settings .pa-ticket-filter select { width: 100%; }
+.app-layout .account-settings-page .support-settings :is(.pa-ticket-filter,.pa-support label,.pa-ticket,.pa-ticket-detail) { color: var(--as-ink); }
+.app-layout .account-settings-page .support-settings :is(.pa-support input,.pa-support select,.pa-support textarea,.pa-ticket,.pa-ticket-detail) { border-color: var(--as-line); min-width: 0; }
+.app-layout .account-settings-page .support-settings .pa-ticket.selected { border-color: var(--as-accent); background: var(--as-soft); }
+.app-layout .account-settings-page .support-settings :is(.pa-ticket small,.pa-reply small,.pa-renewal-description) { color: var(--as-muted); }
+.app-layout .account-settings-page .notification-settings form { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.app-layout .account-settings-page .settings-option { padding: 10px 0; gap: 12px; border-color: var(--as-line); }
+.app-layout .account-settings-page .settings-option strong { color: var(--as-ink); font-size: 13px; }
+.app-layout .account-settings-page .settings-option small { color: var(--as-muted); margin-top: 3px; font-size: 12px; line-height: 1.45; }
+.app-layout .account-settings-page .settings-option input[type=checkbox] {
+  appearance: none; -webkit-appearance: none;
+  display: inline-flex; align-items: center; box-sizing: border-box;
+  flex: 0 0 38px; width: 38px; height: 22px; margin: 0; padding: 3px;
+  background: #cbd5e1; border: 1px solid #a8b3c2; border-radius: 999px;
+  cursor: pointer;
+}
+.app-layout .account-settings-page .settings-option input[type=checkbox]::before {
+  content: ''; display: block; width: 14px; height: 14px; flex: 0 0 14px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #17203328;
+  transition: transform .15s ease;
+}
+.app-layout .account-settings-page .settings-option input[type=checkbox]:checked {
+  background: var(--as-accent); border-color: var(--as-accent);
+}
+.app-layout .account-settings-page .settings-option input[type=checkbox]:checked::before { transform: translateX(15px); background: var(--workspace-on-accent,#fff); }
+.app-layout .account-settings-page .settings-option input[type=checkbox]:focus-visible { outline: 2px solid var(--as-accent); outline-offset: 3px; }
+.app-layout .account-settings-page .settings-option input[type=checkbox]:disabled { opacity: .55; cursor: not-allowed; }
+@media (forced-colors: active) {
+  .app-layout .account-settings-page .settings-option input[type=checkbox] { appearance: auto; width: 20px; height: 20px; flex-basis: 20px; }
+  .app-layout .account-settings-page .settings-option input[type=checkbox]::before { content: none; }
+}
+.app-layout .account-settings-page .settings-layout .settings-help { color: var(--as-muted); margin: 12px 0; font-size: 12px; line-height: 1.55; }
+.app-layout .account-settings-page .notification-settings form > .primary-button { align-self: flex-end; margin-top: auto; }
+.app-layout .account-settings-page :is(.settings-layout,.support-settings) .primary-button:not(.danger) { color: var(--workspace-on-accent,#fff) !important; }
+.app-layout .account-settings-page .settings-layout :is(.primary-button,.outline-button,.secondary-button),
+.app-layout .account-settings-page .support-settings :is(.primary-button,.outline-button) { min-height: 36px; padding: 8px 12px; max-width: 100%; white-space: normal; font-size: 12px; }
+.app-layout .account-settings-page .settings-layout .secondary-button {
+  border: 1px solid var(--as-line); background: #fff; color: var(--as-ink); border-radius: 8px; cursor: pointer;
+}
+.app-layout .account-settings-page .settings-layout .secondary-button:hover { border-color: var(--as-accent); background: var(--as-soft); color: var(--as-accent-ink); }
+.app-layout .account-settings-page .call-ringtone-picker { gap: 5px; padding: 14px 0; margin: 0 0 12px; border-color: var(--as-line); }
+.app-layout .account-settings-page .call-ringtone-picker > strong { color: var(--as-ink); font-size: 13px; }
+.app-layout .account-settings-page .call-ringtone-picker small { color: var(--as-muted); font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
+.app-layout .account-settings-page .call-ringtone-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,105px),1fr)); gap: 8px; }
+.app-layout .account-settings-page .call-ringtone-options button { min-width: 0; padding: 10px; border: 1px solid var(--as-line); border-radius: 9px; background: white; color: var(--as-ink); text-align: left; overflow-wrap: anywhere; }
+.app-layout .account-settings-page .call-ringtone-options button.selected { border-color: var(--as-accent); background: var(--as-soft); color: var(--as-accent-ink); box-shadow: 0 0 0 1px var(--as-accent); }
+.app-layout .account-settings-page .call-ringtone-picker label { color: var(--as-ink); font-weight: 600; font-size: 12px; }
+.app-layout .account-settings-page .call-ringtone-picker input[type=file] { width: 100%; box-sizing: border-box; padding: 6px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #f8fafc; color: var(--as-muted); }
+.app-layout .account-settings-page .call-ringtone-picker input[type=file]::file-selector-button { border: 1px solid var(--as-line); background: #fff; color: var(--as-ink); border-radius: 6px; padding: 6px 9px; margin-right: 8px; cursor: pointer; font: inherit; }
+.app-layout .account-settings-page .settings-layout .settings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.app-layout .account-settings-page .settings-layout > .settings-card > p:not(.settings-error):not(.settings-success) { color: var(--as-muted); margin: 8px 0; font-size: 12px; line-height: 1.55; }
+.app-layout .account-settings-page .settings-account { border-color: var(--as-line); padding: 12px 0; gap: 8px; }
+.app-layout .account-settings-page .settings-account-person { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.app-layout .account-settings-page .settings-account-person > span:last-child { min-width: 0; }
+.app-layout .account-settings-page .settings-account-avatar { position: relative; display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px; overflow: hidden; border-radius: 50%; background: var(--as-soft); color: var(--as-accent-ink); font-weight: 700; }
+.app-layout .account-settings-page .settings-account-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.app-layout .account-settings-page .settings-account strong { color: var(--as-ink); }
+.app-layout .account-settings-page .settings-account small { color: var(--as-muted); font-size: 12px; }
+.app-layout .account-settings-page .settings-verified.yes,
+.app-layout .account-settings-page .device-current,
+.app-layout .account-settings-page .device-icon { background: var(--as-soft); color: var(--as-accent-ink); }
+.app-layout .account-settings-page .settings-password-heading { color: var(--as-accent-ink); margin: 14px 0 10px; }
+.app-layout .account-settings-page .settings-password-heading h3 { color: var(--as-ink); }
+.app-layout .account-settings-page .settings-password-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.app-layout .account-settings-page .settings-password-form > :is(label:first-child,button,p) { grid-column: 1 / -1; }
+.app-layout .account-settings-page .settings-password-form label { color: var(--as-ink); min-width: 0; }
+.app-layout .account-settings-page .settings-password-form input { min-width: 0; min-height: 36px; border-color: var(--as-line); }
+.app-layout .account-settings-page .settings-password-form input:focus { border-color: var(--as-accent); }
+.app-layout .account-settings-page .settings-layout .settings-security-note { border-color: var(--as-line); padding-top: 12px; margin-bottom: 0; }
+.app-layout .account-settings-page .settings-security-note svg { flex-shrink: 0; }
+.app-layout .account-settings-page .settings-layout .settings-devices { margin: 0; max-width: none; }
+.app-layout .account-settings-page .devices-actions { gap: 8px; margin: 12px 0; }
+.app-layout .account-settings-page .devices-list,.app-layout .account-settings-page .device-row { border-color: var(--as-line); }
+.app-layout .account-settings-page .device-row { padding: 12px 0; gap: 10px; }
+.app-layout .account-settings-page .device-details { min-width: 0; }
+.app-layout .account-settings-page .device-details strong { color: var(--as-ink); font-size: 13px; }
+.app-layout .account-settings-page .device-details small { color: var(--as-muted); font-size: 11px; line-height: 1.45; }
+@container account-settings (max-width: 760px) {
+  .app-layout .account-settings-page .settings-layout { grid-template-columns: minmax(0,1fr); }
+}
+@container account-settings (max-width: 460px) {
+  .app-layout .account-settings-page :is(.settings-layout > .settings-card,.support-settings) { padding: 14px; }
+  .app-layout .account-settings-page .settings-layout { gap: 12px; }
+  .app-layout .account-settings-page .settings-password-form { grid-template-columns: minmax(0,1fr); }
+  .app-layout .account-settings-page .account-support-actions { width: 100%; }
+  .app-layout .account-settings-page .account-support-actions button { flex: 1 1 auto; }
+  .app-layout .account-settings-page .notification-settings form > .primary-button { align-self: stretch; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-layout .account-settings-page .settings-option input[type=checkbox]::before { transition: none; }
+}

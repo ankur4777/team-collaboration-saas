@@ -6,6 +6,7 @@ import { api, type AccountDeviceSession, type NotificationPreferences, type Pers
 import {SubscriptionSummary} from './SubscriptionSummary';
 import SupportPanel from './SupportPanel';
 import BackgroundCallsSettings from './BackgroundCallsSettings';
+import './AccountSettingsLayout.css';
 import {isAndroidWorkspaceApp} from './androidAlerts';
 
 function PasswordField({label,value,onChange,autoComplete,minLength}:{label:string;value:string;onChange:(value:string)=>void;autoComplete:'current-password'|'new-password';minLength?:number}){
@@ -214,7 +215,7 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
     catch(e){setVerifyMessage(errorText(e));}
     finally{setResending(false);}
   }
-  return <div className="settings-page">
+  return <div className="settings-page account-settings-page">
     <div className="settings-title"><div className="eyebrow">WORKSPACE / SETTINGS</div><h1>Account & notifications</h1>
       <p>Manage your personal security and notification choices for {workspaceName}.</p></div>
     {canManageTheme&&subscription&&<SubscriptionSummary subscription={subscription}/>}
@@ -237,7 +238,7 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
       <div className="settings-card-head"><Trash2 size={19}/><div><h2>Deleted chats &amp; groups</h2><p>Review read-only history for conversations deleted by employees in this workspace.</p></div></div>
       <button type="button" className="outline-button" onClick={onOpenDeletedGroupHistory}>Open deleted group history <ArrowRight size={16}/></button>
     </section>}
-    {workspaceId&&<section className="settings-card support-settings"><SupportPanel key={workspaceId} provider={false}/></section>}
+    {workspaceId&&<section className="settings-card support-settings"><SupportPanel key={workspaceId} provider={false} settingsLayout/></section>}
     <div className="settings-layout">
       <section className="settings-card notification-settings">
         <div className="settings-card-head"><Bell size={19}/><div><h2>In-app notifications</h2><p>Choose what appears in your notification bell.</p></div></div>
@@ -254,10 +255,13 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
         </form>
       </section>
       {workspaceId&&<BackgroundCallsSettings key={workspaceId} userId={user.id}/>}
-      <section className="settings-card">
+      <section className="settings-card account-security-card">
         <div className="settings-card-head"><ShieldCheck size={19}/><div><h2>Account security</h2><p>Security settings apply across all your company workspaces.</p></div></div>
         <div className="settings-account">
-          <span><strong>{user.full_name}</strong><small>{user.email}</small></span>
+          <div className="settings-account-person">
+            <span className="settings-account-avatar" aria-hidden="true">{user.full_name.split(' ').filter(Boolean).slice(0,2).map(part=>part[0].toUpperCase()).join('')||'TW'}{user.avatar_url&&<img key={user.avatar_url} src={user.avatar_url} alt="" onError={event=>{event.currentTarget.hidden=true;}}/>}</span>
+            <span><strong>{user.full_name}</strong><small>{user.email}</small></span>
+          </div>
           <span className={`settings-verified ${user.email_verified?'yes':''}`}><MailCheck size={15}/>{user.email_verified?'Email verified':'Email unverified'}</span>
         </div>
         {!user.email_verified&&<div className="settings-verify">
@@ -276,7 +280,6 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
         </form>
         <div className="settings-help settings-security-note"><LockKeyhole size={15}/>Your current session stays signed in after updating your password. Other sessions must sign in again.</div>
       </section>
-    </div>
     <section className="settings-card settings-devices">
       <div className="settings-card-head"><Laptop size={19}/><div><h2>Active sessions & devices</h2>
         <p>Review browsers signed in to your account, across all company workspaces.</p></div></div>
@@ -305,5 +308,6 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
       </div>
       <p className="settings-help">Device names are estimated from browser information. Sessions are tracked from their first use after this feature is installed. Signing out other devices invalidates previous sessions, even those not listed here.</p>
     </section>
+    </div>
   </div>;
 }
