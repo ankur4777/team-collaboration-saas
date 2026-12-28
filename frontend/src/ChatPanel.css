@@ -3110,3 +3110,26 @@
 .app-layout .simple-chats .private-message.mine .private-message-body:not(.deleted) * {
   color: #fff !important;
 }
+
+.simple-chats .chat-search-message-action {
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--workspace-accent-border);
+  border-radius: 7px;
+  background: var(--workspace-accent-soft);
+  color: var(--workspace-accent);
+  font-size: 11px;
+  font-weight: 650;
+}
+.simple-chats .chat-search-message-action:hover:not(:disabled) {
+  filter: brightness(0.97);
+}
+.simple-chats .chat-search-message-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
