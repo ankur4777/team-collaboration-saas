@@ -59,6 +59,8 @@ def auth_payload(request):
                  'is_platform_admin': bool(request.user.is_active and request.user.is_staff and request.user.is_superuser)},
         'organizations': [{'id': str(m.organization_id), 'name': m.organization.name,
                            'slug': m.organization.slug, 'role': m.role, 'hod': hod_info(m),
+                           'logo_url': (f'/api/organization/branding/logo/?v={int(m.organization.logo_updated_at.timestamp())}'
+                                        if m.organization.logo and m.organization.logo_updated_at else None),
                            'subscription': {**access_summary(getattr(m.organization, 'license', None)),
                                             **seat_usage(m.organization_id, getattr(m.organization, 'license', None))}} for m in memberships],
         'active_organization_id': request.session.get('active_organization_id'),
