@@ -436,17 +436,52 @@ export default function CallRoom({
       if (!alive.current) return;
       ice.current = config.rtc;
       setTranslationReady(!!config.translation_enabled);
+      const requestedAudio = media.current.audio;
+      const requestedVideo = media.current.video;
+      const audioConstraint = requestedAudio
+        ? { echoCancellation: true, noiseSuppression: true }
+        : false;
+      const videoConstraint = requestedVideo
+        ? { width: { ideal: 640 }, height: { ideal: 360 } }
+        : false;
       let acquired: MediaStream;
-      if (media.current.audio || media.current.video)
-        acquired = await navigator.mediaDevices.getUserMedia({
-          audio: media.current.audio
-            ? { echoCancellation: true, noiseSuppression: true }
-            : false,
-          video: media.current.video
-            ? { width: { ideal: 640 }, height: { ideal: 360 } }
-            : false,
-        });
-      else acquired = new MediaStream();
+      if (!requestedAudio && !requestedVideo) {
+        acquired = new MediaStream();
+      } else {
+        try {
+          acquired = await navigator.mediaDevices.getUserMedia({
+            audio: audioConstraint,
+            video: videoConstraint,
+          });
+        } catch (deviceError) {
+          const name = deviceError instanceof DOMException ? deviceError.name : '';
+          const deviceMissing = ['NotFoundError', 'DevicesNotFoundError', 'OverconstrainedError'].includes(name);
+          if (!meeting.is_chat_call || !deviceMissing) throw deviceError;
+
+          // A missing camera or microphone must not prevent chat calls from joining.
+          const fallbacks: MediaStreamConstraints[] = [];
+          if (requestedAudio && requestedVideo) {
+            fallbacks.push({ audio: audioConstraint, video: false });
+            fallbacks.push({ audio: false, video: videoConstraint });
+          }
+          acquired = new MediaStream();
+          for (const constraints of fallbacks) {
+            try {
+              acquired = await navigator.mediaDevices.getUserMedia(constraints);
+              break;
+            } catch (fallbackError) {
+              const fallbackName = fallbackError instanceof DOMException ? fallbackError.name : '';
+              if (!['NotFoundError', 'DevicesNotFoundError', 'OverconstrainedError'].includes(fallbackName))
+                throw fallbackError;
+            }
+          }
+        }
+      }
+      const hasAudio = acquired.getAudioTracks().length > 0;
+      const hasVideo = acquired.getVideoTracks().length > 0;
+      media.current = { ...media.current, audio: hasAudio, video: hasVideo };
+      setAudio(hasAudio);
+      setVideo(hasVideo);
       if (!alive.current) {
         acquired.getTracks().forEach((t) => t.stop());
         return;
@@ -536,6 +571,8 @@ export default function CallRoom({
           );
       };
     } catch (e) {
+      starting.current = false;
+      setJoining(false);
       cleanup();
       if (alive.current)
         setError(
