@@ -2079,6 +2079,14 @@ a:hover {
   background: #fff2ef;
   font-size: 11px;
 }
+.notification-see-all{
+  display:flex;align-items:center;justify-content:center;gap:7px;width:100%;
+  padding:10px 14px;border:0;border-top:1px solid var(--tw-border,#e5eaf1);
+  background:#fff;color:var(--workspace-accent,#087e70);font:inherit;font-size:12px;
+  font-weight:700;cursor:pointer;
+}
+.notification-see-all:hover{background:var(--workspace-accent-soft,#eef8f6)}
+.notification-see-all:focus-visible{outline:2px solid var(--workspace-accent,#087e70);outline-offset:-2px}
 .notification-foot {
   padding: 10px 17px;
   background: #faf6f6;
