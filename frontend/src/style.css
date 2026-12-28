@@ -5497,52 +5497,53 @@ h4,
 /* Keep the notification panel layout; history has its own scrollable list. */
 .notification-history-tabs{display:flex;flex:0 0 auto;padding:0 12px;gap:16px;border-bottom:1px solid #e5eaf0;background:#fff}.notification-history-tabs button{border:0;background:transparent;padding:9px 3px;border-bottom:2px solid transparent;color:#64748b;font:inherit;font-size:12px;cursor:pointer}.notification-history-tabs button[aria-pressed=true]{color:var(--workspace-accent,#bd1728);border-bottom-color:var(--workspace-accent,#bd1728);font-weight:650}.notification-history-list{min-height:0;overflow:auto}.notification-item .notification-history-read{background:#eef2f6;color:#526174}.notification-history-note{font-size:10px;color:#64748b;padding:8px 14px}
 
-.company-logo-settings {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
+
+/* Company admins update the workspace logo from the sidebar brand. */
+.brand-logo-editor {
+  display: inline-flex;
   align-items: center;
-  gap: 8px 12px;
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid #e8edef;
+  gap: 10px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
 }
-.company-logo-preview {
-  width: 48px;
-  height: 48px;
-  border: 1px solid #dce4e7;
-  border-radius: 12px;
-  background: #f7fafb;
-  color: #7b8d8c;
-  display: grid;
-  place-items: center;
+.brand-logo-editor:hover {
+  background: transparent;
+}
+.brand-mark {
+  position: relative;
+  flex: 0 0 37px;
+}
+.sidebar-header .brand-mark {
+  flex-basis: 33px;
+}
+.brand-mark.has-logo {
   overflow: hidden;
+  background: #fff;
+  box-shadow: 0 2px 8px #101c2c18;
 }
-.company-logo-preview img {
+.brand-mark.has-logo img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
-  padding: 3px;
+  padding: 2px;
 }
-.company-logo-upload {
+.brand-edit-indicator {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 16px;
+  height: 16px;
   display: grid;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #344451;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--workspace-accent, #0f766e);
+  color: #fff;
 }
-.company-logo-upload input {
-  max-width: 100%;
-  font: inherit;
-  font-weight: 500;
-}
-.company-logo-settings > small {
-  grid-column: 2;
-  color: #71808a;
-  font-size: 11px;
-  line-height: 1.5;
-}
-@media (max-width: 560px) {
-  .sidebar-header .brand-name { max-width: 130px; }
-  .company-logo-settings { grid-template-columns: 42px minmax(0, 1fr); }
-  .company-logo-preview { width: 42px; height: 42px; }
+.brand-logo-input {
+  display: none !important;
 }
