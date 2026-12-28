@@ -18,6 +18,8 @@ from . import deleted_group_history, workspace_reports, platform_workspace_repor
 urlpatterns = [
     path('call-push-subscription/', call_push.CallPushSubscriptionView.as_view()),
     path('auth/profile/', profile_views.ProfileView.as_view()),
+    path('organization/branding/', settings_views.OrganizationBrandingView.as_view()),
+    path('organization/branding/logo/', settings_views.OrganizationBrandingLogoView.as_view()),
     path('auth/profile/password-change/request/', account_recovery.profile_password_change_request),
     path('auth/profile/password-change/confirm/', account_recovery.profile_password_change_confirm),
     path('auth/profile/avatar/', profile_views.ProfileAvatarView.as_view()),
