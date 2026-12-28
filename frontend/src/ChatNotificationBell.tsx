@@ -26,6 +26,7 @@ interface Props {
 
 type TaskNotice={task:EmployeeTask;kind:'assigned'|'viewed'};
 type ChatPopup={id:string;title:string;kind:ChatThread['kind'];count:number};
+type ReactionPopup={key:string;chatId:string;chatKind:'direct'|'group';actorName:string;sourceName:string;emoji:string};
 
 function chatTitle(thread:ChatThread,userId:string) {
   if (thread.kind === 'group') return thread.title;
@@ -54,6 +55,8 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
   },[meetingPopup]);
   const [chatPopups,setChatPopups] = useState<ChatPopup[]>([]);
   const chatPopup=chatPopups[0];
+  const [reactionPopups,setReactionPopups]=useState<ReactionPopup[]>([]);
+  const reactionPopup=reactionPopups[0];
   useEffect(()=>{
     if(!chatPopup)return;
     let timer:number|undefined;
@@ -65,11 +68,17 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
     document.addEventListener('visibilitychange',schedule);
     return()=>{if(timer!==undefined)window.clearTimeout(timer);document.removeEventListener('visibilitychange',schedule);};
   },[chatPopup]);
+  useEffect(()=>{
+    if(!reactionPopup)return;
+    const timer=window.setTimeout(()=>setReactionPopups(rows=>rows.slice(1)),3000);
+    return()=>window.clearTimeout(timer);
+  },[reactionPopup]);
   const [threads,setThreads] = useState<ChatThread[]>([]);
   const [channels,setChannels] = useState<ChannelNotice[]>([]);
   const [mentions,setMentions] = useState<MentionNotification[]>([]);
   const [tasks,setTasks] = useState<EmployeeTask[]>([]);
   const [preferences,setPreferences] = useState<NotificationPreferences>({direct_chats:true,group_chats:true,team_channels:true,task_notifications:true,meeting_notifications:true,sound_enabled:false,desktop_notifications:false});
+  const preferencesRef=useRef(preferences);preferencesRef.current=preferences;
   const [open,setOpen] = useState(false);
   const [historyOpen,setHistoryOpen]=useState(false);
   const [historyMeetings,setHistoryMeetings]=useState<MeetingNotice[]>([]);
@@ -280,6 +289,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
     popupSeen.current.clear();
     setMeetingPopups([]);
     setChatPopups([]);
+    setReactionPopups([]);
     queueAndroidAlert({kind:'clear-messages'});
     setOpen(false);
     setHistoryOpen(false);setHistoryMeetings([]);setHistoryFiles([]);
@@ -308,7 +318,19 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
     const stop=connectConversationSocket('/ws/notifications/',{
       onAttempt:()=>{void refresh();},
       onOpen:()=>{if(active){setLive(true);signal();}},
-      onMessage:event=>{try{if(JSON.parse(event.data).type==='refresh')signal();}catch{/* Ignore invalid events. */}},
+      onMessage:event=>{try{
+        const payload=JSON.parse(event.data) as {type?:string;chat_id?:string;chat_kind?:string;source_name?:string;actor_name?:string;emoji?:string};
+        if(payload.type==='refresh'){signal();return;}
+        if(payload.type!=='reaction'||!payload.chat_id||!payload.actor_name||!payload.emoji)return;
+        const settings=preferencesRef.current;
+        const chatKind=payload.chat_kind==='group'?'group':'direct';
+        if(chatKind==='group'?!settings.group_chats:!settings.direct_chats)return;
+        const sourceName=payload.source_name||'Chat';
+        const key=payload.chat_id+':'+Date.now()+':'+Math.random().toString(36).slice(2);
+        setReactionPopups(rows=>[...rows,{key,chatId:payload.chat_id!,chatKind,actorName:payload.actor_name!,sourceName,emoji:payload.emoji!}].slice(-5));
+        if(settings.desktop_notifications)void showDesktopAlert(payload.actor_name+' reacted '+payload.emoji+' to your message in '+sourceName,()=>active&&latestId.current===workspaceId);
+        if(androidAlertsSupported())queueAndroidAlert({kind:'message',count:1,sound:settings.sound_enabled});
+      }catch{/* Ignore invalid events. */}},
       onDisconnected:()=>{if(active)setLive(false);},
       onDenied:()=>{if(active)setLive(false);},
     });
@@ -382,6 +404,16 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
         onOpenChat(id);
       }}><strong>{chatPopup.title}</strong><span>{chatPopup.count===1?'New message':chatPopup.count+' new messages'}{chatPopup.kind==='group'?' · Group chat':''}</span></button>
       <button type="button" className="file-shared-toast-close" aria-label="Dismiss chat notification" onClick={()=>setChatPopups(rows=>rows.slice(1))}><X size={17}/></button>
+    </aside></WorkspaceToast>}
+    {reactionPopup&&<WorkspaceToast><aside className="file-shared-toast chat-message-toast reaction-notification-toast" role="status" aria-live="polite" aria-label="Message reaction notification">
+      <span className="file-shared-toast-icon" aria-hidden="true"><MessageCircle size={21}/></span>
+      <button type="button" className="file-shared-toast-body" onClick={()=>{
+        const id=reactionPopup.chatId;
+        setReactionPopups(rows=>rows.slice(1));
+        setOpen(false);
+        onOpenChat(id);
+      }}><strong>{reactionPopup.actorName} reacted {reactionPopup.emoji}</strong><span>{reactionPopup.sourceName}</span></button>
+      <button type="button" className="file-shared-toast-close" aria-label="Dismiss reaction notification" onClick={()=>setReactionPopups(rows=>rows.slice(1))}><X size={17}/></button>
     </aside></WorkspaceToast>}
     {meetingPopup&&<WorkspaceToast><aside className="file-shared-toast meeting-invitation-toast" role="status" aria-live="polite" aria-label="Meeting notification">
       <span className="file-shared-toast-icon" aria-hidden="true"><Video size={21}/></span>
