@@ -216,6 +216,7 @@ export default function CallRoom({
   const ice = useRef<RTCConfiguration>({});
   const alive = useRef(true);
   const starting = useRef(false);
+  const autoJoinStarted = useRef(false);
   const heartbeat = useRef<ReturnType<typeof setInterval> | null>(null);
   const refreshIce = useRef<ReturnType<typeof setInterval> | null>(null);
   const media = useRef({
@@ -591,6 +592,12 @@ export default function CallRoom({
       toggling.current.delete(kind);
     }
   }
+  useEffect(() => {
+    if (!meeting.is_chat_call || autoJoinStarted.current) return;
+    autoJoinStarted.current = true;
+    void join();
+  }, [meeting.id, meeting.is_chat_call]);
+
   async function endAll() {
     if (!window.confirm('End this call for everyone?')) return;
     setEnding(true);
@@ -863,40 +870,27 @@ export default function CallRoom({
         </div>
       )}
       {!joined ? (
-        <div className="call-prejoin">
-          <div className="call-prejoin-icon">
-            <Video size={34} />
-          </div>
-          <span className="call-eyebrow">{meeting.is_chat_call ? 'CHAT CALL' : 'YOUR TEAM. ONE ROOM.'}</span>
-          <h3>{meeting.is_chat_call ? 'Ready to call?' : 'Ready to join?'}</h3>
-          <p>{meeting.is_chat_call ? 'Talk face to face with your chat, right here in TeamWorkspace.' : 'Speak, present and collaborate right here in TeamWorkspace.'}</p>
+        meeting.is_chat_call ? <div className="call-prejoin chat-call-connecting" aria-live="polite">
+          <div className="call-prejoin-icon"><Video size={34}/></div>
+          <span className="call-eyebrow">VIDEO CALL</span>
+          <h3>{joining ? 'Connecting…' : error ? 'Call could not connect' : 'Calling…'}</h3>
+          <p>{joining ? 'Starting your call. Allow camera and microphone access if your browser asks.' : error || 'Waiting for the call to connect.'}</p>
+          {error && <button className="call-join" onClick={() => void join()} disabled={joining}>Try again</button>}
+        </div> : <div className="call-prejoin">
+          <div className="call-prejoin-icon"><Video size={34}/></div>
+          <span className="call-eyebrow">YOUR TEAM. ONE ROOM.</span>
+          <h3>Ready to join?</h3>
+          <p>Speak, present and collaborate right here in TeamWorkspace.</p>
           <div className="call-prejoin-controls">
-            <button
-              aria-pressed={audio}
-              onClick={() => void toggle('audio')}
-              disabled={joining}
-            >
+            <button aria-pressed={audio} onClick={() => void toggle('audio')} disabled={joining}>
               {audio ? <Mic /> : <MicOff />}Microphone {audio ? 'on' : 'off'}
             </button>
-            <button
-              aria-pressed={video}
-              onClick={() => void toggle('video')}
-              disabled={joining}
-            >
+            <button aria-pressed={video} onClick={() => void toggle('video')} disabled={joining}>
               {video ? <Video /> : <VideoOff />}Camera {video ? 'on' : 'off'}
             </button>
           </div>
-          <button
-            className="call-join"
-            onClick={() => void join()}
-            disabled={joining}
-          >
-            {joining ? 'Connecting…' : 'Join call'}
-          </button>
-          <small>
-            Your browser will ask for camera/microphone permission. You can also
-            join with both switched off.
-          </small>
+          <button className="call-join" onClick={() => void join()} disabled={joining}>{joining ? 'Connecting…' : 'Join call'}</button>
+          <small>Your browser will ask for camera/microphone permission. You can also join with both switched off.</small>
         </div>
       ) : (
         <>
@@ -1180,7 +1174,7 @@ export default function CallRoom({
                   {video ? <Video /> : <VideoOff />}
                   <span>Camera</span>
                 </button>
-                <button
+                {!meeting.is_chat_call &&                 <button
                   aria-label={sharing ? 'Stop presenting' : 'Present screen'}
                   title={sharing ? 'Stop presenting' : 'Present screen'}
                   aria-pressed={sharing}
@@ -1189,8 +1183,8 @@ export default function CallRoom({
                 >
                   <MonitorUp />
                   <span>{sharing ? 'Stop presenting' : 'Present screen'}</span>
-                </button>
-                <button
+                </button>}
+                {!meeting.is_chat_call &&                 <button
                   aria-label={hand ? 'Lower hand' : 'Raise hand'}
                   title={hand ? 'Lower hand' : 'Raise hand'}
                   aria-pressed={hand}
@@ -1198,9 +1192,9 @@ export default function CallRoom({
                 >
                   <Hand />
                   <span>{hand ? 'Lower hand' : 'Raise hand'}</span>
-                </button>
+                </button>}
               </div>
-              <CallAccessibility
+              {!meeting.is_chat_call && <CallAccessibility
                 meetingId={meeting.id}
                 userId={userId}
                 event={accessEvent}
@@ -1214,7 +1208,7 @@ export default function CallRoom({
                 stage={stageElement}
                 translationReady={translationReady}
                 showSpeechControls={false}
-              />
+              />}
               <button
                 className="call-leave"
                 aria-label="Leave call"
@@ -1243,7 +1237,7 @@ export default function CallRoom({
                 <Users />
                 <span>{people.length + 1}</span>
               </button>
-              <button
+              {!meeting.is_chat_call &&               <button
                 aria-label="In-call chat"
                 aria-expanded={panel === 'chat'}
                 onClick={() => setPanel(panel === 'chat' ? null : 'chat')}
@@ -1252,7 +1246,7 @@ export default function CallRoom({
                 {unread > 0 && (
                   <b className="call-unread">{unread > 9 ? '9+' : unread}</b>
                 )}
-              </button>
+              </button>}
               {!meeting.is_chat_call && <button
                 aria-label="Meeting details"
                 aria-expanded={panel === 'info'}
