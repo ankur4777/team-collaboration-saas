@@ -10,3 +10,15 @@
 .workspace-announcement-body p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
 
 .announcement-history-tabs{display:flex;gap:4px;border-bottom:1px solid #dce3eb;margin-bottom:8px}.announcement-history-tabs button{flex:1;border:0;background:transparent;color:inherit;padding:6px 3px;font:inherit;font-size:12px;cursor:pointer;border-bottom:2px solid transparent}.announcement-history-tabs button[aria-pressed=true]{color:var(--workspace-accent,#bd1728);border-bottom-color:var(--workspace-accent,#bd1728);font-weight:600}.announcement-history-pagination{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:8px 0}.announcement-history-pagination button{padding:4px;font-size:11px}
+
+.workspace-announcement-body article[role="button"]{cursor:pointer}
+.workspace-announcement-body article[role="button"]:hover,.workspace-announcement-body article[role="button"]:focus-visible{border-color:var(--workspace-accent,#087e70);background:color-mix(in srgb,var(--workspace-accent,#087e70) 7%,white);outline:none}
+.workspace-announcements-page{max-width:1100px;margin:0 auto;padding:28px;min-height:100%;color:var(--wo-ink,#172033)}
+.workspace-announcements-page-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+.workspace-announcements-page-heading h1{margin:0;font-size:28px}
+.workspace-announcements-page-heading p{margin:6px 0 0;color:var(--wo-muted,#667085)}
+.workspace-announcements-page-content{background:#fff;border:1px solid #dce3eb;border-radius:14px;padding:20px}
+.workspace-announcements-page-content article{margin:10px 0;padding:14px;border:1px solid #dce3eb;border-radius:10px;overflow-wrap:anywhere}
+.workspace-announcements-page-content article.important{border-left:4px solid #e5484d}
+.workspace-announcements-page-content article p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
+@media(max-width:600px){.workspace-announcements-page{padding:18px 14px}.workspace-announcements-page-heading{align-items:flex-start}.workspace-announcements-page-heading h1{font-size:23px}.workspace-announcements-page-content{padding:14px}}
