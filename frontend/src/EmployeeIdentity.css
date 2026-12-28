@@ -1,0 +1,8 @@
+.employee-identity{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;vertical-align:middle;text-align:left}
+.employee-photo{position:relative;display:inline-grid;place-items:center;flex-shrink:0;overflow:hidden;border-radius:50%;isolation:isolate}
+.employee-photo img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;border-radius:inherit}
+.employee-identity-avatar{width:30px;height:30px;background:color-mix(in srgb,var(--workspace-accent,#bd1728) 10%,white);color:color-mix(in srgb,var(--workspace-accent,#bd1728) 70%,#172033);font-size:11px;font-weight:650}
+.employee-identity-copy{display:flex;flex-direction:column;gap:3px;min-width:0;max-width:100%}
+.employee-identity-copy strong{font:inherit;font-weight:600;overflow-wrap:anywhere}
+.employee-identity-meta{display:block;font-size:11px!important;line-height:1.4;color:#64748b;white-space:normal;overflow-wrap:anywhere;font-weight:400!important}
+.employee-role-inline{margin-left:5px;font-size:10px;color:color-mix(in srgb,var(--workspace-accent,#bd1728) 65%,#172033);font-weight:500;white-space:normal}

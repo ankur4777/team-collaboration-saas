@@ -1,3 +1,4 @@
+import EmployeeIdentity,{EmployeePhoto,EmployeeMeta} from './EmployeeIdentity';
 import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
 import {useRef} from 'react';
 import {useEffect,useState,type ComponentType} from 'react';
@@ -16,7 +17,6 @@ type Icon=ComponentType<{size?:number;strokeWidth?:number}>;
 const localDate=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const shortDate=(value:string)=>new Date(value.length===10?value+'T12:00:00':value).toLocaleDateString(undefined,{month:'short',day:'numeric'});
 const time=(value:string)=>new Date(value).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
-const initials=(name:string)=>name.trim().split(/\s+/).slice(0,2).map(s=>s[0]||'').join('').toUpperCase()||'TW';
 const chatName=(chat:ChatThread,userId:string)=>chat.kind==='group'?chat.title:chat.participants.find(p=>p.user.id!==userId)?.user.full_name||chat.title||'Direct chat';
 
 export default function WorkspaceOverview({workspaceId,userId,userName,admin,enabled,onNavigate,onTasks,onChat,onMeeting,onCompose}:Props){
@@ -134,7 +134,7 @@ export default function WorkspaceOverview({workspaceId,userId,userName,admin,ena
       {hasMeetings&&<section className="wo-card"><div className="wo-card-head"><h2>{!admin&&<span className="wo-personal-card-icon"><CalendarDays size={18} aria-hidden="true"/></span>}{admin?'Upcoming meetings':"Today’s schedule"}</h2>
         <button className="wo-link" onClick={()=>onNavigate(enabled('calendar')?'calendar':'meetings')}>View calendar <ArrowRight size={14}/></button></div>
         {upcoming.length?upcoming.slice(0,3).map(m=><div className="wo-meeting" key={m.id}><span className="wo-timeline-dot"/>
-          <div><small>{admin?shortDate(m.starts_at)+' · ':''}{time(m.starts_at)} – {time(m.ends_at)}</small><strong>{m.title}</strong><span>{m.organizer.full_name}</span></div>
+          <div><small>{admin?shortDate(m.starts_at)+' · ':''}{time(m.starts_at)} – {time(m.ends_at)}</small><strong>{m.title}</strong><EmployeeIdentity person={m.organizer}/></div>
           <button type="button" className="wo-outline" onClick={()=>onMeeting(m.id)}><Video size={15}/> Open</button>
         </div>):state('meetings',Boolean(meetings),admin?'No upcoming meetings this week.':'No remaining meetings today.')}
       </section>}
@@ -151,7 +151,7 @@ export default function WorkspaceOverview({workspaceId,userId,userName,admin,ena
       {departments.length?<div className="wo-departments">{departments.map(d=><button key={d.id} onClick={()=>onNavigate('departments')}><Layers size={20}/><strong>{d.name}</strong><b>{d.employees}</b><small>Employees</small></button>)}</div>:state('tasks',Boolean(summary),'No departments yet.')}
     </section>:hasChats&&<section className="wo-card wo-personal-recent"><div className="wo-card-head"><h2><span className="wo-personal-card-icon"><MessageCircle size={18} aria-hidden="true"/></span>Recent chats</h2><button className="wo-link" onClick={()=>onNavigate('chats')}>View all <ArrowRight size={14}/></button></div>
       {chats?.length?chats.slice(0,4).map(c=><button className="wo-chat-row" key={c.id} onClick={()=>onChat(c.id)}>
-        <span className="wo-avatar" aria-hidden="true">{c.kind==='group'?<Users size={19}/>:initials(chatName(c,userId))}</span><span><strong>{chatName(c,userId)}</strong><small>{c.kind==='group'?'Group conversation':'Direct conversation'}</small></span><time>{shortDate(c.updated_at)}</time><ArrowRight className="wo-chat-arrow" size={14} aria-hidden="true"/>
+        {c.kind==='group'?<span className="wo-avatar" aria-hidden="true"><Users size={19}/></span>:<EmployeePhoto className="wo-avatar" person={c.participants.find(p=>p.user.id!==userId)?.user||{full_name:chatName(c,userId)}}/>}<span><strong>{chatName(c,userId)}</strong>{c.kind==='direct'&&<EmployeeMeta person={c.participants.find(p=>p.user.id!==userId)?.user}/>}<small>{c.kind==='group'?'Group conversation':'Direct conversation'}</small></span><time>{shortDate(c.updated_at)}</time><ArrowRight className="wo-chat-arrow" size={14} aria-hidden="true"/>
       </button>):state('chats',Boolean(chats),'No recent chats yet.')}
     </section>}
     {!hasTasks&&!hasMeetings&&!hasMail&&!admin&&<p className="wo-empty">Your workspace modules will appear here when enabled.</p>}

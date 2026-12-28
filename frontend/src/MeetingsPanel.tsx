@@ -1,3 +1,4 @@
+import EmployeeIdentity from './EmployeeIdentity';
 import {WorkspaceToast} from './WorkspaceToastStack';
 import {useAndroidBack} from './useAndroidBack';
 import {subscribeWorkspaceRefresh} from './useWorkspaceLiveRefresh';
@@ -419,7 +420,7 @@ function MeetingEditor({
                     }
                   />
                   <span>
-                    {m.user.full_name}{m.user.job_title&&<small className="employee-designation-inline"> · {m.user.job_title}</small>}
+                    <EmployeeIdentity person={m.user}/>
                     <small>{m.user.email}</small>
                   </span>
                 </label>
@@ -1075,7 +1076,7 @@ export default function MeetingsPanel({
                 {selected.attendees.map((a) => (
                   <div key={a.user.id}>
                     <span>
-                      {a.user.full_name}{a.user.job_title&&<small className="employee-designation-inline"> · {a.user.job_title}</small>}
+                      <EmployeeIdentity person={a.user}/>
                       <small>{a.user.email}</small>
                     </span>
                     <b className={'meeting-participant-response '+a.response}>{a.response === 'pending' ? 'Invited' : a.response}</b>
@@ -1093,7 +1094,7 @@ export default function MeetingsPanel({
                 </div>
                 <div className="meeting-attendance-list">
                   {selected.attendance.map(a => <div key={a.user.id}>
-                    <span><b>{a.user.full_name}</b><small>{a.user.email}</small></span>
+                    <span><EmployeeIdentity person={a.user}/><small>{a.user.email}</small></span>
                     <span className={a.joined_at ? 'joined' : 'not-joined'}>{a.joined_at ? 'Joined' : 'Did not join'}{!a.joined_at && <small>{a.skip_reason || 'No reason provided'}</small>}</span>
                   </div>)}
                 </div>

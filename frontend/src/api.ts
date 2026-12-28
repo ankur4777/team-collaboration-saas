@@ -1,7 +1,7 @@
 import {downloadBlob} from './androidFiles';
 export interface Presence { user_id:string; online:boolean; status?:'online'|'active'|'offline'; last_seen_at:string|null }
 export type PresenceMap = Record<string,Presence>;
-export interface Person { id: string; email: string; full_name: string; job_title?:string; department?:string; hod_department?:string; email_verified: boolean; is_platform_admin?: boolean; avatar_url?:string|null }
+export interface Person { workspace_role?:string; id: string; email: string; full_name: string; job_title?:string; department?:string; hod_department?:string; email_verified: boolean; is_platform_admin?: boolean; avatar_url?:string|null }
 export interface NotificationPreferences { direct_chats: boolean; group_chats: boolean; team_channels: boolean; task_notifications:boolean; meeting_notifications:boolean; sound_enabled:boolean; desktop_notifications:boolean }
 export interface OrganizationTheme { primary_color:string }
 export interface AccountDeviceSession {
@@ -17,7 +17,7 @@ export interface HodMeeting {id:string;title:string;agenda:string;starts_at:stri
 export type HodMeetingInput=Pick<HodMeeting,'title'|'agenda'|'starts_at'|'ends_at'|'time_zone'|'attendee_ids'>;
 export interface HodMeetingAdmin {id:string;user_id:string;name:string;email:string}
 export interface HodInfo {department_id:string;department_name:string;modules:HodModule[];stats?:Partial<Record<'employees'|'open_tasks'|'completed_tasks'|'upcoming_meetings',number>>}
-export interface HodEmployee {module_overrides?:Partial<Record<HodModule,boolean>>;id:string;user_id:string;name:string;email:string;job_title:string;position_rank:number;suspended_until:string|null;suspension_reason:string}
+export interface HodEmployee {person?:Person;module_overrides?:Partial<Record<HodModule,boolean>>;id:string;user_id:string;name:string;email:string;job_title:string;position_rank:number;suspended_until:string|null;suspension_reason:string}
 export interface HodTask {id:string;title:string;description:string;assignee_id:string;assignee_name:string;priority:'low'|'normal'|'high';status:'todo'|'in_progress'|'done';due_date:string|null}
 export interface HodAccess {department_id:string;member_id:string|null;modules:HodModule[];effective_modules:HodModule[];available_modules:HodModule[];employees:HodEmployee[]}
 export interface Org { hod?:HodInfo|null; subscription?:SubscriptionAccess; logo_url?:string|null; id: string; name: string; slug: string; role: 'admin' | 'member' }
@@ -43,13 +43,13 @@ export interface MentionNotification {
 }
 export interface PrivateAttachment {
   id:string; name:string; size:number; content_type:string;
-  created_at:string; uploaded_by:Pick<Person,'id'|'full_name'|'email'|'job_title'>;
+  created_at:string; uploaded_by:Pick<Person,'id'|'full_name'|'email'|'job_title'|'avatar_url'|'workspace_role'|'hod_department'>;
 }
 export interface WorkspaceFile {
   id:string; name:string; size:number; content_type:string;
   can_delete:boolean;
   can_share?:boolean; share_scope?:'workspace'|'selected'; member_ids?:string[]; department_ids?:string[];
-  created_at:string; uploaded_by:Pick<Person,'id'|'full_name'|'email'|'job_title'>;
+  created_at:string; uploaded_by:Pick<Person,'id'|'full_name'|'email'|'job_title'|'avatar_url'|'workspace_role'|'hod_department'>;
 }
 export interface FileSharingInput {
   scope:'workspace'|'selected'; member_ids:string[]; department_ids:string[];
@@ -96,7 +96,7 @@ export interface MessageSearchFilters {sender?:string;start?:string;end?:string;
 
 
 export interface Member { id: string; role: string; joined_at: string; job_title?:string; department_id?:string|null; suspended_until?:string|null; suspension_reason?:string; user: Person }
-export interface DirectoryMember {id:string;role:string;job_title:string;position_rank:number;is_senior:boolean;department_id?:string|null;suspended_until?:string|null;user:Pick<Person,'id'|'email'|'full_name'|'job_title'|'hod_department'>}
+export interface DirectoryMember {id:string;role:string;job_title:string;position_rank:number;is_senior:boolean;department_id?:string|null;suspended_until?:string|null;user:Pick<Person,'id'|'email'|'full_name'|'job_title'|'hod_department'|'avatar_url'|'workspace_role'>}
 export interface DirectoryTeam {id:string;name:string;department_id:string|null;members:DirectoryMember[]}
 export interface ChatDirectoryData {departments:{id:string;name:string;head_name?:string;head_member_id?:string|null}[];teams:DirectoryTeam[];members:DirectoryMember[];can_manage:boolean;can_create_groups:boolean;can_assign_tasks:boolean}
 export type TaskStatus='todo'|'in_progress'|'done';
@@ -108,7 +108,7 @@ export interface WorkspaceOverviewData {
   deadline_tasks?:{id:string;title:string;due_date:string}[];
   recent_assignments?:{id:string;title:string;created_at:string}[];
   shared_file_count?:number;
-  recent_files?:{id:string;name:string;created_at:string;uploaded_by:string}[];
+  recent_files?:{id:string;name:string;created_at:string;uploaded_by:string;uploader?:Person}[];
   departments?:{id:string;name:string;employees:number;open_tasks:number;total_tasks:number}[];
 }
 export interface TaskInput {title:string;description:string;assignee_id?:string;assignment_type?:'employee'|'team'|'department';target_id?:string;priority:EmployeeTask['priority'];due_date:string|null}
@@ -558,11 +558,11 @@ export interface MeetingActionItem {id:string;title:string;assignee_id:string|nu
 export interface MeetingRecord {
   is_chat_call?:boolean;
   id:string;title:string;agenda:string;starts_at:string;ends_at:string;time_zone:string;meeting_url:string;
-  notes:string;call_ended:boolean;organizer_in_call:boolean;cancelled:boolean;revision:number;organizer:Pick<Person,'id'|'full_name'|'email'|'job_title'>;
+  notes:string;call_ended:boolean;organizer_in_call:boolean;cancelled:boolean;revision:number;organizer:Pick<Person,'id'|'full_name'|'email'|'job_title'|'avatar_url'|'workspace_role'|'hod_department'>;
   channel:{id:string;name:string;team_id:string;team_name:string}|null;
   my_response:'pending'|'accepted'|'tentative'|'declined';
-  attendees:Array<{user:Pick<Person,'id'|'full_name'|'email'|'job_title'>;response:MeetingRecord['my_response'];skip_reason?:string}>;
-  attendance?:Array<{user:Pick<Person,'id'|'full_name'|'email'|'job_title'>;response:MeetingRecord['my_response'];joined_at:string|null;skip_reason:string}>|null;
+  attendees:Array<{user:Pick<Person,'id'|'full_name'|'email'|'job_title'|'avatar_url'|'workspace_role'|'hod_department'>;response:MeetingRecord['my_response'];skip_reason?:string}>;
+  attendance?:Array<{user:Pick<Person,'id'|'full_name'|'email'|'job_title'|'avatar_url'|'workspace_role'|'hod_department'>;response:MeetingRecord['my_response'];joined_at:string|null;skip_reason:string}>|null;
   action_items:MeetingActionItem[];
 }
 export interface MeetingPayload {

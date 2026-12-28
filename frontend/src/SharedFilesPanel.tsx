@@ -1,3 +1,4 @@
+import EmployeeIdentity from './EmployeeIdentity';
 import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
 import { useAutoDismissMessage } from './useAutoDismissMessage';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -186,7 +187,7 @@ export default function SharedFilesPanel({workspaceId,departmentName}:{workspace
         <article key={file.id} className="shared-file-row">
           <span className="shared-file-icon"><FileGlyph type={file.content_type}/></span>
           <div className="shared-file-main"><button type="button" className="shared-file-name" onClick={() => setPreview({file,workspaceId})}
-            aria-label={`Preview ${file.name}`} title={file.name}>{file.name}</button><small>{sizeLabel(file.size)} · Uploaded by {file.uploaded_by.full_name}{file.uploaded_by.job_title&&` · ${file.uploaded_by.job_title}`} · {dateLabel(file.created_at)}{file.share_scope==='selected'&&' · Selected recipients'}</small></div>
+            aria-label={`Preview ${file.name}`} title={file.name}>{file.name}</button><small>{sizeLabel(file.size)} · Uploaded by <EmployeeIdentity person={file.uploaded_by}/> · {dateLabel(file.created_at)}{file.share_scope==='selected'&&' · Selected recipients'}</small></div>
           <div className="shared-file-actions">
             {file.can_share&&<button type="button" className="shared-file-preview-button" title="Manage sharing"
               aria-label={`Share ${file.name}`} onClick={()=>{setShareError('');setShareTarget(file);}}><Share2 size={16}/>Share</button>}
