@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
-import {ArrowLeft,Bell} from 'lucide-react';
+import {ArrowLeft,Bell,BellRing,X} from 'lucide-react';
+import {WorkspaceToast} from './WorkspaceToastStack';
 import {api,type WorkspaceAnnouncement} from './api';
 import './WorkspaceAnnouncements.css';
 
@@ -15,14 +16,27 @@ export default function WorkspaceAnnouncements({companyId,openRequest=0,onOpenAl
   },[openRequest]);
   const [data,setData]=useState<{items:WorkspaceAnnouncement[];total:number}|null>(null),[error,setError]=useState(false),[version,setVersion]=useState(0);
   const [history,setHistory]=useState(false),[page,setPage]=useState(1);
+  const [notice,setNotice]=useState<WorkspaceAnnouncement|null>(null);
+  const seenNoticeIds=useRef<Set<string>|null>(null);
+  useEffect(()=>{seenNoticeIds.current=null;setNotice(null);},[companyId]);
   const [archive,setArchive]=useState<{items:WorkspaceAnnouncement[];total:number;page:number;page_size:number}|null>(null),[archiveError,setArchiveError]=useState(false);
   useEffect(()=>{
     let active=true;
     setData(null);setError(false);
-    const refresh=()=>{if(document.hidden)return;api.workspaceAnnouncements(companyId).then(r=>{if(active){setData(r);setError(false);}}).catch(()=>{if(active){setData(null);setError(true);}});};
+    const refresh=()=>{if(document.hidden)return;api.workspaceAnnouncements(companyId).then(r=>{
+      if(!active)return;
+      setData(r);setError(false);
+      const known=seenNoticeIds.current;
+      if(known===null){seenNoticeIds.current=new Set(r.items.map(item=>item.id));return;}
+      const fresh=r.items.filter(item=>!known.has(item.id));
+      for(const item of r.items)known.add(item.id);
+      if(fresh.length)setNotice(fresh[0]);
+    }).catch(()=>{if(active){setData(null);setError(true);}});};
+    const resume=()=>{if(!document.hidden&&navigator.onLine)refresh();};
     refresh();
-    const timer=window.setInterval(refresh,60000);
-    return()=>{active=false;window.clearInterval(timer);};
+    const timer=window.setInterval(refresh,15000);
+    window.addEventListener('focus',resume);window.addEventListener('online',resume);document.addEventListener('visibilitychange',resume);
+    return()=>{active=false;window.clearInterval(timer);window.removeEventListener('focus',resume);window.removeEventListener('online',resume);document.removeEventListener('visibilitychange',resume);};
   },[companyId,version]);
   useEffect(()=>{
     if(!history&&!fullPage)return;
@@ -49,5 +63,13 @@ export default function WorkspaceAnnouncements({companyId,openRequest=0,onOpenAl
     <div className="workspace-announcements-page-heading"><div><h1>Announcements</h1><p>Current and previously published announcements for your workspace.</p></div>{onBack&&<button type="button" className="outline-button" onClick={onBack}><ArrowLeft size={16}/> Back</button>}</div>
     <div className="workspace-announcements-page-content">{content}</div>
   </section>;
-  return <details ref={panelRef} className="workspace-announcements"><summary><Bell size={16}/> <span>Announcements</span>{data&&data.total>0&&<strong>{data.total}</strong>}</summary><div className="workspace-announcement-body">{content}</div></details>;
+  return <><details ref={panelRef} className="workspace-announcements"><summary><Bell size={16}/> <span>Announcements</span>{data&&data.total>0&&<strong>{data.total}</strong>}</summary><div className="workspace-announcement-body">{content}</div></details>
+    {notice&&<WorkspaceToast><aside className="file-shared-toast announcement-notification-toast" role="status" aria-live="polite">
+      <span className="file-shared-toast-icon" aria-hidden="true"><BellRing size={21}/></span>
+      <button type="button" className="file-shared-toast-body" onClick={()=>{setNotice(null);onOpenAll?.();}}>
+        <strong>New announcement</strong><span>{notice.title}</span>
+      </button>
+      <button type="button" className="file-shared-toast-close" aria-label="Dismiss announcement notification" onClick={()=>setNotice(null)}><X size={16}/></button>
+    </aside></WorkspaceToast>}
+  </>;
 }
