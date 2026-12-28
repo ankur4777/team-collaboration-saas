@@ -833,7 +833,7 @@ export default function CallRoom({
       <header>
         <div>
           <span className="call-brand">{meeting.is_chat_call ? 'TEAMWORKSPACE CHAT CALL' : 'TEAMWORKSPACE CALL'}</span>
-          <h2>{meeting.is_chat_call ? 'Video call' : meeting.title}</h2>
+          <h2>{meeting.is_chat_call ? meeting.title.replace(/^Video call · /, '') : meeting.title}</h2>
         </div>
         {joined && (
           <span className="call-timer" aria-label="Time in call">
