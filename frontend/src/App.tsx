@@ -308,6 +308,14 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   selectedChannelRef.current = selectedChannel;
   const activeOrg = session.organizations.find(o=>o.id===session.active_organization_id);
   const subscription=activeOrg?.subscription;
+  async function changeCompanyLogo(file:File){
+    if(activeOrg?.role!=='admin')return;
+    try{
+      const result=await api.updateOrganizationLogo(file);
+      onSession({...session,organizations:session.organizations.map(row=>row.id===session.active_organization_id?{...row,logo_url:result.logo_url}:row)});
+      setError('');
+    }catch(e){setError(errorText(e));}
+  }
   const expiryNoticeKey=activeOrg?`subscription-expired:${activeOrg.id}:${subscription?.ends_on||subscription?.expires_at||'no-date'}`:'';
   async function requestSubscriptionRenewal(){
     if(activeOrg?.role!=='admin'||!subscription||renewalSending||renewalSent)return;
@@ -746,7 +754,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   </nav><aside id="workspace-navigation" aria-label="Workspace navigation" className={`sidebar ${sidebarOpen?'mobile-visible':''}`} onPointerEnter={enterSidebarHover} onPointerLeave={leaveSidebarHover} onKeyDown={event=>{if(event.key==='Escape'){
     if(sidebarCollapsed&&sidebarPreview){clearTimeout(sidebarHoverTimer.current);setSidebarPreview(false);document.querySelector<HTMLButtonElement>('.desktop-sidebar-open')?.focus();return;}
     setSidebarOpen(false);document.querySelector<HTMLButtonElement>('.mobile-menu')?.focus();
-  }}}><div className="sidebar-scroll"><div className="sidebar-header"><Brand name={activeOrg?.name||"TeamWorkspace"} logoUrl={activeOrg?.logo_url}/>
+  }}}><div className="sidebar-scroll"><div className="sidebar-header"><Brand name={activeOrg?.name||"TeamWorkspace"} logoUrl={activeOrg?.logo_url} onLogoChange={activeOrg?.role==='admin'?changeCompanyLogo:undefined}/>
     <button type="button" className="desktop-sidebar-close icon-button" aria-label="Hide sidebar" title="Hide sidebar" aria-controls="workspace-navigation" aria-expanded={!sidebarCollapsed||sidebarPreview} onClick={()=>{if(sidebarCollapsed){clearTimeout(sidebarHoverTimer.current);setSidebarPreview(false);document.querySelector<HTMLButtonElement>('.desktop-sidebar-open')?.focus();}else toggleDesktopSidebar();}}><X size={18}/></button>
     <button type="button" className="mobile-close icon-button" aria-label="Close navigation" onClick={()=>{setSidebarOpen(false);document.querySelector<HTMLButtonElement>('.mobile-menu')?.focus();}}><X size={20}/></button></div>
     {session.organizations.length>1&&<><div className="wo-sidebar-caption">WORKSPACE</div>
@@ -831,7 +839,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
    :view==='billing'&&activeOrg?.role==='admin' ? <WorkspaceBillingPanel key={activeOrg.id+':'+session.user.id} workspaceName={activeOrg.name} subscription={activeOrg.subscription}/>
    :view==='deleted-groups'&&activeOrg?.role==='admin' ? <DeletedGroupsPanel key={(session.active_organization_id||'none')+(deletedHistoryRequest||'')} initialId={deletedHistoryRequest} onBack={()=>setView('settings')} />
    :view==='meetings'||view==='calendar' ? <MeetingsPanel key={(session.active_organization_id||'none')+view} workspaceId={session.active_organization_id} userId={session.user.id} members={members} teams={teams} hod={activeHod||undefined} calendar={view==='calendar'} callsEnabled={meetingsEnabled} calendarDate={calendarAnchor&&calendarAnchor.workspaceId===session.active_organization_id&&calendarAnchor.userId===session.user.id?calendarAnchor.startsAt:undefined} requestedMeeting={openMeetingRequest} onMeetingSaved={row=>{setCalendarAnchor({workspaceId:session.active_organization_id,userId:session.user.id,startsAt:row.starts_at});setOpenMeetingRequest(null);}} onOpenCalendar={calendarEnabled?row=>{setCalendarAnchor({workspaceId:session.active_organization_id,userId:session.user.id,startsAt:row.starts_at});setOpenMeetingRequest(null);setView('calendar');setSidebarOpen(false);}:undefined} onChanged={()=>setNotificationRefresh(v=>v+1)}/>
-   :view==='settings' ? <SettingsPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} workspaceName={activeOrg?.name||'your workspace'} subscription={activeOrg?.role==='admin'?activeOrg.subscription:undefined} user={session.user} canManageTheme={activeOrg?.role==='admin'} workspaceLogoUrl={activeOrg?.logo_url||null} onBrandingSaved={logoUrl=>onSession({...session,organizations:session.organizations.map(row=>row.id===session.active_organization_id?{...row,logo_url:logoUrl}:row)})} onOpenDeletedGroupHistory={()=>{setView('deleted-groups');setSidebarOpen(false);}} onOpenInvoiceHistory={activeOrg?.role==='admin'?()=>{setView('billing');setSidebarOpen(false);}:undefined} onPreferencesSaved={()=>setNotificationRefresh(v=>v+1)}/>
+   :view==='settings' ? <SettingsPanel key={session.active_organization_id||'none'} workspaceId={session.active_organization_id} workspaceName={activeOrg?.name||'your workspace'} subscription={activeOrg?.role==='admin'?activeOrg.subscription:undefined} user={session.user} canManageTheme={activeOrg?.role==='admin'} onOpenDeletedGroupHistory={()=>{setView('deleted-groups');setSidebarOpen(false);}} onOpenInvoiceHistory={activeOrg?.role==='admin'?()=>{setView('billing');setSidebarOpen(false);}:undefined} onPreferencesSaved={()=>setNotificationRefresh(v=>v+1)}/>
    :view==='search' ? <MessageSearchPanel key={(session.active_organization_id||'none')+':'+searchSeed} initialQuery={searchSeed} canSearchDeletedHistory={activeOrg?.role==='admin'}
         onOpenChat={(id,messageId)=>{setOpenChatRequest({id,messageId,nonce:Date.now()});setView('chats');setSidebarOpen(false);}}
         onOpenChannel={(teamId,channelId,messageId)=>openChannel(teamId,channelId,messageId)}
