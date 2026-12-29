@@ -31,7 +31,18 @@ def can_assign_tasks(member):
 
 
 def can_delete_group(member, chat):
-    return chat.kind == 'group' and (is_manager(member) or chat.created_by_id == member.user_id)
+    if chat.kind != 'group' or chat.organization_id != member.organization_id:
+        return False
+    if is_manager(member):
+        return True
+    from .department_hod import head_department
+    from .permissions import member_feature_allowed
+    department = head_department(member)
+    if department is not None:
+        return chat.department_id == department.pk and member_feature_allowed(member, 'chats')
+    # Department groups are administered only by their current HOD or the
+    # company admin, even if a former HOD is still recorded as the creator.
+    return chat.department_id is None and chat.created_by_id == member.user_id
 
 
 def uuid_value(value, field):

@@ -365,6 +365,47 @@ class DepartmentHodTests(TestCase):
         self.assertFalse(ChatConversation.objects.filter(pk=group_id).exists())
 
 
+    def test_hod_can_delete_department_group_from_chat_menu(self):
+        from workspace.models import DeletedGroupHistory, PlatformAuditEntry
+
+        self.configure(['chats'])
+        result = self.hod_client.post('/api/hod/groups/',
+            {'title':'Delete from chat','member_ids':[str(self.staff.user_id)]},format='json')
+        self.assertEqual(result.status_code,201,result.content)
+        group_id = result.json()['id']
+        group = ChatConversation.objects.get(pk=group_id)
+        # The current HOD can manage a department group even when its
+        # original creator is another employee.
+        group.created_by = self.staff.user
+        group.save(update_fields=['created_by'])
+        ChatMessage.objects.create(conversation=group,sender=self.staff.user,body='Retained in deletion history')
+        url = f'/api/chats/{group_id}/'
+        staff_client = self.client_for(self.staff.user)
+        staff_row = next(row for row in staff_client.get('/api/chats/').json() if row['id']==group_id)
+        self.assertFalse(staff_row['can_delete'])
+        self.assertEqual(staff_client.delete(url).status_code,403)
+        general = ChatConversation.objects.create(organization=self.org,kind='group',title='Workspace group',created_by=self.head.user)
+        foreign = ChatConversation.objects.create(organization=self.org,department=self.engineering,kind='group',title='Other department group',created_by=self.other.user)
+        direct = ChatConversation.objects.create(organization=self.org,kind='direct',created_by=self.head.user)
+        for row in (general,foreign,direct):
+            ChatParticipant.objects.create(conversation=row,user=self.head.user)
+            self.assertEqual(self.hod_client.delete(f'/api/chats/{row.pk}/').status_code,404)
+            self.assertTrue(ChatConversation.objects.filter(pk=row.pk).exists())
+        rows = self.hod_client.get('/api/chats/').json()
+        self.assertTrue(next(row for row in rows if row['id']==group_id)['can_delete'])
+        self.assertFalse(next(row for row in rows if row['id']==str(general.pk))['can_delete'])
+        self.configure([])
+        self.assertEqual(self.hod_client.delete(url).status_code,403)
+        self.configure(['chats'])
+        self.assertEqual(self.hod_client.delete(url).status_code,204)
+        self.assertFalse(ChatConversation.objects.filter(pk=group_id).exists())
+        history = DeletedGroupHistory.objects.get(organization=self.org,group_title='Delete from chat')
+        self.assertEqual(history.deleted_by_id,self.head.user_id)
+        self.assertTrue(history.workspace_admin_visible)
+        self.assertTrue(any(message['body']=='Retained in deletion history' for message in history.messages))
+        self.assertTrue(PlatformAuditEntry.objects.filter(organization=self.org,actor=self.head.user,
+            action='hod.group.deleted').exists())
+
     def test_forwarding_and_overview_respect_department_and_revocation(self):
         self.configure(['chats','tasks'])
         group_data={'title':'Department notes','member_ids':[str(self.staff.user_id)]}

@@ -158,12 +158,20 @@ class ChatGroupDetailView(APIView):
     @transaction.atomic
     def delete(self, request, chat_id):
         from .directory import can_delete_group
+        from .department_hod import head_department, scope, department_groups, record_hod_action
         actor = get_active_membership(request)
+        if head_department(actor) is not None:
+            # Use the same organization lock, delegated feature check and
+            # department scope as the HOD Department Management delete action.
+            actor, department, _ = scope(request, 'chats', lock=True)
+            visible = accessible_chat(request, chat_id)
+            chat = get_object_or_404(department_groups(department).select_for_update(), pk=visible.pk)
+            if not can_delete_group(actor, chat):
+                raise PermissionDenied('You cannot delete this department group.')
+            record_hod_action(actor, department, 'group.deleted', chat.pk)
+            return delete_group_with_history(request, chat, actor)
         chat = accessible_chat(request, chat_id)
-        chat = ChatConversation.objects.select_for_update().get(pk=chat.pk)
-        from .permissions import hod_grants
-        if hod_grants(actor) is not None:
-            raise PermissionDenied('Use HOD department group management.')
+        chat = get_object_or_404(ChatConversation.objects.select_for_update(), pk=chat.pk)
         if chat.department_id and actor.role != OrganizationMember.Role.ADMIN:
             raise PermissionDenied('Use HOD department group management.')
         if not can_delete_group(actor, chat):
