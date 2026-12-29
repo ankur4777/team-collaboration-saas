@@ -24,7 +24,9 @@
 .workspace-shell .sidebar-header .brand {font-size:16px;gap:8px;color:var(--wo-ink);min-width:0;flex:1}
 .workspace-shell .sidebar-header .brand-mark {display:flex;flex:0 0 32px;width:32px;height:32px}
 .workspace-shell .sidebar-header .brand-name {min-width:0;max-width:none;white-space:normal;overflow-wrap:anywhere;line-height:1.2;letter-spacing:-.025em}
-.workspace-shell .sidebar-header .brand-mark.has-logo {background:#fff!important;border:1px solid var(--wo-line)!important}
+.app-layout.workspace-shell .sidebar-header .brand .brand-mark.has-logo {background:#fff!important;border:1px solid var(--wo-line)!important}
+.app-layout.workspace-shell .sidebar-header .brand {display:flex;min-width:0}
+.app-layout.workspace-shell .sidebar-header .brand-name {min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .workspace-shell .sidebar-header :is(.desktop-sidebar-close,.mobile-close){flex-shrink:0}
 .workspace-shell .sidebar-scroll {padding:0 0 12px}
 .workspace-shell .workspace-picker .org-picker {
