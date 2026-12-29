@@ -55,7 +55,7 @@ export default function TasksPanel({workspaceId,currentUserId,requestedTask,onRe
     const run=++generation.current;
     if(!workspaceId){setTasks([]);setLoading(false);return;}
     if(!silent)setLoading(true);
-    try{const data=await api.employeeTasks(status,scope);if(run!==generation.current)return;setTasks(data.results);setCanAssign(data.can_assign);setAssignmentDepartment(data.assignment_department_id??null);setError('');
+    try{const data=await api.employeeTasks(status,scope==='assigned_by_me'?'all':scope);if(run!==generation.current)return;const visibleTasks=scope==='assigned_by_me'?data.results.filter(task=>task.assignment_type==='employee'&&task.assigned_by.id===currentUserId):data.results;setTasks(visibleTasks);setCanAssign(data.can_assign);setAssignmentDepartment(data.assignment_department_id??null);setError('');
       for(const task of data.results){
         if(task.assignee.id===currentUserId&&!task.seen_at&&!markingSeen.current.has(task.id)){
           markingSeen.current.add(task.id);
@@ -98,7 +98,7 @@ export default function TasksPanel({workspaceId,currentUserId,requestedTask,onRe
     {!focusedTaskId&&<div className="org-tasks-toolbar">
       <div className="org-task-search"><Search size={17} aria-hidden="true"/><input aria-label="Search shown tasks" placeholder="Search tasks or people" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button type="button" className="icon-button" aria-label="Clear task search" onClick={()=>setSearch('')}><X size={14}/></button>}</div>
       <label>Status<select aria-label="Filter task status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">All statuses</option>{statuses.map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></label>
-      <label>Assigned to<select aria-label="Filter task assignments" value={scope} onChange={e=>setScope(e.target.value)}><option value="all">All visible tasks</option><option value="mine">Assigned to me</option></select></label>
+      <label>Assigned to<select aria-label="Filter task assignments" value={scope} onChange={e=>setScope(e.target.value)}><option value="all">All visible tasks</option><option value="mine">Assigned to me</option>{canAssign&&<option value="assigned_by_me">Individual tasks assigned by me</option>}</select></label>
       <button className="outline-button org-task-refresh" type="button" disabled={loading} onClick={()=>void load()}><RefreshCw size={15} className={loading?'org-task-refreshing':''}/><span>Refresh</span></button>
     </div>}
     <div className="org-tasks-results" aria-busy={loading||focusLoading}>
