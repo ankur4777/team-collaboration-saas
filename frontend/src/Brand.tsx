@@ -1,4 +1,5 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { api } from './api';
 import { Camera, LayoutGrid } from 'lucide-react';
 
 type Props = {
@@ -11,9 +12,35 @@ type Props = {
 
 export default function Brand({ compact = false, name = 'TeamWorkspace', logoUrl, nameColor, onLogoChange }: Props) {
   const input = useRef<HTMLInputElement>(null);
+  const [displayLogoUrl, setDisplayLogoUrl] = useState(logoUrl || null);
+  const refreshedLogo = useRef(false);
+
+  useEffect(() => {
+    setDisplayLogoUrl(logoUrl || null);
+    refreshedLogo.current = false;
+  }, [logoUrl]);
+
+  async function refreshLogo() {
+    if (refreshedLogo.current) {
+      setDisplayLogoUrl(null);
+      return;
+    }
+    refreshedLogo.current = true;
+    try {
+      const branding = await api.companyBranding();
+      if (branding.logo_url && branding.logo_url !== displayLogoUrl) {
+        setDisplayLogoUrl(branding.logo_url);
+      } else {
+        setDisplayLogoUrl(null);
+      }
+    } catch {
+      setDisplayLogoUrl(null);
+    }
+  }
+
   const content = <>
-    <span className={'brand-mark' + (logoUrl ? ' has-logo' : '')} aria-hidden="true">
-      {logoUrl ? <img src={logoUrl} alt="" /> : <LayoutGrid size={19} strokeWidth={2.6}/>}
+    <span className={'brand-mark' + (displayLogoUrl ? ' has-logo' : '')} aria-hidden="true">
+      {displayLogoUrl ? <img src={displayLogoUrl} alt="" onError={() => void refreshLogo()} /> : <LayoutGrid size={19} strokeWidth={2.6}/>}
       {onLogoChange && <span className="brand-edit-indicator"><Camera size={11}/></span>}
     </span>
     {!compact && <span className="brand-name" style={nameColor?{color:nameColor}:undefined}>{name==='TeamWorkspace'&&!nameColor?<>team<span className="brand-accent">workspace</span></>:name}</span>}
