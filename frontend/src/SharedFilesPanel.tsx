@@ -159,7 +159,7 @@ export default function SharedFilesPanel({workspaceId,departmentName,requestedFi
       <div>
         <div className="eyebrow">WORKSPACE LIBRARY</div>
         <h1>Shared files</h1>
-        <p>{departmentName?'Share files with your department or selected employees in it.':'Share files with your workspace, selected employees, or departments.'}</p>
+        <p>{departmentName?'Share files with your department or selected employees in it.':'Share important files with employees and departments.'}</p>
       </div>
       <label className={"shared-files-upload" + (uploading ? ' busy' : '')}>
         <Upload size={16}/>{uploading ? 'Uploading…' : 'Upload file'}
