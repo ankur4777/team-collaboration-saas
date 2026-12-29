@@ -108,7 +108,7 @@ export default function WorkspaceOverview({workspaceId,userId,userName,admin,ena
   }
   return <section className={'workspace-overview'+(!admin?' personal-workspace-overview':'')}>
     <div className="wo-heading"><div><h1>{admin?'Admin':(userName?'Welcome, '+userName:'Welcome')}</h1>
-      <p>{admin?"Your team’s activity, workload, and upcoming schedule.":'Your work, meetings, messages, and tasks in one place.'}</p>
+      <p>{admin?"Your team’s activity, workload, and upcoming schedule.":'Coordinate your work, meetings and team communication in one place.'}</p>
       {!admin&&<p className="pw-welcome">{new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>}</div>
       <button type="button" className="wo-refresh" title="Refresh dashboard" aria-label="Refresh dashboard" onClick={()=>setVersion(v=>v+1)}><RefreshCw size={18}/></button>
     </div>
