@@ -3107,7 +3107,7 @@
 
 /* Keep text legible on outgoing bubbles using the workspace theme color. */
 .app-layout .simple-chats .private-message.mine .private-message-body:not(.deleted),
-.app-layout .simple-chats .private-message.mine .private-message-body:not(.deleted) * {
+.app-layout .simple-chats .private-message.mine .private-message-body:not(.deleted) *:not(.chat-read-receipt):not(.chat-read-receipt *) {
   color: #fff !important;
 }
 
@@ -3132,4 +3132,61 @@
 .simple-chats .chat-search-message-action:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* Compact conversation messages. Keep receipts inside outgoing bubbles without
+   changing their read-state logic, participant details or reaction controls. */
+.simple-chats .private-chat-history {
+  gap: 7px;
+}
+.simple-chats .private-message-meta {
+  margin-bottom: 4px;
+}
+.simple-chats .private-message-body.has-inline-receipt {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.simple-chats .private-message-content {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+}
+.simple-chats .private-message-body > .chat-read-receipt {
+  flex: 0 0 auto;
+  align-self: flex-end;
+  margin: 0;
+  white-space: normal;
+}
+.simple-chats .private-message-body > .chat-read-receipt .chat-read-ticks {
+  padding: 2px;
+  min-height: 20px;
+  white-space: nowrap;
+}
+.simple-chats .private-message-body:not(.deleted) > .chat-read-receipt .chat-read-ticks {
+  color: var(--workspace-on-accent, #fff);
+}
+.simple-chats .private-message-body:not(.deleted) > .chat-read-receipt .chat-read-ticks.seen {
+  color: #9cddff;
+}
+.simple-chats .private-message-body:not(.deleted) > .chat-read-receipt .chat-read-ticks small {
+  color: inherit;
+}
+.simple-chats .private-message-body:not(.deleted) > .chat-read-receipt .chat-read-ticks svg {
+  filter: drop-shadow(0 0 1px #17203388);
+}
+.simple-chats .private-message-body:not(.deleted) > .chat-read-receipt .chat-read-ticks:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+.simple-chats .private-message .chat-reaction-bar {
+  margin: 1px 0 0;
+  gap: 4px;
+}
+.simple-chats .private-message .chat-reaction-bar .more-reactions {
+  min-height: 24px;
+  padding: 1px 5px;
+}
+@media (max-width: 480px) {
+  .simple-chats .private-message-body.has-inline-receipt { gap: 5px; }
 }

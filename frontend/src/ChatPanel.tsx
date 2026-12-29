@@ -2399,8 +2399,9 @@ export default function ChatPanel({
                           />
                         )}
                         <div
-                          className={`private-message-body ${message.deleted_at ? "deleted" : ""}`}
+                          className={`private-message-body ${message.deleted_at ? "deleted" : ""}${message.sender.id === currentUser.id ? " has-inline-receipt" : ""}`}
                         >
+                          <div className="private-message-content">
                           {message.deleted_at ? (
                             "Message deleted"
                           ) : message.attachment ? (
@@ -2420,7 +2421,7 @@ export default function ChatPanel({
                           {!message.deleted_at && message.edited_at && (
                             <small className="edited-note"> (edited)</small>
                           )}
-                        </div>
+                          </div>
                         {message.sender.id === currentUser.id && (
                           <div className="chat-read-receipt">
                             <button
@@ -2479,6 +2480,7 @@ export default function ChatPanel({
                             )}
                           </div>
                         )}
+                        </div>
                         <ChatReactionBar
                           key={"reactions:" + message.id}
                           chatId={selected!}

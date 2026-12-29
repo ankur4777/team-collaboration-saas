@@ -124,10 +124,40 @@ describe('Simple conversation navigation',()=>{
     vi.spyOn(api,'markChatRead').mockResolvedValue({last_read_at:created});
     render(<ChatPanel workspaceId="org" currentUser={me} members={[]}/>);
     await user.click(await screen.findByRole('button',{name:/First colleague/}));
-    expect(await screen.findByText('Today')).toBeTruthy();expect(screen.getByLabelText('Seen')).toBeTruthy();
+    expect(await screen.findByText('Today')).toBeTruthy();
+    const receipt=screen.getByRole('button',{name:/Read receipts: 1 of 1 recipients have read this message/});
+    const bubble=screen.getByText('Copy this message').closest('.private-message-body')!;
+    expect(bubble.contains(receipt)).toBe(true);
+    expect(receipt.classList.contains('seen')).toBe(true);
+    await user.click(receipt);
+    expect(within(screen.getByRole('status',{name:'Message read receipts'})).getByText('First colleague')).toBeTruthy();
+    await user.click(screen.getByRole('button',{name:'Close read receipts'}));
+    expect(screen.getByRole('button',{name:'Choose reaction'})).toBeTruthy();
     await user.click(screen.getByRole('button',{name:'Message options'}));await user.click(screen.getByRole('button',{name:'Copy'}));
     expect(clipboard).toHaveBeenCalledWith('Copy this message');
     expect(await screen.findByRole('status')).toHaveProperty('textContent','Message copied');
+  });
+
+  it('keeps group read counts inside outgoing bubbles and does not add ticks to received messages',async()=>{
+    HTMLElement.prototype.scrollIntoView=vi.fn();
+    const user=userEvent.setup();
+    const group={...thread('project','First colleague'),kind:'group' as const,title:'Project Apollo'};
+    group.participants[1].last_read_at=now;
+    group.participants.push({user:person('two','Second colleague'),joined_at:now,last_read_at:null});
+    vi.mocked(api.chats).mockResolvedValue([group]);
+    vi.mocked(api.chatMessagePage).mockResolvedValue({items:[
+      {id:'sent',body:'Sent message',sender:me,created_at:now,edited_at:null,deleted_at:null,reactions:[]},
+      {id:'received',body:'Received message',sender:group.participants[1].user,created_at:now,edited_at:null,deleted_at:null,reactions:[]}
+    ],has_more:false,next_cursor:null});
+    vi.spyOn(api,'markChatRead').mockResolvedValue({last_read_at:now});
+    render(<ChatPanel workspaceId="org" currentUser={me} members={[]}/>);
+    await user.click(await screen.findByRole('button',{name:/Project Apollo/}));
+    const sent=(await screen.findByText('Sent message')).closest('.private-message-body') as HTMLElement;
+    const received=screen.getByText('Received message').closest('.private-message-body') as HTMLElement;
+    const receipt=within(sent).getByRole('button',{name:/Read receipts: 1 of 2 recipients/});
+    expect(receipt.classList.contains('seen')).toBe(false);
+    expect(within(receipt).getByText('1/2')).toBeTruthy();
+    expect(within(received).queryByRole('button',{name:/Read receipts/})).toBeNull();
   });
 
   it('keeps search and group filters available without opening a conversation',async()=>{
