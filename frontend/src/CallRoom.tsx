@@ -981,7 +981,9 @@ export default function CallRoom({
                 className={
                   'call-grid' +
                   (spotlightLayout ? ' spotlight' : '') +
-                  (!people.length ? ' solo' : '')
+                  (!people.length ? ' solo' : '') +
+                  (meeting.is_chat_call && people.length === 1 ? ' direct' : '') +
+                  (meeting.is_chat_call && people.length > 1 ? ' group' : '')
                 }
               >
                 <MediaTile
