@@ -1702,3 +1702,72 @@
     height: auto;
   }
 }
+
+
+/* Chat-call footer: a compact control bar with chat anchored at the right. */
+.call-room.chat-call-room.in-call > footer {
+  min-height: 52px;
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 5px 12px;
+}
+.call-room.chat-call-room.in-call .call-control-dock {
+  min-width: 0;
+  gap: 6px;
+  padding: 0;
+}
+.call-room.chat-call-room.in-call .call-device-controls {
+  flex: 1 1 auto;
+  gap: 6px;
+}
+.call-room.chat-call-room.in-call .call-device-controls > button,
+.call-room.chat-call-room.in-call .call-control-dock > button,
+.call-room.chat-call-room.in-call .call-panel-controls > button {
+  height: 38px;
+  min-width: 38px;
+  padding: 8px;
+}
+.call-room.chat-call-room.in-call .call-device-controls > button span,
+.call-room.chat-call-room.in-call .call-control-dock > .call-leave span {
+  display: none;
+}
+.call-room.chat-call-room.in-call .call-panel-controls {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin-left: auto;
+  padding: 0;
+}
+.call-room.chat-call-room.in-call .call-panel-controls > button[aria-label="In-call chat"] {
+  background: #00a884;
+  border-color: #00a884;
+  color: #fff;
+}
+.call-room.chat-call-room.in-call .call-panel-controls > button[aria-label="In-call chat"]:hover,
+.call-room.chat-call-room.in-call .call-panel-controls > button[aria-label="In-call chat"][aria-expanded="true"] {
+  background: #008f72;
+  border-color: #008f72;
+  color: #fff;
+}
+@media (max-width: 680px) {
+  .call-room.chat-call-room.in-call > footer {
+    min-height: 48px;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 4px 8px;
+  }
+  .call-room.chat-call-room.in-call .call-device-controls {
+    gap: 4px;
+  }
+  .call-room.chat-call-room.in-call .call-device-controls > button,
+  .call-room.chat-call-room.in-call .call-control-dock > button,
+  .call-room.chat-call-room.in-call .call-panel-controls > button {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    padding: 7px;
+  }
+  .call-room.chat-call-room.in-call .call-panel-controls {
+    gap: 4px;
+  }
+}
