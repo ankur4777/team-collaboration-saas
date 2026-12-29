@@ -767,7 +767,7 @@ export default function MeetingsPanel({
               YOUR WORKSPACE / {calendar ? 'CALENDAR' : 'MEETINGS'}
             </span>
             <h1>{calendar ? 'Calendar' : 'Meetings'}</h1>
-            <p>Plan together. Meet with purpose.</p>
+            <p>Schedule meetings, manage invitations and keep your team aligned.</p>
           </div>
           <div className="meeting-heading-actions">
             <button
