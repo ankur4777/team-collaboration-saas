@@ -207,7 +207,7 @@ export default function DeletedGroupsPanel({platform=false,onBack,initialId}:{pl
           <div className="dg-toolbar">
             <label className="dg-search">
               <Search size={17}/>
-              <input type="search" aria-label="Search deleted history" placeholder="Search chats, groups, or people" value={query} onChange={event=>setQuery(event.target.value)}/>
+              <input type="search" aria-label="Search deleted history" placeholder="Search chats, groups or people" value={query} onChange={event=>setQuery(event.target.value)}/>
             </label>
             <div className="dg-filters" role="group" aria-label="Filter deleted history">
               {([['all','All'],['direct','Chats'],['group','Groups']] as const).map(([value,label])=>
