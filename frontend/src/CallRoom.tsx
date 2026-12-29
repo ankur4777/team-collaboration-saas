@@ -1295,8 +1295,9 @@ export default function CallRoom({
                 <Users />
                 <span>{people.length + 1}</span>
               </button>
-              {!meeting.is_chat_call &&               <button
+              <button
                 aria-label="In-call chat"
+                title="In-call chat"
                 aria-expanded={panel === 'chat'}
                 onClick={() => setPanel(panel === 'chat' ? null : 'chat')}
               >
@@ -1304,7 +1305,7 @@ export default function CallRoom({
                 {unread > 0 && (
                   <b className="call-unread">{unread > 9 ? '9+' : unread}</b>
                 )}
-              </button>}
+              </button>
               {!meeting.is_chat_call && <button
                 aria-label="Meeting details"
                 aria-expanded={panel === 'info'}
