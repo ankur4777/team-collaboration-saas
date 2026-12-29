@@ -93,7 +93,7 @@ export default function TasksPanel({workspaceId,currentUserId,requestedTask,onRe
   const hasFilters=Boolean(status||scope!=='all'||search.trim());
   function resetFilters(){setStatus('');setScope('all');setSearch('');}
   return <section className="org-tasks-page" aria-label="Employee tasks">
-    <div className="org-tasks-heading"><div><h1>Tasks</h1><p>{assignmentDepartment?'Assign tasks and track progress within your department.':'Plan work, track progress, and keep your team moving.'}</p></div>{canAssign&&<button className="primary-button" type="button" onClick={()=>void openForm(null)}><Plus size={16}/>Assign task</button>}</div>
+    <div className="org-tasks-heading"><div><h1>Tasks</h1><p>{assignmentDepartment?'Assign tasks and track progress within your department.':'Manage assignments, track progress and keep priorities on course.'}</p></div>{canAssign&&<button className="primary-button" type="button" onClick={()=>void openForm(null)}><Plus size={16}/>Assign task</button>}</div>
     {focusedTaskId&&<div className="org-task-results-heading"><button type="button" className="outline-button" onClick={()=>{setFocusedTaskId('');setFocusedTask(null);setFocusError('');onRequestHandled?.();}}>← All tasks</button><strong>Task details</strong></div>}
     {!focusedTaskId&&<div className="org-tasks-toolbar">
       <div className="org-task-search"><Search size={17} aria-hidden="true"/><input aria-label="Search shown tasks" placeholder="Search tasks or people" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button type="button" className="icon-button" aria-label="Clear task search" onClick={()=>setSearch('')}><X size={14}/></button>}</div>
