@@ -90,7 +90,7 @@ def validate_organization_logo(upload):
 
 
 def organization_brand_payload(organization, *, platform=False):
-    logo_path = f'/api/platform/companies/{organization.pk}/branding/logo/' if platform else '/api/organization/branding/logo/'
+    logo_path = f'/api/platform/companies/{organization.pk}/branding/logo/' if platform else f'/api/organization/{organization.pk}/branding/logo/'
     return {
         'name': organization.name,
         'name_color': organization.name_color,
@@ -184,7 +184,18 @@ class OrganizationBrandingLogoView(APIView):
     permission_classes = [IsAuthenticated]
 
     def organization(self, request, company_id=None):
-        return get_active_membership(request).organization
+        if company_id is None:
+            return get_active_membership(request).organization
+        membership = OrganizationMember.objects.select_related('organization').filter(
+            organization_id=company_id, user=request.user,
+            organization__deleted_at__isnull=True,
+        ).first()
+        if membership is None:
+            raise PermissionDenied('You do not belong to this company.')
+        from django.utils import timezone
+        if membership.suspended_until and membership.suspended_until > timezone.now():
+            raise PermissionDenied('Your access to this workspace is temporarily inactive.')
+        return membership.organization
 
     def get(self, request, company_id=None):
         logo = self.organization(request, company_id).logo
