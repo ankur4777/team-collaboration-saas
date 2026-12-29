@@ -1451,3 +1451,176 @@
     padding: 8px;
   }
 }
+
+
+/* WhatsApp-style active chat calls: remote video takes focus; self video floats. */
+.call-room.chat-call-room.in-call .call-grid.direct {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  background: #111b21;
+}
+.call-room.chat-call-room.in-call .call-grid.direct > .call-tile:not(.local) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+.call-room.chat-call-room.in-call .call-grid.direct > .call-tile:not(.local) video {
+  object-fit: cover;
+}
+.call-room.chat-call-room.in-call .call-grid.direct > .call-tile.local {
+  position: absolute;
+  z-index: 3;
+  right: 22px;
+  bottom: 20px;
+  width: clamp(190px, 23vw, 320px);
+  height: clamp(120px, 19vh, 210px);
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: 16 / 10;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 12px;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 30%);
+}
+.call-room.chat-call-room.in-call .call-grid.direct > .call-tile.local .call-person {
+  padding: 18px 10px 8px;
+  font-size: 11px;
+}
+
+/* Group calls keep every participant in a balanced, responsive video grid. */
+.call-room.chat-call-room.in-call .call-grid.group {
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  align-content: center;
+  justify-items: stretch;
+  padding: clamp(12px, 2vw, 28px);
+  gap: clamp(10px, 1.2vw, 18px);
+  background: #111b21;
+}
+.call-room.chat-call-room.in-call .call-grid.group .call-tile {
+  width: 100%;
+  min-height: 0;
+  max-height: 64vh;
+  aspect-ratio: 16 / 10;
+  border-radius: 14px;
+}
+
+/* Minimized calls become a compact horizontal participant strip. */
+.call-room.chat-call-room.compact {
+  inset: auto 14px 14px auto;
+  width: min(780px, calc(100vw - 28px));
+  height: min(440px, calc(100dvh - 28px));
+  min-height: 230px;
+  border: 1px solid #35464f;
+  border-radius: 14px;
+  box-shadow: 0 18px 56px rgb(0 0 0 / 40%);
+}
+.call-room.chat-call-room.compact > header {
+  min-height: 48px;
+  padding: 7px 10px 7px 14px;
+  gap: 8px;
+}
+.call-room.chat-call-room.compact > header .call-brand {
+  font-size: 9px;
+}
+.call-room.chat-call-room.compact > header h2 {
+  margin-top: 0;
+  font-size: 14px;
+}
+.call-room.chat-call-room.compact > header > button {
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+}
+.call-room.chat-call-room.compact .call-workspace,
+.call-room.chat-call-room.compact .call-stage {
+  min-height: 0;
+  overflow: hidden;
+}
+.call-room.chat-call-room.compact .call-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(190px, 1fr);
+  grid-template-columns: none;
+  align-content: stretch;
+  justify-content: start;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 10px;
+  gap: 10px;
+}
+.call-room.chat-call-room.compact .call-grid.direct {
+  position: relative;
+}
+.call-room.chat-call-room.compact .call-grid .call-tile,
+.call-room.chat-call-room.compact .call-grid.direct > .call-tile:not(.local),
+.call-room.chat-call-room.compact .call-grid.direct > .call-tile.local {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: 16 / 10;
+  border: 1px solid #2a3942;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.call-room.chat-call-room.compact > footer {
+  min-height: 58px;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 10px;
+}
+.call-room.chat-call-room.compact .call-control-dock {
+  gap: 6px;
+  padding: 0;
+}
+.call-room.chat-call-room.compact .call-device-controls {
+  flex: 0 1 auto;
+  gap: 6px;
+}
+.call-room.chat-call-room.compact .call-device-controls > button span,
+.call-room.chat-call-room.compact .call-control-dock > .call-leave span {
+  display: none;
+}
+.call-room.chat-call-room.compact .call-control-dock > button,
+.call-room.chat-call-room.compact .call-device-controls > button,
+.call-room.chat-call-room.compact .call-panel-controls > button {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  padding: 8px;
+}
+.call-room.chat-call-room.compact .call-panel-controls {
+  flex: 0 0 auto;
+  gap: 4px;
+  padding: 0;
+}
+@media (max-width: 680px) {
+  .call-room.chat-call-room.in-call .call-grid.direct > .call-tile.local {
+    right: 12px;
+    bottom: 12px;
+    width: min(38vw, 190px);
+    height: auto;
+    aspect-ratio: 16 / 10;
+  }
+  .call-room.chat-call-room.compact {
+    inset: auto 8px 8px;
+    width: auto;
+    height: min(380px, calc(100dvh - 16px));
+    min-height: 210px;
+  }
+  .call-room.chat-call-room.compact .call-grid {
+    grid-auto-columns: minmax(150px, 1fr);
+  }
+}
