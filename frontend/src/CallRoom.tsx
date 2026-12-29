@@ -578,7 +578,7 @@ export default function CallRoom({
         setError(
           e instanceof Error
             ? e.message
-            : 'Could not access your camera or microphone. Check browser permissions, or join with them switched off.',
+            : 'Could not access your camera or microphone. Check browser permissions or join with them switched off.',
         );
     }
   }
