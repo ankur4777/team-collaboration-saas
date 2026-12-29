@@ -1624,3 +1624,81 @@
     grid-auto-columns: minmax(150px, 1fr);
   }
 }
+
+
+/* Outgoing chat call: contact status above a centered self-preview. */
+.call-room.chat-call-room.in-call .call-stage.waiting-chat-call {
+  position: relative;
+  background: #111b21;
+}
+.call-room.chat-call-room.in-call .chat-call-ringing {
+  position: absolute;
+  z-index: 4;
+  top: clamp(16px, 5vh, 48px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  color: #e9edef;
+  text-align: left;
+}
+.call-room.chat-call-room.in-call .chat-call-ringing-avatar {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  border-radius: 50%;
+  background: #00a884;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+}
+.call-room.chat-call-room.in-call .chat-call-ringing > div {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.call-room.chat-call-room.in-call .chat-call-ringing strong {
+  overflow: hidden;
+  color: #e9edef;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.call-room.chat-call-room.in-call .chat-call-ringing small {
+  color: #aebac1;
+  font-size: 12px;
+}
+.call-room.chat-call-room.in-call .call-grid.solo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 92px 20px 24px;
+}
+.call-room.chat-call-room.in-call .call-grid.solo > .call-tile.local {
+  flex: 0 1 560px;
+  width: min(48vw, 560px);
+  height: min(52vh, 350px);
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: 16 / 10;
+  border-radius: 12px;
+}
+@media (max-width: 680px) {
+  .call-room.chat-call-room.in-call .chat-call-ringing {
+    top: 14px;
+  }
+  .call-room.chat-call-room.in-call .call-grid.solo {
+    padding: 84px 12px 16px;
+  }
+  .call-room.chat-call-room.in-call .call-grid.solo > .call-tile.local {
+    width: min(76vw, 440px);
+    height: auto;
+  }
+}
