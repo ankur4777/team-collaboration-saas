@@ -14,10 +14,18 @@ export default function Brand({ compact = false, name = 'TeamWorkspace', logoUrl
   const input = useRef<HTMLInputElement>(null);
   const [displayLogoUrl, setDisplayLogoUrl] = useState(logoUrl || null);
   const refreshedLogo = useRef(false);
+  const refreshLogoRef = useRef(onLogoRefresh);
+  refreshLogoRef.current = onLogoRefresh;
 
   useEffect(() => {
     setDisplayLogoUrl(logoUrl || null);
     refreshedLogo.current = false;
+    if (!logoUrl && refreshLogoRef.current) {
+      refreshedLogo.current = true;
+      void refreshLogoRef.current().then((freshUrl) => {
+        if (freshUrl) setDisplayLogoUrl(freshUrl);
+      }).catch(() => {});
+    }
   }, [logoUrl]);
 
   async function refreshLogo() {
@@ -27,7 +35,7 @@ export default function Brand({ compact = false, name = 'TeamWorkspace', logoUrl
     }
     refreshedLogo.current = true;
     try {
-      const refreshedUrl = await onLogoRefresh?.();
+      const refreshedUrl = await refreshLogoRef.current?.();
       if (refreshedUrl && refreshedUrl !== displayLogoUrl) {
         setDisplayLogoUrl(refreshedUrl);
       } else {
