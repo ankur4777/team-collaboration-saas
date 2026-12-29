@@ -51,13 +51,13 @@ function ProfileEditor({user,onSaved,onClose}:{user:Person;onSaved:(person:Perso
             return;
           }
           input.value='';
-          if(!/\.(png|jpe?g|webp)$/i.test(selected.name)||!['image/png','image/jpeg','image/webp'].includes(selected.type)){setError('Choose a PNG, JPEG, or WebP image.');return;}
+          if(!/\.(png|jpe?g|webp)$/i.test(selected.name)||!['image/png','image/jpeg','image/webp'].includes(selected.type)){setError('Choose a PNG, JPEG or WebP image.');return;}
           if(!selected.size||selected.size>2*1024*1024){setError('Choose a photo up to 2 MB.');return;}
           setPhoto(selected);setRemove(false);setError('');
         }}/>
           <button type="button" className="outline-button" disabled={busy||preparing} onClick={()=>fileInput.current?.click()}><Camera size={16}/>{preparing?'Preparing photo…':'Change photo'}</button>
           {(photo||(!remove&&user.avatar_url))&&<button type="button" className="profile-remove-photo" disabled={busy||preparing} onClick={()=>{setPhoto(null);setRemove(true);setError('');}}><Trash2 size={14}/>Remove photo</button>}
-          <p className="profile-photo-help">{isAndroidPhotoClient()?'JPEG, PNG or WebP · Up to 20 MB · Automatically resized':'PNG, JPEG, or WebP · Up to 2 MB'}</p>
+          <p className="profile-photo-help">{isAndroidPhotoClient()?'JPEG, PNG or WebP · Up to 20 MB · Automatically resized':'PNG, JPEG or WebP · Up to 2 MB'}</p>
         </div>
       </div>
       <label>Display name<input autoFocus value={name} onChange={event=>setName(event.target.value)} maxLength={150} required disabled={busy} autoComplete="name"/></label>
