@@ -35,10 +35,10 @@ def send_announcement_email(row):
         return
     subject=f'TeamWorkspace announcement: {row.title}'
     message=(
-        f'A new announcement was published for {workspace}.\\n\\n'
-        f'{row.title}\\n'
-        f'Importance: {row.get_severity_display()}\\n\\n'
-        f'{row.body}\\n\\n'
+        f'A new announcement was published for {workspace}.\n\n'
+        f'{row.title}\n'
+        f'Importance: {row.get_severity_display()}\n\n'
+        f'{row.body}\n\n'
         f'Open TeamWorkspace: {settings.FRONTEND_ORIGIN}/'
     )
     try:
