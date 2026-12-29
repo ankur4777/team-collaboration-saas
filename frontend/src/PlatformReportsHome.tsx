@@ -73,12 +73,12 @@ export default function PlatformReportsHome({onNavigate}:{onNavigate:(section:Re
   };
   const reportLinks=[
     {title:'Usage analytics',description:'Open detailed workspace usage and account activity.',icon:Activity,destination:'usage' as const},
-    {title:'Revenue & subscriptions',description:'Explore billing, renewal, and revenue details.',icon:Wallet,destination:'revenue' as const},
-    {title:'Support report',description:'Review ticket status, workspace volume, and first response times.',icon:ClipboardList,destination:'support' as const},
-    {title:'Security & audit',description:'Review workspace administrator actions, sign-ins, and provider changes.',icon:ShieldCheck,destination:'audit' as const},
+    {title:'Revenue & subscriptions',description:'Explore billing, renewal and revenue details.',icon:Wallet,destination:'revenue' as const},
+    {title:'Support report',description:'Review ticket status, workspace volume and first response times.',icon:ClipboardList,destination:'support' as const},
+    {title:'Security & audit',description:'Review workspace administrator actions, sign-ins and provider changes.',icon:ShieldCheck,destination:'audit' as const},
   ];
   return <div className="pa-reports-home">
-    <div className="pa-heading"><div><span className="pa-eyebrow">CROSS-WORKSPACE INSIGHTS</span><h1>Platform reports</h1><p>Usage, employee activity, subscriptions, revenue, support, and audit data.</p></div>
+    <div className="pa-heading"><div><span className="pa-eyebrow">CROSS-WORKSPACE INSIGHTS</span><h1>Platform reports</h1><p>Usage, employee activity, subscriptions, revenue, support and audit data.</p></div>
       <div className="pa-heading-actions">
         <label className="pa-report-date">From<input type="date" value={start} max={end} onChange={event=>setStart(event.target.value)}/></label>
         <label className="pa-report-date">To<input type="date" value={end} min={start} onChange={event=>setEnd(event.target.value)}/></label>
@@ -104,7 +104,7 @@ export default function PlatformReportsHome({onNavigate}:{onNavigate:(section:Re
     <section className="pa-table-card pa-reports-links"><div className="pa-table-head"><h2>Detailed reports</h2><span>Open the full report for each area</span></div>
       <div className="pa-report-link-grid">{reportLinks.map(item=><button type="button" className="pa-report-link" key={item.title} onClick={()=>onNavigate(item.destination)}><span className="pa-reports-icon"><item.icon size={19}/></span><span className="pa-report-link-copy"><strong>{item.title}</strong><small>{item.description}</small><em>Open report <ArrowRight size={13}/></em></span></button>)}
         <button type="button" className="pa-report-link" onClick={()=>onNavigate('deleted-groups')}><span className="pa-reports-icon"><CalendarDays size={19}/></span><span className="pa-report-link-copy"><strong>Deleted chat &amp; group audit</strong><small>Review retained deleted conversations across all workspaces.</small><em>Open deleted history <ArrowRight size={13}/></em></span></button>
-        <button type="button" className="pa-report-link" onClick={()=>onNavigate('security')}><span className="pa-reports-icon"><ShieldCheck size={19}/></span><span className="pa-report-link-copy"><strong>Security activity</strong><small>Review sign-ins, failed attempts, and security events.</small><em>Open security report <ArrowRight size={13}/></em></span></button>
+        <button type="button" className="pa-report-link" onClick={()=>onNavigate('security')}><span className="pa-reports-icon"><ShieldCheck size={19}/></span><span className="pa-report-link-copy"><strong>Security activity</strong><small>Review sign-ins, failed attempts and security events.</small><em>Open security report <ArrowRight size={13}/></em></span></button>
       </div>
     </section>
     <p className="pa-reports-note">Cross-workspace reports use aggregate workspace and file metadata. Message bodies and file contents are not included.</p>
