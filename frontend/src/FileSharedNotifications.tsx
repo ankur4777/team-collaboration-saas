@@ -2,7 +2,7 @@ import {showDesktopAlert} from './desktopAlerts';
 import {WorkspaceToast} from './WorkspaceToastStack';
 import {queueAndroidAlert,extendedAndroidAlertsSupported,androidAlertsSupported} from './androidAlerts';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {BellRing,X} from 'lucide-react';
+import {FileText,X} from 'lucide-react';
 import {api} from './api';
 import {getCallRingtone,makeRingBuffer,readCustomRingtone} from './useCallRingtone';
 import {WORKSPACE_LIVE_REFRESH} from './useWorkspaceLiveRefresh';
@@ -162,7 +162,7 @@ export default function FileSharedNotifications({workspaceId,userId,onOpen}:{
     onOpen();
   }
   return <WorkspaceToast><aside className="file-shared-toast" role="status" aria-live="polite">
-    <span className="file-shared-toast-icon" aria-hidden="true"><BellRing size={21}/></span>
+    <span className="file-shared-toast-icon" aria-hidden="true"><FileText size={21}/></span>
     <button type="button" className="file-shared-toast-body" onClick={open} title={current.name}>
       <strong>File shared</strong>
       <span>{current.uploaded_by.full_name||'A workspace member'} shared a file with you.</span>

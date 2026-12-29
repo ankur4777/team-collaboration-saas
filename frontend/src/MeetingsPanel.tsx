@@ -1217,9 +1217,7 @@ export default function MeetingsPanel({
       </div>
       {meetingAlert && (
         <WorkspaceToast><div className="meeting-start-popup" role="status" aria-live="polite">
-          <button className="meeting-start-close" aria-label="Close meeting notification" onClick={() => meetingStartsSoon ? dismissMeetingReminder(meetingAlert.id) : dismissMeetingStart(meetingAlert.id)}><X size={16} /></button>
-          <strong>{meetingStartsSoon ? 'Meeting starting soon' : 'Meeting started'}</strong>
-          <p>{meetingAlert.title}</p>
+          <div className="notification-action-head"><span className="notification-action-icon"><Video size={21}/></span><div className="notification-action-copy"><strong>{meetingStartsSoon ? 'Meeting starting soon' : 'Meeting started'}</strong><p>{meetingAlert.title}</p></div><span className="file-shared-toast-time">Just now</span><button type="button" className="meeting-start-close" aria-label="Close meeting notification" onClick={() => meetingStartsSoon ? dismissMeetingReminder(meetingAlert.id) : dismissMeetingStart(meetingAlert.id)}><X size={17} /></button></div>
           <span>{meetingStartsSoon ? 'Your meeting begins within 5 minutes.' : meetingAlert.organizer.full_name + ' has started the meeting.'}</span>
           {meetingStartsSoon
             ? <button className="primary-button" onClick={() => { dismissMeetingReminder(meetingAlert.id); setSelectedId(meetingAlert.id); }}>View meeting</button>

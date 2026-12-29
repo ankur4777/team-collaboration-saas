@@ -6,11 +6,26 @@ import type {ChatThread,ChannelNotice} from './api';
 import './WorkspaceNotifications.css';
 
 type Kind='chat'|'channel'|'mention'|'task'|'meeting'|'file'|'announcement';
+type Filter='all'|'unread'|'messages'|'meeting'|'task'|'file'|'announcement';
+const categories:{id:Filter;label:string}[]=[{id:'all',label:'All notifications'},{id:'unread',label:'Unread'},{id:'messages',label:'Messages'},{id:'meeting',label:'Meetings'},{id:'task',label:'Tasks'},{id:'file',label:'Files'},{id:'announcement',label:'Announcements'}];
+function matchesFilter(row:NotificationRow,filter:Filter){
+  return filter==='all'||(filter==='unread'?!row.read:filter==='messages'?['chat','channel','mention'].includes(row.kind)&&row.key!=='account:verify':row.kind===filter);
+}
+function relativeDate(value:string){
+  const date=new Date(value), minutes=Math.floor((Date.now()-date.getTime())/60000);
+  if(!Number.isFinite(minutes))return '';
+  if(minutes<0)return date.toLocaleString();
+  if(minutes===0)return 'Just now';
+  if(minutes<60)return minutes+' min ago';
+  if(minutes<1440)return Math.floor(minutes/60)+' hr ago';
+  if(minutes<10080)return Math.floor(minutes/1440)+' d ago';
+  return date.toLocaleDateString();
+}
 type NotificationRow={key:string;kind:Kind;title:string;detail:string;date:string;read:boolean;icon:LucideIcon;targetId:string;teamId?:string;taskKind?:'assigned'|'viewed'};
 
 export default function WorkspaceNotificationsPage({workspaceId,userId,emailVerified,onOpenChat,onOpenChannel,onOpenTasks,onOpenMeeting,onOpenFiles,isAdmin=false,onOpenAnnouncements,onBack}:{workspaceId:string|null;userId:string;emailVerified:boolean;onOpenChat:(id:string)=>void;onOpenChannel:(teamId:string,channelId:string)=>void;onOpenTasks:()=>void;onOpenMeeting:(id:string)=>void;onOpenFiles:()=>void;isAdmin?:boolean;onOpenAnnouncements?:()=>void;onBack?:()=>void}){
   const [rows,setRows]=useState<NotificationRow[]>([]);
-  const [filter,setFilter]=useState<'all'|'unread'>('all');
+  const [filter,setFilter]=useState<Filter>('all');
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
   const [version,setVersion]=useState(0);
@@ -81,7 +96,7 @@ export default function WorkspaceNotificationsPage({workspaceId,userId,emailVeri
     setLoading(false);
   },[workspaceId,userId,emailVerified,isAdmin]);
   useEffect(()=>{void load();},[load,version]);
-  const visible=filter==='unread'?rows.filter(row=>!row.read):rows;
+  const visible=rows.filter(row=>matchesFilter(row,filter));
   const openRow=(row:NotificationRow)=>{
     if(row.kind==='chat'){onOpenChat(row.targetId);return;}
     if(row.kind==='channel'&&row.teamId){onOpenChannel(row.teamId,row.targetId);return;}
@@ -98,12 +113,12 @@ export default function WorkspaceNotificationsPage({workspaceId,userId,emailVeri
   return <section className="workspace-notifications-page">
     <header className="wn-page-heading"><div><h1>Notifications</h1><p>Review your workspace activity and reminders.</p></div><div className="wn-heading-actions">{onBack&&<button type="button" className="outline-button" onClick={onBack}><ArrowLeft size={16}/>Back</button>}<button type="button" className="outline-button" onClick={()=>setVersion(value=>value+1)} disabled={loading}><RefreshCw size={16}/>Refresh</button></div></header>
     <div className="wn-card">
-      <div className="wn-tabs" role="group" aria-label="Notification filter"><button type="button" aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>All notifications <span>{rows.length}</span></button><button type="button" aria-pressed={filter==='unread'} onClick={()=>setFilter('unread')}>Unread <span>{rows.filter(row=>!row.read).length}</span></button></div>
+      <div className="wn-tabs" role="group" aria-label="Notification filter">{categories.filter(category=>category.id!=='announcement'||isAdmin||rows.some(row=>row.kind==='announcement')).map(category=><button key={category.id} type="button" aria-pressed={filter===category.id} onClick={()=>setFilter(category.id)}>{category.label}{(category.id==='all'||category.id==='unread')&&<span>{rows.filter(row=>matchesFilter(row,category.id)).length}</span>}</button>)}</div>
       {error&&<p className="wn-error" role="status">{error}</p>}
       {loading&&<p className="wn-empty" role="status">Loading notifications…</p>}
-      {!loading&&!visible.length&&<div className="wn-empty"><Bell size={25}/><strong>{filter==='unread'?'You are all caught up':'No notifications yet'}</strong><span>New workspace activity will appear here.</span></div>}
+      {!loading&&!visible.length&&<div className="wn-empty"><Bell size={25}/><strong>{filter==='unread'?'You are all caught up':filter==='all'?'No notifications yet':'No notifications in this category'}</strong><span>New workspace activity will appear here.</span></div>}
       <div className="wn-list">{visible.map(row=><button key={row.key} className={'wn-row'+(row.read?' read':'')} type="button" onClick={()=>openRow(row)}>
-        <span className="wn-icon"><row.icon size={18}/></span><span className="wn-copy"><strong>{row.title}</strong><small>{row.detail} · {new Date(row.date).toLocaleString()}</small></span><span className={'wn-status'+(row.read?' read':'')}>{row.read?'Read':'New'}</span>
+        <span className="wn-icon" aria-hidden="true"><row.icon size={22}/></span><span className="wn-copy"><strong>{row.title}</strong><small>{row.detail}</small></span><span className="wn-row-meta"><time dateTime={row.date} title={new Date(row.date).toLocaleString()}>{relativeDate(row.date)}</time><span className={'wn-status'+(row.read?' read':'')}>{row.read?'Read':'New'}</span></span>
       </button>)}</div>
     </div>
   </section>;
