@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 from .auth_views import bad, json_body
 from .models import NotificationPreference, Organization, OrganizationMember, OrganizationTheme
 from .permissions import get_active_membership
+from .branding import organization_logo_url
 
 
 PREFERENCE_FIELDS = (
@@ -90,14 +91,10 @@ def validate_organization_logo(upload):
 
 
 def organization_brand_payload(organization, *, platform=False):
-    logo_path = f'/api/platform/companies/{organization.pk}/branding/logo/' if platform else f'/api/organization/{organization.pk}/branding/logo/'
     return {
         'name': organization.name,
         'name_color': organization.name_color,
-        'logo_url': (
-            f'{logo_path}?v={int(organization.logo_updated_at.timestamp() * 1000000)}'
-            if organization.logo and organization.logo_updated_at else None
-        ),
+        'logo_url': organization_logo_url(organization, platform=platform),
     }
 
 

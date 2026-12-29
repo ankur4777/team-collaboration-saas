@@ -57,6 +57,59 @@ class DepartmentHodTests(TestCase):
         self.assertEqual(self.staff.job_title,'Sales Lead')
         self.assertEqual(self.hod_client.patch(self.access_url,{'member_id':str(self.head.pk),'modules':['reports']},format='json').status_code,403)
 
+    def test_company_logo_is_shared_with_hod_and_employee(self):
+        from io import BytesIO
+        from PIL import Image
+
+        self.configure(['employees'])
+        employee_client = self.client_for(self.staff.user)
+        provider = User.objects.create_superuser(email='provider@hod.test',
+            password='SafePassword123!', full_name='Provider')
+        provider_client = self.client_for(provider)
+        outsider = User.objects.create_user(email='outsider@hod.test',
+            password='SafePassword123!', full_name='Outsider')
+        outsider_client = self.client_for(outsider)
+
+        def upload_image(client, path, color):
+            buffer = BytesIO()
+            Image.new('RGB', (8, 8), color=color).save(buffer, format='PNG')
+            image = SimpleUploadedFile('company.png', buffer.getvalue(), content_type='image/png')
+            response = client.patch(path, {'logo': image}, format='multipart')
+            self.assertEqual(response.status_code, 200, response.content)
+            return buffer.getvalue()
+
+        def check_logo(expected):
+            urls = []
+            for client in (self.admin_client, self.hod_client, employee_client):
+                branding = client.get('/api/organization/branding/')
+                self.assertEqual(branding.status_code, 200, branding.content)
+                url = branding.json()['logo_url']
+                self.assertTrue(url)
+                org = next(row for row in client.get('/api/auth/me/').json()['organizations']
+                           if row['id'] == str(self.org.pk))
+                self.assertEqual(url, org['logo_url'])
+                response = client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response['Content-Type'], 'image/png')
+                self.assertEqual(b''.join(response.streaming_content), expected)
+                response.close()
+                urls.append(url)
+            self.assertEqual(len(set(urls)), 1)
+            self.assertEqual(outsider_client.get(urls[0]).status_code, 403)
+            return urls[0]
+
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            first = upload_image(self.admin_client, '/api/organization/branding/', 'blue')
+            old_url = check_logo(first)
+            second = upload_image(provider_client, f'/api/platform/companies/{self.org.pk}/branding/', 'green')
+            self.assertNotEqual(old_url, check_logo(second))
+            # Legacy records with a stored image must not fall back to an icon
+            # simply because the optional version timestamp is missing.
+            Organization.objects.filter(pk=self.org.pk).update(logo_updated_at=None)
+            check_logo(second)
+            self.assertEqual(self.hod_client.patch('/api/organization/branding/',
+                {'name_color':'#123456'}, format='json').status_code, 403)
+
     def test_task_scope_and_module_revocation(self):
         self.configure()
         foreign=EmployeeTask.objects.create(organization=self.org,assigned_by=self.admin,assignee=self.other.user,title='Other task')

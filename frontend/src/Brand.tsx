@@ -15,34 +15,77 @@ export default function Brand({ compact = false, name = 'TeamWorkspace', logoUrl
   const [displayLogoUrl, setDisplayLogoUrl] = useState(logoUrl || null);
   const refreshLogoRef = useRef(onLogoRefresh);
   refreshLogoRef.current = onLogoRefresh;
+  const currentSource = useRef<string | null>(logoUrl || null);
+  const retryUsed = useRef(false);
+  const requestVersion = useRef(0);
+  const alive = useRef(false);
+
+  function showLogo(url: string | null) {
+    currentSource.current = url;
+    setDisplayLogoUrl(url);
+  }
+
+  // Session metadata and the branding endpoint both point to the same
+  // company-owned logo. Retry a transient image error once, even when the
+  // canonical URL has not changed. Ignore responses from an obsolete render.
+  function retryUrl(url: string) {
+    const next = new URL(url, window.location.origin);
+    next.searchParams.set('logo_retry', String(Date.now()));
+    return next.toString();
+  }
 
   useEffect(() => {
-    let active = true;
-    setDisplayLogoUrl(logoUrl || null);
-    if (refreshLogoRef.current) {
-      void refreshLogoRef.current().then((freshUrl) => {
-        if (active && freshUrl) setDisplayLogoUrl(freshUrl);
-      }).catch(() => {});
-    }
-    return () => { active = false; };
+    alive.current = true;
+    retryUsed.current = false;
+    showLogo(logoUrl || null);
+    const refresh = async () => {
+      const loader = refreshLogoRef.current;
+      if (!loader || !alive.current || currentSource.current) return;
+      const version = ++requestVersion.current;
+      try {
+        const fresh = await loader();
+        if (!alive.current || version !== requestVersion.current) return;
+        retryUsed.current = false;
+        showLogo(fresh ? retryUrl(fresh) : null);
+      } catch { /* Keep the fallback until the next foreground/online event. */ }
+    };
+    // Recover an already-failed logo on returning to this workspace.
+    const foreground = () => { if (!document.hidden) void refresh(); };
+    if (!logoUrl) void refresh();
+    window.addEventListener('focus', foreground);
+    window.addEventListener('online', foreground);
+    document.addEventListener('visibilitychange', foreground);
+    return () => {
+      alive.current = false;
+      ++requestVersion.current;
+      window.removeEventListener('focus', foreground);
+      window.removeEventListener('online', foreground);
+      document.removeEventListener('visibilitychange', foreground);
+    };
   }, [logoUrl]);
 
-  async function refreshLogo() {
+  async function refreshLogo(failedUrl: string) {
+    if (!alive.current || currentSource.current !== failedUrl) return;
+    const loader = refreshLogoRef.current;
+    if (!loader || retryUsed.current) {
+      ++requestVersion.current;
+      showLogo(null);
+      return;
+    }
+    retryUsed.current = true;
+    const version = ++requestVersion.current;
     try {
-      const refreshedUrl = await refreshLogoRef.current?.();
-      if (refreshedUrl && refreshedUrl !== displayLogoUrl) {
-        setDisplayLogoUrl(refreshedUrl);
-      } else {
-        setDisplayLogoUrl(null);
-      }
+      const fresh = await loader();
+      if (!alive.current || version !== requestVersion.current) return;
+      showLogo(fresh ? retryUrl(fresh) : null);
     } catch {
-      setDisplayLogoUrl(null);
+      if (alive.current && version === requestVersion.current) showLogo(null);
     }
   }
 
   const content = <>
     <span className={'brand-mark' + (displayLogoUrl ? ' has-logo' : '')} aria-hidden="true">
-      {displayLogoUrl ? <img src={displayLogoUrl} alt="" onError={() => void refreshLogo()} /> : <LayoutGrid size={19} strokeWidth={2.6}/>}
+      {displayLogoUrl ? <img src={displayLogoUrl} alt="" onError={() => void refreshLogo(displayLogoUrl)} /> : <LayoutGrid size={19} strokeWidth={2.6}/>}
       {onLogoChange && <span className="brand-edit-indicator"><Camera size={11}/></span>}
     </span>
     {!compact && <span className="brand-name" style={nameColor?{color:nameColor}:undefined}>{name==='TeamWorkspace'&&!nameColor?<>team<span className="brand-accent">workspace</span></>:name}</span>}
