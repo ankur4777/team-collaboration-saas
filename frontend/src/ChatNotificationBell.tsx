@@ -21,6 +21,7 @@ interface Props {
   onOpenChannel: (teamId:string, channelId:string)=>void;
   onOpenTasks?: ()=>void;
   onOpenFiles?: ()=>void;
+  onOpenAllNotifications?: ()=>void;
   refreshVersion?: number;
   onRealtimeNotification?: ()=>void;
 }
@@ -34,7 +35,7 @@ function chatTitle(thread:ChatThread,userId:string) {
   return thread.participants.find(p=>p.user.id!==userId)?.user.full_name || 'Direct chat';
 }
 
-export default function ChatNotificationBell({workspaceId,enabledModules,tasksEnabled:taskAccess,userId,emailVerified,onOpenMeeting,onOpenChat,onOpenChannel,onOpenTasks,onOpenFiles,onRealtimeNotification,refreshVersion=0}:Props) {
+export default function ChatNotificationBell({workspaceId,enabledModules,tasksEnabled:taskAccess,userId,emailVerified,onOpenMeeting,onOpenChat,onOpenChannel,onOpenTasks,onOpenFiles,onOpenAllNotifications,onRealtimeNotification,refreshVersion=0}:Props) {
   const chatsEnabled=!enabledModules||enabledModules.includes('chats');
   const teamsEnabled=!enabledModules||enabledModules.includes('teams');
   const tasksEnabled=taskAccess??chatsEnabled;
@@ -470,7 +471,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
           <Hash size={18}/><span><strong>#{c.channel_name}</strong><small>{c.team_name} · Team channel</small></span><b>{c.unread_count}</b>
         </button>)}
       </div> : <div className="notification-empty">No new task, mention, meeting, or conversation notifications.</div>}
-      {!historyOpen&&unreadItemsCount>5&&<button type="button" className="notification-see-all" onClick={()=>setHistoryOpen(true)}>See all notifications <span aria-hidden="true">→</span></button>}
+      {!historyOpen&&unreadItemsCount>5&&<button type="button" className="notification-see-all" onClick={()=>{setOpen(false);onOpenAllNotifications?.();}}>See all notifications <span aria-hidden="true">→</span></button>}
       <div className="notification-foot">{live?'Live notifications connected':'Checking for updates automatically'} · Manage alerts in Settings.</div>
     </div>,document.body)}
   </div>;
