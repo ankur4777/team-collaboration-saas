@@ -470,7 +470,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
         {unreadChannels.map(c=><button key={c.channel_id} type="button" className="notification-item" onClick={()=>{onOpenChannel(c.team_id,c.channel_id);setOpen(false);}}>
           <Hash size={18}/><span><strong>#{c.channel_name}</strong><small>{c.team_name} · Team channel</small></span><b>{c.unread_count}</b>
         </button>)}
-      </div> : <div className="notification-empty">No new task, mention, meeting, or conversation notifications.</div>}
+      </div> : <div className="notification-empty">No new task, mention, meeting or conversation notifications.</div>}
       {!historyOpen&&unreadItemsCount>5&&<button type="button" className="notification-see-all" onClick={()=>{setOpen(false);onOpenAllNotifications?.();}}>See all notifications <span aria-hidden="true">→</span></button>}
       <div className="notification-foot">{live?'Live notifications connected':'Checking for updates automatically'} · Manage alerts in Settings.</div>
     </div>,document.body)}
