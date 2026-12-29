@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { api } from './api';
 import { Camera, LayoutGrid } from 'lucide-react';
 
 type Props = {
@@ -8,9 +7,10 @@ type Props = {
   logoUrl?: string | null;
   nameColor?: string;
   onLogoChange?: (file: File) => void | Promise<void>;
+  onLogoRefresh?: () => Promise<string | null>;
 };
 
-export default function Brand({ compact = false, name = 'TeamWorkspace', logoUrl, nameColor, onLogoChange }: Props) {
+export default function Brand({ compact = false, name = 'TeamWorkspace', logoUrl, nameColor, onLogoChange, onLogoRefresh }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [displayLogoUrl, setDisplayLogoUrl] = useState(logoUrl || null);
   const refreshedLogo = useRef(false);
@@ -27,9 +27,9 @@ export default function Brand({ compact = false, name = 'TeamWorkspace', logoUrl
     }
     refreshedLogo.current = true;
     try {
-      const branding = await api.companyBranding();
-      if (branding.logo_url && branding.logo_url !== displayLogoUrl) {
-        setDisplayLogoUrl(branding.logo_url);
+      const refreshedUrl = await onLogoRefresh?.();
+      if (refreshedUrl && refreshedUrl !== displayLogoUrl) {
+        setDisplayLogoUrl(refreshedUrl);
       } else {
         setDisplayLogoUrl(null);
       }
