@@ -116,8 +116,23 @@ class DepartmentHodTests(TestCase):
             # simply because the optional version timestamp is missing.
             Organization.objects.filter(pk=self.org.pk).update(logo_updated_at=None)
             check_logo(second)
-            self.assertEqual(self.hod_client.patch('/api/organization/branding/',
-                {'name_color':'#123456'}, format='json').status_code, 403)
+            # Branding is shell infrastructure, including when all HOD modules
+            # are disabled or a regular employee has a delegated module override.
+            self.configure([])
+            self.staff.department_module_overrides={'chats':False}
+            self.staff.save(update_fields=['department_module_overrides'])
+            check_logo(second)
+            for client in (self.hod_client, employee_client):
+                legacy=client.get('/api/organization/branding/logo/')
+                self.assertEqual(legacy.status_code,200,legacy.content)
+                self.assertEqual(legacy.content,second)
+                self.assertEqual(client.patch('/api/organization/branding/',
+                    {'name_color':'#123456'}, format='json').status_code,403)
+                self.assertEqual(client.get(f'/api/platform/companies/{self.org.pk}/branding/').status_code,403)
+            foreign=Organization.objects.create(name='Unrelated company',slug='unrelated-brand-company',created_by=outsider)
+            OrganizationMember.objects.create(organization=foreign,user=outsider,role='admin')
+            self.assertEqual(self.hod_client.get(f'/api/organization/{foreign.pk}/branding/logo/').status_code,403)
+            self.assertEqual(self.hod_client.get('/api/chats/').status_code,403)
 
     def test_task_scope_and_module_revocation(self):
         self.configure()

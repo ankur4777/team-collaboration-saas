@@ -126,6 +126,15 @@ def request_allowed(member, path, method):
     # Never exempt provider/platform support endpoints.
     if method in ('GET', 'POST') and (path == 'support/' or re.fullmatch(rf'support/{_UUID}/', path)):
         return True
+    # Branding is shared workspace-shell infrastructure, not a department
+    # module. Read-only access must survive HOD grants and employee overrides.
+    # The branding views still validate membership, company identity and
+    # suspension. No write or platform endpoint is exempted.
+    if method in ('GET', 'HEAD') and (
+        path in ('organization/branding/', 'organization/branding/logo/')
+        or re.fullmatch(rf'organization/{_UUID}/branding/logo/', path)
+    ):
+        return True
     if is_head(member):
         return head_employee_route_allowed(member, path, method)
     if member.role == OrganizationMember.Role.ADMIN:
