@@ -130,6 +130,16 @@
   border-radius: 50%;
 }
 
+/* Department and group-list avatars must contain their absolutely positioned photos. */
+.app-layout .simple-chats .department-browser-avatar,
+.app-layout .chat-create-modal .group-person-avatar {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-width: 0;
+  min-height: 0;
+}
+
 
 /* The conversation header must never size its avatar from the uploaded photo.
    Keep the image and button square even under the workspace/mobile theme. */
