@@ -74,3 +74,14 @@
 
 /* Task recipient selection and deletion only. */
 .org-work-form .task-recipient-picker{display:grid;gap:10px;border:1px solid #dce3eb;border-radius:9px;min-width:0;padding:12px;margin:0}.task-recipient-picker legend{font-size:12px;font-weight:600;padding:0 5px;color:#526575}.task-recipient-actions{display:flex;flex-wrap:wrap;gap:8px}.task-recipient-list{display:grid;gap:3px;max-height:220px;overflow:auto}.org-work-form .task-recipient-row{display:flex;flex-direction:row;align-items:center;gap:10px;padding:6px;border-radius:7px;cursor:pointer;min-width:0}.task-recipient-row:hover{background:var(--workspace-accent-soft,#f1f5f9)}.org-work-form .task-recipient-row input[type=checkbox]{appearance:auto;width:17px;height:17px;min-width:17px;flex-shrink:0;margin:0;padding:0;accent-color:var(--workspace-accent,#bd1728)}.task-delete-confirm{display:grid;gap:12px;font-size:13px;line-height:1.55}.task-delete-confirm p{margin:0}.task-delete-button.outline-button{display:inline-flex;align-items:center;gap:6px;color:#b42318!important;border-color:#e8c9c6}.task-delete-button.outline-button:hover:not(:disabled){background:#fff1f0;color:#b42318!important;border-color:#b42318}
+
+/* Keep employee names readable in the Assigned to task filter. */
+.app-layout .org-tasks-toolbar .org-task-assignee-filter {
+  flex: 0 1 230px;
+  min-width: 190px;
+}
+@media (max-width: 680px) {
+  .app-layout .org-tasks-toolbar .org-task-assignee-filter {
+    flex: 1 1 190px;
+  }
+}
