@@ -952,7 +952,7 @@ export default function CallRoom({
             </div>
           )}
           <div className="call-workspace">
-            <main className="call-stage" ref={setStageElement}>
+            <main className={'call-stage' + (meeting.is_chat_call && joined && people.length === 0 ? ' waiting-chat-call' : '')} ref={setStageElement}>
               {meeting.is_chat_call && joined && people.length === 0 && (
                 <div className="chat-call-ringing" aria-live="polite">
                   <span className="chat-call-ringing-avatar" aria-hidden="true">
