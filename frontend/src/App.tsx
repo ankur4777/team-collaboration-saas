@@ -633,7 +633,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   function deleteActiveTeam(){
     if(!activeTeam||pending)return;
     const name=activeTeam.name;
-    const typed=window.prompt('Permanently delete team '+name+' and its channels, messages, and files? Type its name to confirm.');
+    const typed=window.prompt('Permanently delete team '+name+' and its channels, messages and files? Type its name to confirm.');
     if(typed!==name)return;
     void action(async()=>{
       await api.deleteTeam(activeTeam.id,name);
