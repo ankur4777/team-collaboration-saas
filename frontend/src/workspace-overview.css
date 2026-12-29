@@ -169,7 +169,15 @@
 .workspace-shell .sidebar .sidebar-title {margin:8px 3px 7px}
 .workspace-shell .sidebar .nav-item .nav-item-label {white-space:normal}
 .workspace-shell .sidebar .sidebar-bottom .profile-name {min-width:0}
-.app-layout.workspace-shell .sidebar {background:#fff!important;border-color:var(--wo-line)}
+/* Soft theme tint for expanded navigation; keep text and icons fully opaque. */
+.app-layout.workspace-shell .sidebar {
+  background: color-mix(in srgb, var(--workspace-accent, #bd1728) 7%, white) !important;
+  border-color: color-mix(in srgb, var(--workspace-accent, #bd1728) 14%, var(--wo-line));
+}
+.app-layout.workspace-shell .sidebar .sidebar-header,
+.app-layout.workspace-shell .sidebar .sidebar-bottom {
+  background: transparent !important;
+}
 .app-layout.workspace-shell .sidebar-header .brand {color:var(--wo-ink)!important}
 .app-layout.workspace-shell .sidebar .wo-sidebar-role {background:#fff;color:var(--wo-ink)}
 .app-layout.workspace-shell .wo-top-search input {background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important}
