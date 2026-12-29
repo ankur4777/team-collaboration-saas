@@ -772,12 +772,13 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   {error&&<div className="floating-error"><ErrorBanner message={error} onClose={()=>setError('')}/></div>}
   {moduleEnabled('tasks')&&<TaskAssignmentNotifier workspaceId={session.active_organization_id} currentUserId={session.user.id} isAdmin={activeOrg?.role==='admin'||Boolean(activeHod?.modules.includes('tasks'))} onOpenTasks={()=>navigateWorkspace('tasks')}/>}
   {activeHod&&departmentTab ? <HodDepartmentPanel key={activeHod.department_id+':'+departmentTab} session={session} info={activeHod} tab={departmentTab} onNavigate={tab=>navigateWorkspace('hod-'+tab)} onOpenChat={id=>{if(moduleEnabled('chats')){setOpenChatRequest({id,nonce:Date.now()});setView('chats');}}} onOpenMeeting={id=>{if(meetingsEnabled||calendarEnabled){setOpenMeetingRequest({id,nonce:Date.now()});setView(meetingsEnabled?'meetings':'calendar');}}}/>
-  :view==='notifications' ? <WorkspaceNotificationsPage workspaceId={session.active_organization_id} userId={session.user.id} emailVerified={session.user.email_verified}
+  :view==='notifications' ? <WorkspaceNotificationsPage workspaceId={session.active_organization_id} userId={session.user.id} emailVerified={session.user.email_verified} isAdmin={activeOrg?.role==='admin'} onBack={()=>setView(backStack.current.pop()||'overview')}
       onOpenChat={id=>{setOpenChatRequest({id,nonce:Date.now()});setView('chats');setSidebarOpen(false);}}
       onOpenChannel={(teamId,channelId)=>openChannel(teamId,channelId)}
       onOpenTasks={()=>navigateWorkspace('tasks')}
       onOpenMeeting={id=>{setOpenMeetingRequest({id,nonce:Date.now()});setView(meetingsEnabled?'meetings':'calendar');setSidebarOpen(false);}}
-      onOpenFiles={()=>navigateWorkspace('files')}/>
+      onOpenFiles={()=>navigateWorkspace('files')}
+      onOpenAnnouncements={()=>{setView('announcements');setSidebarOpen(false);}}/>
   :view==='announcements'&&activeOrg?.role==='admin' ? <WorkspaceAnnouncements key={activeOrg.id+':'+session.user.id+':page'} companyId={activeOrg.id} fullPage onBack={()=>setView(backStack.current.pop()||'overview')}/>
   :view==='overview' ? <WorkspaceOverview key={(session.active_organization_id||'none')+':'+session.user.id} workspaceId={session.active_organization_id} userId={session.user.id} userName={session.user.full_name} admin={activeOrg?.role==='admin'} enabled={moduleEnabled}
       onNavigate={navigateWorkspace} onTasks={()=>navigateWorkspace('tasks')}
