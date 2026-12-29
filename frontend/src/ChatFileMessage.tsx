@@ -62,7 +62,7 @@ export function ChatComposer({draft,onDraft,onBlur,people,busy,editing,onCancelE
     <fieldset className={'chat-compose-fields'+(onCreate&&!editing?' chat-has-create':'')} disabled={busy}>
       <input ref={input} className="chat-file-picker" aria-label="Choose attachment" type="file" hidden={editing} accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.webm,.ogg,.m4a,.mp3" onChange={event=>{
         const chosen=event.target.files?.[0];event.target.value='';if(!chosen)return;
-        if(!/\.(png|jpe?g|webp|pdf|txt|webm|ogg|m4a|mp3)$/i.test(chosen.name)){setError('Choose a PNG, JPEG, WebP, PDF, TXT, or supported audio file.');return;}
+        if(!/\.(png|jpe?g|webp|pdf|txt|webm|ogg|m4a|mp3)$/i.test(chosen.name)){setError('Choose a PNG, JPEG, WebP, PDF, TXT or supported audio file.');return;}
         if(!chosen.size||chosen.size>5*1024*1024){setError('Choose a nonempty file up to 5 MB.');return;}
         setFile(chosen);setError('');
       }}/>
