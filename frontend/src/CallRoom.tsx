@@ -567,7 +567,7 @@ export default function CallRoom({
           setError(
             e.code === 4409
               ? 'This meeting is already open in another tab. Leave that call first.'
-              : 'The call ended, expired, or your access changed. You can close this window or try again.',
+              : 'The call ended, expired or your access changed. You can close this window or try again.',
           );
       };
     } catch (e) {
