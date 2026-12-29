@@ -3107,7 +3107,7 @@
 
 /* Keep text legible on outgoing bubbles using the workspace theme color. */
 .app-layout .simple-chats .private-message.mine .private-message-body:not(.deleted),
-.app-layout .simple-chats .private-message.mine .private-message-body:not(.deleted) *:not(.chat-read-receipt):not(.chat-read-receipt *) {
+.app-layout .simple-chats .private-message.mine .private-message-body:not(.deleted) *:not(.chat-read-receipt):not(.chat-read-receipt *):not(.org-work-dialog):not(.org-work-dialog *) {
   color: #fff !important;
 }
 
