@@ -1,5 +1,8 @@
 """Current provider alerts and explicitly published workspace announcements."""
 from datetime import timedelta
+import logging
+from django.conf import settings
+from django.core.mail import send_mail
 from django.db.models import Q
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -9,9 +12,39 @@ from rest_framework.exceptions import ValidationError, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .models import Organization, CompanyLicense, BillingInvoice, SupportTicket, PlatformAnnouncement
+from .models import Organization, OrganizationMember, CompanyLicense, BillingInvoice, SupportTicket, PlatformAnnouncement
 from .platform_admin import PlatformView, PAGE_SIZE, audit
 from .support import member
+
+
+logger=logging.getLogger(__name__)
+
+
+def send_announcement_email(row):
+    memberships=OrganizationMember.objects.filter(
+        role=OrganizationMember.Role.ADMIN,
+        user__is_active=True,
+    )
+    if row.organization_id:
+        memberships=memberships.filter(organization_id=row.organization_id)
+        workspace=row.organization.name
+    else:
+        workspace='all company workspaces'
+    recipients=list(memberships.exclude(user__email='').values_list('user__email',flat=True).distinct())
+    if not recipients:
+        return
+    subject=f'TeamWorkspace announcement: {row.title}'
+    message=(
+        f'A new announcement was published for {workspace}.\\n\\n'
+        f'{row.title}\\n'
+        f'Importance: {row.get_severity_display()}\\n\\n'
+        f'{row.body}\\n\\n'
+        f'Open TeamWorkspace: {settings.FRONTEND_ORIGIN}/'
+    )
+    try:
+        send_mail(subject,message,settings.DEFAULT_FROM_EMAIL,recipients,fail_silently=False)
+    except Exception:
+        logger.exception('Could not email workspace administrators about announcement %s',row.pk)
 
 
 class AlertsView(PlatformView):
@@ -66,6 +99,7 @@ class AnnouncementsView(PlatformView):
         org=get_object_or_404(Organization,pk=org_id) if org_id else None
         row=PlatformAnnouncement.objects.create(actor=request.user,organization=org,**data)
         audit(org,request.user,'announcement_published',{'announcement_id':str(row.pk),'title':row.title})
+        transaction.on_commit(lambda: send_announcement_email(row))
         return Response(announcement_data(row,True),status=201)
 
 
