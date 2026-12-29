@@ -85,7 +85,7 @@ export default function TasksPanel({workspaceId,currentUserId,requestedTask,onRe
     }catch(e){setDeleteError(e instanceof Error?e.message:'Could not delete task');}
     finally{setBusy(false);}
   }
-  const employeeOptions=[...new Map(tasks.map(task=>[task.assignee.id,task.assignee])).values()].sort((a,b)=>a.full_name.localeCompare(b.full_name,undefined,{sensitivity:'base'}));
+  const employeeOptions=[...new Map(tasks.map(task=>[task.assignee.id,task.assignee] as const)).values()].sort((a,b)=>a.full_name.localeCompare(b.full_name,undefined,{sensitivity:'base'}));
   const assignedToValue=assigneeFilter?'employee:'+assigneeFilter:scope;
   const shownTasks=focusedTaskId?(focusedTask&&focusedTask.id===focusedTaskId?[focusedTask]:[]):assigneeFilter?tasks.filter(task=>task.assignee.id===assigneeFilter):tasks;
   const taskGroups=shownTasks.reduce<Array<{key:string;items:EmployeeTask[]}>>((groups,task)=>{const key=task.assignment_type==='employee'?'task:'+task.id:'batch:'+(task.assignment_batch_id||task.id);let group=groups.find(item=>item.key===key);if(!group){group={key,items:[]};groups.push(group);}group.items.push(task);return groups;},[]);
