@@ -199,6 +199,7 @@ export default function CallRoom({
   const [unread, setUnread] = useState(0);
   const [copied, setCopied] = useState(false);
   const [full, setFull] = useState(false);
+  const [compact, setCompact] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const room = useRef<HTMLDivElement>(null);
   const chatEnd = useRef<HTMLDivElement>(null);
@@ -859,7 +860,7 @@ export default function CallRoom({
   }
   return (
     <div
-      className={'call-room' + (joined ? ' in-call' : '') + (meeting.is_chat_call ? ' chat-call-room' : '')}
+      className={'call-room' + (joined ? ' in-call' : '') + (meeting.is_chat_call ? ' chat-call-room' : '') + (compact && meeting.is_chat_call ? ' compact' : '')}
       ref={room}
       tabIndex={-1}
       onKeyDown={trapFocus}
@@ -885,6 +886,13 @@ export default function CallRoom({
           <Users size={16} />
           {people.length + (joined ? 1 : 0)}
         </div>
+        {meeting.is_chat_call && <button
+          aria-label={compact ? 'Expand call window' : 'Minimize call window'}
+          title={compact ? 'Expand call window' : 'Minimize call window'}
+          onClick={() => setCompact(value => !value)}
+        >
+          {compact ? <Maximize size={18} /> : <Minimize size={18} />}
+        </button>}
         <button
           aria-label={full ? 'Exit full screen' : 'Enter full screen'}
           onClick={() => void fullscreen()}
