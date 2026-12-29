@@ -2523,6 +2523,7 @@ export default function ChatPanel({
                     .map((p) => p.user)
                     .filter((user) => user.id !== currentUser.id)}
                   busy={working}
+                  focusActive={surfaceVisible && section === "chats"}
                   editing={Boolean(editingId)}
                   onCancelEdit={() => {
                     setEditingId(null);

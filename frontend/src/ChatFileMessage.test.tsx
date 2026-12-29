@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
-import {cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
+import {act,cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {ChatComposer,ChatFileMessage} from './ChatFileMessage';
 import ChatPanel from './ChatPanel';
@@ -21,6 +21,71 @@ function Composer({sendFile=vi.fn().mockResolvedValue(undefined),sendText=vi.fn(
   const [draft,setDraft]=useState('');
   return <ChatComposer draft={draft} onDraft={setDraft} onBlur={vi.fn()} people={[]} busy={busy} onSendText={sendText} onSendFile={sendFile}/>;
 }
+
+function FocusComposer({active=true,sendText,sendFile}:{active?:boolean;sendText?:()=>Promise<void>;sendFile?:(file:File)=>Promise<void>}){
+  const [draft,setDraft]=useState(''),[busy,setBusy]=useState(false);
+  async function send(action:()=>Promise<void>){
+    setBusy(true);
+    try{await action();setDraft('');}finally{setBusy(false);}
+  }
+  return <><button type="button">Outside control</button><ChatComposer draft={draft} onDraft={setDraft} onBlur={()=>{}} people={[]} busy={busy} editing={false} onCancelEdit={()=>{}} focusActive={active} onSendText={()=>send(sendText||(()=>Promise.resolve()))} onSendFile={file=>send(()=>sendFile?sendFile(file):Promise.resolve())}/></>;
+}
+
+describe('Typing box focus',()=>{
+  it('focuses an opened composer, preserves a draft and does not steal focus during normal renders',async()=>{
+    const user=userEvent.setup(),view=render(<FocusComposer active={false}/>);
+    const outside=screen.getByRole('button',{name:'Outside control'});
+    const field=screen.getByRole('textbox',{name:'Write a message'}) as HTMLTextAreaElement;
+    await user.click(outside);
+    view.rerender(<FocusComposer active/>);
+    expect(document.activeElement).toBe(field);
+    await user.type(field,'Keep draft');
+    await user.click(outside);
+    view.rerender(<FocusComposer active/>);
+    expect(document.activeElement).toBe(outside);
+    view.rerender(<FocusComposer active={false}/>);
+    view.rerender(<FocusComposer active/>);
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toBe('Keep draft');
+    expect(field.selectionStart).toBe(field.value.length);
+  });
+  it('restores focus after an asynchronous text send and permits immediate typing',async()=>{
+    let finish!:()=>void;
+    const sendText=vi.fn(()=>new Promise<void>(resolve=>{finish=resolve;}));
+    const user=userEvent.setup();
+    render(<FocusComposer sendText={sendText}/>);
+    const field=screen.getByRole('textbox',{name:'Write a message'}) as HTMLTextAreaElement;
+    expect(document.activeElement).toBe(field);
+    await user.keyboard('First message');
+    await user.click(screen.getByRole('button',{name:'Send message'}));
+    expect(field.disabled).toBe(true);
+    await act(async()=>finish());
+    await waitFor(()=>expect(document.activeElement).toBe(field));
+    await user.keyboard('Next message');
+    expect(field.value).toBe('Next message');
+    expect(sendText).toHaveBeenCalledTimes(1);
+  });
+  it('does not refocus a minimized composer when a pending send finishes',async()=>{
+    let finish!:()=>void;
+    const sendText=vi.fn(()=>new Promise<void>(resolve=>{finish=resolve;}));
+    const user=userEvent.setup(),view=render(<FocusComposer sendText={sendText}/>);
+    await user.keyboard('Sending');
+    await user.click(screen.getByRole('button',{name:'Send message'}));
+    view.rerender(<FocusComposer active={false} sendText={sendText}/>);
+    const outside=screen.getByRole('button',{name:'Outside control'});
+    await user.click(outside);
+    await act(async()=>finish());
+    expect(document.activeElement).toBe(outside);
+  });
+  it('restores typing focus after an attachment is sent',async()=>{
+    const user=userEvent.setup();
+    render(<FocusComposer/>);
+    await user.upload(screen.getByLabelText('Choose attachment'),upload);
+    await user.click(screen.getByRole('button',{name:'Send message'}));
+    await waitFor(()=>expect(screen.queryByRole('group',{name:'Attachment preview'})).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole('textbox',{name:'Write a message'}));
+  });
+});
 
 describe('WhatsApp style attachment composer',()=>{
   it('previews before sending and removes a selection without uploading',async()=>{

@@ -1,6 +1,6 @@
 import {isAndroidClient,nativeFileAction} from './androidFiles';
 import {isAndroidWorkspaceApp} from './androidAlerts';
-import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState,type FormEvent} from 'react';
 import {Check,Download,FileText,Image as ImageIcon,Maximize2,Paperclip,Plus,Send,Smile,X} from 'lucide-react';
 import {api,type Person,type PrivateAttachment} from './api';
 import MentionInput from './MentionInput';
@@ -28,21 +28,46 @@ export function ChatFileMessage({file}:{file:PrivateAttachment}){
   </div>;
 }
 
-export function ChatComposer({draft,onDraft,onBlur,people,busy,editing,onCancelEdit,onSendText,onSendFile,onCreate}:{draft:string;onDraft:(value:string)=>void;onBlur:()=>void;people:Person[];busy:boolean;editing:boolean;onCancelEdit:()=>void;onSendText:(event:FormEvent)=>Promise<void>;onSendFile:(file:File)=>Promise<void>;onCreate?:()=>void}){
+export function ChatComposer({draft,onDraft,onBlur,people,busy,editing,onCancelEdit,onSendText,onSendFile,onCreate,focusActive=false}:{draft:string;onDraft:(value:string)=>void;onBlur:()=>void;people:Person[];busy:boolean;editing:boolean;onCancelEdit:()=>void;onSendText:(event:FormEvent)=>Promise<void>;onSendFile:(file:File)=>Promise<void>;onCreate?:()=>void;focusActive?:boolean}){
   const [file,setFile]=useState<File|null>(null),[preview,setPreview]=useState(''),[error,setError]=useState('');
   const input=useRef<HTMLInputElement>(null),sending=useRef(false),live=useRef(true),form=useRef<HTMLFormElement>(null),textarea=useRef<HTMLTextAreaElement>(null),emojiRoot=useRef<HTMLDivElement>(null);
   const [emojiOpen,setEmojiOpen]=useState(false),[recording,setRecording]=useState(false);
+  const focusPending=useRef(false),focusActiveRef=useRef(focusActive);
+  focusActiveRef.current=focusActive;
+  const [focusVersion,setFocusVersion]=useState(0);
+  function restoreTypingFocus(){
+    if(!live.current||!focusActiveRef.current)return;
+    focusPending.current=true;
+    setFocusVersion(value=>value+1);
+  }
+  // Request focus only on opening/reopening the active composer or submitting
+  // a message. Incoming messages and ordinary background refreshes do not
+  // steal focus. Wait until the disabled fieldset has been re-enabled.
+  useLayoutEffect(()=>{focusPending.current=focusActive;},[focusActive]);
+  useLayoutEffect(()=>{
+    const field=textarea.current;
+    if(!focusActive||!focusPending.current||busy||recording||!field||field.matches(':disabled'))return;
+    focusPending.current=false;
+    if(field.closest('[hidden]')||document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]'))return;
+    field.focus({preventScroll:true});
+    const end=field.value.length;
+    field.setSelectionRange(end,end);
+  },[focusActive,busy,recording,file,focusVersion]);
   useEffect(()=>{if(!emojiOpen)return;function outside(event:PointerEvent){if(!emojiRoot.current?.contains(event.target as Node))setEmojiOpen(false);}function escape(event:KeyboardEvent){if(event.key==='Escape'){setEmojiOpen(false);textarea.current?.focus();}}document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};},[emojiOpen]);
   useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
   useEffect(()=>{if(editing){setFile(null);setError('');textarea.current?.focus();const end=draft.length;textarea.current?.setSelectionRange(end,end);}},[editing]);
   useEffect(()=>{if(!file||!imageTypes.includes(file.type)){setPreview('');return;}const url=URL.createObjectURL(file);setPreview(url);return()=>URL.revokeObjectURL(url);},[file]);
   async function submit(event:FormEvent){
     event.preventDefault();if(busy||sending.current||recording)return;
-    if(!file){await onSendText(event);return;}
+    if(!file){
+      try{await onSendText(event);}
+      finally{restoreTypingFocus();}
+      return;
+    }
     sending.current=true;setError('');
     try{await onSendFile(file);if(live.current)setFile(null);}
     catch(reason){if(live.current)setError(reason instanceof Error?reason.message:'File could not be sent. Try again.');}
-    finally{sending.current=false;}
+    finally{sending.current=false;restoreTypingFocus();}
   }
   const inlineVoice=inlineNativeRecorderSupported();
   const phoneComposer=isAndroidWorkspaceApp()||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
