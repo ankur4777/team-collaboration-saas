@@ -7,6 +7,9 @@ from django.views.decorators.http import require_http_methods
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.db import transaction
+from django.shortcuts import get_object_or_404
+from rest_framework.permissions import IsAuthenticated
+from .platform_admin import PlatformAdminPermission, audit
 from django.http import FileResponse, JsonResponse
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -86,11 +89,13 @@ def validate_organization_logo(upload):
         upload.seek(0)
 
 
-def organization_brand_payload(organization):
+def organization_brand_payload(organization, *, platform=False):
+    logo_path = f'/api/platform/companies/{organization.pk}/branding/logo/' if platform else '/api/organization/branding/logo/'
     return {
         'name': organization.name,
+        'name_color': organization.name_color,
         'logo_url': (
-            f'/api/organization/branding/logo/?v={int(organization.logo_updated_at.timestamp())}'
+            f'{logo_path}?v={int(organization.logo_updated_at.timestamp() * 1000000)}'
             if organization.logo and organization.logo_updated_at else None
         ),
     }
@@ -98,15 +103,28 @@ def organization_brand_payload(organization):
 
 @method_decorator(never_cache, name='dispatch')
 class OrganizationBrandingView(APIView):
-    """Company admins manage the active company's sidebar logo."""
+    """Company admins manage branding; members may read the current branding."""
+    permission_classes = [IsAuthenticated]
+    platform = False
 
-    def patch(self, request):
+    def organization(self, request, company_id=None, *, write=False):
         membership = get_active_membership(request)
-        if membership.role != OrganizationMember.Role.ADMIN:
-            raise PermissionDenied('Only company admins can change the company logo.')
+        if write and membership.role != OrganizationMember.Role.ADMIN:
+            raise PermissionDenied('Only company admins can change company branding.')
+        return membership.organization
+
+    def get(self, request, company_id=None):
+        return Response(organization_brand_payload(self.organization(request, company_id), platform=self.platform))
+
+    def patch(self, request, company_id=None):
+        organization = self.organization(request, company_id, write=True)
         payload = request.data
-        if set(payload.keys()) - {'logo', 'remove_logo'} or not payload:
-            raise ValidationError({'detail': 'Only the company logo can be changed here.'})
+        if set(payload.keys()) - {'logo', 'remove_logo', 'name_color'} or not payload:
+            raise ValidationError({'detail': 'Only the company logo and name color can be changed here.'})
+        import re
+        color = payload.get('name_color')
+        if 'name_color' in payload and (not isinstance(color, str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', color)):
+            raise ValidationError({'name_color': 'Enter a valid six-digit hex color.'})
         remove = payload.get('remove_logo', False)
         if remove not in (True, False, 'true', 'false', '1', '0'):
             raise ValidationError({'remove_logo': 'Use true or false.'})
@@ -116,39 +134,60 @@ class OrganizationBrandingView(APIView):
             raise ValidationError({'logo': 'Choose an image file.'})
         if remove and upload:
             raise ValidationError({'logo': 'Choose a logo or remove the current logo, not both.'})
-        if not upload and not remove:
-            raise ValidationError({'logo': 'Choose a logo image to upload.'})
+        if not upload and not remove and color is None:
+            raise ValidationError({'detail': 'Choose a logo or a company name color.'})
         if upload:
             validate_organization_logo(upload)
 
-        organization = membership.organization
         field = Organization._meta.get_field('logo')
         storage = field.storage
         new_name = storage.save(field.generate_filename(organization, upload.name), upload) if upload else ''
         try:
             with transaction.atomic():
-                organization = Organization.objects.select_for_update().get(pk=organization.pk)
+                organization = get_object_or_404(Organization.objects.select_for_update(), pk=organization.pk, deleted_at__isnull=True)
                 old_name = organization.logo.name
-                organization.logo = new_name if upload else ''
-                from django.utils import timezone
-                organization.logo_updated_at = timezone.now()
-                organization.save(update_fields=['logo', 'logo_updated_at'])
-                if old_name and (upload or remove):
-                    transaction.on_commit(lambda: storage.delete(old_name), robust=True)
+                fields, changes = [], {}
+                if upload or remove:
+                    organization.logo = new_name if upload else ''
+                    from django.utils import timezone
+                    organization.logo_updated_at = timezone.now()
+                    fields.extend(['logo', 'logo_updated_at'])
+                    changes['logo'] = 'updated' if upload else 'removed'
+                    if old_name and old_name != new_name:
+                        transaction.on_commit(lambda: storage.delete(old_name), robust=True)
+                if color is not None:
+                    changes['name_color'] = {'from': organization.name_color, 'to': color.lower()}
+                    organization.name_color = color.lower()
+                    fields.append('name_color')
+                if fields:
+                    organization.save(update_fields=fields)
+                    if self.platform:
+                        audit(organization, request.user, 'company_branding_updated', changes)
         except Exception:
             if new_name:
                 storage.delete(new_name)
             raise
-        return Response(organization_brand_payload(organization))
+        return Response(organization_brand_payload(organization, platform=self.platform))
+
+
+class PlatformOrganizationBrandingView(OrganizationBrandingView):
+    permission_classes = [IsAuthenticated, PlatformAdminPermission]
+    platform = True
+
+    def organization(self, request, company_id=None, *, write=False):
+        return get_object_or_404(Organization, pk=company_id, deleted_at__isnull=True)
 
 
 @method_decorator(never_cache, name='dispatch')
 class OrganizationBrandingLogoView(APIView):
     """Serve a company logo only to a current member of that company."""
+    permission_classes = [IsAuthenticated]
 
-    def get(self, request):
-        membership = get_active_membership(request)
-        logo = membership.organization.logo
+    def organization(self, request, company_id=None):
+        return get_active_membership(request).organization
+
+    def get(self, request, company_id=None):
+        logo = self.organization(request, company_id).logo
         from pathlib import Path
         kind = LOGO_TYPES.get(Path(logo.name).suffix.lower()) if logo else None
         if not kind:
@@ -162,6 +201,13 @@ class OrganizationBrandingLogoView(APIView):
         response['X-Content-Type-Options'] = 'nosniff'
         response['Content-Security-Policy'] = "default-src 'none'; sandbox"
         return response
+
+
+class PlatformOrganizationBrandingLogoView(OrganizationBrandingLogoView):
+    permission_classes = [IsAuthenticated, PlatformAdminPermission]
+
+    def organization(self, request, company_id=None):
+        return get_object_or_404(Organization, pk=company_id, deleted_at__isnull=True)
 
 
 @method_decorator(never_cache, name='dispatch')

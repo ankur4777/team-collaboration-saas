@@ -5,17 +5,18 @@ type Props = {
   compact?: boolean;
   name?: string;
   logoUrl?: string | null;
+  nameColor?: string;
   onLogoChange?: (file: File) => void | Promise<void>;
 };
 
-export default function Brand({ compact = false, name = 'TeamWorkspace', logoUrl, onLogoChange }: Props) {
+export default function Brand({ compact = false, name = 'TeamWorkspace', logoUrl, nameColor, onLogoChange }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const content = <>
     <span className={'brand-mark' + (logoUrl ? ' has-logo' : '')} aria-hidden="true">
       {logoUrl ? <img src={logoUrl} alt="" /> : <LayoutGrid size={19} strokeWidth={2.6}/>}
       {onLogoChange && <span className="brand-edit-indicator"><Camera size={11}/></span>}
     </span>
-    {!compact && <span className="brand-name">{name==='TeamWorkspace'?<>team<span className="brand-accent">workspace</span></>:name}</span>}
+    {!compact && <span className="brand-name" style={nameColor?{color:nameColor}:undefined}>{name==='TeamWorkspace'&&!nameColor?<>team<span className="brand-accent">workspace</span></>:name}</span>}
   </>;
 
   if (onLogoChange) return <>

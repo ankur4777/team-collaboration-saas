@@ -6,6 +6,8 @@ import { api, type AccountDeviceSession, type NotificationPreferences, type Pers
 
 import {SubscriptionSummary} from './SubscriptionSummary';
 import SupportPanel from './SupportPanel';
+import CompanyBrandingEditor from './CompanyBrandingEditor';
+import type {CompanyBranding} from './api';
 import BackgroundCallsSettings from './BackgroundCallsSettings';
 import './AccountSettingsLayout.css';
 import {isAndroidWorkspaceApp} from './androidAlerts';
@@ -37,6 +39,7 @@ interface Props{
   user:Person;
   onPreferencesSaved:()=>void;
   canManageTheme:boolean;
+  onBrandingSaved?:(result:CompanyBranding)=>void;
   onOpenDeletedGroupHistory:()=>void;
   onOpenInvoiceHistory?:()=>void;
 }
@@ -48,7 +51,7 @@ function deviceName(agent:string){
 }
 function dateTime(value:string){return new Date(value).toLocaleString();}
 
-export default function SettingsPanel({workspaceId,workspaceName,subscription,user,onPreferencesSaved,canManageTheme,onOpenDeletedGroupHistory,onOpenInvoiceHistory}:Props){
+export default function SettingsPanel({workspaceId,workspaceName,subscription,user,onPreferencesSaved,canManageTheme,onBrandingSaved,onOpenDeletedGroupHistory,onOpenInvoiceHistory}:Props){
   const [prefs,setPrefs]=useState<NotificationPreferences>(initialPrefs);
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
@@ -224,6 +227,7 @@ export default function SettingsPanel({workspaceId,workspaceName,subscription,us
       <div className="settings-card-head"><Receipt size={19}/><div><h2>Billing &amp; invoice history</h2><p>View invoices issued to this company, payment status and downloadable receipts.</p></div></div>
       <button type="button" className="outline-button" onClick={onOpenInvoiceHistory}>Open invoice history <ArrowRight size={16}/></button>
     </section>}
+    {canManageTheme&&workspaceId&&<section className="settings-card"><CompanyBrandingEditor key={workspaceId} onSaved={onBrandingSaved}/></section>}
     {canManageTheme&&<section className="settings-card theme-settings">
       <div className="settings-card-head"><Palette size={19}/><div><h2>Company color palette</h2><p>Choose the main accent color for {workspaceName}. Changes are saved automatically for all workspace members.</p></div></div>
       <form onSubmit={saveTheme}>

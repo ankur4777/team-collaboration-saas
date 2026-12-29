@@ -24,6 +24,31 @@ class PlatformAdminTests(TestCase):
     def write(self,method,path,data):
         return self.client.generic(method,path,data=json.dumps(data),content_type='application/json',HTTP_X_CSRFTOKEN=self.csrf)
 
+    def test_company_brand_color_permissions_and_persistence(self):
+        path = self.base + str(self.company.pk) + '/branding/'
+        self.sign_in(self.employee)
+        session = self.client.session
+        session['active_organization_id'] = str(self.company.pk)
+        session.save()
+        self.assertEqual(self.write('PATCH', path, {'name_color':'#123456'}).status_code, 403)
+        result = self.write('PATCH', '/api/organization/branding/', {'name_color':'#ABCDEF'})
+        self.assertEqual(result.status_code, 200, result.content)
+        self.assertEqual(result.json()['name_color'], '#abcdef')
+        member = get_user_model().objects.create_user('brand-member@example.test', 'StrongMemberPass123!')
+        OrganizationMember.objects.create(organization=self.company,user=member,role='member')
+        self.sign_in(member)
+        session = self.client.session
+        session['active_organization_id'] = str(self.company.pk)
+        session.save()
+        self.assertEqual(self.write('PATCH', '/api/organization/branding/', {'name_color':'#123456'}).status_code, 403)
+        self.assertEqual(self.client.get('/api/organization/branding/').json()['name_color'], '#abcdef')
+        self.sign_in(self.admin)
+        self.assertEqual(self.write('PATCH',path,{'name_color':'red'}).status_code,400)
+        self.assertEqual(self.write('PATCH',path,{'name_color':'#123456'}).status_code,200)
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.name_color,'#123456')
+        self.assertTrue(PlatformAuditEntry.objects.filter(organization=self.company,action='company_branding_updated').exists())
+
     def test_platform_permissions_and_existing_company(self):
         self.sign_in(self.employee)
         self.assertEqual(self.client.get(self.base).status_code,403)

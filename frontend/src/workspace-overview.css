@@ -21,8 +21,11 @@
 .workspace-shell .sidebar-header,.workspace-shell.company-admin-layout .sidebar-header {
   display:flex; height:62px; align-items:center; padding:0 5px; border-bottom:1px solid var(--wo-line);
 }
-.workspace-shell .sidebar-header .brand {font-size:17px;gap:0;color:var(--wo-ink)}
-.workspace-shell .sidebar-header .brand-mark {display:none}
+.workspace-shell .sidebar-header .brand {font-size:16px;gap:8px;color:var(--wo-ink);min-width:0;flex:1}
+.workspace-shell .sidebar-header .brand-mark {display:flex;flex:0 0 32px;width:32px;height:32px}
+.workspace-shell .sidebar-header .brand-name {min-width:0;max-width:none;white-space:normal;overflow-wrap:anywhere;line-height:1.2;letter-spacing:-.025em}
+.workspace-shell .sidebar-header .brand-mark.has-logo {background:#fff!important;border:1px solid var(--wo-line)!important}
+.workspace-shell .sidebar-header :is(.desktop-sidebar-close,.mobile-close){flex-shrink:0}
 .workspace-shell .sidebar-scroll {padding:0 0 12px}
 .workspace-shell .workspace-picker .org-picker {
   margin:14px 0 8px; padding:8px; width:100%; background:#fff; border:1px solid var(--wo-line);
