@@ -65,7 +65,7 @@ def auth_payload(request):
         'organizations': [{'id': str(m.organization_id), 'name': m.organization.name,
                            'slug': m.organization.slug, 'role': m.role, 'hod': hod_info(m),
                            'name_color': m.organization.name_color,
-                           'logo_url': (f'/api/organization/branding/logo/?v={int(m.organization.logo_updated_at.timestamp() * 1000000)}'
+                           'logo_url': (f'/api/organization/{m.organization_id}/branding/logo/?v={int(m.organization.logo_updated_at.timestamp() * 1000000)}'
                                         if m.organization.logo and m.organization.logo_updated_at else None),
                            'subscription': {**access_summary(getattr(m.organization, 'license', None)),
                                             **seat_usage(m.organization_id, getattr(m.organization, 'license', None))}} for m in memberships],
