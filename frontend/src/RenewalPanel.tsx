@@ -29,7 +29,7 @@ export default function RenewalPanel({company,busy,onRenewed}:{company:PlatformC
       onRenewed('Renewal recorded. Valid through '+expiryLabel(r.company)+' ('+r.company.effective_status+').');
     }catch(e){setError(errorText(e));}finally{lock.current=false;setSaving(false);}
   }
-  return <section className="pa-renewal"><h3>Subscription renewal</h3><p className="pa-renewal-description">Current expiry: {expiryLabel(company)}. Renewals add days to the existing unexpired term, or start a fresh dated term if expired or undated. Unsaved changes above are not included.</p>
+  return <section className="pa-renewal"><h3>Subscription renewal</h3><p className="pa-renewal-description">Current expiry: {expiryLabel(company)}. Renewals add days to the existing unexpired term or start a fresh dated term if expired or undated. Unsaved changes above are not included.</p>
   <div className="pa-metric-grid"><div className="pa-stat"><span>Current plan</span><strong>{company.plan||'Unassigned'}</strong></div><div className="pa-stat"><span>Subscription status</span><strong>{company.effective_status}</strong></div><div className="pa-stat"><span>Employees / seats</span><strong>{company.employee_count} / {company.seat_limit??'Unlimited'}</strong></div></div>
   <form onSubmit={renew}><label>Renewal period<select value={days} disabled={saving} onChange={e=>setDays(e.target.value)}><option value="30">30 days</option><option value="90">90 days</option><option value="365">365 days</option><option value="custom">Custom days</option></select></label>
   {days==='custom'&&<label>Number of days<input type="number" min={1} max={3650} required value={custom} disabled={saving} onChange={e=>setCustom(e.target.value)}/></label>}
