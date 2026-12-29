@@ -1,14 +1,14 @@
 import {useCallback,useEffect,useState} from 'react';
-import {AtSign,Bell,CheckSquare,FileText,Hash,MessageCircle,RefreshCw,Video} from 'lucide-react';
+import {AtSign,Bell,CheckSquare,FileText,Hash,MessageCircle,RefreshCw,Video,Megaphone,ArrowLeft} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
-import {api,meetingsApi,type EmployeeTask,type MeetingNotice,type MentionNotification,type WorkspaceFileNotice} from './api';
+import {api,meetingsApi,type EmployeeTask,type MeetingNotice,type MentionNotification,type WorkspaceFileNotice,type WorkspaceAnnouncement} from './api';
 import type {ChatThread,ChannelNotice} from './api';
 import './WorkspaceNotifications.css';
 
-type Kind='chat'|'channel'|'mention'|'task'|'meeting'|'file';
+type Kind='chat'|'channel'|'mention'|'task'|'meeting'|'file'|'announcement';
 type NotificationRow={key:string;kind:Kind;title:string;detail:string;date:string;read:boolean;icon:LucideIcon;targetId:string;teamId?:string;taskKind?:'assigned'|'viewed'};
 
-export default function WorkspaceNotificationsPage({workspaceId,userId,emailVerified,onOpenChat,onOpenChannel,onOpenTasks,onOpenMeeting,onOpenFiles}:{workspaceId:string|null;userId:string;emailVerified:boolean;onOpenChat:(id:string)=>void;onOpenChannel:(teamId:string,channelId:string)=>void;onOpenTasks:()=>void;onOpenMeeting:(id:string)=>void;onOpenFiles:()=>void}){
+export default function WorkspaceNotificationsPage({workspaceId,userId,emailVerified,onOpenChat,onOpenChannel,onOpenTasks,onOpenMeeting,onOpenFiles,isAdmin=false,onOpenAnnouncements,onBack}:{workspaceId:string|null;userId:string;emailVerified:boolean;onOpenChat:(id:string)=>void;onOpenChannel:(teamId:string,channelId:string)=>void;onOpenTasks:()=>void;onOpenMeeting:(id:string)=>void;onOpenFiles:()=>void;isAdmin?:boolean;onOpenAnnouncements?:()=>void;onBack?:()=>void}){
   const [rows,setRows]=useState<NotificationRow[]>([]);
   const [filter,setFilter]=useState<'all'|'unread'>('all');
   const [loading,setLoading]=useState(true);
@@ -32,6 +32,18 @@ export default function WorkspaceNotificationsPage({workspaceId,userId,emailVeri
     const tasks=jobs[3].status==='fulfilled'?(jobs[3].value as {results:EmployeeTask[]}).results:[];
     const meetings=jobs[4].status==='fulfilled'?(jobs[4].value as {results:MeetingNotice[]}).results:[];
     const files=jobs[5].status==='fulfilled'?(jobs[5].value as {results:WorkspaceFileNotice[]}).results:[];
+    let announcements:WorkspaceAnnouncement[]=[];
+    if(isAdmin){
+      try{
+        const first=await api.workspaceAnnouncementHistory(workspaceId,1);
+        announcements=first.items;
+        const pageCount=Math.ceil(first.total/first.page_size);
+        if(pageCount>1){
+          const rest=await Promise.all(Array.from({length:pageCount-1},(_,index)=>api.workspaceAnnouncementHistory(workspaceId,index+2)));
+          announcements=[...announcements,...rest.flatMap(result=>result.items)];
+        }
+      }catch{/* Keep the other notification sources visible if announcement history is unavailable. */}
+    }
     for(const chat of chats){
       if(!chat.latest_incoming)continue;
       const person=chat.participants.find(row=>row.user.id!==userId)?.user.full_name;
@@ -54,6 +66,9 @@ export default function WorkspaceNotificationsPage({workspaceId,userId,emailVeri
     }
     for(const meeting of meetings){
       next.push({key:'meeting:'+meeting.id+':'+meeting.kind+':'+meeting.created_at,title:meeting.title,kind:'meeting',detail:meeting.kind==='reminder'?'Meeting reminder':meeting.kind==='cancelled'?'Meeting cancelled':meeting.kind==='response'?'Participant response':meeting.kind==='updated'?'Meeting updated':'Meeting invitation',date:meeting.created_at||meeting.starts_at,read:Boolean(meeting.read),icon:Video,targetId:meeting.id});
+    }
+    for(const announcement of announcements){
+      next.push({key:'announcement:'+announcement.id,kind:'announcement',title:announcement.title,detail:announcement.severity==='important'?'Important announcement':'Announcement',date:announcement.created_at,read:true,icon:Megaphone,targetId:announcement.id});
     }
     for(const file of files){
       next.push({key:'file:'+file.id,kind:'file',title:file.name,detail:'Shared by '+file.uploaded_by.full_name,date:file.created_at,read:file.read,icon:FileText,targetId:file.id});
@@ -78,9 +93,10 @@ export default function WorkspaceNotificationsPage({workspaceId,userId,emailVeri
     if(row.kind==='task'){if(row.taskKind)void api.dismissEmployeeTaskNotification(row.targetId,row.taskKind).catch(()=>{});onOpenTasks();return;}
     if(row.kind==='meeting'){void meetingsApi.read(row.targetId).catch(()=>{});onOpenMeeting(row.targetId);return;}
     if(row.kind==='file'){if(!row.read)void api.markWorkspaceFileRead(row.targetId).catch(()=>{});onOpenFiles();}
+    if(row.kind==='announcement')onOpenAnnouncements?.();
   };
   return <section className="workspace-notifications-page">
-    <header className="wn-page-heading"><div><h1>Notifications</h1><p>Review your workspace activity and reminders.</p></div><button type="button" className="outline-button" onClick={()=>setVersion(value=>value+1)} disabled={loading}><RefreshCw size={16}/>Refresh</button></header>
+    <header className="wn-page-heading"><div><h1>Notifications</h1><p>Review your workspace activity and reminders.</p></div><div className="wn-heading-actions">{onBack&&<button type="button" className="outline-button" onClick={onBack}><ArrowLeft size={16}/>Back</button>}<button type="button" className="outline-button" onClick={()=>setVersion(value=>value+1)} disabled={loading}><RefreshCw size={16}/>Refresh</button></div></header>
     <div className="wn-card">
       <div className="wn-tabs" role="group" aria-label="Notification filter"><button type="button" aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>All notifications <span>{rows.length}</span></button><button type="button" aria-pressed={filter==='unread'} onClick={()=>setFilter('unread')}>Unread <span>{rows.filter(row=>!row.read).length}</span></button></div>
       {error&&<p className="wn-error" role="status">{error}</p>}
