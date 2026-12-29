@@ -13,27 +13,21 @@ type Props = {
 export default function Brand({ compact = false, name = 'TeamWorkspace', logoUrl, nameColor, onLogoChange, onLogoRefresh }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [displayLogoUrl, setDisplayLogoUrl] = useState(logoUrl || null);
-  const refreshedLogo = useRef(false);
   const refreshLogoRef = useRef(onLogoRefresh);
   refreshLogoRef.current = onLogoRefresh;
 
   useEffect(() => {
+    let active = true;
     setDisplayLogoUrl(logoUrl || null);
-    refreshedLogo.current = false;
-    if (!logoUrl && refreshLogoRef.current) {
-      refreshedLogo.current = true;
+    if (refreshLogoRef.current) {
       void refreshLogoRef.current().then((freshUrl) => {
-        if (freshUrl) setDisplayLogoUrl(freshUrl);
+        if (active && freshUrl) setDisplayLogoUrl(freshUrl);
       }).catch(() => {});
     }
+    return () => { active = false; };
   }, [logoUrl]);
 
   async function refreshLogo() {
-    if (refreshedLogo.current) {
-      setDisplayLogoUrl(null);
-      return;
-    }
-    refreshedLogo.current = true;
     try {
       const refreshedUrl = await refreshLogoRef.current?.();
       if (refreshedUrl && refreshedUrl !== displayLogoUrl) {
