@@ -953,6 +953,17 @@ export default function CallRoom({
           )}
           <div className="call-workspace">
             <main className="call-stage" ref={setStageElement}>
+              {meeting.is_chat_call && joined && people.length === 0 && (
+                <div className="chat-call-ringing" aria-live="polite">
+                  <span className="chat-call-ringing-avatar" aria-hidden="true">
+                    {meeting.title.replace(/^Video call · /, '').split(/\s+/).map(word => word[0]).slice(0, 2).join('').toUpperCase()}
+                  </span>
+                  <div>
+                    <strong>{meeting.title.replace(/^Video call · /, '')}</strong>
+                    <small>{meeting.organizer.id === userId ? 'Ringing…' : 'Waiting for the caller…'}</small>
+                  </div>
+                </div>
+              )}
               <div className="call-stage-tools">
                 <span>
                   {sharing || people.some((p) => p.person.screen_sharing)
