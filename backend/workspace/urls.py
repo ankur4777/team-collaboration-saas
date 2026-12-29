@@ -21,6 +21,7 @@ urlpatterns = [
     path('auth/profile/', profile_views.ProfileView.as_view()),
     path('organization/branding/', settings_views.OrganizationBrandingView.as_view()),
     path('organization/branding/logo/', settings_views.OrganizationBrandingLogoView.as_view()),
+    path('organization/<uuid:company_id>/branding/logo/', settings_views.OrganizationBrandingLogoView.as_view()),
     path('platform/companies/<uuid:company_id>/branding/', settings_views.PlatformOrganizationBrandingView.as_view()),
     path('platform/companies/<uuid:company_id>/branding/logo/', settings_views.PlatformOrganizationBrandingLogoView.as_view()),
     path('auth/profile/password-change/request/', account_recovery.profile_password_change_request),
