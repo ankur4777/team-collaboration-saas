@@ -355,6 +355,18 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
   const unreadCount=unreadChats.reduce((sum,t)=>sum+t.unread_count,0)
     +unreadChannels.reduce((sum,c)=>sum+c.unread_count,0) + unreadMentions.length + visibleMeetings.length + taskNotifications.length + (emailVerified?0:1);
   const unreadItemsCount=unreadChats.length+unreadChannels.length+unreadMentions.length+visibleMeetings.length+taskNotifications.length+(emailVerified?0:1);
+  let previewSlots=3;
+  const showEmailReminder=!emailVerified&&previewSlots>0;
+  if(showEmailReminder)previewSlots--;
+  const previewTasks=taskNotifications.slice(0,previewSlots);
+  previewSlots-=previewTasks.length;
+  const previewMeetings=visibleMeetings.slice(0,previewSlots);
+  previewSlots-=previewMeetings.length;
+  const previewMentions=unreadMentions.slice(0,previewSlots);
+  previewSlots-=previewMentions.length;
+  const previewChats=unreadChats.slice(0,previewSlots);
+  previewSlots-=previewChats.length;
+  const previewChannels=unreadChannels.slice(0,previewSlots);
   // This is recent history reconstructed from still-accessible server records,
   // not a permanent archive of every delivered notification.
   const historyRows:{key:string;title:string;detail:string;date:string;read:boolean;icon:typeof Bell;action:()=>void}[]=[];
@@ -448,7 +460,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
         {historyRows.slice(0,100).map(row=><button key={row.key} type="button" className="notification-item" onClick={row.action}><row.icon size={18}/><span><strong>{row.title}</strong><small>{row.detail} · {new Date(row.date).toLocaleString()}</small></span><b className={row.read?'notification-history-read':''}>{row.read?'Read':'New'}</b></button>)}
         {historyRows.length>0&&<div className="notification-history-note">Recent available records · Latest message per conversation</div>}
       </div>:(!emailVerified||visibleMeetings.length>0||taskNotifications.length>0||unreadMentions.length>0||unreadChats.length>0||unreadChannels.length>0) ? <div className="notification-items">
-        {!emailVerified&&<section className="verification-notification" aria-label="Email verification reminder">
+        {showEmailReminder&&<section className="verification-notification" aria-label="Email verification reminder">
           <Mail size={18} aria-hidden="true"/>
           <div><strong>Please verify your email address</strong>
             <p>Open the confirmation link sent to your inbox to verify your account.</p>
@@ -457,21 +469,21 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
             {verificationError&&<p className="verification-error" role="alert">{verificationError}</p>}
           </div>
         </section>}
-        {taskNotifications.map(notice=><button key={'task-'+notice.kind+'-'+notice.task.id} type="button" className="notification-item task-notification-item" onClick={()=>void openTaskNotification(notice)}>
+        {previewTasks.map(notice=><button key={'task-'+notice.kind+'-'+notice.task.id} type="button" className="notification-item task-notification-item" onClick={()=>void openTaskNotification(notice)}>
           <CheckSquare size={18}/><span><strong>{notice.kind==='assigned'?'New task: '+notice.task.title:'Task viewed: '+notice.task.title}</strong><small>{notice.kind==='assigned'?'Assigned by ': 'Viewed by '}<EmployeeIdentity person={notice.kind==='assigned'?notice.task.assigned_by:notice.task.assignee}/></small></span><b>New</b>
         </button>)}
-        {visibleMeetings.map(m=><button key={'meeting-'+m.id} type="button" className="notification-item" onClick={()=>{setOpen(false);onOpenMeeting?.(m.id);void meetingsApi.read(m.id).then(()=>void refresh()).catch(()=>{});}}><Video size={18}/><span><strong>{m.title}</strong><small>{m.kind==='reminder'?'Starts within 15 minutes':m.kind==='cancelled'?'Meeting cancelled':m.kind==='response'?'Participant response':m.kind==='updated'?'Meeting updated':'Meeting invitation'} · {new Date(m.starts_at).toLocaleString()}</small></span></button>)}
-        {unreadMentions.map(m=><button key={m.id} type="button" className="notification-item mention-item" onClick={()=>void openMention(m)}>
+        {previewMeetings.map(m=><button key={'meeting-'+m.id} type="button" className="notification-item" onClick={()=>{setOpen(false);onOpenMeeting?.(m.id);void meetingsApi.read(m.id).then(()=>void refresh()).catch(()=>{});}}><Video size={18}/><span><strong>{m.title}</strong><small>{m.kind==='reminder'?'Starts within 15 minutes':m.kind==='cancelled'?'Meeting cancelled':m.kind==='response'?'Participant response':m.kind==='updated'?'Meeting updated':'Meeting invitation'} · {new Date(m.starts_at).toLocaleString()}</small></span></button>)}
+        {previewMentions.map(m=><button key={m.id} type="button" className="notification-item mention-item" onClick={()=>void openMention(m)}>
           <AtSign size={18}/><span><strong>{m.sender_name} mentioned you</strong><small>{m.kind==='channel'?`#${m.source_name}`:m.source_name||'Direct chat'} · Mention</small></span><b>New</b>
         </button>)}
-        {unreadChats.map(t=><button key={t.id} type="button" className="notification-item" onClick={()=>{onOpenChat(t.id);setOpen(false);}}>
+        {previewChats.map(t=><button key={t.id} type="button" className="notification-item" onClick={()=>{onOpenChat(t.id);setOpen(false);}}>
           <MessageCircle size={18}/><span>{t.kind==='direct'&&t.participants.find(p=>p.user.id!==userId)?<EmployeeIdentity person={t.participants.find(p=>p.user.id!==userId)!.user}/>:<strong>{chatTitle(t,userId)}</strong>}<small>{t.kind==='group'?'Group chat':'Direct message'}</small></span><b>{t.unread_count}</b>
         </button>)}
-        {unreadChannels.map(c=><button key={c.channel_id} type="button" className="notification-item" onClick={()=>{onOpenChannel(c.team_id,c.channel_id);setOpen(false);}}>
+        {previewChannels.map(c=><button key={c.channel_id} type="button" className="notification-item" onClick={()=>{onOpenChannel(c.team_id,c.channel_id);setOpen(false);}}>
           <Hash size={18}/><span><strong>#{c.channel_name}</strong><small>{c.team_name} · Team channel</small></span><b>{c.unread_count}</b>
         </button>)}
       </div> : <div className="notification-empty">No new task, mention, meeting or conversation notifications.</div>}
-      {!historyOpen&&unreadItemsCount>5&&<button type="button" className="notification-see-all" onClick={()=>{setOpen(false);onOpenAllNotifications?.();}}>See all notifications <span aria-hidden="true">→</span></button>}
+      {!historyOpen&&unreadItemsCount>3&&<button type="button" className="notification-see-all" onClick={()=>{setOpen(false);onOpenAllNotifications?.();}}>See all notifications <span aria-hidden="true">→</span></button>}
       <div className="notification-foot">{live?'Live notifications connected':'Checking for updates automatically'} · Manage alerts in Settings.</div>
     </div>,document.body)}
   </div>;
