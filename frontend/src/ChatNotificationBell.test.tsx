@@ -118,6 +118,8 @@ describe('Independent automatic notification feeds',()=>{
     await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));});
     const popup=await screen.findByRole('status',{name:'Chat message notification'});
     expect(popup.textContent).toContain('Ankur');
+    expect(popup.querySelector('.file-shared-toast-time')?.textContent).toBe('Just now');
+    expect(popup.querySelector('button[aria-label="Dismiss chat notification"]')).not.toBeNull();
     await user.click(screen.getByRole('button',{name:/Ankur New message/}));
     expect(onOpenChat).toHaveBeenCalledWith('chat-1');
     await act(async()=>{window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));});

@@ -418,6 +418,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
         setOpen(false);
         onOpenChat(id);
       }}><strong>{chatPopup.title}</strong><span>{chatPopup.count===1?'New message':chatPopup.count+' new messages'}{chatPopup.kind==='group'?' · Group chat':''}</span></button>
+      <span className="file-shared-toast-time">Just now</span>
       <button type="button" className="file-shared-toast-close" aria-label="Dismiss chat notification" onClick={()=>setChatPopups(rows=>rows.slice(1))}><X size={17}/></button>
     </aside></WorkspaceToast>}
     {reactionPopup&&<WorkspaceToast><aside className="file-shared-toast chat-message-toast reaction-notification-toast" role="status" aria-live="polite" aria-label="Message reaction notification">
@@ -428,6 +429,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
         setOpen(false);
         onOpenChat(id);
       }}><strong>{reactionPopup.actorName} reacted {reactionPopup.emoji}</strong><span>{reactionPopup.sourceName}</span></button>
+      <span className="file-shared-toast-time">Just now</span>
       <button type="button" className="file-shared-toast-close" aria-label="Dismiss reaction notification" onClick={()=>setReactionPopups(rows=>rows.slice(1))}><X size={17}/></button>
     </aside></WorkspaceToast>}
     {meetingPopup&&<WorkspaceToast><aside className="file-shared-toast meeting-invitation-toast" role="status" aria-live="polite" aria-label="Meeting notification">
@@ -439,6 +441,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
         onOpenMeeting?.(id);
         void meetingsApi.read(id).then(()=>void refresh()).catch(()=>{});
       }}><strong>{meetingPopup.kind==='reminder'?'Meeting reminder':meetingPopup.kind==='cancelled'?'Meeting cancelled':meetingPopup.kind==='updated'?'Meeting updated':meetingPopup.kind==='response'?'Meeting response':'New meeting invitation'}</strong><span>{meetingPopup.title} · {new Date(meetingPopup.starts_at).toLocaleString()}</span></button>
+      <span className="file-shared-toast-time">Just now</span>
       <button type="button" className="file-shared-toast-close" aria-label="Dismiss meeting notification" onClick={()=>setMeetingPopups(rows=>rows.slice(1))}><X size={17}/></button>
     </aside></WorkspaceToast>}
     <button ref={bellButton} type="button" className="icon-button bell-trigger" title="Workspace notifications"

@@ -41,9 +41,8 @@
 .workspace-toast-stack > .chat-call-popup:not(.chat-call-incoming){order:-1}
 .workspace-toast-stack .file-shared-toast{
   position:relative;inset:auto;width:100%;pointer-events:auto;min-width:0;
-  background:var(--workspace-accent-soft,#fff0f2);
+  background:#fff;
   border:1px solid var(--workspace-accent-border,#f0cdd3);
-  border-inline-start:4px solid var(--workspace-accent,#bd1728);
 }
 .workspace-toast-stack .file-shared-toast-icon{
   background:color-mix(in srgb,var(--workspace-accent,#bd1728) 18%,white);
@@ -81,3 +80,61 @@ body > .notification-popover > .notification-items {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+
+/* Approved floating notification design. Shared theme tint, no accent stripe.
+   Decorative waves are painted in the background, never over the controls. */
+.workspace-toast-stack :is(.file-shared-toast,.task-assignment-popup,.meeting-start-popup),
+.file-shared-toast {
+  --toast-accent:var(--workspace-accent,#bd1728);
+  --toast-edge:color-mix(in srgb,var(--toast-accent) 17%,#dce5ec);
+  background:
+    radial-gradient(ellipse 154px 86px at calc(100% + 32px) calc(100% + 47px),
+      color-mix(in srgb,var(--toast-accent) 27%,white) 97%,transparent 100%),
+    radial-gradient(ellipse 224px 80px at calc(100% + 5px) calc(100% + 47px),
+      color-mix(in srgb,var(--toast-accent) 14%,white) 97%,transparent 100%),
+    linear-gradient(145deg,#fff 20%,color-mix(in srgb,var(--toast-accent) 4%,white) 100%);
+  border:1px solid var(--toast-edge);
+  border-radius:15px;
+  box-shadow:0 9px 18px color-mix(in srgb,var(--toast-accent) 14%,transparent),0 2px 5px #1720330a;
+  color:#172033;
+}
+.workspace-toast-stack .file-shared-toast,.file-shared-toast{
+  align-items:center;gap:10px;padding:13px 14px;min-height:76px;
+}
+.workspace-toast-stack .file-shared-toast-icon,.file-shared-toast-icon{
+  position:relative;
+  width:42px;height:42px;flex:0 0 42px;
+  background:color-mix(in srgb,var(--toast-accent) 12%,white);
+  color:var(--toast-accent);
+}
+.chat-message-toast .file-shared-toast-icon::after{
+  content:'';position:absolute;right:-1px;bottom:-1px;
+  width:10px;height:10px;box-sizing:content-box;border-radius:50%;
+  background:var(--toast-accent);border:2px solid white;
+}
+.file-shared-toast .file-shared-toast-body{gap:3px}
+.file-shared-toast .file-shared-toast-body strong{font-weight:700;line-height:1.35}
+.file-shared-toast .file-shared-toast-body span{line-height:1.4}
+.file-shared-toast-time{
+  align-self:flex-start;flex:0 0 auto;padding-top:3px;
+  font-size:11px;font-weight:500;color:#64748b;white-space:nowrap;
+}
+.workspace-toast-stack .file-shared-toast-close,.file-shared-toast .file-shared-toast-close{
+  flex:0 0 26px;width:26px;height:26px;align-self:flex-start;
+  color:#172033;opacity:1;visibility:visible;border-radius:7px;
+}
+.workspace-toast-stack .file-shared-toast-close:hover,.file-shared-toast .file-shared-toast-close:hover{
+  background:color-mix(in srgb,var(--toast-accent) 9%,white);
+}
+.workspace-toast-stack .meeting-start-popup strong,
+.workspace-toast-stack .task-assignment-popup-head{color:var(--toast-accent)}
+.workspace-toast-stack .task-assignment-popup-close,
+.workspace-toast-stack .meeting-start-popup .meeting-start-close{color:#172033;opacity:1;visibility:visible}
+.workspace-toast-stack .meeting-start-popup>strong{padding-right:26px;overflow-wrap:anywhere}
+@media(max-width:860px){
+  .workspace-toast-stack .file-shared-toast{gap:8px;padding:11px;min-height:64px}
+  .workspace-toast-stack .file-shared-toast-icon{width:36px;height:36px;flex-basis:36px}
+  .workspace-toast-stack .file-shared-toast-close{width:26px;height:26px;align-self:flex-start}
+  .file-shared-toast-time{font-size:10px}
+}
+@media(max-width:360px){.file-shared-toast-time{display:none}}

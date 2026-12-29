@@ -167,6 +167,7 @@ export default function FileSharedNotifications({workspaceId,userId,onOpen}:{
       <strong>File shared</strong>
       <span>{current.uploaded_by.full_name||'A workspace member'} shared a file with you.</span>
     </button>
+    <span className="file-shared-toast-time">Just now</span>
     <button type="button" className="file-shared-toast-close" aria-label="Dismiss file notification" onClick={()=>setQueue(items=>items.slice(1))}><X size={17}/></button>
   </aside></WorkspaceToast>;
 }
