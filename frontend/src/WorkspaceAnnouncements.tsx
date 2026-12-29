@@ -1,10 +1,11 @@
 import {useEffect,useRef,useState} from 'react';
 import {ArrowLeft,Bell,BellRing,X} from 'lucide-react';
 import {WorkspaceToast} from './WorkspaceToastStack';
+import {showDesktopAlert} from './desktopAlerts';
 import {api,type WorkspaceAnnouncement} from './api';
 import './WorkspaceAnnouncements.css';
 
-export default function WorkspaceAnnouncements({companyId,openRequest=0,onOpenAll,fullPage=false,onBack}:{companyId:string;openRequest?:number;onOpenAll?:()=>void;fullPage?:boolean;onBack?:()=>void}){
+export default function WorkspaceAnnouncements({companyId,openRequest=0,onOpenAll,fullPage=false,onBack,desktopNotifications=false}:{companyId:string;openRequest?:number;onOpenAll?:()=>void;fullPage?:boolean;onBack?:()=>void;desktopNotifications?:boolean}){
   const panelRef=useRef<HTMLDetailsElement>(null);
   useEffect(()=>{
     if(!openRequest)return;
@@ -18,6 +19,7 @@ export default function WorkspaceAnnouncements({companyId,openRequest=0,onOpenAl
   const [history,setHistory]=useState(false),[page,setPage]=useState(1);
   const [notice,setNotice]=useState<WorkspaceAnnouncement|null>(null);
   const seenNoticeIds=useRef<Set<string>|null>(null);
+  const latestCompanyId=useRef(companyId);latestCompanyId.current=companyId;
   useEffect(()=>{seenNoticeIds.current=null;setNotice(null);},[companyId]);
   useEffect(()=>{if(!notice)return;const timer=window.setTimeout(()=>setNotice(null),5000);return()=>window.clearTimeout(timer);},[notice]);
   const [archive,setArchive]=useState<{items:WorkspaceAnnouncement[];total:number;page:number;page_size:number}|null>(null),[archiveError,setArchiveError]=useState(false);
@@ -31,14 +33,23 @@ export default function WorkspaceAnnouncements({companyId,openRequest=0,onOpenAl
       if(known===null){seenNoticeIds.current=new Set(r.items.map(item=>item.id));return;}
       const fresh=r.items.filter(item=>!known.has(item.id));
       for(const item of r.items)known.add(item.id);
-      if(fresh.length)setNotice(fresh[0]);
+      if(fresh.length){
+        const latest=fresh[0];
+        setNotice(latest);
+        if(desktopNotifications){
+          void api.notificationPreferences().then(preferences=>{
+            if(active&&preferences.desktop_notifications)
+              void showDesktopAlert('New announcement: '+latest.title,()=>active&&companyId===latestCompanyId.current);
+          }).catch(()=>{});
+        }
+      }
     }).catch(()=>{if(active){setData(null);setError(true);}});};
     const resume=()=>{if(!document.hidden&&navigator.onLine)refresh();};
     refresh();
     const timer=window.setInterval(refresh,15000);
     window.addEventListener('focus',resume);window.addEventListener('online',resume);document.addEventListener('visibilitychange',resume);
     return()=>{active=false;window.clearInterval(timer);window.removeEventListener('focus',resume);window.removeEventListener('online',resume);document.removeEventListener('visibilitychange',resume);};
-  },[companyId,version]);
+  },[companyId,version,desktopNotifications]);
   useEffect(()=>{
     if(!history&&!fullPage)return;
     let active=true;setArchive(null);setArchiveError(false);
