@@ -79,7 +79,7 @@ export default function SharedFilesPanel({workspaceId,departmentName,requestedFi
       return;
     }
     if (!/\.(png|jpe?g|webp|pdf|txt)$/i.test(file.name)) {
-      setError('Choose a PNG, JPEG, WebP, PDF, or TXT file.');
+      setError('Choose a PNG, JPEG, WebP, PDF or TXT file.');
       return;
     }
     setError(''); setUploadError('');
