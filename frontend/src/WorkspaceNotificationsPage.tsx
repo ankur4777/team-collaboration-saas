@@ -79,7 +79,7 @@ export default function WorkspaceNotificationsPage({workspaceId,userId,emailVeri
     if(jobs.every(result=>result.status==='rejected'))setError('Could not load notifications. Refresh to try again.');
     else if(jobs.some(result=>result.status==='rejected'))setError('Some notification sources could not be loaded.');
     setLoading(false);
-  },[workspaceId,userId,emailVerified]);
+  },[workspaceId,userId,emailVerified,isAdmin]);
   useEffect(()=>{void load();},[load,version]);
   const visible=filter==='unread'?rows.filter(row=>!row.read):rows;
   const openRow=(row:NotificationRow)=>{
