@@ -761,6 +761,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     </Fragment>)}</nav>
     <button className={`nav-item ${view==='members'?'active':''}`} onClick={()=>{setView('members');setSidebarOpen(false);}}><Users size={18}/><span>Employees</span>{countBadge('members')}</button>
     {firstDepartmentView&&<button type="button" className={`nav-item ${departmentTab?'active':''}`} onClick={()=>navigateWorkspace(firstDepartmentView)}><Building2 size={18}/><span>Department management</span></button>}
+    <button className={`nav-item ${view==='notifications'?'active':''}`} onClick={()=>{setView('notifications');setSidebarOpen(false);}}><Bell size={18}/><span>Notifications</span></button>
     <button className={`nav-item ${view==='settings'||view==='deleted-groups'?'active':''}`} onClick={()=>{setView('settings');setSidebarOpen(false);}}><Settings2 size={18}/>Settings</button>
     {activeOrg?.role==='admin'&&<WorkspaceAnnouncements key={activeOrg.id+':'+session.user.id} companyId={activeOrg.id} openRequest={announcementRequest} desktopNotifications onOpenAll={()=>{setView('announcements');setSidebarOpen(false);}}/>}
     {activeOrg?.role==='admin'&&activeOrg.subscription&&<SubscriptionSummary subscription={activeOrg.subscription} compact onDetails={()=>{setView('settings');setSidebarOpen(false);}}/>}
