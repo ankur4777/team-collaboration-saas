@@ -2790,7 +2790,7 @@ export default function ChatPanel({
                 </span>
                 <h3>Select a conversation</h3>
                 <p>
-                  Pick a conversation on the left, or start a new chat to share
+                  Pick a conversation on the left or start a new chat to share
                   ideas and keep work moving.
                 </p>
                 <div className="chat-welcome-actions">
