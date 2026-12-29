@@ -38,6 +38,7 @@ import MessageSearchPanel from './MessageSearchPanel';
 import MessageContext from './MessageContext';
 import PrivateChannelMembers from './PrivateChannelMembers';
 import ChatNotificationBell from './ChatNotificationBell';
+import WorkspaceNotificationsPage from './WorkspaceNotificationsPage';
 import SettingsPanel from './SettingsPanel';
 import AccountRecoveryScreen from './AccountRecoveryScreen';
 import SharedFilesPanel from './SharedFilesPanel';
@@ -162,7 +163,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const canRestorePage=(id:string)=>{
     if(id.startsWith('hod-'))return Boolean(hodTabForView(activeHod,id));
     if(id==='deleted-groups')return activeOrganizationRole==='admin';
-    if(['overview','settings','members'].includes(id))return true;
+    if(['overview','settings','members','notifications'].includes(id))return true;
     if(id==='announcements')return activeOrganizationRole==='admin';
     if(id==='tasks')return moduleEnabled('tasks')&&moduleEnabled('chats');
     return id!=='teams'&&navItems.some(item=>item.id===id)&&moduleEnabled(id);
@@ -173,7 +174,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const enabledNav=navItems.filter(item=>item.id!=='teams'&&moduleEnabled(item.id));
   const visibleNav=navItems.filter(item=>item.id!=='teams'&&(item.id!=='reports'||moduleEnabled('reports'))&&(item.id!=='billing'||moduleEnabled('billing')));
   const workspaceNotificationModules=(allowedModules===undefined?['chats','email','meetings','calendar','files']:allowedModules.filter(id=>id!=='teams')).filter(hodAllows);
-  const view=requestedView.startsWith('hod-')?(departmentTab?requestedView:'overview'):requestedView==='teams'?(enabledNav[0]?.id||'settings'):requestedView==='overview'||requestedView==='settings'||requestedView==='members'||requestedView==='deleted-groups'||(requestedView==='announcements'&&activeOrganizationRole==='admin')||requestedView==='search'||moduleEnabled(requestedView)?requestedView:(enabledNav[0]?.id||'settings');
+  const view=requestedView.startsWith('hod-')?(departmentTab?requestedView:'overview'):requestedView==='teams'?(enabledNav[0]?.id||'settings'):requestedView==='overview'||requestedView==='settings'||requestedView==='members'||requestedView==='notifications'||requestedView==='deleted-groups'||(requestedView==='announcements'&&activeOrganizationRole==='admin')||requestedView==='search'||moduleEnabled(requestedView)?requestedView:(enabledNav[0]?.id||'settings');
   const [searchSeed,setSearchSeed]=useState('');
   const [headerSearch,setHeaderSearch]=useState('');
   const [headerSearchOpen,setHeaderSearchOpen]=useState(false);
@@ -724,7 +725,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     setSidebarOpen(false);
   }
   const departmentShortcut=contextualHodView(activeHod,view);
-  const currentViewLabel = view==='chats'&&chatSection==='tasks'?'Tasks':departmentTab?'Department management':view==='overview'?'Overview':view==='announcements'?'Announcements':view==='teams'?(activeTeam?.name||'Teams'):view==='members'?'Employees':view==='deleted-groups'?'Deleted group history':view==='search'?'Search in Chats & Groups':navItems.find(n=>n.id===view)?.label||'Settings';
+  const currentViewLabel = view==='chats'&&chatSection==='tasks'?'Tasks':departmentTab?'Department management':view==='overview'?'Overview':view==='notifications'?'Notifications':view==='announcements'?'Announcements':view==='teams'?(activeTeam?.name||'Teams'):view==='members'?'Employees':view==='deleted-groups'?'Deleted group history':view==='search'?'Search in Chats & Groups':navItems.find(n=>n.id===view)?.label||'Settings';
   const moduleCount=(id:string)=>id==='members'?members.length:moduleCounts[id];
   const countBadge=(id:string)=>{const count=moduleCount(id);return count===undefined||(id!=='members'&&!count)?null:<span className="count-chip" aria-label={id==='members'?`${count} employees`:`${count} unread ${id}`}>{count>99?'99+':count}</span>;};
   return <div className={`app-layout workspace-shell${activeOrg?.role==='admin'?' company-admin-layout':''}${view==='inbox'?' mail-view':''}${sidebarCollapsed?' sidebar-collapsed':''}`}><WorkspaceToastProvider><ChatCallProvider enabled={meetingsEnabled&&moduleEnabled('chats')} userId={session.user.id} refreshVersion={chatNotificationVersion}><nav className="workspace-rail" aria-label="Workspace shortcuts">
@@ -766,11 +767,17 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   <main className={"main-panel"+(view==='meetings'||view==='calendar'?' meetings-main':'')}><header className="top-bar"><div className="top-bar-left">
     {sidebarCollapsed&&<button type="button" className="desktop-sidebar-open icon-button" aria-label="Show sidebar" title="Show sidebar" aria-controls="workspace-navigation" aria-expanded={!sidebarCollapsed} onClick={toggleDesktopSidebar}><Menu size={19}/></button>}
     <button className="mobile-menu icon-button" aria-label="Open navigation" aria-controls="workspace-navigation" aria-expanded={sidebarOpen} onClick={()=>{setSidebarOpen(true);requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('.mobile-close')?.focus());}}><Menu/></button>{<span className="crumb">{activeOrg?.role==='admin'?'Admin':('Welcome, '+(session.user.full_name.split(' ')[0]||session.user.full_name))}</span>}<span className="crumb-divider">/</span><strong>{currentViewLabel}</strong></div><div className="top-bar-right">{moduleEnabled('chats')&&<form className={"workspace-header-search"+(headerSearchOpen?" is-open":"")} role="search" onSubmit={event=>{event.preventDefault();const query=headerSearch.trim();if(query.length<2)return;setSearchSeed(query);setView('search');setSidebarOpen(false);}}><Search size={17} aria-hidden="true"/><input type="search" aria-label="Search people, groups, or messages" placeholder="Search people, groups, or messages" value={headerSearch} onChange={event=>setHeaderSearch(event.target.value)} minLength={2} maxLength={100}/><button type="submit" aria-label="Search" disabled={headerSearchOpen&&headerSearch.trim().length<2} onClick={event=>{if(window.matchMedia('(max-width:640px)').matches&&!headerSearchOpen){event.preventDefault();setHeaderSearchOpen(true);requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('.workspace-header-search input')?.focus());}}}><Search size={16}/></button></form>}{departmentShortcut&&<button type="button" className="outline-button hod-context-action" title="Manage department" aria-label="Manage department" onClick={()=>navigateWorkspace(departmentShortcut)}><Building2 size={16}/><span>Manage department</span></button>}{}{(teamsEnabled||moduleEnabled('chats')||moduleEnabled('tasks')||moduleEnabled('meetings')||moduleEnabled('calendar')||moduleEnabled('files'))&&<ChatNotificationBell tasksEnabled={moduleEnabled('tasks')} enabledModules={workspaceNotificationModules} workspaceId={session.active_organization_id} userId={session.user.id} emailVerified={session.user.email_verified} onOpenMeeting={id=>{setOpenMeetingRequest({id,nonce:Date.now()});setView(meetingsEnabled?'meetings':'calendar');setSidebarOpen(false);}} refreshVersion={notificationRefresh} onRealtimeNotification={()=>{void loadChannelNotices();void loadTeams();setChatNotificationVersion(v=>v+1);window.dispatchEvent(new Event(WORKSPACE_LIVE_REFRESH));}}
-          onOpenChat={id=>{setOpenChatRequest({id,nonce:Date.now()});setView('chats');setSidebarOpen(false);}}
+          onOpenChat={id=>{setOpenChatRequest({id,nonce:Date.now()});setView('chats');setSidebarOpen(false);}} onOpenAllNotifications={()=>{setView('notifications');setSidebarOpen(false);}}
           onOpenChannel={(teamId,channelId)=>openChannel(teamId,channelId)} onOpenTasks={()=>navigateWorkspace('tasks')} onOpenFiles={()=>navigateWorkspace('files')}/>}<ProfileMenu user={session.user} onSaved={user=>onSession({...session,user})} onOpenSettings={activeOrg?.role==='admin'?()=>setView('settings'):undefined}/>{activeOrg?.role==='admin'&&<button type="button" className="outline-button company-admin-signout" aria-label="Sign out" title="Sign out" onClick={signOut}><LogOut size={15} aria-hidden="true"/><span className="company-admin-signout-label">Sign out</span></button>}</div></header>
   {error&&<div className="floating-error"><ErrorBanner message={error} onClose={()=>setError('')}/></div>}
   {moduleEnabled('tasks')&&<TaskAssignmentNotifier workspaceId={session.active_organization_id} currentUserId={session.user.id} isAdmin={activeOrg?.role==='admin'||Boolean(activeHod?.modules.includes('tasks'))} onOpenTasks={()=>navigateWorkspace('tasks')}/>}
   {activeHod&&departmentTab ? <HodDepartmentPanel key={activeHod.department_id+':'+departmentTab} session={session} info={activeHod} tab={departmentTab} onNavigate={tab=>navigateWorkspace('hod-'+tab)} onOpenChat={id=>{if(moduleEnabled('chats')){setOpenChatRequest({id,nonce:Date.now()});setView('chats');}}} onOpenMeeting={id=>{if(meetingsEnabled||calendarEnabled){setOpenMeetingRequest({id,nonce:Date.now()});setView(meetingsEnabled?'meetings':'calendar');}}}/>
+  :view==='notifications' ? <WorkspaceNotificationsPage workspaceId={session.active_organization_id} userId={session.user.id} emailVerified={session.user.email_verified}
+      onOpenChat={id=>{setOpenChatRequest({id,nonce:Date.now()});setView('chats');setSidebarOpen(false);}}
+      onOpenChannel={(teamId,channelId)=>openChannel(teamId,channelId)}
+      onOpenTasks={()=>navigateWorkspace('tasks')}
+      onOpenMeeting={id=>{setOpenMeetingRequest({id,nonce:Date.now()});setView(meetingsEnabled?'meetings':'calendar');setSidebarOpen(false);}}
+      onOpenFiles={()=>navigateWorkspace('files')}/>
   :view==='announcements'&&activeOrg?.role==='admin' ? <WorkspaceAnnouncements key={activeOrg.id+':'+session.user.id+':page'} companyId={activeOrg.id} fullPage onBack={()=>setView(backStack.current.pop()||'overview')}/>
   :view==='overview' ? <WorkspaceOverview key={(session.active_organization_id||'none')+':'+session.user.id} workspaceId={session.active_organization_id} userId={session.user.id} userName={session.user.full_name} admin={activeOrg?.role==='admin'} enabled={moduleEnabled}
       onNavigate={navigateWorkspace} onTasks={()=>navigateWorkspace('tasks')}
