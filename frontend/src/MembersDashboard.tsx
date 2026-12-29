@@ -88,7 +88,7 @@ export default function MembersDashboard({workspaceId,members,currentUserId,canM
   }
   return <section className="members-dashboard">
     <header className="members-dashboard-heading">
-      <div><div className="members-dashboard-eyebrow">WORKSPACE / TEAM MANAGEMENT</div><h1>Employees</h1><p>Manage employee access, designations, departments, and team assignments.</p></div>
+      <div><div className="members-dashboard-eyebrow">WORKSPACE / TEAM MANAGEMENT</div><h1>Employees</h1><p>Keep employee information and workspace roles organized.</p></div>
       <div className="members-dashboard-actions"><button type="button" className="members-refresh-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/>Refresh</button>{canManage&&<button type="button" className="members-invite-button" onClick={onInvite}><Plus size={16}/>Invite new employee</button>}</div>
     </header>
     {error&&<div className="members-dashboard-error" role="alert">{error}<button type="button" aria-label="Dismiss error" onClick={()=>setError('')}><X size={14}/></button></div>}
