@@ -91,11 +91,20 @@ class DepartmentHodTests(TestCase):
                 response = client.get(url)
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response['Content-Type'], 'image/png')
-                self.assertEqual(b''.join(response.streaming_content), expected)
-                response.close()
+                self.assertEqual(response.content, expected)
+                if client is self.hod_client:
+                    from base64 import b64decode
+                    inline = client.get('/api/organization/branding/?include_logo=1')
+                    self.assertEqual(inline.status_code, 200, inline.content)
+                    self.assertEqual(inline.json()['logo_url'], url)
+                    prefix, encoded = inline.json()['logo_data'].split(',', 1)
+                    self.assertEqual(prefix, 'data:image/png;base64')
+                    self.assertEqual(b64decode(encoded), expected)
+                    self.assertIn('no-store', inline['Cache-Control'])
                 urls.append(url)
             self.assertEqual(len(set(urls)), 1)
             self.assertEqual(outsider_client.get(urls[0]).status_code, 403)
+            self.assertEqual(outsider_client.get('/api/organization/branding/?include_logo=1').status_code, 403)
             return urls[0]
 
         with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):

@@ -490,6 +490,7 @@ export const api = {
   organizationTheme: () => request<OrganizationTheme>('organization-theme/','GET',undefined,'no-store'),
   saveOrganizationTheme: (primary_color:string) => request<OrganizationTheme>('organization-theme/','PATCH',{primary_color}),
   companyBranding:(companyId?:string)=>request<CompanyBranding>(companyId?`platform/companies/${companyId}/branding/`:'organization/branding/','GET',undefined,'no-store'),
+  companySidebarBranding:()=>request<CompanyBranding & {logo_data:string|null}>('organization/branding/?include_logo=1','GET',undefined,'no-store'),
   saveCompanyBranding:(nameColor:string,logo?:File,companyId?:string)=>{const data=new FormData();data.append('name_color',nameColor);if(logo)data.append('logo',logo);return request<CompanyBranding>(companyId?`platform/companies/${companyId}/branding/`:'organization/branding/','PATCH',data)},
   updateOrganizationLogo:(logo:File)=>{const data=new FormData();data.append('logo',logo);return request<CompanyBranding>('organization/branding/','PATCH',data)},
   logout: async () => { await post('auth/logout/', {}); await csrf(); },

@@ -10,7 +10,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from .platform_admin import PlatformAdminPermission, audit
-from django.http import FileResponse, JsonResponse
+from django.http import HttpResponse, JsonResponse
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -90,6 +90,23 @@ def validate_organization_logo(upload):
         upload.seek(0)
 
 
+def read_organization_logo(organization):
+    """Read only the validated, bounded company logo."""
+    from pathlib import Path
+    logo = organization.logo
+    kind = LOGO_TYPES.get(Path(logo.name).suffix.lower()) if logo else None
+    if not kind:
+        raise NotFound('No company logo has been set.')
+    try:
+        with logo.open('rb') as stream:
+            content = stream.read(MAX_LOGO_BYTES + 1)
+    except (FileNotFoundError, OSError):
+        raise NotFound('Company logo is unavailable.')
+    if not content or len(content) > MAX_LOGO_BYTES:
+        raise NotFound('Company logo is unavailable.')
+    return content, kind[1]
+
+
 def organization_brand_payload(organization, *, platform=False):
     return {
         'name': organization.name,
@@ -111,7 +128,15 @@ class OrganizationBrandingView(APIView):
         return membership.organization
 
     def get(self, request, company_id=None):
-        return Response(organization_brand_payload(self.organization(request, company_id), platform=self.platform))
+        organization = self.organization(request, company_id)
+        payload = organization_brand_payload(organization, platform=self.platform)
+        if request.query_params.get('include_logo') == '1':
+            payload['logo_data'] = None
+            if organization.logo:
+                from base64 import b64encode
+                content, content_type = read_organization_logo(organization)
+                payload['logo_data'] = f'data:{content_type};base64,' + b64encode(content).decode('ascii')
+        return Response(payload, headers={'Cache-Control': 'private, no-store'})
 
     def patch(self, request, company_id=None):
         organization = self.organization(request, company_id, write=True)
@@ -195,16 +220,8 @@ class OrganizationBrandingLogoView(APIView):
         return membership.organization
 
     def get(self, request, company_id=None):
-        logo = self.organization(request, company_id).logo
-        from pathlib import Path
-        kind = LOGO_TYPES.get(Path(logo.name).suffix.lower()) if logo else None
-        if not kind:
-            raise NotFound('No company logo has been set.')
-        try:
-            stream = logo.open('rb')
-        except (FileNotFoundError, OSError):
-            raise NotFound('Company logo is unavailable.')
-        response = FileResponse(stream, content_type=kind[1])
+        content, content_type = read_organization_logo(self.organization(request, company_id))
+        response = HttpResponse(content, content_type=content_type)
         response['Cache-Control'] = 'private, no-store'
         response['X-Content-Type-Options'] = 'nosniff'
         response['Content-Security-Policy'] = "default-src 'none'; sandbox"

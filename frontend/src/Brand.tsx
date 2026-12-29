@@ -29,6 +29,7 @@ export default function Brand({ compact = false, name = 'TeamWorkspace', logoUrl
   // company-owned logo. Retry a transient image error once, even when the
   // canonical URL has not changed. Ignore responses from an obsolete render.
   function retryUrl(url: string) {
+    if (url.startsWith('data:image/')) return url;
     const next = new URL(url, window.location.origin);
     next.searchParams.set('logo_retry', String(Date.now()));
     return next.toString();
@@ -77,7 +78,8 @@ export default function Brand({ compact = false, name = 'TeamWorkspace', logoUrl
     try {
       const fresh = await loader();
       if (!alive.current || version !== requestVersion.current) return;
-      showLogo(fresh ? retryUrl(fresh) : null);
+      const next = fresh ? retryUrl(fresh) : null;
+      showLogo(next === failedUrl ? null : next);
     } catch {
       if (alive.current && version === requestVersion.current) showLogo(null);
     }

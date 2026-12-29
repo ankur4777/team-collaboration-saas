@@ -748,7 +748,17 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   </nav><aside id="workspace-navigation" aria-label="Workspace navigation" className={`sidebar ${sidebarOpen?'mobile-visible':''}`} onKeyDown={event=>{if(event.key==='Escape'){
     if(window.matchMedia('(min-width: 861px)').matches&&!sidebarCollapsed){event.preventDefault();toggleDesktopSidebar();return;}
     setSidebarOpen(false);document.querySelector<HTMLButtonElement>('.mobile-menu')?.focus();
-  }}}><div className="sidebar-scroll"><div className="sidebar-header"><Brand name={activeOrg?.name||"TeamWorkspace"} logoUrl={activeOrg?.logo_url} nameColor={activeOrg?.name_color||'#172033'} onLogoChange={activeOrg?.role==='admin'?changeCompanyLogo:undefined} onLogoRefresh={async()=> (await api.companyBranding()).logo_url}/>
+  }}}><div className="sidebar-scroll"><div className="sidebar-header"><Brand key={activeHod ? (activeOrg?.id||'')+':hod:'+ (activeOrg?.logo_url||'none') : activeOrg?.id} name={activeOrg?.name||"TeamWorkspace"} logoUrl={activeHod?null:activeOrg?.logo_url} nameColor={activeOrg?.name_color||'#172033'} onLogoChange={activeOrg?.role==='admin'?changeCompanyLogo:undefined} onLogoRefresh={async()=> {
+      if(activeHod){
+        try{
+          const branding=await api.companySidebarBranding();
+          return branding.logo_data||branding.logo_url;
+        }catch{
+          return activeOrg?.logo_url||null;
+        }
+      }
+      return (await api.companyBranding()).logo_url;
+    }}/>
     <button type="button" className="desktop-sidebar-close icon-button" aria-label="Hide sidebar" title="Hide sidebar" aria-controls="workspace-navigation" aria-expanded={!sidebarCollapsed} onClick={toggleDesktopSidebar}><X size={18}/></button>
     <button type="button" className="mobile-close icon-button" aria-label="Close navigation" onClick={()=>{setSidebarOpen(false);document.querySelector<HTMLButtonElement>('.mobile-menu')?.focus();}}><X size={20}/></button></div>
     {session.organizations.length>1&&<><div className="wo-sidebar-caption">WORKSPACE</div>

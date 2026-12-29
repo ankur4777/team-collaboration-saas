@@ -37,3 +37,15 @@ it('ignores an old logo refresh after the company logo changes',async()=>{
   await act(async()=>resolve(logo));
   expect(container.querySelector('img')?.getAttribute('src')).toBe(newer);
 });
+
+it('renders the authenticated inline HOD company image without corrupting its data URL',async()=>{
+  const inline='data:image/png;base64,iVBORw0KGgo=';
+  const refresh=vi.fn().mockResolvedValue(inline);
+  const {container,rerender}=render(<Brand key="hod-v1" name="Company" logoUrl={null} onLogoRefresh={refresh}/>);
+  await waitFor(()=>expect(container.querySelector('img')?.getAttribute('src')).toBe(inline));
+  expect(screen.queryByLabelText('Upload company logo')).toBeNull();
+  const next='data:image/png;base64,iVBORw0KGgoAAA=';
+  refresh.mockResolvedValue(next);
+  rerender(<Brand key="hod-v2" name="Company" logoUrl={null} onLogoRefresh={refresh}/>);
+  await waitFor(()=>expect(container.querySelector('img')?.getAttribute('src')).toBe(next));
+});
