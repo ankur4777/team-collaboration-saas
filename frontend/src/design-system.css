@@ -1194,3 +1194,124 @@ textarea:focus-visible,
 @media (forced-colors: active) {
   .app-layout .sidebar .sidebar-scroll { scrollbar-color: auto !important; }
 }
+
+
+/* Branded notification popover: crisp surfaces, workspace accent, and shared type. */
+.notification-popover {
+  width: min(360px, calc(100vw - 24px));
+  border: 1px solid var(--workspace-accent-border, var(--tw-border));
+  border-radius: 16px;
+  background: var(--tw-surface);
+  color: var(--tw-navy);
+  box-shadow: 0 18px 48px rgb(23 32 51 / 18%), 0 3px 10px rgb(23 32 51 / 6%);
+  font-family: inherit;
+}
+.notification-head {
+  padding: 16px 18px 14px;
+  border-bottom: 1px solid var(--tw-border);
+  background: var(--tw-surface);
+}
+.notification-head strong {
+  color: var(--tw-navy);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.notification-head small {
+  color: var(--tw-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.notification-history-tabs {
+  padding: 0 16px;
+  gap: 18px;
+  border-bottom-color: var(--tw-border);
+  background: var(--tw-surface);
+}
+.notification-history-tabs button {
+  padding: 11px 3px 10px;
+  color: var(--tw-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.notification-history-tabs button[aria-pressed="true"] {
+  color: var(--workspace-accent, var(--tw-primary));
+  border-bottom-color: var(--workspace-accent, var(--tw-primary));
+}
+.notification-items {
+  background: var(--tw-surface);
+}
+.notification-item {
+  gap: 12px;
+  padding: 13px 16px;
+  border-bottom-color: var(--tw-border);
+  background: var(--tw-surface);
+  color: var(--tw-navy);
+  transition: background-color 140ms ease;
+}
+.notification-item:hover {
+  background: var(--workspace-accent-soft, var(--tw-page));
+}
+.notification-item > svg,
+.notification-item > :first-child:not(span) {
+  color: var(--workspace-accent, var(--tw-primary));
+}
+.notification-item strong {
+  color: var(--tw-navy);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.notification-item small {
+  color: var(--tw-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.notification-item b {
+  border: 1px solid var(--workspace-accent-border, var(--tw-border));
+  background: var(--workspace-accent-soft, var(--tw-page));
+  color: var(--workspace-accent, var(--tw-primary));
+  font-weight: 650;
+}
+.notification-item .notification-history-read {
+  border-color: var(--tw-border);
+  background: var(--tw-page);
+  color: var(--tw-muted);
+}
+.notification-empty {
+  color: var(--tw-muted);
+  font-size: 13px;
+}
+.notification-error {
+  border-top: 1px solid var(--tw-red-soft);
+  background: var(--tw-red-soft);
+  color: var(--tw-red);
+}
+.notification-see-all {
+  min-height: 42px;
+  border-top-color: var(--tw-border);
+  background: var(--tw-surface);
+  color: var(--workspace-accent, var(--tw-primary));
+  font-size: 13px;
+  transition: background-color 140ms ease;
+}
+.notification-see-all:hover {
+  background: var(--workspace-accent-soft, var(--tw-page));
+}
+.notification-foot {
+  padding: 10px 16px;
+  border-top-color: var(--tw-border);
+  background: var(--tw-page);
+  color: var(--tw-muted);
+  font-size: 11px;
+}
+.notification-popover :is(button, [role="button"]):focus-visible {
+  outline: 2px solid var(--workspace-accent, var(--tw-primary));
+  outline-offset: -2px;
+}
+@media (max-width: 600px) {
+  .notification-popover {
+    right: -8px;
+    width: min(360px, calc(100vw - 16px));
+  }
+}
