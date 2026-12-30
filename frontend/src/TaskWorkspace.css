@@ -2,8 +2,23 @@
 /* The chat-embedded Tasks surface has a fixed-height flex parent. Keep the
    new directory and all task/activity content accessible within it. */
 .app-layout .simple-chats .org-chat-tasks .task-workspace-tabs{flex-shrink:0;padding-inline:22px}
-.app-layout .simple-chats .org-chat-tasks .task-workspace-layout{flex:1;min-height:0;overflow:auto;padding:0 16px 16px;overscroll-behavior:contain}
-.app-layout .simple-chats .org-chat-tasks .task-workspace-content .org-tasks-results{overflow:visible}
+/* This is the only vertical scroll owner in the full Tasks board. */
+.app-layout .simple-chats .org-chat-tasks .task-workspace-layout{
+  flex:1 1 0%;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;
+  align-content:start;padding:0 16px 16px;overscroll-behavior-y:contain;
+  scrollbar-width:thin;scrollbar-color:#cbd3df transparent;
+  box-sizing:border-box;
+}
+.app-layout .org-tasks-page .task-workspace-content{min-height:0;overflow:visible}
+.app-layout .org-tasks-page .task-workspace-content .org-tasks-results{
+  flex:0 0 auto;min-height:0;overflow:visible;overscroll-behavior:auto;
+}
+.app-layout .org-tasks-page .task-employee-directory{overscroll-behavior-y:auto}
+/* Department Management already has its own bounded page scroll. */
+.app-layout .hod-embedded .hod-card .org-tasks-page,
+.app-layout .hod-embedded .hod-card .task-workspace-layout{
+  min-height:0;overflow:visible;
+}
 .task-workspace-content .org-task-card-actions{flex-wrap:wrap}
 .task-workspace-content .org-task-assignee-row{grid-template-columns:minmax(0,1fr) auto;align-items:center}
 .task-workspace-content .org-task-assignee-row select{min-width:0;width:100%}
