@@ -109,6 +109,8 @@ export interface DirectoryMember {id:string;role:string;job_title:string;positio
 export interface DirectoryTeam {id:string;name:string;department_id:string|null;members:DirectoryMember[]}
 export interface ChatDirectoryData {departments:{id:string;name:string;head_name?:string;head_member_id?:string|null}[];teams:DirectoryTeam[];members:DirectoryMember[];can_manage:boolean;can_create_groups:boolean;can_assign_tasks:boolean}
 export type TaskStatus='todo'|'in_progress'|'done';
+export interface TaskDiscussionEntry {id:string;task_id:string;task_title:string;assignee:Person;author:Person|null;kind:'comment'|'update';body:string;parent_id:string|null;parent_body:string|null;created_at:string}
+export interface TaskDiscussionPage {results:TaskDiscussionEntry[];has_more:boolean}
 export interface EmployeeTask {id:string;title:string;description:string;assignment_batch_id:string;assignment_type:'employee'|'team'|'department';assignment_target_name:string;assignee:Person;assigned_by:Person;status:TaskStatus;priority:'low'|'normal'|'high';due_date:string|null;created_at:string;updated_at:string;seen_at:string|null;assignment_dismissed_at:string|null;seen_notification_dismissed_at:string|null;can_manage:boolean;can_update_status:boolean}
 export interface WorkspaceOverviewData {
   open_tasks:number;tasks:EmployeeTask[];active_employees?:number;
@@ -369,7 +371,10 @@ export const api = {
   deleteTeam:(id:string,confirm_name:string)=>request<void>('teams/'+id+'/','DELETE',{confirm_name}),
   workspaceOverview:()=>request<WorkspaceOverviewData>('overview/?'+new URLSearchParams({tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'})),
   employeeTaskDetail:(id:string)=>request<EmployeeTask>(`tasks/${encodeURIComponent(id)}/`,'GET',undefined,'no-store'),
-  employeeTasks:(status='',scope='all')=>request<{results:EmployeeTask[];can_assign:boolean;assignment_department_id?:string|null;limit:number}>(`tasks/?${new URLSearchParams({status,scope})}`),
+  employeeTasks:(status='',scope='all',options?:{assignee?:string;page?:number;people?:boolean})=>request<{results:EmployeeTask[];can_assign:boolean;assignment_department_id?:string|null;limit:number;has_more?:boolean;people?:Person[]}>(`tasks/?${new URLSearchParams({status,scope,...(options?{assignee:options.assignee||'',page:String(options.page||1),include_people:options.people?'1':'0'}:{})})}`,'GET',undefined,'no-store'),
+  taskUpdates:(assignee='',page=1)=>request<TaskDiscussionPage>(`tasks/updates/?${new URLSearchParams({assignee,page:String(page)})}`,'GET',undefined,'no-store'),
+  taskDiscussion:(id:string,page=1)=>request<TaskDiscussionPage>(`tasks/${encodeURIComponent(id)}/discussion/?page=${page}`,'GET',undefined,'no-store'),
+  addTaskComment:(id:string,body:string,parent_id?:string)=>post<TaskDiscussionEntry>(`tasks/${encodeURIComponent(id)}/discussion/`,{body,...(parent_id?{parent_id}:{})}),
   createEmployeeTask:(data:TaskInput)=>post<{created_count:number}>('tasks/',data),
   markEmployeeTaskSeen:(id:string)=>post<{task_id:string;seen_at:string}>(`tasks/${id}/seen/`,{}),
   dismissEmployeeTaskNotification:(id:string,kind:'assigned'|'viewed')=>post<{task_id:string;kind:string;dismissed_at:string}>(`tasks/${id}/notifications/dismiss/`,{kind}),

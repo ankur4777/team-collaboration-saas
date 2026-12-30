@@ -134,6 +134,38 @@ class DepartmentHodTests(TestCase):
             self.assertEqual(self.hod_client.get(f'/api/organization/{foreign.pk}/branding/logo/').status_code,403)
             self.assertEqual(self.hod_client.get('/api/chats/').status_code,403)
 
+    def test_task_discussion_and_updates_are_scoped(self):
+        self.configure(['tasks'])
+        staff=self.client_for(self.staff.user)
+        other=self.client_for(self.other.user)
+        task=EmployeeTask.objects.create(organization=self.org,assigned_by=self.admin,assignee=self.staff.user,title='Discuss task')
+        foreign=EmployeeTask.objects.create(organization=self.org,assigned_by=self.admin,assignee=self.other.user,title='Other task')
+        url=f'/api/tasks/{task.pk}/discussion/'
+        comment=staff.post(url,{'body':'Ready for review'},format='json')
+        self.assertEqual(comment.status_code,201,comment.content)
+        reply=self.hod_client.post(url,{'body':'Please check tests','parent_id':comment.json()['id']},format='json')
+        self.assertEqual(reply.status_code,201,reply.content)
+        self.assertEqual(reply.json()['parent_body'],'Ready for review')
+        self.assertEqual(self.admin_client.get(url).status_code,200)
+        self.assertEqual(len(staff.get(url).json()['results']),2)
+        self.assertEqual(other.get(url).status_code,404)
+        self.assertEqual(other.post(url,{'body':'Unauthorized'},format='json').status_code,404)
+        self.assertEqual(self.hod_client.get(f'/api/tasks/{foreign.pk}/discussion/').status_code,404)
+        self.assertEqual(self.admin_client.post(f'/api/tasks/{foreign.pk}/discussion/',
+            {'body':'Wrong thread','parent_id':comment.json()['id']},format='json').status_code,404)
+        changed=staff.patch(f'/api/tasks/{task.pk}/',{'status':'done'},format='json')
+        self.assertEqual(changed.status_code,200,changed.content)
+        updates=self.hod_client.get('/api/tasks/updates/').json()['results']
+        self.assertTrue(any(row['kind']=='update' and 'Done' in row['body'] for row in updates))
+        self.assertTrue(all(row['task_id']==str(task.pk) for row in updates))
+        listing=self.hod_client.get('/api/tasks/?include_people=1&assignee='+str(self.staff.user_id)).json()
+        self.assertEqual([row['id'] for row in listing['results']],[str(task.pk)])
+        self.assertNotIn(str(self.other.user_id),[person['id'] for person in listing['people']])
+        self.assertEqual(self.hod_client.get('/api/tasks/?assignee='+str(self.other.user_id)).json()['results'],[])
+        self.configure([])
+        self.assertEqual(self.hod_client.get(url).status_code,403)
+        self.assertEqual(self.hod_client.get('/api/tasks/updates/').status_code,403)
+
     def test_task_scope_and_module_revocation(self):
         self.configure()
         foreign=EmployeeTask.objects.create(organization=self.org,assigned_by=self.admin,assignee=self.other.user,title='Other task')

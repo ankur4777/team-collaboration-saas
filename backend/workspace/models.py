@@ -904,6 +904,20 @@ class EmployeeTask(models.Model):
 
 
 
+class TaskDiscussionEntry(models.Model):
+    id = models.UUIDField(primary_key=True, default=make_id, editable=False)
+    task = models.ForeignKey(EmployeeTask, on_delete=models.CASCADE, related_name='discussion_entries')
+    author = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='task_discussion_entries')
+    kind = models.CharField(max_length=12, choices=[('comment','Comment'),('update','Update')])
+    body = models.TextField(max_length=4000)
+    parent = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='replies')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        indexes = [models.Index(fields=['task', 'created_at'], name='idx_task_discussion_date')]
+
+
 class PendingPasswordChange(models.Model):
     """One-time email-confirmed password change; password_hash is never plaintext."""
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='pending_password_changes')
