@@ -13,8 +13,8 @@
   .app-layout.workspace-shell .sidebar :is(.nav-item-label,.org-label,.profile-name) { min-width:0; overflow-wrap:anywhere; }
   .app-layout.workspace-shell .sidebar .wo-sidebar-role { min-width:0; line-height:1.4; }
   .app-layout.workspace-shell .sidebar .sidebar-scroll { min-height:0; overflow-y:auto; }
-  :is(.workspace-shell,.hod-shell) .workspace-overview { min-width:0; width:100%; box-sizing:border-box; padding:18px 12px 24px; }
-  :is(.workspace-shell,.hod-shell) .wo-heading { align-items:flex-start; gap:10px; margin-bottom:16px; }
+  :is(.workspace-shell,.hod-shell) .workspace-overview { min-width:0; width:100%; box-sizing:border-box; padding:10px 12px 24px; }
+  :is(.workspace-shell,.hod-shell) .wo-heading { align-items:flex-start; gap:10px; margin-bottom:12px; }
   :is(.workspace-shell,.hod-shell) .wo-heading > div { min-width:0; flex:1; }
   :is(.workspace-shell,.hod-shell) .wo-heading h1 { font-size:clamp(21px,5vw,28px); line-height:1.25; overflow-wrap:anywhere; }
   :is(.workspace-shell,.hod-shell) .wo-heading p { font-size:13px; line-height:1.55; overflow-wrap:anywhere; }

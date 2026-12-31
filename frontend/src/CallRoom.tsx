@@ -4,6 +4,8 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
 } from 'react';
 import {
   Mic,
@@ -24,6 +26,7 @@ import {
   Copy,
   Send,
   Check,
+  RotateCcw,
 } from 'lucide-react';
 import { callsApi, type MeetingRecord } from './api';
 import CallAccessibility, { type AccessEvent } from './CallAccessibility';
@@ -66,6 +69,11 @@ function MediaTile({
   local = false,
   focused = false,
   onPin,
+  onPointerDown,
+  onDoubleClick,
+  onClick,
+  expanded = false,
+  style,
 }: {
   stream: MediaStream | null;
   person: Pick<
@@ -76,6 +84,11 @@ function MediaTile({
   local?: boolean;
   focused?: boolean;
   onPin?: () => void;
+  onPointerDown?: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onDoubleClick?: () => void;
+  onClick?: () => void;
+  expanded?: boolean;
+  style?: CSSProperties;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const [blocked, setBlocked] = useState(false);
@@ -83,6 +96,8 @@ function MediaTile({
     const el = video.current;
     if (!el) return;
     el.srcObject = stream;
+    // Keep remote playback at a fixed level; input gain is stabilized below.
+    el.volume = 1;
     void el
       .play()
       .then(() => setBlocked(false))
@@ -96,11 +111,16 @@ function MediaTile({
       className={
         'call-tile' +
         (local ? ' local' : '') +
+        (expanded ? ' expanded' : '') +
         (focused ? ' focused' : '') +
         (person.screen_sharing ? ' presenting' : '')
       }
       data-call-peer={local ? 'local' : 'remote'}
       data-state={state}
+      onPointerDown={onPointerDown}
+      onDoubleClick={onDoubleClick}
+      onClick={onClick}
+      style={style}
     >
       <video
         ref={video}
@@ -201,6 +221,8 @@ export default function CallRoom({
   const [full, setFull] = useState(false);
   const [compact, setCompact] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [selfPosition, setSelfPosition] = useState<{ x: number; y: number } | null>(null);
+  const [selfExpanded, setSelfExpanded] = useState(false);
   const room = useRef<HTMLDivElement>(null);
   const chatEnd = useRef<HTMLDivElement>(null);
   const panelRef = useRef(panel);
@@ -209,6 +231,31 @@ export default function CallRoom({
   const shareLock = useRef(false);
   const joinedAt = useRef(0);
   const toggling = useRef(new Set<string>());
+  const draggingSelf = useRef(false);
+  const facingMode = useRef<'user' | 'environment'>('user');
+  const audioConstraints = {
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: false,
+    channelCount: 1,
+    sampleRate: 48000,
+  };
+  async function stabilizeAudio(track: MediaStreamTrack) {
+    try {
+      await track.applyConstraints(audioConstraints);
+    } catch {
+      // Some mobile WebViews reject optional sample-rate/channel constraints.
+      try {
+        await track.applyConstraints({
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: false,
+        });
+      } catch {
+        // The browser may expose no audio constraint controls; keep the track live.
+      }
+    }
+  }
 
   const stream = useRef<MediaStream | null>(null);
   const ws = useRef<WebSocket | null>(null);
@@ -292,6 +339,7 @@ export default function CallRoom({
       setUnread(0);
       setPinned(null);
       setElapsed(0);
+      setSelfExpanded(false);
     }
     if (socket) {
       socket.onclose = null;
@@ -440,7 +488,7 @@ export default function CallRoom({
       const requestedAudio = media.current.audio;
       const requestedVideo = media.current.video;
       const audioConstraint = requestedAudio
-        ? { echoCancellation: true, noiseSuppression: true }
+        ? audioConstraints
         : false;
       const videoConstraint = requestedVideo
         ? { width: { ideal: 640 }, height: { ideal: 360 } }
@@ -480,6 +528,7 @@ export default function CallRoom({
       }
       const hasAudio = acquired.getAudioTracks().length > 0;
       const hasVideo = acquired.getVideoTracks().length > 0;
+      if (hasAudio) await stabilizeAudio(acquired.getAudioTracks()[0]);
       media.current = { ...media.current, audio: hasAudio, video: hasVideo };
       setAudio(hasAudio);
       setVideo(hasVideo);
@@ -598,7 +647,7 @@ export default function CallRoom({
       if (next && (!track || track.readyState === 'ended')) {
         const extra = await navigator.mediaDevices.getUserMedia(
           kind === 'audio'
-            ? { audio: { echoCancellation: true }, video: false }
+            ? { audio: audioConstraints, video: false }
             : {
                 audio: false,
                 video: { width: { ideal: 640 }, height: { ideal: 360 } },
@@ -609,6 +658,7 @@ export default function CallRoom({
           return;
         }
         track = extra.getTracks()[0];
+        if (kind === 'audio') await stabilizeAudio(track);
         stream.current?.addTrack(track);
         for (const p of peers.current.values()) {
           const transceiver = p.pc
@@ -768,6 +818,61 @@ export default function CallRoom({
       shareLock.current = false;
       if (alive.current) setShareBusy(false);
     }
+  }
+  async function switchCamera() {
+    if (display.current || toggling.current.has('video') || !stream.current) return;
+    toggling.current.add('video');
+    const nextFacingMode = facingMode.current === 'user' ? 'environment' : 'user';
+    try {
+      const extra = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: nextFacingMode }, width: { ideal: 640 }, height: { ideal: 360 } },
+      });
+      const nextTrack = extra.getVideoTracks()[0];
+      const oldTrack = stream.current.getVideoTracks()[0];
+      if (!nextTrack || !alive.current) {
+        extra.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      if (oldTrack) stream.current.removeTrack(oldTrack);
+      stream.current.addTrack(nextTrack);
+      await replaceVideo(nextTrack);
+      oldTrack?.stop();
+      facingMode.current = nextFacingMode;
+      setLocal(new MediaStream(stream.current.getTracks()));
+      media.current.video = true;
+      setVideo(true);
+      publish();
+    } catch {
+      setError('Could not switch camera. Check that the other camera is available and allowed.');
+    } finally {
+      toggling.current.delete('video');
+    }
+  }
+  function beginSelfDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!meeting.is_chat_call || selfExpanded || event.button !== 0) return;
+    const grid = event.currentTarget.parentElement;
+    if (!grid) return;
+    event.preventDefault();
+    const rect = grid.getBoundingClientRect();
+    const updatePosition = (move: PointerEvent) => {
+      if (!draggingSelf.current) return;
+      const tile = event.currentTarget.getBoundingClientRect();
+      const maxX = Math.max(0, rect.width - tile.width);
+      const maxY = Math.max(0, rect.height - tile.height);
+      setSelfPosition({
+        x: maxX ? Math.min(maxX, Math.max(0, move.clientX - rect.left - tile.width / 2)) / maxX : 0,
+        y: maxY ? Math.min(maxY, Math.max(0, move.clientY - rect.top - tile.height / 2)) / maxY : 0,
+      });
+    };
+    const end = () => {
+      draggingSelf.current = false;
+      window.removeEventListener('pointermove', updatePosition);
+      window.removeEventListener('pointerup', end);
+    };
+    draggingSelf.current = true;
+    window.addEventListener('pointermove', updatePosition);
+    window.addEventListener('pointerup', end, { once: true });
   }
   function raiseHand() {
     media.current.hand_raised = !media.current.hand_raised;
@@ -994,7 +1099,8 @@ export default function CallRoom({
                   (spotlightLayout ? ' spotlight' : '') +
                   (!people.length ? ' solo' : '') +
                   (meeting.is_chat_call && people.length === 1 ? ' direct' : '') +
-                  (meeting.is_chat_call && people.length > 1 ? ' group' : '')
+                  (meeting.is_chat_call && people.length > 1 ? ' group' : '') +
+                  (meeting.is_chat_call && selfExpanded ? ' self-expanded' : '')
                 }
               >
                 <MediaTile
@@ -1004,6 +1110,9 @@ export default function CallRoom({
                   local
                   focused={spotlightLayout && focusId === 'local'}
                   onPin={() => spotlight('local')}
+                  onPointerDown={beginSelfDrag}
+                  onDoubleClick={() => setSelfExpanded(value => !value)}
+                  style={selfPosition ? { position: 'absolute', zIndex: 4, width: 'clamp(190px, 20vw, 280px)', height: 'clamp(145px, 22vh, 230px)', left: `${selfPosition.x * 100}%`, top: `${selfPosition.y * 100}%`, right: 'auto', bottom: 'auto' } : undefined}
                 />
                 {people.map((p) => (
                   <MediaTile
@@ -1013,6 +1122,7 @@ export default function CallRoom({
                     state={p.state}
                     focused={spotlightLayout && focusId === p.person.id}
                     onPin={() => spotlight(p.person.id)}
+                    onClick={() => setSelfExpanded(false)}
                   />
                 ))}
               </div>
@@ -1232,7 +1342,7 @@ export default function CallRoom({
                   {video ? <Video /> : <VideoOff />}
                   <span>Camera</span>
                 </button>
-                {!meeting.is_chat_call &&                 <button
+                <button
                   aria-label={sharing ? 'Stop presenting' : 'Present screen'}
                   title={sharing ? 'Stop presenting' : 'Present screen'}
                   aria-pressed={sharing}
@@ -1241,7 +1351,16 @@ export default function CallRoom({
                 >
                   <MonitorUp />
                   <span>{sharing ? 'Stop presenting' : 'Present screen'}</span>
-                </button>}
+                </button>
+                <button
+                  aria-label="Switch camera"
+                  title="Switch camera"
+                  disabled={!video || sharing}
+                  onClick={() => void switchCamera()}
+                >
+                  <RotateCcw />
+                  <span>Switch camera</span>
+                </button>
                 {!meeting.is_chat_call &&                 <button
                   aria-label={hand ? 'Lower hand' : 'Raise hand'}
                   title={hand ? 'Lower hand' : 'Raise hand'}

@@ -1360,6 +1360,7 @@
 .call-room.chat-call-room .call-grid {
   gap: 10px;
   padding: 12px;
+  position: relative;
 }
 .call-room.chat-call-room .call-tile,
 .call-room.chat-call-room .call-tile video {
@@ -1488,6 +1489,31 @@
   border: 1px solid rgb(255 255 255 / 20%);
   border-radius: 12px;
   box-shadow: 0 10px 28px rgb(0 0 0 / 30%);
+  cursor: grab;
+  touch-action: none;
+}
+.call-room.chat-call-room.in-call .call-grid.direct > .call-tile.local:active {
+  cursor: grabbing;
+}
+.call-room.chat-call-room.in-call .call-grid.direct.self-expanded > .call-tile.local {
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+  cursor: default;
+}
+.call-room.chat-call-room.in-call .call-grid.direct.self-expanded > .call-tile:not(.local) {
+  inset: auto 12px 12px auto;
+  z-index: 5;
+  width: clamp(150px, 25vw, 260px);
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 12px;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 35%);
+  cursor: pointer;
 }
 .call-room.chat-call-room.in-call .call-grid.direct > .call-tile.local .call-person {
   padding: 18px 10px 8px;
@@ -1509,6 +1535,17 @@
   max-height: 64vh;
   aspect-ratio: 16 / 10;
   border-radius: 14px;
+}
+.call-room.chat-call-room.in-call .call-grid.group > .call-tile.local {
+  cursor: grab;
+  touch-action: none;
+}
+.call-room.chat-call-room.in-call .call-grid.solo > .call-tile.local {
+  cursor: grab;
+  touch-action: none;
+}
+.call-room.chat-call-room.in-call .call-grid .call-tile.local:active {
+  cursor: grabbing;
 }
 
 /* Minimized calls become a compact horizontal participant strip. */
@@ -1613,6 +1650,14 @@
     width: min(35vw, 180px);
     height: auto;
     aspect-ratio: 4 / 3;
+  }
+  .call-room.chat-call-room.in-call .call-grid.direct.self-expanded > .call-tile:not(.local) {
+    right: 10px;
+    bottom: 10px;
+    width: min(42vw, 220px);
+  }
+  .call-room.chat-call-room.in-call .call-grid.solo > .call-tile.local {
+    touch-action: none;
   }
   .call-room.chat-call-room.compact {
     inset: auto 8px 8px;
