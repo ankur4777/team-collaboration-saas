@@ -3249,3 +3249,119 @@
 .app-layout .simple-chats .chat-history-spinner {animation:chat-history-loading-spin .75s linear infinite;color:var(--workspace-accent,#087e70)}
 @keyframes chat-history-loading-spin {to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.app-layout .simple-chats .chat-history-spinner{animation:none}}
+
+
+/* Compact WhatsApp-style chat bubbles. Controls never occupy a separate row. */
+.app-layout .simple-chats .private-chat-history { gap: 3px; }
+.app-layout .simple-chats .private-message {
+  max-width: min(82%, 620px, calc(100% - 34px));
+  min-width: 0;
+}
+.app-layout .simple-chats .private-message-meta { margin: 3px 0 2px; }
+.simple-chats .private-message-bubble-wrap { position: relative; min-width: 0; }
+.app-layout .simple-chats .private-message-bubble-wrap > .private-message-body {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  line-height: 1.4;
+  min-width: 0;
+}
+.app-layout .simple-chats .private-message-bubble-wrap > .private-message-body:has(> .message-action-anchor) {
+  padding-inline-end: 26px;
+}
+.app-layout .simple-chats .private-message-bubble-wrap > .private-message-body.has-rich-content {
+  flex-wrap: wrap;
+}
+.simple-chats .private-message-body.has-rich-content > .private-message-content {
+  flex: 1 0 100%;
+}
+.simple-chats .private-message-bubble-wrap .private-message-content {
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+.simple-chats .private-message-bubble-wrap .chat-bubble-time {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  align-self: flex-end;
+  white-space: nowrap;
+  font-size: 10px;
+  line-height: 1.3;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+.app-layout .simple-chats .private-message.mine .private-message-body:not(.deleted) .chat-bubble-time {
+  color: #fff;
+  opacity: .85;
+}
+.app-layout .simple-chats .private-message-bubble-wrap .chat-read-receipt .chat-read-ticks {
+  min-height: 0;
+  padding: 0;
+  vertical-align: bottom;
+  line-height: 1;
+}
+.simple-chats .private-message-bubble-wrap .message-action-anchor {
+  position: absolute;
+  inset: 2px 3px auto auto;
+  z-index: 2;
+}
+.simple-chats .private-message-bubble-wrap .message-action-trigger {
+  width: 20px;
+  height: 22px;
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+  border: 0;
+  background: transparent;
+}
+.app-layout .simple-chats .private-message-bubble-wrap > .chat-reaction-bar {
+  min-height: 0;
+  margin: 0;
+  gap: 3px;
+}
+.app-layout .simple-chats .private-message-bubble-wrap > .chat-reaction-bar:has(> .chat-reaction-button:not(.more-reactions), > .chat-reaction-picker, > .chat-reaction-detail, > .chat-reaction-error) {
+  margin-top: 2px;
+}
+.app-layout .simple-chats .private-message-bubble-wrap > .chat-reaction-bar > .more-reactions {
+  position: absolute;
+  top: 1px;
+  left: 100%;
+  right: auto;
+  width: 30px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  z-index: 2;
+  justify-content: center;
+}
+.app-layout .simple-chats .private-message.mine .private-message-bubble-wrap > .chat-reaction-bar > .more-reactions {
+  left: auto;
+  right: 100%;
+}
+.simple-chats .private-message-bubble-wrap .more-reactions svg { width: 19px; height: 19px; }
+.simple-chats .private-message-bubble-wrap:has(.chat-reaction-picker) { min-width: min(220px, 100%); }
+@media (hover: hover) and (pointer: fine) {
+  .app-layout .simple-chats .private-message-bubble-wrap :is(.message-action-trigger, .more-reactions) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .app-layout .simple-chats .private-message-bubble-wrap:is(:hover, :focus-within) :is(.message-action-trigger, .more-reactions),
+  .app-layout .simple-chats .private-message-bubble-wrap :is(.message-action-trigger, .more-reactions)[aria-expanded="true"] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  .app-layout .simple-chats .private-message-bubble-wrap :is(.message-action-trigger, .more-reactions) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (max-width: 760px) {
+  .app-layout .simple-chats .private-message { max-width: min(88%, calc(100% - 34px)); }
+}

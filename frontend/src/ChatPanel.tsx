@@ -2407,6 +2407,9 @@ export default function ChatPanel({
                       </div>
                     );
                     const { message } = item;
+                    const previous = timeline[index - 1];
+                    const showSender = active.kind !== "direct" && message.sender.id !== currentUser.id &&
+                      (dayBreak || previous?.kind !== "message" || previous.message.sender.id !== message.sender.id);
                     const receiptRecipients = active.participants.filter(
                       (participant) => participant.user.id !== currentUser.id,
                     );
@@ -2437,7 +2440,7 @@ export default function ChatPanel({
                       <div
                         className={`private-message ${message.sender.id === currentUser.id ? "mine" : ""}${message.attachment && !message.deleted_at ? " has-file" : ""}`}
                       >
-                        <div className="private-message-meta">
+                        {showSender && <div className="private-message-meta">
                           <strong>
                             <EmployeeIdentity person={message.sender} showMeta={false}/><HodTitle person={message.sender}/>{!message.sender.hod_department&&<span className="employee-role-inline">{employeeRole(message.sender)}</span>}
                             {message.sender.job_title && (
@@ -2447,50 +2450,7 @@ export default function ChatPanel({
                               </small>
                             )}
                           </strong>
-                          <time>{timeFor(message.created_at)}</time>
-                          {!message.deleted_at && editingId !== message.id && (
-                            <MessageActions
-                              busy={working}
-                              pinned={Boolean(message.pinned_at)}
-                              onReply={() =>
-                                setReplyTo({
-                                  chatId: selected!,
-                                  messageId: message.id,
-                                })
-                              }
-                              onForward={() => setForwardId(message.id)}
-                              onCopy={() => {
-                                if (!navigator.clipboard) {
-                                  setError(
-                                    "Clipboard access is unavailable in this browser.",
-                                  );
-                                  return;
-                                }
-                                void navigator.clipboard
-                                  .writeText(message.body)
-                                  .then(() => setNotice("Message copied"))
-                                  .catch(() =>
-                                    setError("Could not copy the message."),
-                                  );
-                              }}
-                              onPin={() => void pinMessage(message)}
-                              onEdit={
-                                message.sender.id === currentUser.id && !message.card
-                                  ? () => {
-                                      setReplyTo(null);
-                                      setEditingId(message.id);
-                                      setEditDraft(message.body);
-                                    }
-                                  : undefined
-                              }
-                              onDelete={
-                                message.sender.id === currentUser.id
-                                  ? () => requestDeleteMessage(message)
-                                  : undefined
-                              }
-                            />
-                          )}
-                        </div>
+                        </div>}
                         {!message.deleted_at && message.pinned_at && (
                           <div className="forwarded-label">Pinned</div>
                         )}
@@ -2504,8 +2464,9 @@ export default function ChatPanel({
                             )}
                           />
                         )}
+                        <div className="private-message-bubble-wrap">
                         <div
-                          className={`private-message-body ${message.deleted_at ? "deleted" : ""}${message.sender.id === currentUser.id ? " has-inline-receipt" : ""}`}
+                          className={`private-message-body ${message.deleted_at ? "deleted" : ""}${message.sender.id === currentUser.id ? " has-inline-receipt" : ""}${!message.deleted_at && (message.attachment || message.card) ? " has-rich-content" : ""}`}
                         >
                           <div className="private-message-content">
                           {message.deleted_at ? (
@@ -2528,6 +2489,7 @@ export default function ChatPanel({
                             <small className="edited-note"> (edited)</small>
                           )}
                           </div>
+                          <time className="chat-bubble-time">{timeFor(message.created_at)}</time>
                         {message.sender.id === currentUser.id && (
                           <div className="chat-read-receipt">
                             <button
@@ -2586,6 +2548,49 @@ export default function ChatPanel({
                             )}
                           </div>
                         )}
+                          {!message.deleted_at && editingId !== message.id && (
+                            <MessageActions
+                              compact
+                              busy={working}
+                              pinned={Boolean(message.pinned_at)}
+                              onReply={() =>
+                                setReplyTo({
+                                  chatId: selected!,
+                                  messageId: message.id,
+                                })
+                              }
+                              onForward={() => setForwardId(message.id)}
+                              onCopy={() => {
+                                if (!navigator.clipboard) {
+                                  setError(
+                                    "Clipboard access is unavailable in this browser.",
+                                  );
+                                  return;
+                                }
+                                void navigator.clipboard
+                                  .writeText(message.body)
+                                  .then(() => setNotice("Message copied"))
+                                  .catch(() =>
+                                    setError("Could not copy the message."),
+                                  );
+                              }}
+                              onPin={() => void pinMessage(message)}
+                              onEdit={
+                                message.sender.id === currentUser.id && !message.card
+                                  ? () => {
+                                      setReplyTo(null);
+                                      setEditingId(message.id);
+                                      setEditDraft(message.body);
+                                    }
+                                  : undefined
+                              }
+                              onDelete={
+                                message.sender.id === currentUser.id
+                                  ? () => requestDeleteMessage(message)
+                                  : undefined
+                              }
+                            />
+                          )}
                         </div>
                         <ChatReactionBar
                           key={"reactions:" + message.id}
@@ -2601,6 +2606,7 @@ export default function ChatPanel({
                             )
                           }
                         />
+                        </div>
                       </div>
                     </div>
                   );})}

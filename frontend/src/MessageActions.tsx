@@ -1,9 +1,10 @@
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Copy,Ellipsis,Reply,Forward,Pin,PinOff,Pencil,Trash2} from 'lucide-react';
+import {Copy,Ellipsis,ChevronDown,Reply,Forward,Pin,PinOff,Pencil,Trash2} from 'lucide-react';
 
 interface Props {
   busy?:boolean;
+  compact?:boolean;
   pinned?:boolean;
   onReply?:()=>void;
   onCopy?:()=>void;
@@ -12,7 +13,7 @@ interface Props {
   onEdit?:()=>void;
   onDelete?:()=>void;
 }
-export default function MessageActions({busy=false,pinned=false,onReply,onCopy,onForward,onPin,onEdit,onDelete}:Props){
+export default function MessageActions({busy=false,compact=false,pinned=false,onReply,onCopy,onForward,onPin,onEdit,onDelete}:Props){
   const [position,setPosition]=useState<{top:number;left:number}|null>(null);
   const trigger=useRef<HTMLButtonElement>(null),panel=useRef<HTMLDivElement>(null);
   const open=position!==null;
@@ -56,7 +57,7 @@ export default function MessageActions({busy=false,pinned=false,onReply,onCopy,o
     setPosition({top,left:Math.max(8,Math.min(rect.left,window.innerWidth-164))});
   }
   return <div className="message-action-anchor">
-    <button ref={trigger} type="button" className="message-action-trigger" title="Message options" aria-label="Message options" aria-expanded={open} disabled={busy} onClick={toggle}><Ellipsis size={18}/></button>
+    <button ref={trigger} type="button" className="message-action-trigger" title="Message options" aria-label="Message options" aria-expanded={open} disabled={busy} onClick={toggle}>{compact?<ChevronDown size={17}/>:<Ellipsis size={18}/>}</button>
     {position&&createPortal(<div className="message-action-popover" ref={panel} role="group" aria-label="Message actions" style={position}>
       {actions.map(action=><button key={action.label} type="button" disabled={busy} className={action.label==='Delete'?'danger':''} onClick={()=>{close(true);action.run?.();}}><action.icon size={15}/>{action.label}</button>)}
     </div>,document.body)}
