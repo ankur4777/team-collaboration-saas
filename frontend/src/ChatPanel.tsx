@@ -799,6 +799,18 @@ export default function ChatPanel({
     (thread) =>
       thread.id === departmentTargetGroupId && thread.kind === "group",
   );
+  function linkifyMessage(body: string) {
+    return body.split(/(https?:\\/\\/[^\\s]+)/gi).map((part, index) => {
+      if (!/^https?:\\/\\//i.test(part)) return part;
+      try {
+        const url = new URL(part);
+        if (!['http:', 'https:'].includes(url.protocol)) return part;
+        return <a key={index} href={url.href} target="_blank" rel="noopener noreferrer">{part}</a>;
+      } catch {
+        return part;
+      }
+    });
+  }
   function dayLabel(value: string) {
     const date = new Date(value),
       today = new Date(),
@@ -2483,7 +2495,7 @@ export default function ChatPanel({
                           ) : message.card ? (
                             <ChatCardContent chatId={active.id} message={message} userId={currentUser.id} onUpdated={applyCardMessage} onOpenModule={onOpenActivityModule}/>
                           ) : (
-                            message.body
+                            linkifyMessage(message.body)
                           )}
                           {!message.deleted_at && message.edited_at && (
                             <small className="edited-note"> (edited)</small>
