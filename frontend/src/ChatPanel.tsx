@@ -174,13 +174,16 @@ export default function ChatPanel({
   const directoryRun = useRef(0);
   const loadDirectory = useCallback(async (silent=false) => {
     const run = ++directoryRun.current;
-    if (!workspaceId) return;
+    if (!workspaceId) return false;
     if(!silent)setDirectoryLoading(true);
     try {
       const rows = await api.chatDirectory();
-      if (run === directoryRun.current) setDirectory(rows);
+      if (run !== directoryRun.current) return false;
+      setDirectory(rows);
+      return true;
     } catch {
       /* Directory displays an unavailable state; existing chats remain accessible. */
+      return false;
     } finally {
       if (run === directoryRun.current) setDirectoryLoading(false);
     }
@@ -288,12 +291,12 @@ export default function ChatPanel({
   requestedChatRef.current = requestedChat;
 
   const listRequest = useRef(0);
-  const listFlight = useRef<{org:string;run:number;queued:boolean;promise:Promise<void>}|null>(null);
-  const loadThreads = useCallback((silent=false):Promise<void> => {
+  const listFlight = useRef<{org:string;run:number;queued:boolean;promise:Promise<boolean>}|null>(null);
+  const loadThreads = useCallback((silent=false):Promise<boolean> => {
     const org = scopeRef.current.workspaceId;
     if (!org) {
       setThreadsLoading(false);
-      return Promise.resolve();
+      return Promise.resolve(false);
     }
     const current=listFlight.current;
     if(current&&current.org===org&&current.run===listRequest.current){
@@ -301,23 +304,27 @@ export default function ChatPanel({
       return current.promise;
     }
     const run = ++listRequest.current;
-    const flight={org,run,queued:false,promise:Promise.resolve()};
+    const flight={org,run,queued:false,promise:Promise.resolve(false)};
     listFlight.current=flight;
     if(!silent)setThreadsLoading(true);
     const valid=()=>run===listRequest.current&&scopeRef.current.workspaceId===org;
     flight.promise=(async()=>{
+      let successful=false;
       do{
         flight.queued=false;
         try{
           const rows=await api.chats();
-          if(!valid())return;
+          if(!valid())return false;
           setThreads(rows);
           setSelected(current=>current&&rows.some(row=>row.id===current)?current:null);
           setThreadsLoading(false);
+          successful=true;
         }catch(e){
+          successful=false;
           if(valid())setError(e instanceof Error?e.message:"Could not load chats");
         }
       }while(valid()&&flight.queued);
+      return valid()&&successful;
     })().finally(()=>{
       if(listFlight.current===flight)listFlight.current=null;
       if(valid())setThreadsLoading(false);
@@ -339,6 +346,45 @@ export default function ChatPanel({
       listRequest.current++;
     };
   }, [workspaceId, loadThreads]);
+
+  const [manualRefreshing,setManualRefreshing]=useState(false);
+  const [refreshFeedback,setRefreshFeedback]=useState("");
+  const manualRefreshRun=useRef(0);
+  const manualRefreshLock=useRef(false);
+  useAutoDismissMessage(refreshFeedback,setRefreshFeedback);
+  useEffect(()=>{
+    setManualRefreshing(false);
+    setRefreshFeedback("");
+    manualRefreshLock.current=false;
+    return ()=>{manualRefreshRun.current++;};
+  },[workspaceId]);
+  async function refreshConversations(){
+    if(!workspaceId||manualRefreshLock.current)return;
+    const run=++manualRefreshRun.current;
+    const org=workspaceId;
+    const current=()=>run===manualRefreshRun.current&&scopeRef.current.workspaceId===org;
+    manualRefreshLock.current=true;
+    setManualRefreshing(true);
+    setRefreshFeedback("");
+    // Keep the existing list and selection visible while revalidating.
+    const minimum=new Promise<void>(resolve=>window.setTimeout(resolve,400));
+    try{
+      const [chatsOk,directoryOk]=await Promise.all([
+        loadThreads(true),
+        threadKind==="department"?loadDirectory(true):Promise.resolve(true),
+        minimum,
+      ]);
+      if(current())setRefreshFeedback(chatsOk&&directoryOk?"Refreshed":"Refresh failed. Try again.");
+    }catch{
+      await minimum;
+      if(current())setRefreshFeedback("Refresh failed. Try again.");
+    }finally{
+      if(current()){
+        manualRefreshLock.current=false;
+        setManualRefreshing(false);
+      }
+    }
+  }
 
   useWorkspaceLiveRefresh(()=>loadThreads(true),Boolean(workspaceId),15000);
   // Employee/team directory is not message history; avoid reloading it for every message.
@@ -1712,14 +1758,17 @@ export default function ChatPanel({
                   </button>
                   <button
                     type="button"
-                    className="icon-button chat-refresh-toggle"
+                    className={"icon-button chat-refresh-toggle"+(manualRefreshing?" is-refreshing":"")+(refreshFeedback==="Refreshed"?" is-refreshed":"")}
                     aria-label="Refresh chats"
-                    title="Refresh chats"
-                    onClick={() => void loadThreads()}
+                    aria-busy={manualRefreshing}
+                    title={manualRefreshing?"Refreshing conversations…":refreshFeedback||"Refresh chats"}
+                    disabled={manualRefreshing||!workspaceId}
+                    onClick={() => void refreshConversations()}
                   >
-                    <RefreshCw size={16} />
+                    {refreshFeedback==="Refreshed"&&!manualRefreshing?<Check size={16} aria-hidden="true"/>:<RefreshCw size={16} aria-hidden="true"/>}
                   </button>
                 </div>
+                {(manualRefreshing||refreshFeedback)&&<div className={"chat-refresh-feedback"+(!manualRefreshing&&refreshFeedback!=="Refreshed"?" is-error":"")} role="status" aria-live="polite">{manualRefreshing?"Refreshing…":refreshFeedback}</div>}
                 {searchOpen&&<div className="chat-search-field" id="conversation-search-field">
                   <Search size={16} aria-hidden="true" />
                   <input

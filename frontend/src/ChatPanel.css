@@ -3190,3 +3190,27 @@
 @media (max-width: 480px) {
   .simple-chats .private-message-body.has-inline-receipt { gap: 5px; }
 }
+
+/* Manual chat-list refresh feedback; background sync stays silent. */
+.app-layout .simple-chats .private-chat-list-heading > .chat-refresh-toggle:is(.is-refreshing,.is-refreshed) {
+  color:var(--workspace-accent,#087e70);
+  background:var(--workspace-accent-soft,#e5f5ee);
+  opacity:1;
+}
+.app-layout .simple-chats .chat-refresh-toggle.is-refreshing {cursor:progress}
+.app-layout .simple-chats .chat-refresh-toggle.is-refreshing svg {
+  animation:chat-list-refresh-spin .75s linear infinite;
+}
+@keyframes chat-list-refresh-spin {to {transform:rotate(360deg)}}
+.app-layout .simple-chats .chat-refresh-feedback {
+  padding:4px 12px;
+  font-size:11px;
+  line-height:1.4;
+  text-align:right;
+  color:var(--workspace-accent,#087e70);
+  overflow-wrap:anywhere;
+}
+.app-layout .simple-chats .chat-refresh-feedback.is-error {color:#b42318}
+@media(prefers-reduced-motion:reduce){
+  .app-layout .simple-chats .chat-refresh-toggle.is-refreshing svg {animation:none}
+}

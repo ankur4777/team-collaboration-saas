@@ -67,3 +67,46 @@ describe('floating workspace chat',()=>{
     expect(screen.queryByRole('button',{name:'Minimize chat'})).toBeNull();
   });
 });
+
+
+describe('manual conversation refresh feedback',()=>{
+  const directory={departments:[],teams:[],members:[],can_manage:false,can_create_groups:false,can_assign_tasks:false};
+  function openPanel(){
+    vi.mocked(api.chats).mockResolvedValue([thread]);
+    vi.mocked(api.chatDirectory).mockResolvedValue(directory);
+    return render(<ChatPanel workspaceId="org" currentUser={me} members={[]} section="chats" onSectionChange={()=>{}}/>);
+  }
+  it('shows pending feedback, retains the list, and confirms a successful refresh',async()=>{
+    openPanel();
+    await screen.findByRole('button',{name:/Colleague/});
+    let complete!:(rows:ChatThread[])=>void;
+    vi.mocked(api.chats).mockImplementationOnce(()=>new Promise(resolve=>{complete=resolve;}));
+    const button=screen.getByRole('button',{name:'Refresh chats'});
+    fireEvent.click(button);
+    expect(button).toHaveProperty('disabled',true);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByText('Refreshing…')).toBeTruthy();
+    expect(screen.getByRole('button',{name:/Colleague/})).toBeTruthy();
+    await act(async()=>complete([thread]));
+    expect(await screen.findByText('Refreshed')).toBeTruthy();
+    expect(button).toHaveProperty('disabled',false);
+  });
+  it('reports a failed refresh without removing the existing conversations',async()=>{
+    openPanel();
+    await screen.findByRole('button',{name:/Colleague/});
+    vi.mocked(api.chats).mockRejectedValueOnce(new Error('Network unavailable'));
+    fireEvent.click(screen.getByRole('button',{name:'Refresh chats'}));
+    expect(await screen.findByText('Refresh failed. Try again.')).toBeTruthy();
+    expect(screen.getByRole('button',{name:/Colleague/})).toBeTruthy();
+    expect(screen.getByRole('button',{name:'Refresh chats'})).toHaveProperty('disabled',false);
+  });
+  it('also refreshes the directory when the Departments tab is selected',async()=>{
+    openPanel();
+    await screen.findByRole('button',{name:/Colleague/});
+    fireEvent.click(screen.getByRole('button',{name:'Departments'}));
+    const previous=vi.mocked(api.chatDirectory).mock.calls.length;
+    fireEvent.click(screen.getByRole('button',{name:'Refresh chats'}));
+    expect(await screen.findByText('Refreshed')).toBeTruthy();
+    expect(vi.mocked(api.chatDirectory).mock.calls.length).toBeGreaterThan(previous);
+  });
+});
