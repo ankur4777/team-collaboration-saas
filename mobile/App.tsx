@@ -12,6 +12,11 @@ const MOBILE_OVERVIEW_FIX = `
 
 
 
+
+
+
+
+
   
     var style = document.getElementById('teamworkspace-mobile-overview-fix');
     if (!style) {
