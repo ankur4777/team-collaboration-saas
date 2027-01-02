@@ -8,6 +8,9 @@ const HOME = 'https://chat.shabddtechnology.in/';
 const TRUSTED_HOST = 'chat.shabddtechnology.in';
 const MOBILE_OVERVIEW_FIX = `
   (function () {
+
+
+  
     var style = document.getElementById('teamworkspace-mobile-overview-fix');
     if (!style) {
       style = document.createElement('style');
