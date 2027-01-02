@@ -258,7 +258,7 @@ class WorkspaceFilesView(APIView):
         from .department_hod import head_department, scope, record_hod_action
         membership = get_active_membership(request)
         upload = request.FILES.get('file')
-        name, content_type = validate_upload(upload)
+        name, content_type = validate_upload(upload, allow_any=True)
         row = WorkspaceFile(
             organization_id=membership.organization_id, uploaded_by=request.user,
             file=upload, original_name=name, content_type=content_type, size=upload.size,
