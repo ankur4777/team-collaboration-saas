@@ -166,6 +166,7 @@ urlpatterns = [
     path('messages/forward/destinations/', message_forwarding.ForwardDestinationsView.as_view()),
     path('chats/', chat_views.ChatsView.as_view()),
     path('chats/calls/incoming/', chat_calls.IncomingChatCallsView.as_view()),
+    path('chats/calls/<uuid:call_id>/participants/', chat_calls.ChatCallParticipantsView.as_view()),
     path('chats/calls/<uuid:call_id>/', chat_calls.ChatCallDetailView.as_view()),
     path('chats/<uuid:chat_id>/calls/', chat_calls.ChatCallsView.as_view()),
     path('deleted-groups/', deleted_group_history.WorkspaceDeletedGroupsView.as_view()),
