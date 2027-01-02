@@ -200,6 +200,9 @@ export default function CallRoom({
 }) {
   const [joined, setJoined] = useState(false);
   const [joining, setJoining] = useState(false);
+  const [waitingForAdmission, setWaitingForAdmission] = useState(false);
+  const [waitingPeers, setWaitingPeers] = useState<Person[]>([]);
+  const [admittingPeer, setAdmittingPeer] = useState<string | null>(null);
   const [audio, setAudio] = useState(true);
   const [video, setVideo] = useState(initialVideo);
   const [local, setLocal] = useState<MediaStream | null>(null);
@@ -362,6 +365,9 @@ export default function CallRoom({
       setAccessEvent(null);
       setJoined(false);
       setJoining(false);
+      setWaitingForAdmission(false);
+      setWaitingPeers([]);
+      setAdmittingPeer(null);
     }
     starting.current = false;
     self.current = '';
@@ -558,10 +564,14 @@ export default function CallRoom({
             if (data.type === 'ready') {
               self.current = data.self.id;
               joinedAt.current = Date.now();
-              setJoined(true);
+              setWaitingPeers(data.organizer ? data.waiting : []);
+              setWaitingForAdmission(!data.admitted);
+              setJoined(Boolean(data.admitted));
               setJoining(false);
-              publish();
-              for (const person of data.peers) ensure(person);
+              if (data.admitted) {
+                publish();
+                for (const person of data.peers) ensure(person);
+              }
               heartbeat.current = setInterval(
                 () => send({ type: 'ping' }),
                 15000,
@@ -576,6 +586,13 @@ export default function CallRoom({
                   })
                   .catch(() => {});
               }, 20 * 60000);
+            } else if (data.type === 'admitted') {
+              setWaitingForAdmission(false);
+              setJoined(true);
+              publish();
+              for (const person of data.peers) ensure(person);
+            } else if (data.type === 'waiting') {
+              if (owner) setWaitingPeers((current) => [...current.filter((p) => p.id !== data.peer.id), data.peer]);
             } else if (data.type === 'reaction' || data.type === 'caption')
               setAccessEvent(data as AccessEvent);
             else if (data.type === 'chat') {
@@ -587,9 +604,13 @@ export default function CallRoom({
                 setUnread((n) => n + 1);
             } else if (data.type === 'notice') setError(data.text);
             else if (data.type === 'joined') {
+              setWaitingPeers((current) => current.filter((p) => p.id !== data.peer.id));
               if (data.peer.id !== self.current) ensure(data.peer);
             } else if (data.type === 'signal') await signal(data);
-            else if (data.type === 'left') remove(data.peer_id);
+            else if (data.type === 'left') {
+              setWaitingPeers((current) => current.filter((p) => p.id !== data.peer_id));
+              remove(data.peer_id);
+            }
             else if (data.type === 'media') {
               const p = peers.current.get(data.peer_id);
               if (p) {
@@ -709,6 +730,12 @@ export default function CallRoom({
   function leave() {
     cleanup();
     onLeave();
+  }
+  function admitWaitingPeer(peerId: string) {
+    if (!owner || meeting.is_chat_call || admittingPeer) return;
+    setAdmittingPeer(peerId);
+    send({ type: 'admit', peer_id: peerId });
+    window.setTimeout(() => setAdmittingPeer((current) => current === peerId ? null : current), 3000);
   }
   async function openInvitePicker() {
     setPanel('people');
@@ -1085,8 +1112,8 @@ export default function CallRoom({
         </div> : <div className="call-prejoin">
           <div className="call-prejoin-icon"><Video size={34}/></div>
           <span className="call-eyebrow">YOUR TEAM. ONE ROOM.</span>
-          <h3>Ready to join?</h3>
-          <p>Speak, present and collaborate right here in TeamWorkspace.</p>
+          <h3>{waitingForAdmission ? 'Waiting for the organizer' : 'Ready to join?'}</h3>
+          <p>{waitingForAdmission ? 'The meeting creator will admit you shortly. Keep this window open.' : 'Speak, present and collaborate right here in TeamWorkspace.'}</p>
           <div className="call-prejoin-controls">
             <button aria-pressed={audio} onClick={() => void toggle('audio')} disabled={joining}>
               {audio ? <Mic /> : <MicOff />}Microphone {audio ? 'on' : 'off'}
@@ -1095,7 +1122,7 @@ export default function CallRoom({
               {video ? <Video /> : <VideoOff />}Camera {video ? 'on' : 'off'}
             </button>
           </div>
-          <button className="call-join" onClick={() => void join()} disabled={joining}>{joining ? 'Connecting…' : 'Join call'}</button>
+          {!waitingForAdmission && <button className="call-join" onClick={() => void join()} disabled={joining}>{joining ? 'Connecting…' : 'Join call'}</button>}
           <small>Your browser will ask for camera/microphone permission. You can also join with both switched off.</small>
         </div>
       ) : (
@@ -1221,6 +1248,19 @@ export default function CallRoom({
                 {panel === 'people' && (
                   <div className="call-people">
                     <p>{people.length + 1} in this call</p>
+                    {owner && !meeting.is_chat_call && waitingPeers.length > 0 && (
+                      <section className="call-waiting-list" aria-label="Waiting to join">
+                        <strong>Waiting to join ({waitingPeers.length})</strong>
+                        {waitingPeers.map((peer) => (
+                          <div className="call-waiting-person" key={peer.id}>
+                            <span>{peer.name}</span>
+                            <button type="button" className="call-admit-button" disabled={admittingPeer === peer.id} onClick={() => admitWaitingPeer(peer.id)}>
+                              {admittingPeer === peer.id ? 'Admitting…' : 'Admit'}
+                            </button>
+                          </div>
+                        ))}
+                      </section>
+                    )}
                     {invitePickerOpen && meeting.is_chat_call && (
                       <div className="call-invite-picker">
                         <label className="call-invite-search-label" htmlFor="call-invite-search">
