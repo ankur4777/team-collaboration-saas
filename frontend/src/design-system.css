@@ -1315,3 +1315,21 @@ textarea:focus-visible,
     width: min(360px, calc(100vw - 16px));
   }
 }
+
+
+/* WhatsApp-style count for the employee navigation item. */
+.app-layout .sidebar .count-chip.employee-count-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: #25d366 !important;
+  color: #fff !important;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
