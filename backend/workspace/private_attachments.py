@@ -40,7 +40,7 @@ ALLOWED = {
 }
 
 
-def validate_upload(upload, *, allow_audio=False):
+def validate_upload(upload, *, allow_audio=False, allow_any=False):
     if upload is None or not hasattr(upload, 'read'):
         raise ValidationError({'file': 'Please choose a file to upload'})
     if upload.size <= 0 or upload.size > MAX_BYTES:
@@ -50,6 +50,14 @@ def validate_upload(upload, *, allow_audio=False):
     if not name or any(ord(char) < 32 for char in name):
         raise ValidationError({'file': 'Invalid file name'})
     name = name[:120]
+    if allow_any:
+        # Workspace library files are always downloaded as octet-stream with
+        # nosniff headers. Keep MIME metadata for display, but do not restrict
+        # the user's file extension or inspect untrusted content as executable.
+        content_type = str(getattr(upload, 'content_type', '') or '').split(';', 1)[0].strip().lower()
+        if len(content_type) > 100 or '/' not in content_type:
+            content_type = 'application/octet-stream'
+        return name, content_type
     extension = Path(name).suffix.lower()
     if extension not in ALLOWED or (extension in ('.webm','.ogg','.m4a','.mp3') and not allow_audio):
         raise ValidationError({'file': 'Allowed formats: PNG, JPEG, WebP, PDF, TXT'+(', WebM, OGG, M4A, MP3' if allow_audio else '')})
