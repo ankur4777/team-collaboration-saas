@@ -3136,13 +3136,15 @@
   cursor: not-allowed;
 }
 
-/* Compact conversation messages. Keep receipts inside outgoing bubbles without
-   changing their read-state logic, participant details or reaction controls. */
+/* Reduce vertical space between conversation messages while keeping reactions usable. */
 .simple-chats .private-chat-history {
-  gap: 2px;
+  gap: 0;
+}
+.simple-chats .private-message {
+  margin: 0;
 }
 .simple-chats .private-message-meta {
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 .simple-chats .private-message-body.has-inline-receipt {
   display: flex;
@@ -3182,11 +3184,12 @@
   outline-offset: 1px;
 }
 .simple-chats .private-message .chat-reaction-bar {
-  margin: 1px 0 0;
+  min-height: 20px;
+  margin: 0;
   gap: 4px;
 }
-.simple-chats .private-message .chat-reaction-bar .more-reactions {
-  min-height: 24px;
+.simple-chats .private-message .chat-reaction-bar .chat-reaction-button {
+  min-height: 20px;
   padding: 1px 5px;
 }
 @media (max-width: 480px) {
