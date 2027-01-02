@@ -154,6 +154,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const [teams,setTeams] = useState<Team[]>([]);
   const activeOrganizationRole=session.organizations.find(o=>o.id===session.active_organization_id)?.role;
   const activeHod=session.organizations.find(o=>o.id===session.active_organization_id)?.hod;
+  const canSeeOverview=activeOrganizationRole==='admin'||Boolean(activeHod);
   const firstDepartmentView=firstHodView(activeHod);
   const allowedModules=session.organizations.find(o=>o.id===session.active_organization_id)?.subscription?.modules;
   const hodAllows=(id:string)=>!activeHod||['overview','settings'].includes(id)||activeHod.modules.some(m=>m===(id==='search'?'chats':id==='departments'||id==='members'?'employees':id==='inbox'?'email':id));
@@ -163,7 +164,8 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const canRestorePage=(id:string)=>{
     if(id.startsWith('hod-'))return Boolean(hodTabForView(activeHod,id));
     if(id==='deleted-groups')return activeOrganizationRole==='admin';
-    if(['overview','settings','members','notifications'].includes(id))return true;
+    if(id==='overview')return canSeeOverview;
+    if(['settings','members','notifications'].includes(id))return true;
     if(id==='announcements')return activeOrganizationRole==='admin';
     if(id==='tasks')return moduleEnabled('tasks')&&moduleEnabled('chats');
     return id!=='teams'&&navItems.some(item=>item.id===id)&&moduleEnabled(id);
@@ -174,7 +176,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const enabledNav=navItems.filter(item=>item.id!=='teams'&&moduleEnabled(item.id));
   const visibleNav=navItems.filter(item=>item.id!=='teams'&&(item.id!=='reports'||moduleEnabled('reports'))&&(item.id!=='billing'||moduleEnabled('billing')));
   const workspaceNotificationModules=(allowedModules===undefined?['chats','email','meetings','calendar','files']:allowedModules.filter(id=>id!=='teams')).filter(hodAllows);
-  const view=requestedView.startsWith('hod-')?(departmentTab?requestedView:'overview'):requestedView==='teams'?(enabledNav[0]?.id||'settings'):requestedView==='overview'||requestedView==='settings'||requestedView==='members'||requestedView==='notifications'||requestedView==='deleted-groups'||(requestedView==='announcements'&&activeOrganizationRole==='admin')||requestedView==='search'||moduleEnabled(requestedView)?requestedView:(enabledNav[0]?.id||'settings');
+  const view=requestedView.startsWith('hod-')?(departmentTab?requestedView:(canSeeOverview?'overview':enabledNav[0]?.id||'settings')):requestedView==='teams'?(enabledNav[0]?.id||'settings'):requestedView==='overview'?(canSeeOverview?'overview':enabledNav[0]?.id||'settings'):requestedView==='settings'||requestedView==='members'||requestedView==='notifications'||requestedView==='deleted-groups'||(requestedView==='announcements'&&activeOrganizationRole==='admin')||requestedView==='search'||moduleEnabled(requestedView)?requestedView:(enabledNav[0]?.id||'settings');
   const [searchSeed,setSearchSeed]=useState('');
   const [headerSearch,setHeaderSearch]=useState('');
   const [headerSearchOpen,setHeaderSearchOpen]=useState(false);
@@ -723,6 +725,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
       if(!moduleEnabled('chats')){if(hodTabForView(activeHod,'hod-tasks'))setView('hod-tasks');setSidebarOpen(false);return;}
       setChatSection('tasks');setView('chats');
     }else{
+      if(id==='overview'&&!canSeeOverview)return;
       if(id==='reports'||id==='billing'){if(activeOrg?.role!=='admin'||!moduleEnabled(id))return;}
       else if(!['overview','settings','members'].includes(id)&&!moduleEnabled(id))return;
       setComposeRequest(null);
@@ -737,7 +740,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
   const moduleCount=(id:string)=>id==='members'?members.length:moduleCounts[id];
   const countBadge=(id:string)=>{const count=moduleCount(id);return count===undefined||(id!=='members'&&!count)?null:<span className="count-chip" aria-label={id==='members'?`${count} employees`:`${count} unread ${id}`}>{count>99?'99+':count}</span>;};
   return <div className={`app-layout workspace-shell${activeOrg?.role==='admin'?' company-admin-layout':''}${view==='inbox'?' mail-view':''}${sidebarCollapsed?' sidebar-collapsed':''}`}><WorkspaceToastProvider><ChatCallProvider enabled={meetingsEnabled&&moduleEnabled('chats')} userId={session.user.id} refreshVersion={chatNotificationVersion}><nav className="workspace-rail" aria-label="Workspace shortcuts">
-    <button className={view==='overview'?'active':''} title="Overview" aria-label="Overview" onClick={()=>navigateWorkspace('overview')}><Home size={21}/></button>
+    {canSeeOverview&&<button className={view==='overview'?'active':''} title="Overview" aria-label="Overview" onClick={()=>navigateWorkspace('overview')}><Home size={21}/></button>}
     {moduleEnabled('chats')&&<button className={view==='chats'&&chatSection==='chats'?'active':''} title="Chats & Groups" aria-label="Chats & Groups" onClick={()=>navigateWorkspace('chats')}><MessageCircle size={21}/></button>}
     {moduleEnabled('tasks')&&<button className={view==='chats'&&chatSection==='tasks'?'active':''} title="Tasks" aria-label="Tasks" onClick={()=>navigateWorkspace('tasks')}><CheckSquare size={21}/></button>}
     {visibleNav.filter(item=>['meetings','calendar','files','inbox','departments','members','reports','billing'].includes(item.id)&&(item.id==='inbox'||moduleEnabled(item.id))).map(item=><button key={item.id} className={view===item.id?'active':''} title={item.id==='inbox'?'Email inbox · Coming soon':item.label} aria-label={item.id==='inbox'?'Email inbox, coming soon':item.label} disabled={item.id==='inbox'} onClick={()=>navigateWorkspace(item.id)}><item.icon size={21}/></button>)}
@@ -755,7 +758,7 @@ function Workspace({ session, onSession, onLogout }: {session:Session;onSession:
     <WorkspacePicker organizations={session.organizations} activeId={session.active_organization_id} disabled={pending} onSelect={switchOrg}/></>}
     
     <nav className="nav-list" aria-label="Workspace modules">
-    <button className={`nav-item ${view==='overview'?'active':''}`} onClick={()=>navigateWorkspace('overview')}><Home size={18}/><span>Overview</span></button>
+    {canSeeOverview&&<button className={`nav-item ${view==='overview'?'active':''}`} onClick={()=>navigateWorkspace('overview')}><Home size={18}/><span>Overview</span></button>}
     {visibleNav.map(item=><Fragment key={item.id}><button key={item.id} className={`nav-item ${(item.id==='chats'?view==='chats'&&chatSection==='chats':view===item.id)?'active':''} ${moduleEnabled(item.id)?'':'module-inactive'}`} disabled={!moduleEnabled(item.id)} title={item.id==='inbox'?'Coming soon':!moduleEnabled(item.id)?(activeOrg?.role==='admin'?'Unavailable on the current subscription':'Module unavailable. Contact your workspace administrator.'):undefined} onClick={()=>{setComposeRequest(null);if(item.id==='search')setSearchSeed('');if(item.id==='chats'){if(view!=='chats')setOpenChatRequest(null);setChatSection('chats');}if(item.id==='teams'&&view!=='teams'){setSelectedTeam(null);setSelectedChannel(null);setChannels([]);setChannelJump(null);}setView(item.id);setSidebarOpen(false);}}><item.icon size={18}/><span className="nav-item-label">{item.label}</span>{countBadge(item.id)}{item.id==='inbox'?<span className="nav-soon-label">Coming soon</span>:!item.ready&&<span className="soon-dot" title="Coming next"/>}</button>
       {item.id==='chats'&&moduleEnabled('tasks')&&<button data-workspace-tasks className={`nav-item ${view==='chats'&&chatSection==='tasks'?'active':''}`} onClick={()=>navigateWorkspace('tasks')}><CheckSquare size={18}/><span>Tasks</span>{countBadge('tasks')}</button>}
     </Fragment>)}</nav>
