@@ -798,6 +798,7 @@ class MeetingAttendee(models.Model):
     notice_kind = models.CharField(max_length=12, default='invited')
     notice_read = models.BooleanField(default=False)
     invited_at = models.DateTimeField(default=timezone.now)
+    chat_call_guest = models.BooleanField(default=False)
     reminder_read_start = models.DateTimeField(null=True, blank=True)
     joined_at = models.DateTimeField(null=True, blank=True)
     skip_reason = models.CharField(max_length=500, blank=True)

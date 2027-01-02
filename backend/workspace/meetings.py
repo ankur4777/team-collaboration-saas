@@ -14,7 +14,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Meeting, MeetingAttendee, MeetingActionItem, MeetingCallPeer, OrganizationMember, TeamMember, Channel
+from .models import Meeting, MeetingAttendee, MeetingActionItem, MeetingCallPeer, OrganizationMember, TeamMember, Channel, ChatParticipant
 from .permissions import get_active_membership, require_channel_access
 from .notification_events import publish_notification_refresh
 from .activity_chat import meeting_activity, send_activity, activity_card
@@ -26,15 +26,32 @@ def active_users(org_id):
     ).values_list('user_id', flat=True)
 
 
+def chat_call_access_filter(member):
+    """Call-only invitations do not confer membership of the original chat."""
+    attendee = MeetingAttendee.objects.filter(
+        meeting_id=OuterRef('pk'), user_id=member.user_id,
+        invited_at__gte=member.joined_at,
+    )
+    original = ChatParticipant.objects.filter(
+        conversation_id=OuterRef('chat_conversation_id'), user_id=member.user_id,
+        deleted_at__isnull=True, joined_at__lte=OuterRef('starts_at'),
+    )
+    department = Q() if member.role == OrganizationMember.Role.ADMIN else (
+        Q(chat_conversation__department__isnull=True) | Q(chat_conversation__department_id=member.department_id)
+    )
+    return Q(Exists(attendee)) & (
+        Q(Exists(attendee.filter(chat_call_guest=True))) | (Q(Exists(original)) & department)
+    )
+
+
 def visible(request):
     membership = get_active_membership(request)
     org = membership.organization_id
     from .department_hod import head_department, effective_modules
     head=head_department(membership)
     chat_scope=Q()
-    if membership.role != OrganizationMember.Role.ADMIN:
-        chat_scope=Q(is_chat_call=False)|Q(chat_conversation__department__isnull=True)|Q(chat_conversation__department_id=membership.department_id)
-    if head and not {'chats','meetings'}.issubset(effective_modules(head)):
+    from .permissions import member_feature_allowed
+    if not member_feature_allowed(membership, 'chats') or not member_feature_allowed(membership, 'meetings'):
         chat_scope &= Q(is_chat_call=False)
     # Employees see only their invitations. Company admins can review every
     # meeting in the organization, including attendance for non-attendees.
@@ -44,7 +61,7 @@ def visible(request):
             Q(channel__isnull=True) | Q(channel__team__members__user=request.user, channel__team__members__joined_at__lte=F('attendees__invited_at'))
         )
     department_scope = Q() if membership.role == OrganizationMember.Role.ADMIN else Q(department__isnull=True) | Q(department_id=membership.department_id)
-    return rows.filter(department_scope).filter(Q(is_chat_call=False) | Q(is_chat_call=True, chat_conversation__participants__user=request.user, chat_conversation__participants__deleted_at__isnull=True, chat_conversation__participants__joined_at__lte=F('starts_at'))).filter(chat_scope).distinct().annotate(organizer_in_call=Exists(MeetingCallPeer.objects.filter(meeting_id=OuterRef('pk'), user_id=OuterRef('organizer_id'), updated_at__gte=timezone.now()-timedelta(seconds=90)))).select_related('organizer', 'channel__team').prefetch_related(
+    return rows.filter(department_scope).filter(Q(is_chat_call=False) | (Q(is_chat_call=True) & chat_call_access_filter(membership))).filter(chat_scope).distinct().annotate(organizer_in_call=Exists(MeetingCallPeer.objects.filter(meeting_id=OuterRef('pk'), user_id=OuterRef('organizer_id'), updated_at__gte=timezone.now()-timedelta(seconds=90)))).select_related('organizer', 'channel__team').prefetch_related(
         Prefetch('attendees', queryset=MeetingAttendee.objects.filter(user_id__in=active_users(org)).select_related('user')),
         'action_items',
     )

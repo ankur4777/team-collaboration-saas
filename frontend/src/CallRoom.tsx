@@ -29,7 +29,7 @@ import {
   Check,
   RotateCcw,
 } from 'lucide-react';
-import { api, callsApi, chatCallsApi, type DirectoryMember, type MeetingRecord } from './api';
+import { callsApi, chatCallsApi, type ChatSearchPerson, type MeetingRecord } from './api';
 import CallAccessibility, { type AccessEvent } from './CallAccessibility';
 import './CallRoom.css';
 
@@ -217,7 +217,7 @@ export default function CallRoom({
   const [shareBusy, setShareBusy] = useState(false);
   const [panel, setPanel] = useState<'people' | 'chat' | 'info' | null>(null);
   const [invitePickerOpen, setInvitePickerOpen] = useState(false);
-  const [inviteCandidates, setInviteCandidates] = useState<DirectoryMember[]>([]);
+  const [inviteCandidates, setInviteCandidates] = useState<ChatSearchPerson[]>([]);
   const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteSearch, setInviteSearch] = useState('');
   const [invitedUserIds, setInvitedUserIds] = useState<string[]>([]);
@@ -745,11 +745,11 @@ export default function CallRoom({
     setPanel('people');
     setInvitePickerOpen(true);
     setInviteSearch('');
-    if (inviteCandidates.length || inviteLoading) return;
+    if (inviteLoading) return;
     setInviteLoading(true);
     try {
-      const directory = await api.chatDirectory();
-      if (alive.current) setInviteCandidates(directory.members);
+      const result = await chatCallsApi.inviteCandidates(meeting.id);
+      if (alive.current) setInviteCandidates(result.people);
     } catch (e) {
       if (alive.current)
         setError(e instanceof Error ? e.message : 'Could not load teammates.');
@@ -982,12 +982,12 @@ export default function CallRoom({
     meeting.attendees.map((attendee) => attendee.user.id),
   );
   const filteredInviteCandidates = inviteCandidates.filter((candidate) => {
-    const name = candidate.user.full_name.toLowerCase();
-    const email = candidate.user.email.toLowerCase();
+    const name = candidate.full_name.toLowerCase();
+    const email = candidate.email.toLowerCase();
     const query = inviteSearch.trim().toLowerCase();
-    return candidate.user.id !== userId &&
-      !callInviteIds.has(candidate.user.id) &&
-      (!query || name.includes(query) || email.includes(query));
+    return candidate.id !== userId &&
+      !callInviteIds.has(candidate.id) &&
+      (!query || name.includes(query) || email.includes(query) || (candidate.department || '').toLowerCase().includes(query));
   });
   const localPerson = {
     name:
@@ -1282,23 +1282,23 @@ export default function CallRoom({
                           <p className="call-invite-empty" role="status">Loading teammates…</p>
                         ) : filteredInviteCandidates.length ? (
                           filteredInviteCandidates.map((candidate) => (
-                            <div className="call-invite-option" key={candidate.user.id}>
+                            <div className="call-invite-option" key={candidate.id}>
                               <span className="call-avatar">
-                                {candidate.user.full_name.slice(0, 1).toUpperCase()}
+                                {candidate.full_name.slice(0, 1).toUpperCase()}
                               </span>
                               <span className="call-invite-copy">
-                                <strong>{candidate.user.full_name}</strong>
-                                <small>{candidate.user.email}</small>
+                                <strong>{candidate.full_name}</strong>
+                                <small>{candidate.department ? candidate.department + ' · ' : ''}{candidate.email}</small>
                               </span>
                               <button
                                 type="button"
                                 className="call-invite-action"
-                                disabled={Boolean(invitingUserId) || invitedUserIds.includes(candidate.user.id)}
-                                onClick={() => void invitePerson(candidate.user.id)}
+                                disabled={Boolean(invitingUserId) || invitedUserIds.includes(candidate.id)}
+                                onClick={() => void invitePerson(candidate.id)}
                               >
-                                {invitedUserIds.includes(candidate.user.id)
+                                {invitedUserIds.includes(candidate.id)
                                   ? 'Invited'
-                                  : invitingUserId === candidate.user.id
+                                  : invitingUserId === candidate.id
                                     ? 'Sending…'
                                     : 'Invite'}
                               </button>

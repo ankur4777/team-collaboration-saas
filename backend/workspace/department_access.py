@@ -55,6 +55,7 @@ def head_call_route(path, method):
     routes = (
         (r'chats/calls/incoming/', ('GET',)),
         (rf'chats/calls/{_UUID}/', ('GET', 'POST')),
+        (rf'chats/calls/{_UUID}/participants/', ('GET', 'POST')),
         (rf'chats/{_UUID}/calls/', ('GET', 'POST')),
         (rf'meetings/{_UUID}/call/', ('GET',)),
         (rf'meetings/{_UUID}/call/end/', ('POST',)),

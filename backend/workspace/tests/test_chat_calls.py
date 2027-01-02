@@ -3,7 +3,7 @@ from unittest.mock import patch
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
-from workspace.models import ChatConversation, ChatParticipant, CompanyLicense, Meeting, Organization, OrganizationMember, User
+from workspace.models import ChatConversation, ChatParticipant, CompanyLicense, Department, Meeting, Organization, OrganizationMember, User
 
 
 class ChatCallTests(TestCase):
@@ -109,3 +109,34 @@ class ChatCallTests(TestCase):
             result=self.caller.get(self.url).json()['results'][0]
             self.assertEqual(result['state'],'connected')
             self.assertEqual(result['duration_seconds'],37)
+
+
+    def test_cross_department_guests_can_join_without_chat_membership(self):
+        sales = Department.objects.create(organization=self.org, name='Sales')
+        engineering = Department.objects.create(organization=self.org, name='Engineering')
+        OrganizationMember.objects.filter(organization=self.org, user=self.member).update(department=sales)
+        OrganizationMember.objects.filter(organization=self.org, user=self.stranger).update(department=engineering)
+        self.chat.department = sales
+        self.chat.kind = 'group'
+        self.chat.save(update_fields=['department', 'kind'])
+        call_id = self.start()
+        detail = f'/api/chats/calls/{call_id}/'
+        invite = detail + 'participants/'
+        self.assertEqual(self.receiver.post(detail, {'action':'accept'}, format='json').status_code, 200)
+        self.assertEqual(self.outsider.get(invite).status_code, 404)
+        self.assertEqual([p['id'] for p in self.receiver.get(invite).json()['people']], [str(self.stranger.pk)])
+        foreign = User.objects.create_user('foreign@call.test','SafePassword123!',full_name='Foreign')
+        self.assertEqual(self.receiver.post(invite, {'user_ids':[str(foreign.pk)]}, format='json').status_code, 400)
+        # An in-progress call may ring a guest long after the initial ring.
+        Meeting.objects.filter(pk=call_id).update(starts_at=timezone.now()-timedelta(minutes=1))
+        # Keep original participants' join times before the artificial call start.
+        ChatParticipant.objects.filter(conversation=self.chat).update(joined_at=timezone.now()-timedelta(minutes=2))
+        result = self.receiver.post(invite, {'user_ids':[str(self.stranger.pk)]}, format='json')
+        self.assertEqual(result.status_code, 200, result.content)
+        self.assertEqual(result.json()['invited_ids'], [str(self.stranger.pk)])
+        self.assertEqual(self.outsider.get('/api/chats/calls/incoming/').json()['results'][0]['id'], call_id)
+        self.assertEqual(self.outsider.post(detail, {'action':'accept'}, format='json').status_code, 200)
+        self.assertEqual(self.outsider.get(f'/api/meetings/{call_id}/call/').status_code, 200)
+        self.assertEqual(self.outsider.get(self.url).status_code, 404)
+        self.assertEqual(self.outsider.get(f'/api/chats/{self.chat.pk}/messages/').status_code, 404)
+        self.assertFalse(ChatParticipant.objects.filter(conversation=self.chat, user=self.stranger).exists())

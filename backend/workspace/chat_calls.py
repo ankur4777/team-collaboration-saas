@@ -12,8 +12,8 @@ from .license_access import require_module
 from .meetings import active_users, serialize, visible
 from .notification_events import publish_notification_refresh
 from .call_push import queue_call_push
-from .models import ChatConversation, ChatParticipant, Meeting, MeetingAttendee
-from .permissions import get_active_membership
+from .models import ChatConversation, ChatParticipant, Meeting, MeetingAttendee, OrganizationMember
+from .permissions import get_active_membership, member_feature_allowed
 
 RING_SECONDS = 45
 
@@ -107,12 +107,42 @@ class IncomingChatCallsView(APIView):
         require_module(member.organization_id,'chats')
         require_module(member.organization_id,'meetings')
         expire_calls(member.organization_id)
-        rows=allowed_rows(request).filter(call_ended_at__isnull=True, starts_at__gt=timezone.now()-timedelta(seconds=RING_SECONDS),
-            attendees__user=request.user,attendees__response='pending',attendees__invited_at__gt=timezone.now()-timedelta(seconds=RING_SECONDS)).exclude(organizer=request.user).order_by('attendees__invited_at')[:10]
+        rows=allowed_rows(request).filter(call_ended_at__isnull=True, attendees__user=request.user,attendees__response='pending',attendees__invited_at__gt=timezone.now()-timedelta(seconds=RING_SECONDS)).exclude(organizer=request.user).order_by('attendees__invited_at')[:10]
         return Response({'results':[summary(row,request.user) for row in rows]},headers={'Cache-Control':'private, no-store'})
 
 
+def eligible_call_members(org_id):
+    candidates = OrganizationMember.objects.filter(
+        organization_id=org_id, user_id__in=active_users(org_id),
+    ).select_related('user', 'department').order_by('user__full_name', 'id')
+    return [member for member in candidates if member_feature_allowed(member, 'chats')
+            and member_feature_allowed(member, 'meetings')]
+
+
 class ChatCallParticipantsView(APIView):
+    def get(self, request, call_id):
+        member = get_active_membership(request)
+        require_module(member.organization_id, 'chats')
+        require_module(member.organization_id, 'meetings')
+        expire_calls(member.organization_id)
+        row = allowed_rows(request).filter(pk=call_id).first()
+        if not row:
+            raise NotFound('Call not found')
+        if row.call_ended_at or row.ends_at <= timezone.now() or not row.chat_answered_at:
+            raise ValidationError('People can only be added to an active call.')
+        if not row.attendees.filter(user=request.user, response='accepted').exists():
+            raise ValidationError('Join the call before inviting someone.')
+        from .directory import member_row
+        existing = set(row.attendees.values_list('user_id', flat=True))
+        people = []
+        for candidate in eligible_call_members(member.organization_id):
+            if candidate.user_id in existing:
+                continue
+            person = member_row(candidate)['user']
+            person['department'] = candidate.department.name if candidate.department_id else ''
+            people.append(person)
+        return Response({'people': people}, headers={'Cache-Control':'private, no-store'})
+
     @transaction.atomic
     def post(self, request, call_id):
         member = get_active_membership(request)
@@ -135,26 +165,8 @@ class ChatCallParticipantsView(APIView):
             child=serializers.UUIDField(), allow_empty=False, max_length=20
         ).run_validation(request.data.get('user_ids'))
         requested_ids = set(requested_ids)
-        from .models import OrganizationMember
-        from .department_hod import head_department, effective_modules
-        candidates = OrganizationMember.objects.filter(
-            organization_id=member.organization_id,
-            user_id__in=requested_ids,
-            user__is_active=True,
-        ).select_related('user')
-        chat = row.chat_conversation
-        if chat.department_id:
-            candidates = candidates.filter(
-                Q(department_id=chat.department_id) | Q(role='admin')
-            )
-        eligible = set()
-        for candidate in candidates:
-            if candidate.suspended_until and candidate.suspended_until > timezone.now():
-                continue
-            head = head_department(candidate)
-            if head and not {'chats', 'meetings'}.issubset(effective_modules(head)):
-                continue
-            eligible.add(candidate.user_id)
+        eligible = {candidate.user_id for candidate in eligible_call_members(member.organization_id)
+                    if candidate.user_id in requested_ids}
         if eligible != requested_ids:
             raise ValidationError('Choose active teammates who can access chat calls in this workspace.')
         already_invited = set(
@@ -163,7 +175,7 @@ class ChatCallParticipantsView(APIView):
         new_ids = eligible - already_invited
         if new_ids:
             MeetingAttendee.objects.bulk_create([
-                MeetingAttendee(meeting=row, user_id=uid, response='pending', notice_read=False)
+                MeetingAttendee(meeting=row, user_id=uid, response='pending', notice_read=False, chat_call_guest=True)
                 for uid in new_ids
             ])
             org_id = row.organization_id
@@ -217,7 +229,7 @@ class ChatCallDetailView(APIView):
                 row.call_ended_at=timezone.now()
                 row.save(update_fields=['call_ended_at'])
         elif action=='end':
-            if row.organizer_id==request.user.pk or (row.chat_conversation.kind=='direct' and attendee.response=='accepted'):
+            if row.organizer_id==request.user.pk or (row.chat_conversation.kind=='direct' and attendee.response=='accepted' and row.attendees.count() <= 2):
                 row.call_ended_at=timezone.now()
                 row.save(update_fields=['call_ended_at'])
             elif attendee.response=='accepted':

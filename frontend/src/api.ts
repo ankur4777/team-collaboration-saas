@@ -605,6 +605,7 @@ export const chatCallsApi = {
   incoming:()=>request<{results:ChatVideoCall[]}>('chats/calls/incoming/'),
   detail:(id:string)=>request<ChatVideoCall>(`chats/calls/${id}/`),
   respond:(id:string,action:'accept'|'decline'|'end')=>post<ChatVideoCall>(`chats/calls/${id}/`,{action}),
+  inviteCandidates:(id:string)=>request<{people:ChatSearchPerson[]}>(`chats/calls/${id}/participants/`,'GET',undefined,'no-store'),
   invite:(id:string,user_ids:string[])=>post<{invited_ids:string[]}>(`chats/calls/${id}/participants/`,{user_ids}),
 };
 export const meetingsApi = {

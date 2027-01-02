@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 
 from .models import Meeting, MeetingAttendee, MeetingCallPeer, OrganizationMember
 from .device_sessions import GENERATION_KEY, live_websocket_session
-from .meetings import get_meeting
+from .meetings import get_meeting, chat_call_access_filter
 from .license_access import module_allowed
 
 PEER_TTL = 90
@@ -53,9 +53,10 @@ def socket_allowed(scope, meeting_id):
     if rows.filter(is_chat_call=True).exists():
         if grants is not None and 'chats' not in grants:
             return False
-        if member.role != OrganizationMember.Role.ADMIN:
-            rows=rows.filter(Q(chat_conversation__department__isnull=True)|Q(chat_conversation__department_id=member.department_id))
-        return module_allowed(org_id,'chats') and rows.filter(chat_answered_at__isnull=False, attendees__user=user, attendees__response='accepted').exists()
+        from .permissions import member_feature_allowed
+        if not member_feature_allowed(member, 'chats') or not member_feature_allowed(member, 'meetings'):
+            return False
+        return module_allowed(org_id,'chats') and rows.filter(chat_call_access_filter(member)).filter(chat_answered_at__isnull=False, attendees__user=user, attendees__response='accepted').exists()
     return rows.exists()
 
 
