@@ -78,10 +78,6 @@ export default function SharedFilesPanel({workspaceId,departmentName,requestedFi
       setError('Choose a file up to 5 MB.');
       return;
     }
-    if (!/\.(png|jpe?g|webp|pdf|txt)$/i.test(file.name)) {
-      setError('Choose a PNG, JPEG, WebP, PDF or TXT file.');
-      return;
-    }
     setError(''); setUploadError('');
     setSharing(workspaceSharing());
     setPreview({file,workspaceId});
@@ -164,7 +160,7 @@ export default function SharedFilesPanel({workspaceId,departmentName,requestedFi
       <label className={"shared-files-upload" + (uploading ? ' busy' : '')}>
         <Upload size={16}/>{uploading ? 'Uploading…' : 'Upload file'}
         <input ref={inputRef} type="file" aria-label="Upload a shared file" disabled={uploading}
-          accept=".png,.jpg,.jpeg,.webp,.pdf,.txt" onChange={event => selectFile(event.target.files?.[0])}/>
+          onChange={event => selectFile(event.target.files?.[0])}/>
       </label>
     </header>
 
@@ -184,7 +180,7 @@ export default function SharedFilesPanel({workspaceId,departmentName,requestedFi
     {error && <div className="shared-files-error" role="alert">{error}</div>}
     <div className="shared-files-summary">{loading ? 'Loading files…' : `${files.length} file${files.length===1?'':'s'} in this workspace`}</div>
     {loading ? <div className="shared-files-empty"><FolderOpen size={30}/><p>Loading your workspace files…</p></div>
-      : files.length === 0 ? <div className="shared-files-empty"><FolderOpen size={34}/><h2>No shared files yet</h2><p>Upload a PDF, image or text file to make it available to your workspace.</p></div>
+      : files.length === 0 ? <div className="shared-files-empty"><FolderOpen size={34}/><h2>No shared files yet</h2><p>Upload a file of any type to make it available to your workspace.</p></div>
       : <div className="shared-files-list">{files.map(file =>
         <article key={file.id} className="shared-file-row">
           <span className="shared-file-icon"><FileGlyph type={file.content_type}/></span>
@@ -208,7 +204,7 @@ export default function SharedFilesPanel({workspaceId,departmentName,requestedFi
       <span>Page {page} of {Math.ceil(total / pageSize)}</span>
       <button type="button" className="outline-button" disabled={page * pageSize >= total} onClick={() => setPage(value => value + 1)}>Next</button>
     </nav>}
-    <p className="shared-files-note">Allowed: PNG, JPEG, WebP, PDF and TXT files up to 5 MB. Files are visible only inside this workspace.</p>
+    <p className="shared-files-note">All file types up to 5 MB. Files are visible only inside this workspace.</p>
     {preview && preview.workspaceId === workspaceId && <SharedFilePreview key={preview.file instanceof File ? 'selected-file' : preview.file.id}
       file={preview.file} uploading={uploading} uploadError={uploadError} onUpload={file => void upload(file)}
       sharing={sharing} onSharingChange={setSharing} departmentName={departmentName}
