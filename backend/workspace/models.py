@@ -826,6 +826,7 @@ class MeetingCallPeer(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     channel_name = models.CharField(max_length=255, unique=True)
     session_key = models.CharField(max_length=40)
+    admitted = models.BooleanField(default=False)
     updated_at = models.DateTimeField(default=timezone.now)
     audio = models.BooleanField(default=True)
     video = models.BooleanField(default=True)
