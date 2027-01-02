@@ -800,8 +800,8 @@ export default function ChatPanel({
       thread.id === departmentTargetGroupId && thread.kind === "group",
   );
   function linkifyMessage(body: string) {
-    return body.split(/(https?:\\/\\/[^\\s]+)/gi).map((part, index) => {
-      if (!/^https?:\\/\\//i.test(part)) return part;
+    return body.split(/(https?:\/\/[^\s]+)/gi).map((part, index) => {
+      if (!/^https?:\/\//i.test(part)) return part;
       try {
         const url = new URL(part);
         if (!['http:', 'https:'].includes(url.protocol)) return part;
