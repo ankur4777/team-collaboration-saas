@@ -252,8 +252,8 @@ def save_input(request, data, row=None, *, department=None):
         for name, value in data.items():
             setattr(row, name, value)
         row.channel = channel
-        if changed_schedule:
-            row.call_ended_at = None
+        # Organizer edits keep the existing invite link usable for the updated meeting.
+        row.call_ended_at = None
         row.revision += 1
         row.save()
     else:
