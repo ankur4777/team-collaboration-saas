@@ -603,6 +603,7 @@ export const chatCallsApi = {
   incoming:()=>request<{results:ChatVideoCall[]}>('chats/calls/incoming/'),
   detail:(id:string)=>request<ChatVideoCall>(`chats/calls/${id}/`),
   respond:(id:string,action:'accept'|'decline'|'end')=>post<ChatVideoCall>(`chats/calls/${id}/`,{action}),
+  invite:(id:string,user_ids:string[])=>post<{invited_ids:string[]}>(`chats/calls/${id}/participants/`,{user_ids}),
 };
 export const meetingsApi = {
   list:(from:string,to:string,channelId?:string)=>request<{results:MeetingRecord[];limit:number}>(`meetings/?${new URLSearchParams({from,to,...(channelId?{channel_id:channelId}:{})})}`),
