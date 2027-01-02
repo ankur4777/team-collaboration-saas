@@ -1,5 +1,5 @@
 import EmployeeIdentity from './EmployeeIdentity';
-import {showDesktopAlert} from './desktopAlerts';
+import {desktopAlertBatches,showDesktopAlert} from './desktopAlerts';
 import {WorkspaceToast} from './WorkspaceToastStack';
 import {useWorkspaceLiveRefresh} from './useWorkspaceLiveRefresh';
 import {connectConversationSocket} from './conversationSocket';
@@ -196,8 +196,9 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
       try{const AudioContextClass=window.AudioContext||(window as typeof window&{webkitAudioContext?:typeof AudioContext}).webkitAudioContext;if(AudioContextClass){const context=new AudioContextClass();const oscillator=context.createOscillator();const gain=context.createGain();oscillator.type='sine';oscillator.frequency.value=880;gain.gain.setValueAtTime(0.0001,context.currentTime);gain.gain.exponentialRampToValueAtTime(0.07,context.currentTime+0.02);gain.gain.exponentialRampToValueAtTime(0.0001,context.currentTime+0.18);oscillator.connect(gain);gain.connect(context.destination);oscillator.start();oscillator.stop(context.currentTime+0.2);oscillator.onended=()=>void context.close();}}catch{/* Browser autoplay settings may block sound. */}
     }
     if(settings.desktop_notifications){
-      const total=fresh.length+newChatCount;
-      void showDesktopAlert(`You have ${total} new workspace alert${total===1?'':'s'}.`,()=>currentScope.current===scopeKey&&feed.current?.key===scopeKey);
+      for(const alert of desktopAlertBatches(fresh,newChatCount)){
+        void showDesktopAlert(alert.body,()=>currentScope.current===scopeKey&&feed.current?.key===scopeKey,alert.kind);
+      }
     }
   }
 
@@ -330,7 +331,7 @@ export default function ChatNotificationBell({workspaceId,enabledModules,tasksEn
         const sourceName=payload.source_name||'Chat';
         const key=payload.chat_id+':'+Date.now()+':'+Math.random().toString(36).slice(2);
         setReactionPopups(rows=>[...rows,{key,chatId:payload.chat_id!,chatKind,actorName:payload.actor_name!,sourceName,emoji:payload.emoji!}].slice(-5));
-        if(settings.desktop_notifications)void showDesktopAlert(payload.actor_name+' reacted '+payload.emoji+' to your message in '+sourceName,()=>active&&latestId.current===workspaceId);
+        if(settings.desktop_notifications)void showDesktopAlert(payload.actor_name+' reacted '+payload.emoji+' to your message in '+sourceName,()=>active&&latestId.current===workspaceId,'message');
         if(androidAlertsSupported())queueAndroidAlert({kind:'message',count:1,sound:settings.sound_enabled});
       }catch{/* Ignore invalid events. */}},
       onDisconnected:()=>{if(active)setLive(false);},

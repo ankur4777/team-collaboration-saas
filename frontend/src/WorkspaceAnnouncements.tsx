@@ -39,7 +39,7 @@ export default function WorkspaceAnnouncements({companyId,openRequest=0,onOpenAl
         if(desktopNotifications){
           void api.notificationPreferences().then(preferences=>{
             if(active&&preferences.desktop_notifications)
-              void showDesktopAlert('New announcement: '+latest.title,()=>active&&companyId===latestCompanyId.current);
+              void showDesktopAlert('New announcement: '+latest.title,()=>active&&companyId===latestCompanyId.current,'announcement');
           }).catch(()=>{});
         }
       }

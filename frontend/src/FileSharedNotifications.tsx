@@ -93,7 +93,7 @@ export default function FileSharedNotifications({workspaceId,userId,onOpen}:{
         try{
           const preferences=await api.notificationPreferences();
           if(preferences.desktop_notifications&&activeScope.current===storageKey)
-            void showDesktopAlert(`You have ${fresh.length} new shared file${fresh.length===1?'':'s'}.`,()=>activeScope.current===storageKey);
+            void showDesktopAlert(`You have ${fresh.length} new shared file${fresh.length===1?'':'s'}.`,()=>activeScope.current===storageKey,'file');
         }catch{/* Do not send system alerts without confirmed preferences. */}
       }
     }catch{/* Retry on the next live update or polling interval. */}
