@@ -3139,7 +3139,7 @@
 /* Compact conversation messages. Keep receipts inside outgoing bubbles without
    changing their read-state logic, participant details or reaction controls. */
 .simple-chats .private-chat-history {
-  gap: 7px;
+  gap: 2px;
 }
 .simple-chats .private-message-meta {
   margin-bottom: 4px;
