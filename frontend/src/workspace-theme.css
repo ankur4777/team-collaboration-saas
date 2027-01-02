@@ -232,7 +232,6 @@
   background: var(--workspace-accent-soft) !important;
 }
 
-.app-layout .bell-badge,
 .app-layout .notification-item b {
   background: var(--workspace-accent) !important;
   color: #fff !important;
@@ -298,6 +297,7 @@
 
 /* Keep notification counts and the New chat glyph readable on every theme. */
 .app-layout .bell-badge {
+  background: #25d366 !important;
   color: #fff !important;
 }
 .app-layout .chat-section-toolbar .org-chat-heading-actions > .primary-button[aria-label="New chat"],

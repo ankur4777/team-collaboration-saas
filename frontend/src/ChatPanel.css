@@ -211,8 +211,8 @@
   flex-shrink: 0;
 }
 .simple-chats .chat-unread-badge {
-  background: var(--workspace-accent);
-  color: #fff;
+  background: #25d366 !important;
+  color: #fff !important;
   border-radius: 20px;
   min-width: 19px;
   padding: 3px 5px;
@@ -1627,8 +1627,8 @@
   flex-shrink: 0;
 }
 .simple-chats .chat-unread-badge {
-  background: var(--workspace-accent);
-  color: #fff;
+  background: #25d366 !important;
+  color: #fff !important;
   border-radius: 20px;
   min-width: 19px;
   padding: 3px 5px;
