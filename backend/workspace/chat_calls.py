@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
+from rest_framework import serializers
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -34,7 +35,9 @@ def summary(row, user):
     now = timezone.now()
     ended = bool(row.call_ended_at or row.ends_at <= now)
     attendees = list(row.attendees.all())
-    response = next((a.response for a in attendees if a.user_id == user.pk), 'pending')
+    attendee = next((a for a in attendees if a.user_id == user.pk), None)
+    response = attendee.response if attendee else 'pending'
+    ring_started_at = attendee.invited_at if attendee and response == 'pending' else row.starts_at
     if row.chat_answered_at:
         state = 'completed' if ended else 'connected'
     elif ended:
@@ -50,7 +53,7 @@ def summary(row, user):
         duration = max(0, int((end - row.chat_answered_at).total_seconds()))
     return {'id':str(row.pk), 'chat_id':str(row.chat_conversation_id),
         'caller':row.organizer.full_name, 'caller_id':str(row.organizer_id),
-        'title':row.title, 'started_at':row.starts_at.isoformat(),
+        'title':row.title, 'started_at':ring_started_at.isoformat(),
         'ended_at':row.call_ended_at.isoformat() if row.call_ended_at else None,
         'duration_seconds':duration, 'state':state, 'response':response}
 
@@ -105,8 +108,68 @@ class IncomingChatCallsView(APIView):
         require_module(member.organization_id,'meetings')
         expire_calls(member.organization_id)
         rows=allowed_rows(request).filter(call_ended_at__isnull=True, starts_at__gt=timezone.now()-timedelta(seconds=RING_SECONDS),
-            attendees__user=request.user,attendees__response='pending').exclude(organizer=request.user).order_by('starts_at')[:10]
+            attendees__user=request.user,attendees__response='pending',attendees__invited_at__gt=timezone.now()-timedelta(seconds=RING_SECONDS)).exclude(organizer=request.user).order_by('attendees__invited_at')[:10]
         return Response({'results':[summary(row,request.user) for row in rows]},headers={'Cache-Control':'private, no-store'})
+
+
+class ChatCallParticipantsView(APIView):
+    @transaction.atomic
+    def post(self, request, call_id):
+        member = get_active_membership(request)
+        require_module(member.organization_id, 'chats')
+        require_module(member.organization_id, 'meetings')
+        expire_calls(member.organization_id)
+        row = allowed_rows(request).select_for_update().filter(pk=call_id).first()
+        if not row:
+            raise NotFound('Call not found')
+        if row.call_ended_at or row.ends_at <= timezone.now() or not row.chat_answered_at:
+            raise ValidationError('People can only be added to an active call.')
+        if not row.attendees.filter(user=request.user, response='accepted').exists():
+            raise ValidationError('Join the call before inviting someone.')
+
+        requested_ids = serializers.ListField(
+            child=serializers.UUIDField(), allow_empty=False, max_length=20
+        ).run_validation(request.data.get('user_ids'))
+        requested_ids = set(requested_ids)
+        from .models import OrganizationMember
+        from .department_hod import head_department, effective_modules
+        candidates = OrganizationMember.objects.filter(
+            organization_id=member.organization_id,
+            user_id__in=requested_ids,
+            user__is_active=True,
+        ).select_related('user')
+        chat = row.chat_conversation
+        if chat.department_id:
+            candidates = candidates.filter(
+                Q(department_id=chat.department_id) | Q(role='admin')
+            )
+        eligible = set()
+        for candidate in candidates:
+            if candidate.suspended_until and candidate.suspended_until > timezone.now():
+                continue
+            head = head_department(candidate)
+            if head and not {'chats', 'meetings'}.issubset(effective_modules(head)):
+                continue
+            eligible.add(candidate.user_id)
+        if eligible != requested_ids:
+            raise ValidationError('Choose active teammates who can access chat calls in this workspace.')
+        already_invited = set(
+            row.attendees.filter(user_id__in=eligible).values_list('user_id', flat=True)
+        )
+        new_ids = eligible - already_invited
+        if new_ids:
+            MeetingAttendee.objects.bulk_create([
+                MeetingAttendee(meeting=row, user_id=uid, response='pending', notice_read=False)
+                for uid in new_ids
+            ])
+            org_id = row.organization_id
+            transaction.on_commit(
+                lambda: publish_notification_refresh(org_id, new_ids), robust=True
+            )
+            transaction.on_commit(
+                lambda: queue_call_push(org_id, new_ids, row.pk), robust=True
+            )
+        return Response({'invited_ids': [str(uid) for uid in sorted(new_ids, key=str)]})
 
 
 class ChatCallDetailView(APIView):
@@ -139,7 +202,7 @@ class ChatCallDetailView(APIView):
             if action=='end': return Response({'status':'ended'})
             raise ValidationError('This call has already ended.')
         if action in ('accept','decline'):
-            if attendee.response!='pending' or row.organizer_id==request.user.pk or row.starts_at<=timezone.now()-timedelta(seconds=RING_SECONDS):
+            if attendee.response!='pending' or row.organizer_id==request.user.pk or attendee.invited_at<=timezone.now()-timedelta(seconds=RING_SECONDS):
                 raise ValidationError('This call is no longer ringing for you.')
             attendee.response='accepted' if action=='accept' else 'declined'
             attendee.save(update_fields=['response'])
