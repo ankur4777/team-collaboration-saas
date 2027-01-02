@@ -55,7 +55,7 @@ def socket_allowed(scope, meeting_id):
             return False
         if member.role != OrganizationMember.Role.ADMIN:
             rows=rows.filter(Q(chat_conversation__department__isnull=True)|Q(chat_conversation__department_id=member.department_id))
-        return module_allowed(org_id,'chats') and rows.filter(chat_answered_at__isnull=False, attendees__user=user, attendees__response='accepted', chat_conversation__participants__user=user, chat_conversation__participants__deleted_at__isnull=True, chat_conversation__participants__joined_at__lte=F('starts_at')).exists()
+        return module_allowed(org_id,'chats') and rows.filter(chat_answered_at__isnull=False, attendees__user=user, attendees__response='accepted').exists()
     return rows.exists()
 
 
