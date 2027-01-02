@@ -76,7 +76,8 @@ def register_peer(scope, meeting_id, channel_name):
         is_organizer = meeting.organizer_id == scope['user'].pk
         admitted = meeting.is_chat_call or is_organizer
         peer = MeetingCallPeer.objects.create(meeting_id=meeting_id, user=scope['user'], channel_name=channel_name, session_key=scope['session'].session_key, admitted=admitted)
-        MeetingAttendee.objects.filter(meeting_id=meeting_id, user=scope['user']).update(joined_at=timezone.now())
+        if admitted:
+            MeetingAttendee.objects.filter(meeting_id=meeting_id, user=scope['user']).update(joined_at=timezone.now())
         peers = MeetingCallPeer.objects.filter(meeting_id=meeting_id, admitted=True).exclude(pk=peer.pk).select_related('user')
         waiting = MeetingCallPeer.objects.filter(meeting_id=meeting_id, admitted=False).select_related('user') if is_organizer else []
         return {'self':peer_data(peer), 'admitted':admitted, 'organizer':is_organizer, 'peers':[peer_data(p) for p in peers], 'waiting':[peer_data(p) for p in waiting], 'stale':[str(v) for v in stale]}
@@ -93,6 +94,7 @@ def admit_peer(scope, meeting_id, peer_id):
                 return None
             peer.admitted = True
             peer.save(update_fields=['admitted'])
+            MeetingAttendee.objects.filter(meeting_id=meeting_id, user_id=peer.user_id).update(joined_at=timezone.now())
             peers = MeetingCallPeer.objects.filter(meeting_id=meeting_id, admitted=True).exclude(pk=peer.pk).select_related('user')
             return {'peer':peer_data(peer), 'channel_name':peer.channel_name, 'peers':[peer_data(p) for p in peers]}
     except (Meeting.DoesNotExist, ValueError):
