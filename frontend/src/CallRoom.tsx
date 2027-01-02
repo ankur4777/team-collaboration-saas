@@ -565,6 +565,7 @@ export default function CallRoom({
               self.current = data.self.id;
               joinedAt.current = Date.now();
               setWaitingPeers(data.organizer ? data.waiting : []);
+              if (data.organizer && data.waiting.length) setPanel('people');
               setWaitingForAdmission(!data.admitted);
               setJoined(Boolean(data.admitted));
               setJoining(false);
@@ -592,7 +593,10 @@ export default function CallRoom({
               publish();
               for (const person of data.peers) ensure(person);
             } else if (data.type === 'waiting') {
-              if (owner) setWaitingPeers((current) => [...current.filter((p) => p.id !== data.peer.id), data.peer]);
+              if (owner) {
+                setWaitingPeers((current) => [...current.filter((p) => p.id !== data.peer.id), data.peer]);
+                setPanel('people');
+              }
             } else if (data.type === 'reaction' || data.type === 'caption')
               setAccessEvent(data as AccessEvent);
             else if (data.type === 'chat') {
