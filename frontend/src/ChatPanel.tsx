@@ -218,6 +218,8 @@ export default function ChatPanel({
     useState<ChannelMessageCursor | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const historyRef = useRef<HTMLDivElement>(null);
+  const shouldStickToBottomRef = useRef(true);
+  const lastAutoScrollChatRef = useRef<string | null>(null);
   const historyRequestRef = useRef(0);
   const scrollRestoreRef = useRef<{ height: number; top: number } | null>(null);
   const scopeRef = useRef({ selected, workspaceId });
@@ -670,12 +672,33 @@ export default function ChatPanel({
   const latestTimelineKey = lastTimelineItem
     ? lastTimelineItem.kind === "message" ? "message:" + lastTimelineItem.message.id : "call:" + lastTimelineItem.call.id
     : null;
-  useEffect(() => {
-    if (surfaceVisible && latestTimelineKey && section === "chats") {
-      if(floating && historyRef.current) historyRef.current.scrollTop=historyRef.current.scrollHeight;
-      else bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  useLayoutEffect(() => {
+    if (
+      !surfaceVisible ||
+      section !== "chats" ||
+      !selected ||
+      loadedChatId !== selected ||
+      !latestTimelineKey
+    )
+      return;
+
+    const chatChanged = lastAutoScrollChatRef.current !== selected;
+    if (chatChanged) {
+      lastAutoScrollChatRef.current = selected;
+      shouldStickToBottomRef.current = true;
     }
-  }, [selected, latestTimelineKey, section, surfaceVisible, floating]);
+    if (!chatChanged && !shouldStickToBottomRef.current) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      const history = historyRef.current;
+      if (!history || scopeRef.current.selected !== selected) return;
+      history.scrollTo({
+        top: history.scrollHeight,
+        behavior: chatChanged ? "auto" : "smooth",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [selected, loadedChatId, latestTimelineKey, section, surfaceVisible]);
   useLayoutEffect(() => {
     const old = scrollRestoreRef.current;
     if (old && historyRef.current) {
@@ -2317,7 +2340,15 @@ export default function ChatPanel({
                     onClose={() => setSearchJump(null)}
                   />
                 )}
-                <div className="private-chat-history" ref={historyRef}>
+                <div
+                  className="private-chat-history"
+                  ref={historyRef}
+                  onScroll={(event) => {
+                    const history = event.currentTarget;
+                    shouldStickToBottomRef.current =
+                      history.scrollHeight - history.clientHeight - history.scrollTop <= 100;
+                  }}
+                >
                   {historyCursor && (
                     <div style={{ textAlign: "center", padding: "8px" }}>
                       <button
