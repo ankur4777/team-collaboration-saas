@@ -338,6 +338,63 @@ class DepartmentHodTests(TestCase):
             self.assertEqual(self.hod_client.get('/api/hod/files/').status_code,403)
             self.assertEqual(self.hod_client.delete(f'/api/hod/files/{file_id}/').status_code,403)
 
+    def test_shared_files_accept_any_type_for_authorized_roles(self):
+        from workspace.models import WorkspaceFile
+        self.configure(['files'])
+        staff = self.client_for(self.staff.user)
+        other = self.client_for(self.other.user)
+        samples = (
+            ('report.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+            ('budget.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+            ('slides.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'),
+            ('archive.zip', 'application/zip'),
+            ('sample.bin', 'application/octet-stream'),
+            ('README', 'application/octet-stream'),
+        )
+        # These fixtures test the file-type policy and byte-preserving storage,
+        # not document parsing. Arbitrary shared files are download-only.
+        payload = b'original file bytes'
+        with tempfile.TemporaryDirectory() as folder, override_settings(MEDIA_ROOT=folder):
+            for role, client, endpoint in (
+                ('admin', self.admin_client, '/api/files/'),
+                ('employee', staff, '/api/files/'),
+                ('hod', self.hod_client, '/api/files/'),
+                ('hod legacy', self.hod_client, '/api/hod/files/'),
+            ):
+                for filename, content_type in samples:
+                    with self.subTest(role=role, filename=filename):
+                        result = client.post(endpoint, {'file': SimpleUploadedFile(
+                            filename, payload, content_type=content_type)}, format='multipart')
+                        self.assertEqual(result.status_code, 201, result.content)
+                        row = WorkspaceFile.objects.get(pk=result.json()['id'])
+                        self.assertEqual(row.original_name, filename)
+                        self.assertEqual(row.content_type, content_type)
+                        self.assertEqual(row.size, len(payload))
+                        response = client.get(f'/api/files/{row.pk}/download/')
+                        self.assertEqual(response.status_code, 200)
+                        self.assertEqual(response['Content-Type'], 'application/octet-stream')
+                        self.assertEqual(response['X-Content-Type-Options'], 'nosniff')
+                        self.assertIn('attachment;', response['Content-Disposition'])
+                        self.assertEqual(b''.join(response.streaming_content), payload)
+                        response.close()
+                        if role.startswith('hod'):
+                            self.assertEqual(row.department_id, self.sales.pk)
+                            self.assertEqual(other.get(f'/api/files/{row.pk}/download/').status_code, 404)
+                for invalid in (b'', b'x' * (5 * 1024 * 1024 + 1)):
+                    response = client.post(endpoint, {'file': SimpleUploadedFile(
+                        'oversize.bin', invalid)}, format='multipart')
+                    self.assertEqual(response.status_code, 400, response.content)
+            self.configure([])
+            for endpoint in ('/api/files/', '/api/hod/files/'):
+                response = self.hod_client.post(endpoint, {'file': SimpleUploadedFile(
+                    'report.docx', payload)}, format='multipart')
+                self.assertEqual(response.status_code, 403, response.content)
+            self.staff.department_module_overrides = {'files': False}
+            self.staff.save(update_fields=['department_module_overrides'])
+            response = staff.post('/api/files/', {'file': SimpleUploadedFile(
+                'report.docx', payload)}, format='multipart')
+            self.assertEqual(response.status_code, 403, response.content)
+
     def test_hod_standard_file_upload_and_recipient_scope(self):
         import json
         self.configure(['files'])

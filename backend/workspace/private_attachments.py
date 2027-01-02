@@ -1,7 +1,8 @@
 from .designations import member_designation
 """Private file upload/list/download APIs for active workspace members.
 
-V1 file types: PNG/JPEG/WebP/PDF/TXT; limit 5 MiB; never serve via /media/.
+Chat/channel attachments use a format allowlist. Shared Files (including HOD
+uploads) accept any extension; all uploads are limited to 5 MiB and private.
 External malware scanning is required before production-facing deployment.
 """
 import ntpath

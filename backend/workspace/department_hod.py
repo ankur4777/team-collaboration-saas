@@ -396,7 +396,7 @@ class HodFilesView(APIView):
         from .private_attachments import validate_upload
         from .shared_files import file_row, notify_file_recipients, notify_file_chat
         upload=request.FILES.get('file')
-        name,content_type=validate_upload(upload)
+        name,content_type=validate_upload(upload, allow_any=True)
         row=WorkspaceFile.objects.create(organization_id=department.organization_id,department=department,
             uploaded_by=request.user,file=upload,original_name=name,content_type=content_type,size=upload.size)
         notify_file_recipients(row)
