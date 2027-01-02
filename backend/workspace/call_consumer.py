@@ -32,12 +32,17 @@ class MeetingCallConsumer(AsyncJsonWebsocketConsumer):
             await self.close(code=admission['error'])
             return
         self.peer_id = admission['self']['id']
+        self.admitted = admission['admitted']
+        self.is_organizer = admission['organizer']
         await self.channel_layer.group_add(self.group,self.channel_name)
         await self.accept()
-        await self.send_json({'type':'ready','self':admission['self'],'peers':admission['peers']})
+        await self.send_json({'type':'ready','self':admission['self'],'admitted':admission['admitted'],'organizer':admission['organizer'],'peers':admission['peers'],'waiting':admission['waiting']})
         for old in admission['stale']:
             await self.channel_layer.group_send(self.group,{'type':'call.event','action':'left','peer_id':old})
-        await self.channel_layer.group_send(self.group,{'type':'call.event','action':'joined','peer':admission['self']})
+        if admission['admitted']:
+            await self.channel_layer.group_send(self.group,{'type':'call.event','action':'joined','peer':admission['self']})
+        else:
+            await self.channel_layer.group_send(self.group,{'type':'call.event','action':'waiting','peer':admission['self']})
         self.monitor_task = asyncio.create_task(self.monitor())
 
     async def disconnect(self,code):
@@ -78,6 +83,19 @@ class MeetingCallConsumer(AsyncJsonWebsocketConsumer):
             await self.close(code=1008)
             return
         kind=content.get('type')
+        if kind=='admit':
+            target=content.get('peer_id')
+            if not self.is_organizer or not isinstance(target,str) or len(target)>36:
+                return
+            result=await database_sync_to_async(admit_peer)(self.scope,self.meeting_id,target)
+            if not result:
+                await self.send_json({'type':'notice','text':'That participant is no longer waiting to join.'})
+                return
+            await self.channel_layer.send(result['channel_name'],{'type':'call.admitted','peers':result['peers']})
+            await self.channel_layer.group_send(self.group,{'type':'call.event','action':'joined','peer':result['peer']})
+            return
+        if kind not in ('ping','admit') and not self.admitted:
+            return
         if kind=='ping':
             await database_sync_to_async(MeetingCallPeer.objects.filter(pk=self.peer_id).update)(updated_at=timezone.now())
             await self.send_json({'type':'pong'})
@@ -152,6 +170,10 @@ class MeetingCallConsumer(AsyncJsonWebsocketConsumer):
             if channel:
                 await self.channel_layer.send(channel,{'type':'call.signal','from':self.peer_id,'body':body})
 
+    async def call_admitted(self,event):
+        self.admitted = True
+        await self.send_json({'type':'admitted','peers':event['peers']})
+
     async def call_signal(self,event):
         if not await self.authorized():
             await self.close(code=4403)
@@ -165,6 +187,8 @@ class MeetingCallConsumer(AsyncJsonWebsocketConsumer):
             await self.close(code=4403)
             return
         if event.get('peer',{}).get('id')==self.peer_id or event.get('peer_id')==self.peer_id:
+            return
+        if event.get('action')=='waiting' and not self.is_organizer:
             return
         await self.send_json({key:value for key,value in event.items() if key!='type'} | {'type':event['action']})
 
@@ -186,7 +210,7 @@ class MeetingCallConsumer(AsyncJsonWebsocketConsumer):
     @database_sync_to_async
     def target_channel(self,target):
         try:
-            return MeetingCallPeer.objects.filter(pk=target,meeting_id=self.meeting_id,updated_at__gte=timezone.now()-timedelta(seconds=PEER_TTL)).values_list('channel_name',flat=True).first()
+            return MeetingCallPeer.objects.filter(pk=target,meeting_id=self.meeting_id,admitted=True,updated_at__gte=timezone.now()-timedelta(seconds=PEER_TTL)).values_list('channel_name',flat=True).first()
         except (ValueError,ValidationError):
             return None
 
