@@ -26,6 +26,7 @@ import {
   type HodInfo,
   type Team,
   type Channel,
+  type ChatThread,
 } from './api';
 import './MeetingsPanel.css';
 import CallRoom from './CallRoom';
@@ -495,6 +496,12 @@ export default function MeetingsPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareChats, setShareChats] = useState<ChatThread[]>([]);
+  const [shareSelected, setShareSelected] = useState<string[]>([]);
+  const [shareLoading, setShareLoading] = useState(false);
+  const [shareSending, setShareSending] = useState(false);
+  const [shareError, setShareError] = useState('');
   useAutoDismissMessage(notice, setNotice);
   const [version, setVersion] = useState(0);
   const [editor, setEditor] = useState<{
@@ -747,6 +754,63 @@ export default function MeetingsPanel({
         .toLowerCase()
         .includes(query.toLowerCase()),
     );
+  async function openShareDialog() {
+    if (!selected || selected.organizer.id !== userId) return;
+    setShareError('');
+    setShareSelected([]);
+    setShareOpen(true);
+    if (shareChats.length || shareLoading) return;
+    setShareLoading(true);
+    try {
+      const rows = await api.chats();
+      setShareChats(rows);
+    } catch (e) {
+      setShareError(e instanceof Error ? e.message : 'Could not load your chats and groups.');
+    } finally {
+      setShareLoading(false);
+    }
+  }
+  async function sendMeetingToChats() {
+    if (!selected || !shareSelected.length || shareSending) return;
+    const destinations = shareChats.filter((chat) => shareSelected.includes(chat.id));
+    if (!destinations.length) return;
+    setShareSending(true);
+    setShareError('');
+    try {
+      const latest = await meetingsApi.detail(selected.id);
+      const attendeeIds = [...new Set([
+        ...latest.attendees.map((attendee) => attendee.user.id),
+        ...destinations.flatMap((chat) => chat.participants.map((participant) => participant.user.id)),
+      ])];
+      const updated = await meetingsApi.update(latest.id, {
+        title: latest.title,
+        agenda: latest.agenda,
+        starts_at: latest.starts_at,
+        ends_at: latest.ends_at,
+        time_zone: latest.time_zone,
+        attendee_ids: attendeeIds,
+        channel_id: latest.channel?.id || null,
+        invite_channel: false,
+        notes: latest.notes,
+        revision: latest.revision,
+      });
+      const message = `Meeting invitation: ${updated.title}\nJoin: ${updated.meeting_url}\nScheduled for: ${when(updated.starts_at)}`;
+      const results = await Promise.allSettled(destinations.map((chat) => api.sendChatMessage(chat.id, message)));
+      const failed = results.filter((result) => result.status === 'rejected').length;
+      setSelected(updated);
+      setRows((current) => current.map((row) => row.id === updated.id ? updated : row));
+      setVersion((value) => value + 1);
+      setShareOpen(false);
+      setNotice(failed
+        ? `Meeting link sent to ${destinations.length - failed} chat(s); ${failed} could not be sent.`
+        : `Meeting link sent to ${destinations.length} chat(s) and group(s).`);
+      onChanged();
+    } catch (e) {
+      setShareError(e instanceof Error ? e.message : 'Could not share the meeting link.');
+    } finally {
+      setShareSending(false);
+    }
+  }
   const organizer = selected?.organizer.id === userId;
   const canDelete =
     !!selected &&
@@ -968,6 +1032,7 @@ export default function MeetingsPanel({
               </p>
               <div className="meeting-detail-actions">
                 {!calendar && onOpenCalendar && <button type="button" className="outline-button" onClick={() => onOpenCalendar(selected)}><CalendarDays size={15}/> View in calendar</button>}
+                {organizer && !selected.cancelled && <button type="button" className="outline-button" onClick={() => void openShareDialog()}>Share in chats &amp; groups</button>}
                 {callsEnabled && active && !selected.call_ended && (
                   <button
                     className="primary-button"
@@ -1215,6 +1280,32 @@ export default function MeetingsPanel({
           )}
         </aside>
       </div>
+      {shareOpen && selected && (
+        <div className="meeting-share-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !shareSending) setShareOpen(false); }}>
+          <section className="meeting-share-dialog" role="dialog" aria-modal="true" aria-labelledby="meeting-share-title">
+            <header>
+              <div><span className="eyebrow">MEETING INVITE</span><h2 id="meeting-share-title">Share in chats &amp; groups</h2></div>
+              <button type="button" className="meeting-share-close" aria-label="Close" disabled={shareSending} onClick={() => setShareOpen(false)}><X size={18}/></button>
+            </header>
+            <p className="meeting-share-summary">Choose conversations to send the join link. Members of selected groups will be added as meeting invitees.</p>
+            {shareLoading ? <p className="meeting-share-status">Loading conversations…</p> : shareChats.length ? (
+              <div className="meeting-share-list">
+                {shareChats.map((chat) => (
+                  <label className="meeting-share-chat" key={chat.id}>
+                    <input type="checkbox" checked={shareSelected.includes(chat.id)} disabled={shareSending} onChange={(event) => setShareSelected((current) => event.target.checked ? [...current, chat.id] : current.filter((id) => id !== chat.id))}/>
+                    <span className="meeting-share-chat-copy"><strong>{chat.title}</strong><small>{chat.kind === 'group' ? `Group · ${chat.participants.length} members` : 'Direct chat'}</small></span>
+                  </label>
+                ))}
+              </div>
+            ) : !shareError ? <p className="meeting-share-status">No chats or groups are available.</p> : null}
+            {shareError && <p className="meeting-share-error" role="alert">{shareError}</p>}
+            <footer>
+              <button type="button" className="outline-button" disabled={shareSending} onClick={() => setShareOpen(false)}>Cancel</button>
+              <button type="button" className="primary-button" disabled={shareSending || shareLoading || !shareSelected.length} onClick={() => void sendMeetingToChats()}>{shareSending ? 'Sending…' : `Send link${shareSelected.length ? ` to ${shareSelected.length}` : ''}`}</button>
+            </footer>
+          </section>
+        </div>
+      )}
       {meetingAlert && (
         <WorkspaceToast><div className="meeting-start-popup" role="status" aria-live="polite">
           <div className="notification-action-head"><span className="notification-action-icon"><Video size={21}/></span><div className="notification-action-copy"><strong>{meetingStartsSoon ? 'Meeting starting soon' : 'Meeting started'}</strong><p>{meetingAlert.title}</p></div><span className="file-shared-toast-time">Just now</span><button type="button" className="meeting-start-close" aria-label="Close meeting notification" onClick={() => meetingStartsSoon ? dismissMeetingReminder(meetingAlert.id) : dismissMeetingStart(meetingAlert.id)}><X size={17} /></button></div>
