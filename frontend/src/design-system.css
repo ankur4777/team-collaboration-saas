@@ -1317,8 +1317,8 @@ textarea:focus-visible,
 }
 
 
-/* WhatsApp-style count for the employee navigation item. */
-.app-layout .sidebar .count-chip.employee-count-chip {
+/* WhatsApp-style green for all sidebar module count badges. */
+.app-layout .sidebar .count-chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
