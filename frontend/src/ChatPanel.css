@@ -3276,7 +3276,7 @@
 .app-layout .simple-chats .private-message-bubble-wrap > .private-message-body.has-rich-content {
   flex-wrap: wrap;
 }
-.simple-chats .private-message-body.has-rich-content > .private-message-content {
+.app-layout .simple-chats .private-message-bubble-wrap > .private-message-body.has-rich-content > .private-message-content {
   flex: 1 0 100%;
 }
 .simple-chats .private-message-bubble-wrap .private-message-content {
