@@ -9,7 +9,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from .directory import is_manager, is_senior, can_assign_tasks, task_assignment_department
-from .models import Department, EmployeeTask, Organization, OrganizationMember, Team, TeamMember
+from .models import Department, EmployeeTask, Organization, OrganizationMember, Team, TeamMember, TaskDiscussionEntry
 from .permissions import get_active_membership
 from .serializers import UserSerializer
 from .activity_chat import task_activity
@@ -131,6 +131,106 @@ def notify_task_change(organization_id, user_ids):
     transaction.on_commit(lambda: publish_notification_refresh(organization_id, recipients))
 
 
+def task_update(row, actor_id, body):
+    TaskDiscussionEntry.objects.create(task=row, author_id=actor_id, kind='update', body=body)
+
+
+def task_change_summary(before, row):
+    labels = {'title':'Title','description':'Description','assignee_id':'Assigned employee','priority':'Priority','due_date':'Due date','status':'Status'}
+    messages = []
+    for key, label in labels.items():
+        if before.get(key) == getattr(row, key):
+            continue
+        if key == 'status':
+            messages.append('Status: ' + EmployeeTask.Status(before[key]).label + ' → ' + row.get_status_display())
+        elif key == 'priority':
+            messages.append('Priority: ' + before[key] + ' → ' + row.priority)
+        elif key == 'due_date':
+            messages.append('Due date: ' + str(before[key] or 'None') + ' → ' + str(row.due_date or 'None'))
+        else:
+            messages.append(label + ' changed')
+    return '; '.join(messages)
+
+
+def task_snapshot(row):
+    return {key:getattr(row,key) for key in ('title','description','assignee_id','priority','due_date','status')}
+
+
+def task_people(actor):
+    department = task_assignment_department(actor)
+    if is_manager(actor):
+        members = OrganizationMember.objects.filter(organization_id=actor.organization_id,user__is_active=True)
+    elif department:
+        members = department_employees(actor,department)
+    else:
+        return []
+    return [UserSerializer(member.user,context={'organization_id':actor.organization_id}).data
+            for member in members.select_related('user').order_by('user__full_name','pk')]
+
+
+def task_page(request):
+    try:
+        page = int(request.query_params.get('page','1'))
+        if page < 1 or page > 1000000:
+            raise ValueError()
+    except (ValueError, TypeError):
+        raise ValidationError({'page':'Choose a positive page number.'})
+    return page
+
+
+def discussion_row(entry, actor):
+    return {'id':str(entry.pk),'task_id':str(entry.task_id),'task_title':entry.task.title,
+            'assignee':UserSerializer(entry.task.assignee,context={'organization_id':actor.organization_id}).data,
+            'author':UserSerializer(entry.author,context={'organization_id':actor.organization_id}).data if entry.author else None,
+            'kind':entry.kind,'body':entry.body,'parent_id':str(entry.parent_id) if entry.parent_id else None,
+            'parent_body':entry.parent.body if entry.parent_id else None,'created_at':entry.created_at}
+
+
+class TaskUpdatesView(APIView):
+    def get(self,request):
+        actor = get_active_membership(request)
+        tasks = visible_tasks(actor)
+        employee = request.query_params.get('assignee','')
+        if employee:
+            from .directory import uuid_value
+            tasks = tasks.filter(assignee_id=uuid_value(employee,'assignee'))
+        rows = TaskDiscussionEntry.objects.filter(task_id__in=tasks.values('pk')).select_related('task__assignee','author','parent')
+        page = task_page(request)
+        start = (page-1)*50
+        items = list(rows[start:start+51])
+        return Response({'results':[discussion_row(item,actor) for item in items[:50]],'has_more':len(items)>50},
+                        headers={'Cache-Control':'private, no-store'})
+
+
+class TaskDiscussionView(APIView):
+    def get(self,request,task_id):
+        actor = get_active_membership(request)
+        task = get_object_or_404(visible_tasks(actor),pk=task_id)
+        page = task_page(request)
+        start = (page-1)*50
+        entries = list(task.discussion_entries.select_related('author','parent','task__assignee')[start:start+51])
+        return Response({'results':[discussion_row(item,actor) for item in entries[:50]],'has_more':len(entries)>50},
+                        headers={'Cache-Control':'private, no-store'})
+
+    @transaction.atomic
+    def post(self,request,task_id):
+        actor = task_actor(request)
+        task = get_object_or_404(visible_tasks(actor).select_for_update(),pk=task_id)
+        if set(request.data)-{'body','parent_id'}:
+            raise ValidationError({'detail':'Unsupported comment field.'})
+        body = serializers.CharField(max_length=4000).run_validation(request.data.get('body',''))
+        parent = None
+        if request.data.get('parent_id'):
+            from .directory import uuid_value
+            parent = get_object_or_404(task.discussion_entries,pk=uuid_value(request.data['parent_id'],'parent_id'),kind='comment')
+        entry = TaskDiscussionEntry.objects.create(task=task,author=request.user,kind='comment',body=body,parent=parent)
+        recipients = {actor.user_id,task.assignee_id,task.assigned_by_id}
+        if parent and parent.author_id:
+            recipients.add(parent.author_id)
+        notify_task_change(actor.organization_id,recipients)
+        return Response(discussion_row(entry,actor),status=201)
+
+
 class EmployeeTasksView(APIView):
     def get(self, request):
         actor = get_active_membership(request)
@@ -142,8 +242,21 @@ class EmployeeTasksView(APIView):
             rows = rows.filter(status=status)
         if request.query_params.get('scope') == 'mine':
             rows = rows.filter(assignee_id=actor.user_id)
+        employee = request.query_params.get('assignee','')
+        if employee:
+            from .directory import uuid_value
+            rows = rows.filter(assignee_id=uuid_value(employee,'assignee'))
+        if request.query_params.get('scope') == 'assigned_by_me':
+            rows = rows.filter(assigned_by_id=actor.user_id,assignment_type='employee')
         department = task_assignment_department(actor)
-        return Response({'results': [task_row(row, actor) for row in rows[:200]], 'can_assign': can_assign_tasks(actor), 'assignment_department_id': str(department.pk) if department else None, 'limit': 200})
+        page = task_page(request)
+        start = (page-1)*200
+        items = list(rows[start:start+201])
+        response = {'results':[task_row(row,actor) for row in items[:200]],'can_assign':can_assign_tasks(actor),
+                    'assignment_department_id':str(department.pk) if department else None,'limit':200,'has_more':len(items)>200}
+        if request.query_params.get('include_people') == '1':
+            response['people'] = task_people(actor)
+        return Response(response,headers={'Cache-Control':'private, no-store'})
 
     @transaction.atomic
     def post(self, request):
@@ -197,6 +310,7 @@ class EmployeeTasksView(APIView):
             for user_id in user_ids
         ])
         for created in created_rows:
+            task_update(created,actor.user_id,'Task assigned')
             task_activity(created, actor.user_id)
         audit_hod_task(actor, department_scope, 'task.created', batch_id, assignment_type=assignment_type, created_count=len(user_ids))
         notify_task_change(actor.organization_id, [actor.user_id, *user_ids])
@@ -225,12 +339,15 @@ class EmployeeTaskDetailView(APIView):
         batch = None
         original_status = row.status
         original_assignee = row.assignee_id
+        before = task_snapshot(row)
+        batch_before = {}
         if can_manage and any(key != 'status' for key in data) and row.assignment_type in {'team', 'department'}:
             if department and 'assignee_id' in data:
                 raise ValidationError({'assignee_id': 'Shared assignments cannot be reassigned as a batch.'})
             batch = EmployeeTask.objects.filter(organization_id=actor.organization_id, assignment_batch_id=row.assignment_batch_id)
             if department:
                 batch = batch.filter(assignee_id__in=department_employees(actor, department).values('user_id'))
+            batch_before = {item.pk:task_snapshot(item) for item in batch.select_for_update()}
             recipients.update(batch.values_list('assignee_id', flat=True))
             now = timezone.now()
             if 'status' in data:
@@ -249,12 +366,19 @@ class EmployeeTaskDetailView(APIView):
         if batch is not None:
             # Each current assignee gets only their own task details.
             for changed in batch:
+                summary = task_change_summary(batch_before[changed.pk],changed)
+                if summary:
+                    task_update(changed,actor.user_id,summary)
                 task_activity(changed, actor.user_id, 'Task updated')
         elif set(request.data) == {'status'}:
             if row.status != original_status:
                 task_activity(row, actor.user_id, 'Task status updated', [row.assignee_id, row.assigned_by_id])
         else:
             task_activity(row, actor.user_id, 'Task assigned' if original_assignee != row.assignee_id else 'Task updated')
+        if batch is None:
+            summary = task_change_summary(before,row)
+            if summary:
+                task_update(row,actor.user_id,summary)
         audit_hod_task(actor, department, 'task.updated', row.pk)
         notify_task_change(actor.organization_id, recipients | {row.assignee_id})
         return Response(task_row(row, actor))

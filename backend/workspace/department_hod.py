@@ -15,7 +15,7 @@ from .models import Department, EmployeeTask, Meeting, MeetingAttendee, Organiza
 from .permissions import get_active_membership
 from .license_access import enabled_modules, workspace_license, access_allowed
 from .directory import uuid_value
-from .employee_tasks import TaskInput
+from .employee_tasks import TaskInput, task_update, task_snapshot, task_change_summary, notify_task_change
 from .meetings import MeetingInput, broadcast, department_meeting_invitees
 from .activity_chat import task_activity, meeting_activity
 
@@ -210,7 +210,9 @@ class HodTasksView(APIView):
             data['completed_at'] = timezone.now()
         row=EmployeeTask.objects.create(organization_id=department.organization_id,assigned_by=request.user,
             assignment_type='employee', **data)
+        task_update(row,actor.user_id,'Task assigned')
         task_activity(row, actor.user_id)
+        notify_task_change(actor.organization_id,[actor.user_id,row.assignee_id])
         record_hod_action(actor,department,'task.created',row.pk)
         return Response(task_row(row),status=201)
 
@@ -233,6 +235,7 @@ class HodTaskDetailView(APIView):
     def patch(self,request,task_id):
         actor,department,_=scope(request,'tasks',lock=True)
         row=get_object_or_404(task_rows(department).select_for_update(),pk=task_id)
+        before=task_snapshot(row)
         data=task_data(request,department,partial=True)
         if row.assignment_type!='employee' and set(data)!={'status'}:
             raise PermissionDenied('Only status changes are allowed for shared assignments.')
@@ -241,7 +244,11 @@ class HodTaskDetailView(APIView):
         for key,value in data.items():
             setattr(row,key,value)
         row.save()
+        summary=task_change_summary(before,row)
+        if summary:
+            task_update(row,actor.user_id,summary)
         task_activity(row, actor.user_id, 'Task updated')
+        notify_task_change(actor.organization_id,[actor.user_id,row.assigned_by_id,row.assignee_id,before['assignee_id']])
         record_hod_action(actor,department,'task.updated',row.pk)
         return Response(task_row(row))
 
