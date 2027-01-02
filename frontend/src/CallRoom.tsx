@@ -947,10 +947,9 @@ export default function CallRoom({
   }
   const owner = meeting.organizer.id === userId;
   const people = Object.values(remotes);
-  const callInviteIds = new Set([
-    ...meeting.attendees.map((attendee) => attendee.user.id),
-    ...invitedUserIds,
-  ]);
+  const callInviteIds = new Set(
+    meeting.attendees.map((attendee) => attendee.user.id),
+  );
   const filteredInviteCandidates = inviteCandidates.filter((candidate) => {
     const name = candidate.user.full_name.toLowerCase();
     const email = candidate.user.email.toLowerCase();
@@ -1250,10 +1249,14 @@ export default function CallRoom({
                               <button
                                 type="button"
                                 className="call-invite-action"
-                                disabled={Boolean(invitingUserId)}
+                                disabled={Boolean(invitingUserId) || invitedUserIds.includes(candidate.user.id)}
                                 onClick={() => void invitePerson(candidate.user.id)}
                               >
-                                {invitingUserId === candidate.user.id ? 'Sending…' : 'Invite'}
+                                {invitedUserIds.includes(candidate.user.id)
+                                  ? 'Invited'
+                                  : invitingUserId === candidate.user.id
+                                    ? 'Sending…'
+                                    : 'Invite'}
                               </button>
                             </div>
                           ))
