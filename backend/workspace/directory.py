@@ -1,6 +1,8 @@
 """Workspace employee hierarchy and explicitly assigned Senior capabilities."""
 from uuid import UUID
 from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.utils import timezone
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -74,6 +76,27 @@ def member_row(member):
 class ChatDirectoryView(APIView):
     def get(self, request):
         actor = get_active_membership(request)
+        if request.query_params.get('purpose') == 'direct_chat':
+            from .license_access import require_module
+            from .permissions import member_feature_allowed
+            require_module(actor.organization_id, 'chats')
+            if not member_feature_allowed(actor, 'chats'):
+                raise PermissionDenied('Chat access is disabled.', code='module_disabled')
+            query = request.query_params.get('q', '').strip()
+            if not 1 <= len(query) <= 100:
+                raise ValidationError({'q': 'Search text must be 1–100 characters'})
+            # Contact lookup only; HOD management scope is unchanged.
+            candidates = OrganizationMember.objects.filter(
+                organization_id=actor.organization_id, user__is_active=True,
+            ).exclude(user_id=request.user.pk).filter(
+                Q(suspended_until__isnull=True) | Q(suspended_until__lte=timezone.now()),
+            ).filter(Q(user__full_name__icontains=query) | Q(user__email__icontains=query))
+            people = []
+            for member in candidates.select_related('user', 'department').order_by('user__full_name', 'id'):
+                person = member_row(member)['user']
+                person['department'] = member.department.name if member.department_id else ''
+                people.append(person)
+            return Response({'people': people}, headers={'Cache-Control': 'private, no-store'})
         from .permissions import hod_grants
         hod = hod_grants(actor) is not None
         candidates = OrganizationMember.objects.filter(organization_id=actor.organization_id, user__is_active=True)

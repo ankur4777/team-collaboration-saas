@@ -1,11 +1,13 @@
 import EmployeeIdentity from './EmployeeIdentity';
+import useChatPeopleSearch from './useChatPeopleSearch';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Hash, MessageCircle, Search } from 'lucide-react';
 import { api, type MessageSearchResult, type SearchScope } from './api';
 import './MessageSearchPanel.css';
 
 interface Props {
-  onOpenChat: (chatId:string,messageId:string)=>void;
+  onOpenChat: (chatId:string,messageId?:string)=>void;
+  workspaceId?:string|null;
   onOpenChannel: (teamId:string,channelId:string,messageId:string)=>void;
   onOpenDeletedChat?: (historyId:string)=>void;
   canSearchDeletedHistory?: boolean;
@@ -17,8 +19,21 @@ function destinationName(item:MessageSearchResult) {
   return item.chat_kind==='group'?item.source_name:'Direct conversation';
 }
 
-export default function MessageSearchPanel({onOpenChat,onOpenChannel,onOpenDeletedChat,canSearchDeletedHistory=false,initialQuery=''}:Props) {
+export default function MessageSearchPanel({onOpenChat,onOpenChannel,onOpenDeletedChat,canSearchDeletedHistory=false,initialQuery='',workspaceId}:Props) {
   const [phrase,setPhrase]=useState(initialQuery);
+  const [peopleQuery,setPeopleQuery]=useState(initialQuery);
+  const peopleSearch=useChatPeopleSearch(peopleQuery,workspaceId);
+  const [openingPerson,setOpeningPerson]=useState<string|null>(null);
+  const [peopleOpenError,setPeopleOpenError]=useState('');
+  const mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+  async function openPerson(email:string){
+    if(openingPerson)return;
+    setOpeningPerson(email);setPeopleOpenError('');
+    try{const chat=await api.startDirectChat(email);if(mounted.current)onOpenChat(chat.id);}
+    catch(e){if(mounted.current)setPeopleOpenError(e instanceof Error?e.message:'Could not open employee chat');}
+    finally{if(mounted.current)setOpeningPerson(null);}
+  }
   const [scope,setScope]=useState<SearchScope>('all');
   const [sender,setSender]=useState('');
   const [start,setStart]=useState('');const [end,setEnd]=useState('');
@@ -30,6 +45,7 @@ export default function MessageSearchPanel({onOpenChat,onOpenChannel,onOpenDelet
   const callRef=useRef(0);
 
   useEffect(()=>{
+    setPeopleQuery(initialQuery.trim());
     if(initialQuery.trim().length<2)return;
     let active=true;
     const call=++callRef.current;
@@ -43,7 +59,7 @@ export default function MessageSearchPanel({onOpenChat,onOpenChannel,onOpenDelet
     return()=>{active=false;};
   },[initialQuery]);
 
-  function resetResults(){callRef.current++;setBusy(false);setSearched(false);setError('');setCursor(null);}
+  function resetResults(){callRef.current++;setBusy(false);setSearched(false);setError('');setCursor(null);setPeopleQuery('');setPeopleOpenError('');}
 
   async function search(e?:FormEvent,more=false) {
     e?.preventDefault();
@@ -53,7 +69,7 @@ export default function MessageSearchPanel({onOpenChat,onOpenChannel,onOpenDelet
     const call=++callRef.current;
     setBusy(true);
     setError('');
-    if(!more){setSearched(false);setCursor(null);}
+    if(!more){setSearched(false);setCursor(null);setPeopleQuery(scope==='deleted_chats'?'':text);}
     try {
       const response=await api.searchMessages(text,scope,{sender:sender.trim(),start,end,cursor:more?cursor||'':''});
       if(call!==callRef.current)return;
@@ -106,8 +122,16 @@ export default function MessageSearchPanel({onOpenChat,onOpenChannel,onOpenDelet
     </form>
     {error&&<p className="message-search-error" role="alert">{error}</p>}
     <div className="message-search-results" aria-live="polite">
+      {peopleSearch.loading&&<p className="message-search-summary">Searching company employees…</p>}
+      {(peopleSearch.error||peopleOpenError)&&<p className="message-search-error" role="alert">{peopleOpenError||peopleSearch.error}</p>}
+      {peopleSearch.people.length>0&&<section aria-label="Company employees">
+        <h2 className="message-search-summary">Company employees ({peopleSearch.people.length})</h2>
+        {peopleSearch.people.map(person=><button type="button" className="message-search-result" key={person.id} disabled={Boolean(openingPerson)} onClick={()=>void openPerson(person.email)} aria-label={'Chat with '+person.full_name}>
+          <span className="message-search-result-content"><span className="message-search-result-title"><EmployeeIdentity person={person}/></span><span className="message-search-result-meta">{person.department||'Company employee'} · {openingPerson===person.email?'Opening…':'Open direct chat'}</span></span><MessageCircle size={18}/>
+        </button>)}
+      </section>}
       {searched&&<p className="message-search-summary">{results.length} {results.length===1?'result':'results'}{cursor?' loaded — more available':''}</p>}
-      {searched&&results.length===0&&<div className="message-search-empty">
+      {searched&&results.length===0&&!peopleSearch.loading&&peopleSearch.people.length===0&&<div className="message-search-empty">
         <Search size={28}/>
         <h2>No matching messages</h2><p>Try a different keyword or search location.</p>
       </div>}

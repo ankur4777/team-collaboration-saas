@@ -51,6 +51,7 @@ import {
 } from "./api";
 import TasksPanel from "./TasksPanel";
 import ChatReactionBar from "./ChatReactionBar";
+import useChatPeopleSearch from "./useChatPeopleSearch";
 import {
   connectConversationSocket,
   mergeFreshHistory,
@@ -274,6 +275,7 @@ export default function ChatPanel({
   const [, setConnected] = useState(false);
   const [filter, setFilter] = useState("");
   const [searchOpen,setSearchOpen]=useState(false);
+  const peopleSearch = useChatPeopleSearch(searchOpen && !showArchived ? filter : "", workspaceId);
   const searchInputRef=useRef<HTMLInputElement>(null);
   useEffect(()=>{if(searchOpen)searchInputRef.current?.focus();},[searchOpen]);
   function closeConversationSearch(){setSearchOpen(false);setFilter("");}
@@ -406,6 +408,13 @@ export default function ChatPanel({
     if (requestedChat?.id) {
       setSelected(requestedChat.id);
       setSection("chats");
+      if (!threads.some(row => row.id === requestedChat.id)) {
+        const request = requestedChat;
+        const org = workspaceId;
+        void loadThreads(true).then(ok => {
+          if (ok && scopeRef.current.workspaceId === org && requestedChatRef.current?.nonce === request.nonce && requestedChatRef.current?.id === request.id) setSelected(request.id);
+        });
+      }
     }
   }, [requestedChat?.nonce, requestedChat?.id]);
 
@@ -953,13 +962,15 @@ export default function ChatPanel({
       (thread) =>
         Boolean(thread.archived_at) === showArchived &&
         (threadKind === "all" || thread.kind === threadKind) &&
-        titleFor(thread, currentUser.id)
-          .toLowerCase()
-          .includes(filter.toLowerCase()),
+        (titleFor(thread, currentUser.id).toLowerCase().includes(filter.trim().toLowerCase()) ||
+          (thread.kind === "direct" && Boolean(contactFor(thread,currentUser.id)?.email.toLowerCase().includes(filter.trim().toLowerCase())))),
     )
     .sort(
       (a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)),
     );
+
+  const visibleContactIds = new Set(visibleThreads.filter(thread => thread.kind === "direct").map(thread => contactFor(thread, currentUser.id)?.id));
+  const matchingEmployees = peopleSearch.people.filter(person => person.id !== currentUser.id && !visibleContactIds.has(person.id));
 
   function toggleDepartmentGroupMember(email: string) {
     setDepartmentGroupMembers((current) =>
@@ -1875,6 +1886,16 @@ export default function ChatPanel({
                 </div>
               </div>
               <div className="chat-thread-scroll">
+                {searchOpen && filter.trim() && !showArchived && <>
+                  {matchingEmployees.length > 0 && <div className="department-browser-heading"><strong>Company employees</strong></div>}
+                  {matchingEmployees.map(person => <button type="button" key={"person:"+person.id} className="chat-thread" disabled={working} onClick={()=>void openEmployeeChat(person.email)} aria-label={"Chat with "+person.full_name}>
+                    <span className="chat-thread-avatar"><ChatAvatar person={person}/></span>
+                    <span className="chat-thread-details"><strong>{person.full_name}<HodTitle person={person}/></strong><small>{[person.job_title,person.department].filter(Boolean).join(" · ") || "Employee"}</small></span>
+                    <span className="chat-thread-indicators"><MessageCircle size={16}/></span>
+                  </button>)}
+                  {peopleSearch.loading && <div className="chat-list-empty" role="status">Searching company employees…</div>}
+                  {peopleSearch.error && <div className="chat-list-empty" role="alert">{peopleSearch.error}</div>}
+                </>}
                 {threadKind === "department" && !showArchived ? (
                   <div className="department-browser">
                     {directoryLoading ? (
@@ -2102,7 +2123,7 @@ export default function ChatPanel({
                         Loading conversations…
                       </div>
                     ) : (
-                      visibleThreads.length === 0 && (
+                      visibleThreads.length === 0 && matchingEmployees.length === 0 && !peopleSearch.loading && (
                         <div className="chat-list-empty">
                           <MessageCircle size={24} />
                           <strong>

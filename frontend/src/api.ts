@@ -106,6 +106,7 @@ export interface MessageSearchFilters {sender?:string;start?:string;end?:string;
 
 export interface Member { id: string; role: string; joined_at: string; job_title?:string; department_id?:string|null; suspended_until?:string|null; suspension_reason?:string; user: Person }
 export interface DirectoryMember {id:string;role:string;job_title:string;position_rank:number;is_senior:boolean;department_id?:string|null;suspended_until?:string|null;user:Pick<Person,'id'|'email'|'full_name'|'job_title'|'hod_department'|'avatar_url'|'workspace_role'>}
+export type ChatSearchPerson = DirectoryMember['user'] & {department?:string};
 export interface DirectoryTeam {id:string;name:string;department_id:string|null;members:DirectoryMember[]}
 export interface ChatDirectoryData {departments:{id:string;name:string;head_name?:string;head_member_id?:string|null}[];teams:DirectoryTeam[];members:DirectoryMember[];can_manage:boolean;can_create_groups:boolean;can_assign_tasks:boolean}
 export type TaskStatus='todo'|'in_progress'|'done';
@@ -344,6 +345,7 @@ export const api = {
     }
   },
   chatDirectory:()=>request<ChatDirectoryData>('chat-directory/','GET',undefined,'no-store'),
+  searchChatPeople:(q:string)=>request<{people:ChatSearchPerson[]}>(`chat-directory/?${new URLSearchParams({purpose:'direct_chat',q})}`,'GET',undefined,'no-store'),
   workspaceReports:(start:string,end:string,department='')=>request<WorkspaceReports>(`reports/workspace/?${new URLSearchParams({start,end,...(department?{department}:{})})}`),
   workspaceChatTranscript:(id:string)=>request<WorkspaceAdminChatTranscript>(`reports/workspace/conversations/${encodeURIComponent(id)}/`),
   downloadWorkspaceChat:async(id:string):Promise<void>=>{

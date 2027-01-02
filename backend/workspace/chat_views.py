@@ -380,7 +380,8 @@ class ChatsView(APIView):
             email = str(request.data.get('email', '')).lower().strip()
             target = (OrganizationMember.objects.select_related('user')
                       .filter(organization_id=membership.organization_id,
-                              user__email__iexact=email, user__is_active=True).first())
+                              user__email__iexact=email, user__is_active=True)
+                      .filter(Q(suspended_until__isnull=True) | Q(suspended_until__lte=timezone.now())).first())
             if not target:
                 raise ValidationError({'email': 'Choose an active employee in this workspace'})
             is_self_chat = target.user_id == request.user.id

@@ -560,6 +560,29 @@ class DepartmentHodTests(TestCase):
         self.assertEqual(data['stats']['employees'],2)
 
 
+    def test_company_contact_search_is_cross_department_but_not_cross_company(self):
+        self.configure(['chats', 'employees'])
+        outsider = User.objects.create_user(email='other@external.test', password='SafePassword123!', full_name='Other')
+        external = Organization.objects.create(name='External', slug='external-contact-test', created_by=outsider)
+        OrganizationMember.objects.create(organization=external, user=outsider)
+        inactive = self.employee('other-inactive', self.engineering)
+        inactive.suspended_until = timezone.now() + timedelta(days=1)
+        inactive.save(update_fields=['suspended_until'])
+        for client in (self.hod_client, self.client_for(self.staff.user), self.admin_client):
+            result = client.get('/api/chat-directory/', {'purpose':'direct_chat', 'q':'other'})
+            self.assertEqual(result.status_code, 200, result.content)
+            self.assertEqual([row['id'] for row in result.json()['people']], [str(self.other.user_id)])
+            self.assertEqual(result.json()['people'][0]['department'], 'Engineering')
+            opened = client.post('/api/chats/', {'kind':'direct','email':self.other.user.email}, format='json')
+            self.assertIn(opened.status_code, [200,201], opened.content)
+            self.assertEqual(client.post('/api/chats/', {'kind':'direct','email':outsider.email}, format='json').status_code,400)
+            sent = client.post(f"/api/chats/{opened.json()['id']}/messages/", {'body':'Across departments'}, format='json')
+            self.assertEqual(sent.status_code, 201, sent.content)
+        original = self.hod_client.get('/api/chat-directory/').json()
+        self.assertEqual({row['id'] for row in original['members']}, {str(self.head.pk),str(self.staff.pk)})
+        self.configure(['employees'])
+        self.assertEqual(self.hod_client.get('/api/chat-directory/', {'purpose':'direct_chat','q':'other'}).status_code,403)
+
     def test_integrated_employee_portal_chat_and_shell_routes(self):
         from workspace.department_access import socket_allowed
         self.configure(['chats','tasks','employees','files','meetings','calendar'])

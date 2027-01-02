@@ -18,6 +18,7 @@ const thread=(id:string,name:string):ChatThread=>({id,kind:'direct',title:'',cre
 beforeEach(()=>{
   localStorage.clear();
   vi.clearAllMocks();
+  vi.spyOn(api,'searchChatPeople').mockResolvedValue({people:[]});
   vi.spyOn(api,'chatDirectory').mockResolvedValue({departments:[],teams:[],members:[],can_manage:false,can_create_groups:true,can_assign_tasks:true});
   vi.spyOn(api,'employeeTasks').mockResolvedValue({results:[],can_assign:false,limit:200});
   vi.mocked(api.chats).mockResolvedValue([thread('one','First colleague'),thread('two','Second colleague')]);
@@ -158,6 +159,23 @@ describe('Simple conversation navigation',()=>{
     expect(receipt.classList.contains('seen')).toBe(false);
     expect(within(receipt).getByText('1/2')).toBeTruthy();
     expect(within(received).queryByRole('button',{name:/Read receipts/})).toBeNull();
+  });
+
+  it('finds a company employee with no existing conversation and opens their direct chat',async()=>{
+    const peer=person('three','Engineering colleague');
+    const created=thread('three','Engineering colleague');
+    vi.spyOn(api,'searchChatPeople').mockResolvedValue({people:[{...peer,department:'Engineering'}]});
+    const start=vi.spyOn(api,'startDirectChat').mockImplementation(async()=>{
+      vi.mocked(api.chats).mockResolvedValue([created]);
+      return created;
+    });
+    const user=userEvent.setup();
+    render(<ChatPanel workspaceId="org" currentUser={me} members={[]}/>);
+    await user.click(await screen.findByRole('button',{name:'Search conversations'}));
+    await user.type(screen.getByRole('textbox',{name:'Search conversations'}),'Engineering');
+    await user.click(await screen.findByRole('button',{name:'Chat with Engineering colleague'}));
+    expect(start).toHaveBeenCalledWith(peer.email);
+    expect(await screen.findByRole('heading',{name:'Engineering colleague'})).toBeTruthy();
   });
 
   it('keeps search and group filters available without opening a conversation',async()=>{
