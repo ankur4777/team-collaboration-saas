@@ -3216,3 +3216,33 @@
 @media(prefers-reduced-motion:reduce){
   .app-layout .simple-chats .chat-refresh-toggle.is-refreshing svg {animation:none}
 }
+
+/* Conversation-only bounded layout: header/composer remain in place and
+   only message history scrolls. Do not alter the separate Tasks layout. */
+.app-layout .main-panel:has(> .private-chat-page.simple-chats:not([hidden]):not(.is-floating) > .private-chat-layout) {
+  min-height:0;overflow:hidden;
+}
+.app-layout .main-panel > .private-chat-page.simple-chats:not(.is-floating):has(> .private-chat-layout) {
+  flex:1 1 0%;min-height:0;overflow:hidden;
+}
+.app-layout .simple-chats:not(.is-floating) > .private-chat-layout {
+  flex:1 1 0%;height:auto;min-height:0;min-width:0;overflow:hidden;
+}
+.app-layout .simple-chats.has-chat .private-chat-conversation {
+  min-height:0;min-width:0;overflow:hidden;
+}
+.app-layout .simple-chats.has-chat .private-chat-history {
+  flex:1 1 0%;min-height:0;max-height:none;overflow-y:auto;overflow-x:hidden;
+  scroll-behavior:auto !important;overscroll-behavior-y:contain;overflow-anchor:none;
+}
+.app-layout .simple-chats.has-chat .private-chat-conversation > :is(.private-chat-toolbar,.chat-typing-indicator,.chat-reply-compose,.private-chat-compose) {
+  flex-shrink:0;
+}
+.app-layout .simple-chats.has-chat .private-chat-conversation > .private-chat-compose {
+  position:relative;min-width:0;box-sizing:border-box;margin-top:0;
+}
+.app-layout .simple-chats.has-chat .private-chat-history > * {flex-shrink:0}
+.app-layout .simple-chats .chat-history-loading {margin:auto;text-align:center;gap:8px;color:var(--tw-muted,#64748b)}
+.app-layout .simple-chats .chat-history-spinner {animation:chat-history-loading-spin .75s linear infinite;color:var(--workspace-accent,#087e70)}
+@keyframes chat-history-loading-spin {to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.app-layout .simple-chats .chat-history-spinner{animation:none}}

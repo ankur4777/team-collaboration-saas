@@ -110,3 +110,25 @@ describe('manual conversation refresh feedback',()=>{
     expect(vi.mocked(api.chatDirectory).mock.calls.length).toBeGreaterThan(previous);
   });
 });
+
+
+it('opens a chat directly at the last message without flashing an empty conversation',async()=>{
+  vi.mocked(api.chats).mockResolvedValue([thread]);
+  vi.mocked(api.chatDirectory).mockResolvedValue({departments:[],teams:[],members:[],can_manage:false,can_create_groups:false,can_assign_tasks:false});
+  vi.mocked(api.chatPins).mockResolvedValue({items:[],has_more:false});
+  vi.mocked(api.markChatRead).mockResolvedValue({last_read_at:now});
+  let deliver!:(data:Awaited<ReturnType<typeof api.chatMessagePage>>)=>void;
+  vi.mocked(api.chatMessagePage).mockImplementation(()=>new Promise(resolve=>{deliver=resolve;}));
+  const view=render(<ChatPanel workspaceId="org" currentUser={me} members={[]} section="chats" onSectionChange={()=>{}}/>);
+  fireEvent.click(await screen.findByRole('button',{name:/Colleague/}));
+  expect(screen.getByText('Loading messages…')).toBeTruthy();
+  expect(screen.queryByText('Start the conversation')).toBeNull();
+  const history=view.container.querySelector('.private-chat-history') as HTMLDivElement;
+  Object.defineProperty(history,'scrollHeight',{configurable:true,value:900});
+  await waitFor(()=>expect(api.chatMessagePage).toHaveBeenCalled());
+  await act(async()=>deliver({items:[{id:'latest',body:'Latest message',sender:peer,created_at:now,edited_at:null,deleted_at:null,reactions:[]}],has_more:false,next_cursor:null}));
+  expect(await screen.findByText('Latest message')).toBeTruthy();
+  expect(history.scrollTop).toBe(900);
+  const composer=screen.getByRole('textbox',{name:'Write a message'});
+  expect(history.contains(composer)).toBe(false);
+});

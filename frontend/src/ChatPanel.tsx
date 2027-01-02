@@ -286,6 +286,7 @@ export default function ChatPanel({
   );
   const [typingUsers, setTypingUsers] = useState<Record<string, string>>({});
   const [loadedChatId, setLoadedChatId] = useState<string | null>(null);
+  const [initialHistoryError,setInitialHistoryError]=useState(false);
   const lastMarkedRef = useRef<string | null>(null);
   const onReadRef = useRef(onRead);
   onReadRef.current = onRead;
@@ -439,6 +440,7 @@ export default function ChatPanel({
   useEffect(() => {
     setReplyTo(null);
     setForwardId(null);
+    setInitialHistoryError(false);
     historyRequestRef.current++;
     setHistoryCursor(null);
     setLoadingOlder(false);
@@ -500,6 +502,7 @@ export default function ChatPanel({
         const page = await api.chatMessagePage(selected!);
         if (!valid || run !== revision) return;
         if(initial)setHistoryCursor(page.next_cursor);
+        setInitialHistoryError(false);
         setLoadedChatId(selected);
         const incoming=mergeFreshHistory(page.items,live);
         setMessages(old=>initial?incoming:mergeFreshHistory(old,new Map(incoming.map(row=>[row.id,row]))));
@@ -511,6 +514,7 @@ export default function ChatPanel({
           denied();
           return;
         }
+        if(initial)setInitialHistoryError(true);
         setError(e instanceof Error ? e.message : "Could not load messages");
       } finally {
         if (valid && run === revision) {
@@ -668,41 +672,48 @@ export default function ChatPanel({
 
   const latest = messages[messages.length - 1];
   const latestId = latest?.id;
-  const lastTimelineItem = timeline[timeline.length - 1];
-  const latestTimelineKey = lastTimelineItem
-    ? lastTimelineItem.kind === "message" ? "message:" + lastTimelineItem.message.id : "call:" + lastTimelineItem.call.id
-    : null;
+  // Position the selected history synchronously, before its first visible paint.
+  // Never scroll the page or composer, and preserve a user's position when
+  // reading older messages.
+  const historyReady=Boolean(selected&&loadedChatId===selected);
+  const historyKey=JSON.stringify([workspaceId,selected]);
   useLayoutEffect(() => {
-    if (!selected) {
+    if (!selected || !surfaceVisible || section !== "chats") {
       lastAutoScrollChatRef.current = null;
       shouldStickToBottomRef.current = true;
       return;
     }
-    if (
-      !surfaceVisible ||
-      section !== "chats" ||
-      loadedChatId !== selected ||
-      !latestTimelineKey
-    )
-      return;
-
-    const chatChanged = lastAutoScrollChatRef.current !== selected;
-    if (chatChanged) {
-      lastAutoScrollChatRef.current = selected;
+    if (!historyReady) {
+      lastAutoScrollChatRef.current = null;
       shouldStickToBottomRef.current = true;
+      return;
     }
-    if (!chatChanged && !shouldStickToBottomRef.current) return;
+    const history=historyRef.current;
+    if(!history)return;
+    const chatChanged=lastAutoScrollChatRef.current!==historyKey;
+    if(chatChanged){
+      lastAutoScrollChatRef.current=historyKey;
+      shouldStickToBottomRef.current=true;
+    }
+    if(!scrollRestoreRef.current&&shouldStickToBottomRef.current){
+      history.scrollTop=history.scrollHeight;
+    }
+  }, [selected,historyReady,historyKey,timeline,section,surfaceVisible]);
 
-    const frame = window.requestAnimationFrame(() => {
-      const history = historyRef.current;
-      if (!history || scopeRef.current.selected !== selected) return;
-      history.scrollTo({
-        top: history.scrollHeight,
-        behavior: chatChanged ? "auto" : "smooth",
-      });
+  // Keep the last message above the fixed composer when its height changes
+  // (multiline drafts, reply previews, keyboard, or delayed media dimensions).
+  useLayoutEffect(()=>{
+    const history=historyRef.current;
+    if(!history||!historyReady||!surfaceVisible||section!=="chats"||typeof ResizeObserver==="undefined")return;
+    const observer=new ResizeObserver(()=>{
+      if(historyRef.current===history&&shouldStickToBottomRef.current&&!scrollRestoreRef.current){
+        history.scrollTop=history.scrollHeight;
+      }
     });
-    return () => window.cancelAnimationFrame(frame);
-  }, [selected, loadedChatId, latestTimelineKey, section, surfaceVisible]);
+    observer.observe(history);
+    for(const child of Array.from(history.children))observer.observe(child);
+    return()=>observer.disconnect();
+  },[historyKey,historyReady,section,surfaceVisible,timeline]);
   useLayoutEffect(() => {
     const old = scrollRestoreRef.current;
     if (old && historyRef.current) {
@@ -2345,15 +2356,26 @@ export default function ChatPanel({
                   />
                 )}
                 <div
+                  key={historyKey}
                   className="private-chat-history"
                   ref={historyRef}
+                  aria-busy={!historyReady&&!initialHistoryError}
+                  onLoadCapture={()=>{
+                    const history=historyRef.current;
+                    if(historyReady&&history&&shouldStickToBottomRef.current&&!scrollRestoreRef.current)history.scrollTop=history.scrollHeight;
+                  }}
                   onScroll={(event) => {
+                    if(!historyReady)return;
                     const history = event.currentTarget;
                     shouldStickToBottomRef.current =
                       history.scrollHeight - history.clientHeight - history.scrollTop <= 100;
                   }}
                 >
-                  {historyCursor && (
+                  {!historyReady&&<div className="private-chat-welcome chat-history-loading" role="status">
+                    <RefreshCw size={22} aria-hidden="true" className={initialHistoryError?"":"chat-history-spinner"}/>
+                    <p>{initialHistoryError?"Could not load messages. Reconnecting…":"Loading messages…"}</p>
+                  </div>}
+                  {historyReady && historyCursor && (
                     <div style={{ textAlign: "center", padding: "8px" }}>
                       <button
                         type="button"
@@ -2365,7 +2387,7 @@ export default function ChatPanel({
                       </button>
                     </div>
                   )}
-                  {timeline.length === 0 && (
+                  {historyReady && timeline.length === 0 && (
                     <div className="private-chat-welcome">
                       <MessageCircle size={30} />
                       <h3>Start the conversation</h3>
@@ -2375,7 +2397,7 @@ export default function ChatPanel({
                       </p>
                     </div>
                   )}
-                  {timeline.map((item, index) => {
+                  {historyReady&&timeline.map((item, index) => {
                     const dayBreak = index === 0 ||
                       new Date(timeline[index - 1].at).toDateString() !== new Date(item.at).toDateString();
                     if (item.kind === "call") return (
