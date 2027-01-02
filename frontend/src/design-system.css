@@ -258,7 +258,7 @@ textarea:focus-visible,
   color: #ffd49a !important;
 }
 
-.app-layout .sidebar :is(.org-icon, .tree-team-icon, .count-chip,
+.app-layout .sidebar :is(.org-icon, .tree-team-icon,
   .coming-soon-label, .profile-trigger, .teams-title .icon-button,
   .mobile-close, .profile > .icon-button) {
   border-color: rgb(255 255 255 / 14%);
@@ -1317,8 +1317,8 @@ textarea:focus-visible,
 }
 
 
-/* WhatsApp-style green for all sidebar module count badges. */
-.app-layout .sidebar .count-chip {
+/* Workspace navigation counts stay green in every role and theme. */
+.app-layout #workspace-navigation .nav-item > .count-chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
