@@ -3373,3 +3373,34 @@
   text-underline-offset: 2px;
   overflow-wrap: anywhere;
 }
+
+
+/* Creation shortcuts stay fixed below the tab filters, outside the scrolling list. */
+.app-layout .simple-chats .chat-pinned-create {
+  padding-top: 9px;
+  flex-shrink: 0;
+}
+.app-layout .simple-chats .chat-pinned-create-button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--workspace-accent, #2563eb);
+  border-radius: 8px;
+  background: var(--workspace-accent, #2563eb);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: filter .15s ease;
+}
+.app-layout .simple-chats .chat-pinned-create-button span { flex: 1; text-align: start; color: inherit; }
+.app-layout .simple-chats .chat-pinned-create-button svg { flex-shrink: 0; color: inherit; }
+.app-layout .simple-chats .chat-pinned-create-button:hover:not(:disabled) { filter: brightness(.93); }
+.app-layout .simple-chats .chat-pinned-create-button:focus-visible { outline: 2px solid var(--workspace-accent, #2563eb); outline-offset: 2px; }
+.app-layout .simple-chats .chat-pinned-create-button:disabled { opacity: .6; cursor: not-allowed; }

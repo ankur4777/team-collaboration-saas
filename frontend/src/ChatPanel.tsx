@@ -1884,6 +1884,21 @@ export default function ChatPanel({
                     </button>
                   ))}
                 </div>
+                {!showArchived && (threadKind === "direct" || (threadKind === "group" && directory?.can_create_groups)) && (
+                  <div className="chat-pinned-create">
+                    <button
+                      type="button"
+                      className="chat-pinned-create-button"
+                      aria-label={threadKind === "direct" ? "Start new chat" : "Create a new group"}
+                      onClick={() => setMode(threadKind === "direct" ? "direct" : "group")}
+                      disabled={working}
+                    >
+                      {threadKind === "direct" ? <MessageCircle size={17} aria-hidden="true" /> : <Users size={17} aria-hidden="true" />}
+                      <span>{threadKind === "direct" ? "New chat" : "Create a group"}</span>
+                      <Plus size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
               </div>
               <div className="chat-thread-scroll">
                 {searchOpen && filter.trim() && !showArchived && <>
