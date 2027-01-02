@@ -807,3 +807,144 @@
   .meeting-detail-header .meeting-back{display:inline-flex;min-height:34px}
   .meetings-shell:not(.calendar-shell).meeting-detail-open .meeting-detail-header h2{font-size:21px}
 }
+
+
+.meeting-share-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(15 23 42 / 42%);
+}
+.meeting-share-dialog {
+  width: min(100%, 460px);
+  max-height: min(80vh, 620px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #dfe8e6;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 20px 60px rgb(15 23 42 / 22%);
+}
+.meeting-share-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 12px;
+}
+.meeting-share-dialog h2 {
+  margin: 4px 0 0;
+  color: #172033;
+  font-size: 18px;
+}
+.meeting-share-close {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #fff;
+  color: #475569;
+  cursor: pointer;
+}
+.meeting-share-summary,
+.meeting-share-status {
+  margin: 0;
+  padding: 0 20px 14px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.meeting-share-list {
+  min-height: 80px;
+  overflow-y: auto;
+  padding: 0 12px;
+}
+.meeting-share-chat {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 8px;
+  border-top: 1px solid #edf1f3;
+  cursor: pointer;
+}
+.meeting-share-chat input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--workspace-accent, #009b78);
+}
+.meeting-share-chat-copy {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.meeting-share-chat-copy strong {
+  overflow: hidden;
+  color: #172033;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meeting-share-chat-copy small {
+  color: #7c8998;
+  font-size: 10px;
+}
+.meeting-share-error {
+  margin: 8px 20px 0;
+  color: #b42318;
+  font-size: 12px;
+}
+.meeting-share-dialog > footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 20px 18px;
+  border-top: 1px solid #edf1f3;
+}
+.call-waiting-list {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 14px;
+  padding: 12px;
+  border: 1px solid #cce9e2;
+  border-radius: 12px;
+  background: #f1fbf8;
+}
+.call-waiting-list > strong {
+  color: #14594b;
+  font-size: 12px;
+}
+.call-waiting-person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 7px;
+  border-top: 1px solid #dcefe9;
+  color: #263d39;
+  font-size: 12px;
+}
+.call-admit-button {
+  flex-shrink: 0;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: #079873;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.call-admit-button:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+@media (max-width: 520px) {
+  .meeting-share-backdrop { padding: 10px; }
+  .meeting-share-dialog { max-height: 86vh; border-radius: 13px; }
+}
