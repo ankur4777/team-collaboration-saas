@@ -3365,3 +3365,11 @@
 @media (max-width: 760px) {
   .app-layout .simple-chats .private-message { max-width: min(88%, calc(100% - 34px)); }
 }
+
+
+.simple-chats .private-message-content a {
+  color: var(--workspace-accent, #087e70);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
