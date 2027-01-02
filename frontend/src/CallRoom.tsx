@@ -14,6 +14,7 @@ import {
   Video,
   VideoOff,
   Users,
+  UserPlus,
   X,
   Hand,
   MonitorUp,
@@ -28,7 +29,7 @@ import {
   Check,
   RotateCcw,
 } from 'lucide-react';
-import { callsApi, type MeetingRecord } from './api';
+import { api, callsApi, chatCallsApi, type DirectoryMember, type MeetingRecord } from './api';
 import CallAccessibility, { type AccessEvent } from './CallAccessibility';
 import './CallRoom.css';
 
@@ -212,6 +213,12 @@ export default function CallRoom({
   const [sharing, setSharing] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
   const [panel, setPanel] = useState<'people' | 'chat' | 'info' | null>(null);
+  const [invitePickerOpen, setInvitePickerOpen] = useState(false);
+  const [inviteCandidates, setInviteCandidates] = useState<DirectoryMember[]>([]);
+  const [inviteLoading, setInviteLoading] = useState(false);
+  const [inviteSearch, setInviteSearch] = useState('');
+  const [invitedUserIds, setInvitedUserIds] = useState<string[]>([]);
+  const [invitingUserId, setInvitingUserId] = useState<string | null>(null);
   const [layout, setLayout] = useState<'auto' | 'tiled' | 'spotlight'>('auto');
   const [pinned, setPinned] = useState<string | null>(null);
   const [chat, setChat] = useState<CallMessage[]>([]);
@@ -703,6 +710,35 @@ export default function CallRoom({
     cleanup();
     onLeave();
   }
+  async function openInvitePicker() {
+    setPanel('people');
+    setInvitePickerOpen(true);
+    setInviteSearch('');
+    if (inviteCandidates.length || inviteLoading) return;
+    setInviteLoading(true);
+    try {
+      const directory = await api.chatDirectory();
+      if (alive.current) setInviteCandidates(directory.members);
+    } catch (e) {
+      if (alive.current)
+        setError(e instanceof Error ? e.message : 'Could not load teammates.');
+    } finally {
+      if (alive.current) setInviteLoading(false);
+    }
+  }
+  async function invitePerson(personId: string) {
+    if (invitingUserId) return;
+    setInvitingUserId(personId);
+    setError('');
+    try {
+      const result = await chatCallsApi.invite(meeting.id, [personId]);
+      setInvitedUserIds((current) => [...new Set([...current, ...result.invited_ids])]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not invite this teammate.');
+    } finally {
+      setInvitingUserId(null);
+    }
+  }
   useEffect(() => {
     const timer = setInterval(() => {
       if (joinedAt.current)
@@ -911,6 +947,18 @@ export default function CallRoom({
   }
   const owner = meeting.organizer.id === userId;
   const people = Object.values(remotes);
+  const callInviteIds = new Set([
+    ...meeting.attendees.map((attendee) => attendee.user.id),
+    ...invitedUserIds,
+  ]);
+  const filteredInviteCandidates = inviteCandidates.filter((candidate) => {
+    const name = candidate.user.full_name.toLowerCase();
+    const email = candidate.user.email.toLowerCase();
+    const query = inviteSearch.trim().toLowerCase();
+    return candidate.user.id !== userId &&
+      !callInviteIds.has(candidate.user.id) &&
+      (!query || name.includes(query) || email.includes(query));
+  });
   const localPerson = {
     name:
       meeting.attendees.find((a) => a.user.id === userId)?.user.full_name ||
@@ -991,6 +1039,15 @@ export default function CallRoom({
           <Users size={16} />
           {people.length + (joined ? 1 : 0)}
         </div>
+        {meeting.is_chat_call && joined && (
+          <button
+            aria-label="Add people to call"
+            title="Add people to call"
+            onClick={() => void openInvitePicker()}
+          >
+            <UserPlus size={18} />
+          </button>
+        )}
         {meeting.is_chat_call && <button
           aria-label={compact ? 'Expand call window' : 'Minimize call window'}
           title={compact ? 'Expand call window' : 'Minimize call window'}
@@ -1146,6 +1203,15 @@ export default function CallRoom({
                         ? 'In-call chat'
                         : meeting.is_chat_call ? 'Call details' : 'Meeting details'}
                   </h3>
+                  {panel === 'people' && meeting.is_chat_call && (
+                    <button
+                      aria-label={invitePickerOpen ? 'Close teammate picker' : 'Add people to call'}
+                      title={invitePickerOpen ? 'Close teammate picker' : 'Add people to call'}
+                      onClick={() => invitePickerOpen ? setInvitePickerOpen(false) : void openInvitePicker()}
+                    >
+                      {invitePickerOpen ? <X size={18} /> : <UserPlus size={18} />}
+                    </button>
+                  )}
                   <button
                     aria-label="Close side panel"
                     onClick={() => setPanel(null)}
@@ -1156,6 +1222,48 @@ export default function CallRoom({
                 {panel === 'people' && (
                   <div className="call-people">
                     <p>{people.length + 1} in this call</p>
+                    {invitePickerOpen && meeting.is_chat_call && (
+                      <div className="call-invite-picker">
+                        <label className="call-invite-search-label" htmlFor="call-invite-search">
+                          Add teammates to this call
+                        </label>
+                        <input
+                          id="call-invite-search"
+                          className="call-invite-search"
+                          type="search"
+                          value={inviteSearch}
+                          placeholder="Search teammates"
+                          onChange={(event) => setInviteSearch(event.target.value)}
+                        />
+                        {inviteLoading ? (
+                          <p className="call-invite-empty" role="status">Loading teammates…</p>
+                        ) : filteredInviteCandidates.length ? (
+                          filteredInviteCandidates.map((candidate) => (
+                            <div className="call-invite-option" key={candidate.user.id}>
+                              <span className="call-avatar">
+                                {candidate.user.full_name.slice(0, 1).toUpperCase()}
+                              </span>
+                              <span className="call-invite-copy">
+                                <strong>{candidate.user.full_name}</strong>
+                                <small>{candidate.user.email}</small>
+                              </span>
+                              <button
+                                type="button"
+                                className="call-invite-action"
+                                disabled={Boolean(invitingUserId)}
+                                onClick={() => void invitePerson(candidate.user.id)}
+                              >
+                                {invitingUserId === candidate.user.id ? 'Sending…' : 'Invite'}
+                              </button>
+                            </div>
+                          ))
+                        ) : (
+                          <p className="call-invite-empty">
+                            {inviteCandidates.length ? 'No teammates available.' : 'No teammates found.'}
+                          </p>
+                        )}
+                      </div>
+                    )}
                     {[
                       {
                         person: {
