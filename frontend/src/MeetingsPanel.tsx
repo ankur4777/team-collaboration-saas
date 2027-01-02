@@ -9,6 +9,7 @@ import {
   CalendarDays,
   ChevronRight,
   Clock,
+  Copy,
   Plus,
   RefreshCw,
   Users,
@@ -754,6 +755,14 @@ export default function MeetingsPanel({
         .toLowerCase()
         .includes(query.toLowerCase()),
     );
+  async function copyMeetingLink(meeting: MeetingRecord) {
+    try {
+      await navigator.clipboard.writeText(meeting.meeting_url);
+      setNotice('Meeting link copied. Share it in a chat or group.');
+    } catch {
+      setError('Could not copy the meeting link. Check browser clipboard permissions.');
+    }
+  }
   async function openShareDialog() {
     if (!selected || selected.organizer.id !== userId) return;
     setShareError('');
@@ -1032,6 +1041,7 @@ export default function MeetingsPanel({
               </p>
               <div className="meeting-detail-actions">
                 {!calendar && onOpenCalendar && <button type="button" className="outline-button" onClick={() => onOpenCalendar(selected)}><CalendarDays size={15}/> View in calendar</button>}
+                {organizer && !selected.cancelled && <button type="button" className="outline-button" onClick={() => void copyMeetingLink(selected)}><Copy size={15}/> Copy meeting link</button>}
                 {organizer && !selected.cancelled && <button type="button" className="outline-button" onClick={() => void openShareDialog()}>Share in chats &amp; groups</button>}
                 {callsEnabled && active && !selected.call_ended && (
                   <button
@@ -1362,8 +1372,8 @@ export default function MeetingsPanel({
             setVersion((v) => v + 1);
             setNotice(
               editor.meeting
-                ? 'Meeting updated.'
-                : 'Meeting created. Invitations are available in Notifications.' + (calendar || onOpenCalendar ? ' The meeting is available in Calendar.' : ''),
+                ? 'Meeting updated. The same meeting link is still active.'
+                : 'Meeting created. Copy or share the generated meeting link.' + (calendar || onOpenCalendar ? ' The meeting is available in Calendar.' : ''),
             );
             onChanged();
           }}
