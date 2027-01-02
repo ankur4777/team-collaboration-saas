@@ -673,10 +673,14 @@ export default function ChatPanel({
     ? lastTimelineItem.kind === "message" ? "message:" + lastTimelineItem.message.id : "call:" + lastTimelineItem.call.id
     : null;
   useLayoutEffect(() => {
+    if (!selected) {
+      lastAutoScrollChatRef.current = null;
+      shouldStickToBottomRef.current = true;
+      return;
+    }
     if (
       !surfaceVisible ||
       section !== "chats" ||
-      !selected ||
       loadedChatId !== selected ||
       !latestTimelineKey
     )
