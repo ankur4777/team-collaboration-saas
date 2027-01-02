@@ -124,6 +124,10 @@ class ChatCallParticipantsView(APIView):
             raise NotFound('Call not found')
         if row.call_ended_at or row.ends_at <= timezone.now() or not row.chat_answered_at:
             raise ValidationError('People can only be added to an active call.')
+        from .department_hod import head_department, effective_modules
+        requester_head = head_department(member)
+        if requester_head and not {'chats', 'meetings'}.issubset(effective_modules(requester_head)):
+            raise ValidationError('Your department access does not allow chat calls.')
         if not row.attendees.filter(user=request.user, response='accepted').exists():
             raise ValidationError('Join the call before inviting someone.')
 
